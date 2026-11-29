@@ -179,6 +179,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .bugc{width:100%;max-width:480px;background:#111827;color:#fff;border-radius:24px;padding:20px;position:relative}.bugc h3{margin:0 0 6px;font:800 20px Rubik,sans-serif}.bugc .x{position:absolute;right:12px;top:12px;width:38px;height:38px;border-radius:50%;border:0;background:#1f2937;color:#fff;font-size:22px;cursor:pointer}
 .bugc textarea{display:block;width:100%;min-height:120px;margin:10px 0;border-radius:14px;border:2px solid #374151;background:#030712;color:#fff;font:16px Rubik,sans-serif;padding:10px 12px;resize:vertical}.bugc textarea:focus{outline:none;border-color:#fbbf24}
 .bugr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bugph{display:inline-flex;align-items:center;min-height:42px;border-radius:14px;background:#1f2937;padding:0 14px;font:700 14px Rubik,sans-serif;cursor:pointer}.bugc .sbig{background:#fbbf24;color:#111}.bugc .mut{color:#9ca3af}
+.clog{align-self:center;display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:16px;padding:6px 8px 6px 14px;margin:6px 0;font:600 13px Rubik,sans-serif;color:#cfe}.clog.miss{color:#fca5a5;background:#7f1d1d40}.clog button{border:0;border-radius:12px;background:#14b8a6;color:#04201e;font:700 12px Rubik,sans-serif;padding:6px 10px;cursor:pointer}
+.bgg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}.bgs{position:relative;height:84px;border-radius:16px;border:3px solid transparent;cursor:pointer;background-size:cover;display:flex;align-items:flex-end;padding:0;overflow:hidden}.bgs.on{border-color:#fbbf24}.bgs span{width:100%;background:#0009;color:#fff;font:700 12px Rubik,sans-serif;padding:5px}.bgs.ph{background:#1f2937;align-items:center;justify-content:center}.bgs.ph span{background:none;font-size:14px}
+.tones{display:flex;flex-direction:column;gap:6px;margin-top:8px}.tones .tb{display:flex;align-items:center;justify-content:center}.tones .tb2{background:#1f2937;color:#fff}.tones hr{border:0;border-top:1px solid #374151;width:100%;margin:8px 0 0}
 .imgv{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.94);display:grid;place-items:center}.imgv img{max-width:96vw;max-height:88vh;border-radius:8px}.imgv button{position:absolute;top:calc(12px + var(--sat));right:12px;width:46px;height:46px;border-radius:50%;border:0;background:#ffffff22;color:#fff;font-size:28px}
 .pcard{display:flex;gap:14px;align-items:center;background:#102a29;border-radius:18px;padding:16px}.code{color:#fff;letter-spacing:1px}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.stats div{background:#0f2524;border-radius:12px;padding:8px 10px;font-size:13px;color:#9fb8b5}.stats b{display:block;color:#fff;font-size:15px}
@@ -233,6 +236,22 @@ img.sav{object-fit:cover}
 textarea.bio-in{display:block;width:100%;margin-top:6px;min-height:84px;border-radius:14px;border:2px solid #1f4d4a;background:#071514;color:#fff;font:16px Rubik,sans-serif;padding:10px 14px;resize:vertical}
 .nm[data-act],.rlist li[data-act]{cursor:pointer}
 .ahelp{max-width:520px;margin:4px auto 24px;padding:0 16px;font-size:14px;opacity:.75}
+/* Thème clair (Social, Paramètres) — les jeux gardent leur style */
+html.th-light #appv[data-app=social]{--abg:#eef5f4;--acc:#0f766e;--abtn:#d3ebe7;color:#0b2321}
+html.th-light #appv[data-app=settings]{--abg:#f1f5f9;--acc:#2563eb;--abtn:#e2e8f0;color:#0f172a}
+html.th-light #appv[data-app=social] .aback,html.th-light #appv[data-app=social] .aic,html.th-light #appv[data-app=social] .qbtn,html.th-light #appv[data-app=settings] .aback,html.th-light #appv[data-app=settings] .qbtn{color:#0b2321}
+html.th-light .sbox,html.th-light .stabs,html.th-light .chips button,html.th-light .seg,html.th-light .rlist li,html.th-light .row,html.th-light .pcard,html.th-light .stats div,html.th-light .soc.chat .chead2,html.th-light .pc{background:#fff;color:#0b2321;box-shadow:0 1px 3px #0b23211a}
+html.th-light .chips button.on{background:#14b8a6;color:#fff}html.th-light .seg button.on,html.th-light .stabs button.on{background:#d3ebe7;color:#0b2321}
+html.th-light .stabs button{color:#4b6b67}html.th-light .stabs button.play svg{box-shadow:0 6px 16px rgba(20,184,166,.35),0 0 0 5px #fff}
+html.th-light .rlist li.me{background:#ccfbf1}html.th-light .mut,html.th-light .nm small,html.th-light .stats div,html.th-light .chwho small{color:#5b7470}html.th-light .stats b,html.th-light .code{color:#0b2321}
+html.th-light .soc h4{color:#0f766e}html.th-light .lab{color:#24413e}
+html.th-light .lab input,html.th-light .send input,html.th-light textarea.bio-in{background:#fff;color:#0b2321;border-color:#b9d9d4}
+html.th-light .sb{background:#d3ebe7;color:#0b2321}html.th-light .sb.ok{background:#14b8a6;color:#fff}html.th-light .sb.no{background:#fee2e2;color:#991b1b}
+html.th-light .bub{background:#fff;color:#0b2321;box-shadow:0 1px 2px #0b23211a}html.th-light .bub.mine{background:#14b8a6;color:#fff}
+html.th-light .day span{background:#d3ebe7;color:#24413e}html.th-light .clog{background:#fff;color:#24413e}html.th-light .clog.miss{background:#fee2e2;color:#991b1b}
+html.th-light .cam,html.th-light .cic{background:#d3ebe7;color:#0f766e}html.th-light .phrow label,html.th-light .phrow button{background:#d3ebe7;color:#0b2321}
+html.th-light .srow{background:#fff;color:#0f172a;box-shadow:0 1px 3px #0f172a14}html.th-light .srow small{color:#64748b}html.th-light .setp h4{color:#2563eb}html.th-light .srow.danger{background:#fee2e2}html.th-light .srow.danger b{color:#b91c1c}html.th-light .tg{background:#cbd5e1}html.th-light .tg.on{background:#3b82f6}
+html.th-light .warn{background:#ffedd5;color:#7c2d12}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">

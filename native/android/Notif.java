@@ -26,7 +26,7 @@ import java.util.Map;
 
 // Notifications natives : appel entrant (comme un vrai appel) et messages avec « Répondre »
 public class Notif {
-    static final String CH_RING = "ring2", CH_MSG = "msgs2";
+    static final String CH_RING = "ring2", CH_MSG = "msgs2", CH_SOCIAL = "social2";
     static final Map<String, List<String[]>> history = new HashMap<>();
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("twikap", Context.MODE_PRIVATE); }
@@ -46,10 +46,19 @@ public class Notif {
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
         }
+        Uri chime = Uri.parse("android.resource://" + c.getPackageName() + "/raw/twikap");
+        AudioAttributes na = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         if (nm.getNotificationChannel(CH_MSG) == null) {
             NotificationChannel ch = new NotificationChannel(CH_MSG, "Messages", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("Messages de tes amis");
+            ch.setSound(chime, na);
             ch.enableVibration(true);
+            nm.createNotificationChannel(ch);
+        }
+        if (nm.getNotificationChannel(CH_SOCIAL) == null) {
+            NotificationChannel ch = new NotificationChannel(CH_SOCIAL, "TWIKAP (amis, infos)", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Demandes d'ami et infos de l'appli");
+            ch.setSound(chime, na);
             nm.createNotificationChannel(ch);
         }
     }

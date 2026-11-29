@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ApkUpdaterPlugin.class);
         registerPlugin(TwikapNativePlugin.class);
         super.onCreate(savedInstanceState);
+        try { Notif.channels(this); } catch (Exception e) { }
         handle(getIntent());
     }
 

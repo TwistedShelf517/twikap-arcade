@@ -59,6 +59,25 @@ public class TwikapNativePlugin extends Plugin {
         call.resolve();
     }
 
+    // Ouvre les réglages Android d'un canal (choisir la sonnerie depuis n'importe quel son du téléphone)
+    @PluginMethod
+    public void openChannel(PluginCall call) {
+        try {
+            Notif.channels(getContext());
+            Intent i;
+            if (Build.VERSION.SDK_INT >= 26) {
+                i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName())
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, call.getString("id", "ring2"));
+            } else {
+                i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) { /* rien */ }
+        call.resolve();
+    }
+
     @PluginMethod
     public void canFullScreen(PluginCall call) {
         boolean ok = true;

@@ -35,6 +35,9 @@ if (fs.existsSync('google-services.json')) {
 // Mises à jour de l'APK depuis l'appli : plugin maison + permission d'installer
 const javaDir = 'android/app/src/main/java/com/twikap/arcade';
 for (const f of fs.readdirSync('native/android')) if (f.endsWith('.java')) fs.copyFileSync('native/android/' + f, javaDir + '/' + f);
+// Son unique TWIKAP pour les notifications
+fs.mkdirSync('android/app/src/main/res/raw', { recursive: true });
+fs.copyFileSync('native/android/res/raw/twikap.wav', 'android/app/src/main/res/raw/twikap.wav');
 const mf = 'android/app/src/main/AndroidManifest.xml';
 let m = fs.readFileSync(mf, 'utf8');
 if (!m.includes('REQUEST_INSTALL_PACKAGES')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');

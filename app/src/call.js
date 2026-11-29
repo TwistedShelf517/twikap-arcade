@@ -1,7 +1,7 @@
 // Appels audio et vidéo entre amis (WebRTC, connexion directe, serveurs STUN gratuits de Google)
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }] };
 
-export function createCalls({ notify, snd, buzz, nameOf, avOf, nat }) {
+export function createCalls({ notify, snd, buzz, nameOf, avOf, nat, tone }) {
   let on = null, me = null, unsubIn = null, cur = null, ringT = null, el = null, timerT = null;
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,8 +11,12 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf, nat }) {
   }
   function closeUi() { if (el) { el.remove(); el = null; } }
   function ring(on_) {
-    clearInterval(ringT); ringT = null;
-    if (on_) { const r = () => { snd(880, .25, 'sine', .06); setTimeout(() => snd(660, .3, 'sine', .06), 300); buzz([300, 200, 300]); }; r(); ringT = setInterval(r, 2000); }
+    clearInterval(ringT); ringT = null; if (tone) tone.stop();
+    if (on_) (tone ? tone.start() : Promise.resolve(false)).then(custom => {
+      if (!cur || cur.phase !== 'incoming') { if (tone) tone.stop(); return; }
+      const r = () => { if (!custom) { snd(880, .25, 'sine', .06); setTimeout(() => snd(660, .3, 'sine', .06), 300); } buzz([300, 200, 300]); };
+      r(); ringT = setInterval(r, 2000);
+    });
   }
   const icon = {
     mic: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0012 0M12 17v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
@@ -93,12 +97,13 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf, nat }) {
       cur.unsubD = on.callWatch(cur.id, async d => {
         if (!cur) return;
         if (!d || d.state === 'ended' || d.state === 'declined' || d.state === 'missed') {
+          cur.result = d ? d.state : 'ended';
           if (d && d.state === 'declined') notify('Appel refusé', nameOf(peer) + ' ne peut pas répondre pour le moment.');
           end(false); return;
         }
         if (d.answer && !cur.pc.currentRemoteDescription) { cur.phase = 'connecting'; render(); await cur.pc.setRemoteDescription(d.answer).catch(() => {}); if (cur) flushCands(cur); }
       });
-      ringT2 = setTimeout(() => { if (cur && cur.phase === 'calling') { notify('Pas de réponse', nameOf(peer) + ' n’a pas décroché.'); on.callUpdate(cur.id, { state: 'missed' }).catch(() => {}); if (on.push) on.push('callend', peer, { callId: cur.id }).catch(() => {}); end(false); } }, 45000);
+      ringT2 = setTimeout(() => { if (cur && cur.phase === 'calling') { cur.result = 'missed'; notify('Pas de réponse', nameOf(peer) + ' n’a pas décroché.'); on.callUpdate(cur.id, { state: 'missed' }).catch(() => {}); if (on.push) on.push('callend', peer, { callId: cur.id }).catch(() => {}); end(false); } }, 45000);
       const tone = () => { if (cur && cur.phase === 'calling') { snd(440, .4, 'sine', .03); setTimeout(tone, 3000); } }; tone();
     } catch (e) {
       notify('Appel impossible', e && e.code === 'permission-denied' ? 'Le serveur a refusé l’appel (règles Firebase à mettre à jour, ou vous n’êtes pas amis).' : 'Erreur : ' + esc((e && (e.code || e.message)) || e));
@@ -123,6 +128,8 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf, nat }) {
   function end(tellPeer) {
     const c = cur; if (!c) return; cur = null;
     if (nat && c.id) { nat.cancel(c.id); nat.unlock(); }
+    // Journal d'appel dans la discussion (écrit par celui qui appelle)
+    if (c.id && !c.offer && on && on.sendCallLog) { const st = c.since ? 'done' : (c.result === 'declined' ? 'declined' : c.result === 'missed' ? 'missed' : 'cancel'); on.sendCallLog(me, c.peer, st, c.since ? Math.round((Date.now() - c.since) / 1000) : 0, !!c.video).catch(() => {}); }
     if (c.id && on && on.push && !c.offer && (c.phase === 'calling')) on.push('callend', c.peer, { callId: c.id }).catch(() => {});
     ring(false); clearTimeout(ringT2); clearInterval(timerT);
     try { c.unsubD && c.unsubD(); c.unsubC && c.unsubC(); } catch (e) {}
@@ -145,7 +152,7 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf, nat }) {
     const b = e.target.closest('[data-c]'); if (!b || !cur) return; const a = b.dataset.c;
     if (a === 'accept') accept();
     else if (a === 'decline') { on.callUpdate(cur.id, { state: 'declined' }).catch(() => {}); end(false); }
-    else if (a === 'hang') { if (cur.phase === 'calling' && cur.id) on.callUpdate(cur.id, { state: 'ended' }).catch(() => {}); end(true); }
+    else if (a === 'hang') { if (cur.phase === 'calling') cur.result = 'cancel'; if (cur.phase === 'calling' && cur.id) on.callUpdate(cur.id, { state: 'ended' }).catch(() => {}); end(true); }
     else if (a === 'mic') { cur.micOff = !cur.micOff; cur.local && cur.local.getAudioTracks().forEach(t => t.enabled = !cur.micOff); render(); }
     else if (a === 'cam') { cur.camOff = !cur.camOff; cur.local && cur.local.getVideoTracks().forEach(t => t.enabled = !cur.camOff); render(); }
     else if (a === 'flip') flip();

@@ -94,7 +94,7 @@ async function deliver(env, ctx, uid, to, type, b) {
   const name = str(me, 'pseudo') || 'Un joueur', token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
   if (!token) return { ok: true, notoken: 1 };
   let title, body, channel, data = { type, sender: uid, name };
-  if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = 'msgs'; }
+  if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = plat === 'android2' ? 'social2' : 'msgs'; }
   else if (type === 'msg') { if (!friends) return { error: 'amis', status: 403 }; title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; data.text = body; }
   else if (type === 'call' || type === 'callend') {
     if (!friends) return { error: 'amis', status: 403 };
@@ -104,7 +104,7 @@ async function deliver(env, ctx, uid, to, type, b) {
     if (type === 'callend' && plat !== 'android2') return { ok: true, skipped: 1 };
     title = (b.video ? '🎥 Appel vidéo de ' : '📞 Appel de ') + name; body = 'Touche pour répondre'; channel = 'calls';
     data.callId = String(b.callId); data.video = b.video ? '1' : '0';
-  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = 'social'; }
+  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = plat === 'android2' ? 'social2' : 'social'; }
   const dataOnly = plat === 'android2' && (type === 'msg' || type === 'call' || type === 'callend');
   const ttl = type === 'call' || type === 'callend' ? 45 : 86400;
   const message = { token, data, android: { priority: 'HIGH', ttl: ttl + 's' }, webpush: { headers: { Urgency: 'high', TTL: String(ttl) } } };

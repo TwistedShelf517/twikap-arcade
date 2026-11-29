@@ -54,9 +54,10 @@ export function saveProfile(uid, data) {
 const chatId = (a, b) => [a, b].sort().join('_');
 export function watchChat(a, b, cb, onErr) {
   return onSnapshot(query(collection(db, 'chats', chatId(a, b), 'messages'), orderBy('t', 'desc'), limit(60)), s => {
-    cb(s.docs.map(d => { const m = d.data(); return { id: d.id, from: m.from, x: String(m.x || ''), img: typeof m.img === 'string' ? m.img : '', t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+    cb(s.docs.map(d => { const m = d.data(); return { id: d.id, from: m.from, x: String(m.x || ''), img: typeof m.img === 'string' ? m.img : '', k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
+export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });
 export const sendMsg = (a, b, x, img) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), img ? { from: a, x, img, t: serverTimestamp() } : { from: a, x, t: serverTimestamp() });
 export const savePhoto = (uid, d) => setDoc(doc(db, 'photos', uid), { d });
 export const delPhoto = uid => deleteDoc(doc(db, 'photos', uid));
