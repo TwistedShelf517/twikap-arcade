@@ -1,5 +1,6 @@
 // Block Blast : place les pièces sur la grille 8x8, complète lignes et colonnes
 export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud }) {
+  const SVK = 'arc_sv_bblast', svGet = () => { try { return JSON.parse(localStorage.getItem(SVK) || 'null'); } catch (e) { return null; } }, svSet = v => { try { v ? localStorage.setItem(SVK, JSON.stringify(v)) : localStorage.removeItem(SVK); } catch (e) {} };
   const c = $('bbC'), x = c.getContext('2d'), fx = FX(), CW = 360, CH = 580, N = 8, CS = 40, GX = 20, GY = 64;
   const COLS = ['#f43f5e', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7', '#ec4899'];
   const SH = [
@@ -26,7 +27,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
   function checkOver() {
     if (tray.every(p => !p) ) return;
     if (!tray.some(p => p && anyFit(p.sh))) {
-      over = true; hud(); buzz(120); snd(160, .4, 'sawtooth', .05, -100);
+      over = true; svSet(null); hud(); buzz(120); snd(160, .4, 'sawtooth', .05, -100);
       show('bblast', 'Plus de place !', 'Score : ' + G.bblast.score + '<span class="mb">' + btn('retry', 'Rejouer') + '</span>');
     }
   }
@@ -56,14 +57,15 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     G.bblast.score += pts; hud();
     if (tray.every(q => !q)) newTray();
     checkOver();
+    if (!over) svSet({ bd, tray, s: G.bblast.score, combo });
   }
   const g = G.bblast = {
     score: 0, key: 'bblast', app: true, title: 'Block Blast', labels: ['', ''], ctrl: 'bar', bar: [['new', 'Nouvelle partie']], cv: c,
     hudText: () => G.bblast.score + ' pts · record ' + Math.max(st.get('bblast'), G.bblast.score),
     help: 'Fais glisser les pièces sur la grille. Remplis une ligne ou une colonne entière pour la faire exploser. Enchaîne les lignes pour des combos ! La partie s’arrête quand plus aucune pièce ne rentre.',
-    reset() { bd = Array.from({ length: N }, () => Array(N).fill(-1)); combo = 0; over = false; drag = null; ghost = null; clearAnim = null; g.score = 0; newTray(); hide('bblast'); hud(); },
-    input(k) { if (k === 'new') { g.reset(); snd(440, .06); } },
-    onBtn(m) { if (m === 'retry') { g.reset(); snd(520, .08); } },
+    reset() { bd = Array.from({ length: N }, () => Array(N).fill(-1)); combo = 0; over = false; drag = null; ghost = null; clearAnim = null; g.score = 0; const sv = svGet(); if (sv && sv.bd) { bd = sv.bd; tray = sv.tray; g.score = sv.s; combo = sv.combo || 0; } else newTray(); hide('bblast'); hud(); },
+    input(k) { if (k === 'new') { svSet(null); g.reset(); snd(440, .06); } },
+    onBtn(m) { if (m === 'retry') { svSet(null); g.reset(); snd(520, .08); } },
     pd(p) {
       if (over) return;
       for (let i = 0; i < 3; i++) {
