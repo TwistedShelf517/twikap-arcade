@@ -87,7 +87,7 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
       cur.pc = makePc();
       const offer = await cur.pc.createOffer(); await cur.pc.setLocalDescription(offer);
       cur.id = await on.callCreate(me, peer, video, { type: offer.type, sdp: offer.sdp });
-      if (on.push) on.push('call', peer, { callId: cur.id, video: !!video });
+      if (on.push) on.push('call', peer, { callId: cur.id, video: !!video }).then(r => { if (r && r.notoken) notify('Pas de sonnerie', nameOf(peer) + ' n’a pas encore activé les notifications (appli 1.6 + autorisation). Il ne sonnera que s’il a l’appli ouverte.'); else if (r && r.error) notify('Sonnerie non envoyée', 'Raison : ' + r.error); });
       cur.pendingCands.forEach(c => on.callCand(cur.id, me, c).catch(() => {})); cur.pendingCands = [];
       listenCands();
       cur.unsubD = on.callWatch(cur.id, async d => {

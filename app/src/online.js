@@ -82,14 +82,17 @@ export function callCands(id, me, cb) {
 
 // --- Notifications push (appli fermée) ---
 export const saveToken = (uid, t) => setDoc(doc(db, 'tokens', uid), { t, up: serverTimestamp() });
-let pushUrl = null;
+let pushUrl = null, pushState = native ? 'inconnu' : 'web';
+export const pushStatus = () => pushState;
 export async function push(type, to, extra = {}) {
   try {
     if (pushUrl === null) { const r = await fetch('https://twistedshelf517.github.io/twikap-arcade/push.json?t=' + Date.now(), { cache: 'no-store' }); pushUrl = r.ok ? ((await r.json()).url || '') : ''; }
-    if (!pushUrl || !auth.currentUser) return;
+    if (!pushUrl) return { error: 'serveur introuvable' };
+    if (!auth.currentUser) return { error: 'pas connecté' };
     const tok = await auth.currentUser.getIdToken();
-    await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type, to }, extra)) });
-  } catch (e) { /* pas grave : la notif ne part pas */ }
+    const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type, to }, extra)) });
+    return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
+  } catch (e) { return { error: 'réseau' }; }
 }
 export async function enablePush(uid, onTap) {
   if (!native) return;
@@ -105,6 +108,7 @@ export async function enablePush(uid, onTap) {
     ]) await PushNotifications.createChannel(ch).catch(() => {});
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();
+    pushState = perm.receive;
     if (perm.receive === 'granted') await PushNotifications.register();
-  } catch (e) { /* plugin absent (ancienne appli) */ }
+  } catch (e) { pushState = 'absent'; }
 }

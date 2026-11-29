@@ -46,16 +46,17 @@ export default {
     try {
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       const b = await req.json(), type = String(b.type || ''), to = String(b.to || '');
-      if (!to || to === uid || !/^(msg|call|friend)$/.test(type)) return json({ error: 'requête' }, 400);
+      if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|friend|test)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' ? 1500 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
       const [me, them, tok] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to)]);
-      if (!me || !them) return json({ error: 'joueur' }, 404);
+      if (!me || !them) return json({ error: 'profil introuvable' }, 404);
       const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
       if (arr(them, 'dec').includes(uid)) return json({ ok: true, blocked: 1 });
       const name = str(me, 'pseudo') || 'Un joueur', token = str(tok, 't');
       if (!token) return json({ ok: true, notoken: 1 });
       let title, body, channel, data = { type, from: uid };
-      if (type === 'msg') { if (!friends) return json({ error: 'amis' }, 403); title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; }
+      if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = 'msgs'; }
+      else if (type === 'msg') { if (!friends) return json({ error: 'amis' }, 403); title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; }
       else if (type === 'call') {
         if (!friends) return json({ error: 'amis' }, 403);
         const call = await getDoc(env, 'calls/' + String(b.callId || 'x'));
@@ -66,7 +67,8 @@ export default {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
         body: JSON.stringify({ message: { token, notification: { title, body }, data, android: { priority: 'HIGH', ttl: type === 'call' ? '45s' : '86400s', notification: { channel_id: channel, sound: 'default', tag: type === 'msg' ? 'm' + uid : type + uid, default_vibrate_timings: true } } } })
       });
-      return json({ ok: r.ok });
+      if (!r.ok) { const t = await r.text(); return json({ error: 'FCM ' + r.status + ' ' + t.slice(0, 160) }, 502); }
+      return json({ ok: true });
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }
   }
 };
