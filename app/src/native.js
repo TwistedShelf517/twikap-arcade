@@ -19,6 +19,7 @@ export async function initNative(api) {
   const Apk = registerPlugin('ApkUpdater');
   try { Apk.addListener('progress', p => api.progress && api.progress(p.percent)); } catch (e) {}
   const openApk = async url => {
+    if (/SM-|Samsung/i.test(navigator.userAgent)) api.notify('Téléphone Samsung', 'Si l’installation est bloquée : Paramètres › Sécurité et confidentialité › Blocage automatique, désactive-le le temps de la mise à jour, puis réactive-le.');
     try {
       const r = await Apk.install({ url });
       if (r && r.needsPermission) {
@@ -31,7 +32,7 @@ export async function initNative(api) {
     }
   };
   let checking = false, first = true, told = '';
-  async function check() {
+  async function check(manual) {
     if (checking) return; checking = true;
     const startup = first; first = false;
     try {
@@ -43,7 +44,7 @@ export async function initNative(api) {
       const apkUrl = SITE + (v.apk || 'twikap-arcade.apk');
       if (build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
       if (build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
-      if (!(v.web && v.web !== api.webVersion && v.zip)) return;
+      if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify('Tout est à jour', 'Tu as la dernière version (' + api.webVersion + ').'); return; }
       // Bundle déjà téléchargé ? sinon on le télécharge
       let b = null;
       try { const l = await CapacitorUpdater.list(); b = (l.bundles || []).find(x => x.version === v.web && x.status !== 'error') || null; } catch (e) {}
@@ -65,6 +66,7 @@ export async function initNative(api) {
     } catch (e) { api.updating(false); /* hors ligne : on réessaiera plus tard */ }
     finally { checking = false; }
   }
+  window.__twkCheck = () => check(true);
   check();
-  App.addListener('resume', check);
+  App.addListener('resume', () => check());
 }

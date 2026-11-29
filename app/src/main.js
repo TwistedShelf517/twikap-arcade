@@ -22,9 +22,9 @@ const muBtn=$('mu');muBtn.textContent=mute?'SON OFF':'SON ON';
 muBtn.addEventListener('click',()=>{mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?'SON OFF':'SON ON';if(!mute)snd(660,.08)});
 function snd(f,d=.08,type='square',v=.05,slide=0){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),gn=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
 const chord=(fs,gap=60,d=.12)=>fs.forEach((f,i)=>setTimeout(()=>snd(f,d,'square',.05),i*gap));
-const buzz=n=>{try{if(navigator.vibrate)navigator.vibrate(n)}catch(e){}};
+const buzz=n=>{if(st.get('novib')===1)return;try{if(navigator.vibrate)navigator.vibrate(n)}catch(e){}};
 const scr=$('screen');
-const shake=big=>{const scr=cur&&G[cur].app?$('astage'):$('screen');scr.classList.remove('shake','shake2');void scr.offsetWidth;scr.classList.add(big?'shake2':'shake')};
+const shake=big=>{if(st.get('noshake')===1)return;const scr=cur&&G[cur].app?$('astage'):$('screen');scr.classList.remove('shake','shake2');void scr.offsetWidth;scr.classList.add(big?'shake2':'shake')};
 function FX(){const ps=[],ts=[];return{
  burst(x,y,col,n=12,sp=2.5){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=sp*(.4+Math.random());ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,l:1,col,s:2+Math.random()*3})}},
  text(x,y,s,col,size=16){ts.push({x,y,s,col,size,l:1})},
@@ -807,10 +807,38 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
  else acts='<button class="sb ok" data-act="add" data-v="'+id+'">Ajouter en ami</button>';
  if(!isMe)acts+='<button class="sb no" data-act="block" data-v="'+id+'">'+(confirmBlock===id?'Confirmer le blocage':'Bloquer')+'</button>';
  return '<div class="pc-ov" data-act="closecard"><div class="pc" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>'+av(id,96)+'<h3>'+esc(name(id))+'</h3><p class="mut">#'+esc(p.code||'')+'</p><p class="bio">'+(p.bio?esc(p.bio):'<span class="mut">Pas encore de bio.</span>')+'</p>'+(recs?'<h4>Records</h4><div class="stats">'+recs+'</div>':'<p class="mut">Pas encore de record.</p>')+'<div class="acts">'+acts+'</div></div></div>'}
-G.social={state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:'Social',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){}};
+G.social={goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:'Social',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){}};
 }
 
 /* ---------- accueil + commandes ---------- */
+
+/* ---------- PARAMÈTRES ---------- */
+{
+const root=$('v-settings');let confirmWipe=0;
+const row=(k,l,d,on)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><i class="tg'+(on?' on':'')+'"></i></button>';
+const link=(k,l,d)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><em>›</em></button>';
+function render(){root.innerHTML='<div class="setp">'+
+ '<h4>Son et sensations</h4>'+row('mute','Son','Bruitages des jeux et de l’accueil',!mute)+row('msgsnd','Son des messages','Petit bip quand un ami t’écrit',st.get('msgsnd')!==2)+row('novib','Vibrations','Le téléphone vibre aux moments forts',st.get('novib')!==1)+row('noshake','Tremblements d’écran','L’écran tremble lors des chocs et explosions',st.get('noshake')!==1)+
+ '<h4>Compte et amis</h4>'+link('account','Mon compte','Profil, photo, bio, déconnexion')+link('invite','Inviter un ami','Partage le lien de l’appli')+
+ '<h4>Appli</h4>'+link('update','Rechercher une mise à jour','Version installée : '+WEB_VERSION)+link('tips','Réafficher les astuces','Les petites explications au lancement des jeux')+link('site','Site de TWIKAP Arcade','Télécharger, installer, questions fréquentes')+link('kofi','Soutenir le projet','Faire un don sur Ko-fi')+
+ '<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>'+(confirmWipe?'Appuie encore pour confirmer':'Effacer mes records sur ce téléphone')+'</b><small>Les scores en ligne restent dans les classements</small></span></button>'+
+ '<p class="mut tiny center">TWIKAP Arcade · version '+WEB_VERSION+'</p></div>'}
+root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b)return;const k=b.dataset.set;snd(500,.03,'triangle',.03);
+ if(k!=='wipe')confirmWipe=0;
+ if(k==='mute'){mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?'SON OFF':'SON ON';if(!mute)snd(660,.08)}
+ else if(k==='msgsnd')st.set('msgsnd',st.get('msgsnd')===2?0:2);
+ else if(k==='novib'){st.set('novib',st.get('novib')===1?0:1);buzz(40)}
+ else if(k==='noshake'){st.set('noshake',st.get('noshake')===1?0:1)}
+ else if(k==='account'){openApp('social');G.social.goTab&&G.social.goTab('me');return}
+ else if(k==='invite'){openApp('social');G.social.goTab&&G.social.goTab('friends');return}
+ else if(k==='update'){if(window.__twkCheck){notify('Mise à jour','Recherche en cours…');window.__twkCheck()}else location.reload();return}
+ else if(k==='tips'){try{Object.keys(localStorage).filter(x=>x.startsWith('arc_help_')).forEach(x=>localStorage.removeItem(x))}catch(_){}notify('C’est fait','Les astuces s’afficheront à nouveau.');return}
+ else if(k==='site'){openUrl('https://twistedshelf517.github.io/twikap-arcade/');return}
+ else if(k==='kofi'){openUrl(KOFI);return}
+ else if(k==='wipe'){if(!confirmWipe){confirmWipe=1;render();return}confirmWipe=0;try{Object.keys(localStorage).filter(x=>x.startsWith('arc_')&&!/^arc_(onb|seen|help_|pending|set_try|mute|novib|noshake|msgsnd)/.test(x)).forEach(x=>localStorage.removeItem(x))}catch(_){}notify('Records effacés','Tes records sur ce téléphone repartent de zéro.')}
+ render()});
+G.settings={score:0,key:'settings',app:true,dom:true,title:'Paramètres',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>'',reset(){render()},input(){},tick(){},draw(){},leave(){confirmWipe=0}};
+}
 const ICONS={
  snake:['Snake','#1b4332','<path d="M14 40 q0-10 10-10 h10 q8 0 8-8 t-8-8 h-6" fill="none" stroke="#74c69d" stroke-width="7" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#ff6b6b"/>'],
  g2048:['2048','#f59157','<text x="29" y="36" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="800" font-size="17" fill="#fff">2048</text>'],
@@ -819,9 +847,10 @@ const ICONS={
  arrows:['Flèches','#1c1f2b','<path d="M14 44 V22 H32" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M40 22 L31 16 V28Z" fill="#aab4f8"/><path d="M26 34 H44 V46" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M44 52 L38 44 H50Z" fill="#aab4f8"/>'],
  potions:['Fioles','#5b21b6','<rect x="17" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="14" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="16" y="34" width="12" height="13" rx="5" fill="#ec4899"/><rect x="16" y="25" width="12" height="9" fill="#facc15"/><rect x="34" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="31" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="33" y="30" width="12" height="17" rx="5" fill="#22c55e"/>'],
  social:['Social','#0f766e','<circle cx="22" cy="22" r="8" fill="#fff"/><path d="M8 46c0-9 6-13 14-13s14 4 14 13z" fill="#fff"/><circle cx="40" cy="20" r="6" fill="#99f6e4"/><path d="M33 31c8 0 15 3 15 12H38" fill="#99f6e4"/>'],
+ settings:['Paramètres','#334155','<circle cx="29" cy="29" r="13" fill="none" stroke="#e2e8f0" stroke-width="7" stroke-dasharray="6 4.2"/><circle cx="29" cy="29" r="9" fill="none" stroke="#e2e8f0" stroke-width="4"/>'],
  kofi:['Dons','#ff5e5b','<path d="M14 22h26v14a10 10 0 0 1-10 10h-6a10 10 0 0 1-10-10z" fill="#fff"/><path d="M40 25h3a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M27 41c-6-4-8-7-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 3-2 6-8 10z" fill="#ff5e5b"/>'],
  race:['Bolide','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
-const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['arrows','potions','race']],['Communauté',['social','kofi'],1]];
+const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['arrows','potions','race']],['Communauté',['social','kofi','settings'],1]];
 const FLAT=ORDER.flatMap(o=>o[1]);let hsel=0;
 const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[1].slice(i,i+4));return r});
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
