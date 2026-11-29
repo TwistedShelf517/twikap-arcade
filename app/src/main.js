@@ -878,7 +878,7 @@ const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
 $('launcher').innerHTML='<div class="status"><span id="clk"></span><span>TWIKAP</span></div>'+ORDER.map(([t,ids,sep])=>'<div class="sect'+(sep?' sep':'')+'">'+t+'</div><div class="grid">'+ids.map(id=>{const [n,bg,svg]=ICONS[id];return '<button class="ico" data-open="'+id+'"><svg viewBox="0 0 58 58"><rect width="58" height="58" fill="'+bg+'"/>'+svg+'</svg>'+(id==='social'?'<b id="sbadge" class="bdg"></b>':'')+n+'</button>'}).join('')+'</div>').join('');
 function clock(){const d=new Date();$('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}clock();setInterval(clock,20000);
-function markSel(){document.querySelectorAll('.ico').forEach(b=>b.classList.toggle('sel',b.dataset.open===FLAT[hsel]))}
+function markSel(){document.querySelectorAll('.ico').forEach(b=>{const on=b.dataset.open===FLAT[hsel];b.classList.toggle('sel',on);if(on)try{b.scrollIntoView({block:'nearest'})}catch(_){}})}
 
 function homeInput(k){if(k==='right')hsel=(hsel+1)%FLAT.length;else if(k==='left')hsel=(hsel+FLAT.length-1)%FLAT.length;else if(k==='down'||k==='up'){const[r,c]=rc(FLAT[hsel]),nr=Math.max(0,Math.min(ROWS.length-1,r+(k==='down'?1:-1)));hsel=FLAT.indexOf(ROWS[nr][Math.min(c,ROWS[nr].length-1)])}else if(k==='a'){openApp(FLAT[hsel]);return}else return;snd(300,.03,'square',.02);markSel()}
 const send=(k,e)=>{if(!cur){homeInput(k);return}G[cur].input(k,e)};
