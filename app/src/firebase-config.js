@@ -8,3 +8,6 @@ export const firebaseConfig = {
   appId: "1:1842355988:web:695e6c27587996518cac01",
   measurementId: "G-LQPT89HNVB"
 };
+
+// Clé publique Web Push (Firebase › Paramètres › Cloud Messaging › Certificats Web Push)
+export const vapidKey = '';

@@ -657,7 +657,10 @@ const STEP={arrows:3,potions:3,lizard:3};
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null;
-const chats={},subs={};let seen={};let calls=null;try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
+const chats={},subs={};let seen={};let calls=null;
+function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}}
+let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||''}}catch(_){}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.twkOpen)openFromNotif(e.data.twkOpen)});try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
 const P=id=>profs[id]||{};
 const name=id=>P(id).pseudo||'Joueur';
 const sc=(id,k)=>((P(id).sc||{})[k])|0;
@@ -693,7 +696,7 @@ function clearSubs(){for(const id in phSubs){phSubs[id]();delete phSubs[id]}phot
 calls=createCalls({notify,snd,buzz,nameOf:id=>name(id),avOf:(id,sz)=>av(id,sz)});
  on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;
   calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
-  if(u)on.enablePush(u.uid,d=>{if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}});
+  if(u){on.enablePush(u.uid,openFromNotif);on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
   if(!u){status='auth';render();badge();return}
   status='load';render();
   unsubUsers=on.watchUsers(o=>{profs=o;myP=o[me]?Object.assign({},o[me]):null;status=myP?'ok':'setup';subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){goHome();notify('C’est parti, '+myP.pseudo+' !','Ton compte est prêt. Retrouve tes amis et les classements dans Social.')}}},
@@ -834,7 +837,7 @@ const row=(k,l,d,on)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><
 const link=(k,l,d)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><em>›</em></button>';
 function render(){root.innerHTML='<div class="setp">'+
  '<h4>Son et sensations</h4>'+row('mute','Son','Bruitages des jeux et de l’accueil',!mute)+row('msgsnd','Son des messages','Petit bip quand un ami t’écrit',st.get('msgsnd')!==2)+row('novib','Vibrations','Le téléphone vibre aux moments forts',st.get('novib')!==1)+row('noshake','Tremblements d’écran','L’écran tremble lors des chocs et explosions',st.get('noshake')!==1)+
- '<h4>Compte et amis</h4>'+link('account','Mon compte','Profil, photo, bio, déconnexion')+link('invite','Inviter un ami','Partage le lien de l’appli')+link('testpush','Tester les notifications','T’envoie une notif pour vérifier que tout marche')+
+ '<h4>Compte et amis</h4>'+link('account','Mon compte','Profil, photo, bio, déconnexion')+link('invite','Inviter un ami','Partage le lien de l’appli')+link('testpush',(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())?'Tester les notifications':'Activer et tester les notifications','T’envoie une notif pour vérifier que tout marche')+
  '<h4>Appli</h4>'+link('update','Rechercher une mise à jour','Version installée : '+WEB_VERSION)+link('tips','Réafficher les astuces','Les petites explications au lancement des jeux')+link('site','Site de TWIKAP Arcade','Télécharger, installer, questions fréquentes')+link('kofi','Soutenir le projet','Faire un don sur Ko-fi')+
  '<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>'+(confirmWipe?'Appuie encore pour confirmer':'Effacer mes records sur ce téléphone')+'</b><small>Les scores en ligne restent dans les classements</small></span></button>'+
  '<p class="mut tiny center">TWIKAP Arcade · version '+WEB_VERSION+'</p></div>'}
@@ -847,7 +850,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='account'){openApp('social');G.social.goTab&&G.social.goTab('me');return}
  else if(k==='invite'){openApp('social');G.social.goTab&&G.social.goTab('friends');return}
  else if(k==='update'){if(window.__twkCheck){notify('Mise à jour','Recherche en cours…');window.__twkCheck()}else location.reload();return}
- else if(k==='testpush'){if(!G.social.online){notify('Connexion requise','Connecte-toi dans Social d’abord.');return}const o=G.social.online(),stt=o.pushStatus();if(stt==='web'){notify('Notifications','Elles ne marchent que dans l’appli Android.');return}if(stt==='absent'){notify('Mise à jour requise','Installe l’appli 1.6 pour avoir les notifications.');return}if(stt!=='granted'){notify('Notifications bloquées','Autorise les notifications pour TWIKAP Arcade dans les paramètres du téléphone (état : '+stt+').');return}notify('Test envoyé','Ferme l’appli : la notif doit arriver dans quelques secondes.');const r=await o.push('test',o.uid());if(r&&r.notoken)notify('Pas encore prêt','Ton téléphone n’a pas encore enregistré son jeton. Ferme et rouvre l’appli, puis réessaie.');else if(r&&r.error)notify('Échec du test','Raison : '+r.error);return}
+ else if(k==='testpush'){if(!G.social.online){notify('Connexion requise','Connecte-toi dans Social d’abord.');return}const o=G.social.online(),stt=o.pushStatus();if(stt.startsWith('web')){const iosNoInstall=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone;if(iosNoInstall){notify('Installe l’appli d’abord','Sur iPhone, les notifications ne marchent que si TWIKAP est ajouté à l’écran d’accueil (Partager › Sur l’écran d’accueil), puis ouvert depuis son icône.');return}const w=await o.enableWebPush(o.uid(),true);if(w.error){notify('Notifications non activées',w.error==='denied'?'Tu as refusé les notifications. Réautorise-les dans les réglages du téléphone (Notifications › TWIKAP).':w.error==='ios-install'?'Ton navigateur ne gère pas les notifications. Sur iPhone : iOS 16.4 minimum et appli ajoutée à l’écran d’accueil.':'Raison : '+w.error);return}}if(stt==='absent'){notify('Mise à jour requise','Installe l’appli 1.6 pour avoir les notifications.');return}if(stt!=='granted'){notify('Notifications bloquées','Autorise les notifications pour TWIKAP Arcade dans les paramètres du téléphone (état : '+stt+').');return}notify('Test envoyé','Ferme l’appli : la notif doit arriver dans quelques secondes.');const r=await o.push('test',o.uid());if(r&&r.notoken)notify('Pas encore prêt','Ton téléphone n’a pas encore enregistré son jeton. Ferme et rouvre l’appli, puis réessaie.');else if(r&&r.error)notify('Échec du test','Raison : '+r.error);return}
  else if(k==='tips'){try{Object.keys(localStorage).filter(x=>x.startsWith('arc_help_')).forEach(x=>localStorage.removeItem(x))}catch(_){}notify('C’est fait','Les astuces s’afficheront à nouveau.');return}
  else if(k==='site'){openUrl('https://twistedshelf517.github.io/twikap-arcade/');return}
  else if(k==='kofi'){openUrl(KOFI);return}

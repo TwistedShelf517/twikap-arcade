@@ -54,7 +54,7 @@ export default {
       if (arr(them, 'dec').includes(uid)) return json({ ok: true, blocked: 1 });
       const name = str(me, 'pseudo') || 'Un joueur', token = str(tok, 't');
       if (!token) return json({ ok: true, notoken: 1 });
-      let title, body, channel, data = { type, from: uid };
+      let title, body, channel, data = { type, sender: uid };
       if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = 'msgs'; }
       else if (type === 'msg') { if (!friends) return json({ error: 'amis' }, 403); title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; }
       else if (type === 'call') {
@@ -65,7 +65,7 @@ export default {
       } else { if (!arr(me, 'out').includes(to)) return json({ error: 'demande' }, 400); title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = 'social'; }
       const r = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
-        body: JSON.stringify({ message: { token, notification: { title, body }, data, android: { priority: 'HIGH', ttl: type === 'call' ? '45s' : '86400s', notification: { channel_id: channel, sound: 'default', tag: type === 'msg' ? 'm' + uid : type + uid, default_vibrate_timings: true } } } })
+        body: JSON.stringify({ message: { token, notification: { title, body }, data, webpush: { headers: { Urgency: 'high', TTL: type === 'call' ? '45' : '86400' } }, android: { priority: 'HIGH', ttl: type === 'call' ? '45s' : '86400s', notification: { channel_id: channel, sound: 'default', tag: type === 'msg' ? 'm' + uid : type + uid, default_vibrate_timings: true } } } })
       });
       if (!r.ok) { const t = await r.text(); return json({ error: 'FCM ' + r.status + ' ' + t.slice(0, 160) }, 502); }
       return json({ ok: true });

@@ -9,7 +9,7 @@ import {
   getFirestore, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { firebaseConfig } from './firebase-config.js';
+import { firebaseConfig, vapidKey } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
 const native = Capacitor.isNativePlatform();
@@ -82,7 +82,7 @@ export function callCands(id, me, cb) {
 
 // --- Notifications push (appli fermée) ---
 export const saveToken = (uid, t) => setDoc(doc(db, 'tokens', uid), { t, up: serverTimestamp() });
-let pushUrl = null, pushState = native ? 'inconnu' : 'web';
+let pushUrl = null, pushState = native ? 'inconnu' : (typeof Notification !== 'undefined' ? 'web-' + Notification.permission : 'web-absent');
 export const pushStatus = () => pushState;
 export async function push(type, to, extra = {}) {
   try {
@@ -111,4 +111,24 @@ export async function enablePush(uid, onTap) {
     pushState = perm.receive;
     if (perm.receive === 'granted') await PushNotifications.register();
   } catch (e) { pushState = 'absent'; }
+}
+
+// Notifications sur iPhone / navigateur (appli ajoutée à l'écran d'accueil)
+export async function enableWebPush(uid, ask) {
+  if (native) return { error: 'android' };
+  if (!vapidKey) return { error: 'pas encore configuré' };
+  if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return { error: 'ios-install' };
+  try {
+    let p = Notification.permission;
+    if (p === 'default' && ask) p = await Notification.requestPermission();
+    pushState = 'web-' + p;
+    if (p !== 'granted') return { error: p };
+    const { getMessaging, getToken, isSupported } = await import('firebase/messaging');
+    if (!(await isSupported())) return { error: 'ios-install' };
+    const reg = await navigator.serviceWorker.ready;
+    const t = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
+    if (!t) return { error: 'jeton' };
+    await saveToken(uid, t); pushState = 'web-granted';
+    return { ok: true };
+  } catch (e) { return { error: String((e && (e.code || e.message)) || e) }; }
 }
