@@ -1,0 +1,93 @@
+rules_version = '2';
+// Règles Firestore de TWIKAP Arcade (à copier dans Firebase › Firestore › Règles › Publier)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // --- Scores (anti-triche simple) ---
+    function capOk(s, k, cap) { return !(k in s) || (s[k] is number && s[k] >= 0 && s[k] <= cap); }
+    function stepOk(s, o, k) { return !(k in s) || (s[k] is int && s[k] >= 0 && s[k] <= 10000 && s[k] <= o.get(k, 0) + 3); }
+    function okScores(s, o) {
+      return s.keys().hasOnly(['snake','blocs','space','g2048inf','g2048goal','arrows','potions','race0','race1','race2','race3','bblast','lizard','plat'])
+        && capOk(s, 'snake', 4000) && capOk(s, 'blocs', 2000000) && capOk(s, 'space', 5000000)
+        && capOk(s, 'g2048inf', 1000000000000000) && capOk(s, 'g2048goal', 10000000)
+        && stepOk(s, o, 'arrows') && stepOk(s, o, 'potions')
+        && capOk(s, 'race0', 200000) && capOk(s, 'race1', 200000) && capOk(s, 'race2', 200000) && capOk(s, 'race3', 200000)
+        && capOk(s, 'bblast', 5000000) && stepOk(s, o, 'lizard') && capOk(s, 'plat', 1000000);
+    }
+
+    // --- Profil ---
+    function okProfile(d) {
+      return d.keys().hasOnly(['pseudo','av','code','out','dec','sc','created','upd','bio','ph'])
+        && d.pseudo is string && d.pseudo.size() >= 2 && d.pseudo.size() <= 16
+        && d.code is string && d.code.size() == 6
+        && d.av is int && d.av >= 0 && d.av <= 7
+        && d.out is list && d.out.size() <= 200
+        && d.dec is list && d.dec.size() <= 500
+        && d.sc is map
+        && (!('bio' in d) || (d.bio is string && d.bio.size() <= 150))
+        && (!('ph' in d) || d.ph is bool)
+        && d.upd == request.time;
+    }
+
+    function areFriends(a, b) {
+      let A = get(/databases/$(database)/documents/users/$(a)).data;
+      let B = get(/databases/$(database)/documents/users/$(b)).data;
+      return b in A.out && a in B.out;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isMe(uid) && okProfile(request.resource.data) && request.resource.data.sc.size() == 0;
+      allow update: if isMe(uid) && okProfile(request.resource.data)
+        && request.resource.data.code == resource.data.code
+        && okScores(request.resource.data.sc, resource.data.sc)
+        && request.time > resource.data.upd + duration.value(2, 's');
+      allow delete: if false;
+    }
+
+    // --- Photo de profil : visible par le propriétaire et ses amis ---
+    match /photos/{uid} {
+      allow read: if isMe(uid) || (signedIn() && areFriends(request.auth.uid, uid));
+      allow write: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['d'])
+        && request.resource.data.d is string && request.resource.data.d.size() < 90000
+        && request.resource.data.d.matches('^data:image/(jpeg|png|webp);base64,.*');
+      allow delete: if isMe(uid);
+    }
+
+    // --- Discussions privées (texte + photos) ---
+    match /chats/{chatId}/messages/{msgId} {
+      function member() { return signedIn() && request.auth.uid in chatId.split('_'); }
+      function okMsg(m) {
+        return m.keys().hasOnly(['from','x','t','img'])
+          && m.from == request.auth.uid
+          && m.t == request.time
+          && m.x is string && m.x.size() <= 300
+          && (m.x.size() >= 1 || 'img' in m)
+          && (!('img' in m) || (m.img is string && m.img.size() < 300000 && m.img.matches('^data:image/jpeg;base64,.*')));
+      }
+      allow read: if member();
+      allow create: if member() && okMsg(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // --- Appels (signalisation WebRTC entre amis) ---
+    match /calls/{callId} {
+      function inCall() { return signedIn() && request.auth.uid in [resource.data.from, resource.data.to]; }
+      allow read: if signedIn() && (resource == null || inCall());
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && areFriends(request.auth.uid, request.resource.data.to);
+      allow update: if inCall();
+      allow delete: if inCall();
+      match /cands/{cid} {
+        allow read, create: if signedIn()
+          && request.auth.uid in [get(/databases/$(database)/documents/calls/$(callId)).data.from,
+                                  get(/databases/$(database)/documents/calls/$(callId)).data.to];
+        allow update, delete: if false;
+      }
+    }
+  }
+}
