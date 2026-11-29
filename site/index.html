@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TWIKAP Arcade</title>
+<meta name="description" content="TWIKAP Arcade : Snake, 2048, Blocs, Astro, Flèches, Fioles, Bolide, avec amis, discussion et classements en ligne.">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: néon, salle d'arcade la nuit, joyeux
+IDEA: une enseigne lumineuse T+M au-dessus d'une borne
+PICTURE: l'icône néon en grand avec un téléphone qui montre les jeux
+COLOUR and TYPE: nuit #0b0b14, cyan #00e5ff, rose #ff2eaa, accent jaune ; Rubik
+LAYOUT: une colonne : enseigne + téléchargement, jeux, tuto d'installation, questions */
+:root{--bg:#0b0b14;--ink:#eef0ff;--mut:#a6a9c8;--c:#00e5ff;--p:#ff2eaa;--y:#ffd60a;--card:#151628}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:dark}body{margin:0;background:radial-gradient(circle at 50% -10%,#3a1460 0,transparent 55%),var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,5vw,64px) max(5vw,18px);max-width:1000px;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:28px;align-items:center}
+.hero img{width:min(100%,360px);border-radius:28%;box-shadow:0 0 60px rgba(255,46,170,.35),0 0 30px rgba(0,229,255,.25);display:block;margin:auto}
+h1{font:800 clamp(36px,7vw,58px)/1.02 Rubik,sans-serif;margin:0 0 10px;text-wrap:balance}
+h1 span{color:var(--c);text-shadow:0 0 18px rgba(0,229,255,.6)}h1 b{color:var(--p);text-shadow:0 0 18px rgba(255,46,170,.6)}
+.lead{color:var(--mut);font-size:18px;max-width:34em}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 10px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:54px;padding:0 22px;border-radius:27px;font:800 17px Rubik,sans-serif;text-decoration:none;color:#14051b;background:var(--y);box-shadow:0 6px 0 #a88c00}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid #3b3d63;box-shadow:none}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #a88c00}
+.ver{color:var(--mut);font-size:14px}
+h2{font:800 30px/1.1 Rubik,sans-serif;margin:0 0 18px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.g{background:var(--card);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center}
+.g svg{width:48px;height:48px;border-radius:13px;flex:none}.g b{display:block}.g small{color:var(--mut)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.steps li{counter-increment:s;background:var(--card);border-radius:18px;padding:16px 16px 16px 66px;position:relative}
+.steps li:before{content:counter(s);position:absolute;left:16px;top:14px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--p);color:#fff;font-weight:800}
+.steps b{display:block;margin-bottom:2px}.steps span{color:var(--mut)}
+details{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:10px}summary{font-weight:700;cursor:pointer}details p{color:var(--mut);margin:8px 0 0}
+footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.hero img{width:200px;order:-1}}
+</style></head><body>
+<section class="band hero">
+ <div>
+  <h1><span>TWIKAP</span> <b>Arcade</b></h1>
+  <p class="lead">Sept jeux dans une seule appli : Snake, 2048, Blocs, Astro, Flèches, Fioles et Bolide. Ajoute tes amis, discute avec eux et grimpe dans les classements.</p>
+  <div class="btns"><a class="btn" id="dl" href="twikap-arcade.apk" download>Télécharger pour Android</a><a class="btn alt" href="play/">Jouer dans le navigateur</a></div>
+  <p class="ver" id="ver">Chargement de la version…</p>
+ </div>
+ <img src="icon.png" alt="Logo TWIKAP Arcade : monogramme T et M en néon">
+</section>
+<section class="band">
+ <h2>Les jeux</h2>
+ <div class="games" id="games"></div>
+</section>
+<section class="band">
+ <h2>Installer sur Android</h2>
+ <ol class="steps">
+  <li><b>Télécharge l’APK</b><span>Appuie sur « Télécharger pour Android » en haut de la page.</span></li>
+  <li><b>Ouvre le fichier</b><span>Touche la notification de téléchargement, ou ouvre « Fichiers › Téléchargements ».</span></li>
+  <li><b>Autorise l’installation</b><span>Android demande d’autoriser « les sources inconnues » pour ton navigateur : active-le une fois, puis reviens en arrière.</span></li>
+  <li><b>Installe et joue</b><span>Appuie sur « Installer ». L’appli se met ensuite à jour toute seule à chaque lancement.</span></li>
+ </ol>
+</section>
+<section class="band">
+ <h2>Questions</h2>
+ <details><summary>Les mises à jour sont automatiques ?</summary><p>Oui. À chaque lancement, l’appli vérifie la version du site et télécharge les nouveautés toute seule. Si une nouvelle version d’Android est nécessaire, un bouton te propose de la télécharger.</p></details>
+ <details><summary>Pourquoi Android affiche un avertissement ?</summary><p>L’appli ne vient pas (encore) du Play Store, donc Android demande ta permission avant de l’installer. C’est normal pour une appli téléchargée depuis un site.</p></details>
+ <details><summary>Mes messages sont privés ?</summary><p>Oui : une discussion ne peut être lue que par les deux amis concernés.</p></details>
+ <details><summary>Et sur iPhone ?</summary><p>Pas d’appli iPhone pour l’instant, mais tu peux jouer dans le navigateur avec « Jouer dans le navigateur ».</p></details>
+</section>
+<footer>TWIKAP Arcade · un projet TWIKAP</footer>
+<script>
+{
+const G=[['Snake','Mange les pommes, évite ta queue','#1b4332','<path d="M14 40 q0-10 10-10 h10 q8 0 8-8 t-8-8 h-6" fill="none" stroke="#74c69d" stroke-width="7" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#ff6b6b"/>'],
+['2048','Lâche les tuiles et fusionne','#f59157','<text x="29" y="36" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="800" font-size="17" fill="#fff">2048</text>'],
+['Blocs','Complète les lignes','#5a189a','<g fill="#4dd6e8"><rect x="10" y="34" width="10" height="10" rx="2"/><rect x="21" y="34" width="10" height="10" rx="2"/><rect x="21" y="23" width="10" height="10" rx="2"/></g><g fill="#ffd84d"><rect x="32" y="34" width="10" height="10" rx="2"/><rect x="32" y="23" width="10" height="10" rx="2"/><rect x="32" y="12" width="10" height="10" rx="2"/><rect x="43" y="34" width="10" height="10" rx="2"/></g>'],
+['Astro','Shoot spatial et boss','#10153a','<path d="M29 10 L41 42 L29 37 L17 42Z" fill="#4cc9f0"/><path d="M26 42 L29 51 L32 42Z" fill="#ff9e00"/>'],
+['Flèches','Libère la grille','#1c1f2b','<path d="M14 44 V22 H32" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M40 22 L31 16 V28Z" fill="#aab4f8"/>'],
+['Fioles','Trie les couleurs','#5b21b6','<rect x="21" y="12" width="16" height="36" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="23" y="32" width="12" height="14" rx="5" fill="#ec4899"/><rect x="23" y="24" width="12" height="8" fill="#facc15"/>'],
+['Bolide','Grimpe les collines','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/>']];
+document.getElementById('games').innerHTML=G.map(([n,d,bg,s])=>'<div class="g"><svg viewBox="0 0 58 58"><rect width="58" height="58" fill="'+bg+'"/>'+s+'</svg><div><b>'+n+'</b><small>'+d+'</small></div></div>').join('');
+fetch('version.json?t='+Date.now()).then(r=>r.json()).then(v=>{
+ const el=document.getElementById('ver');
+ el.textContent='Version '+v.nativeName+' · contenu '+v.web+' · mis à jour le '+new Date(v.date).toLocaleDateString('fr-FR');
+ if(!v.hasApk){const b=document.getElementById('dl');b.removeAttribute('href');b.textContent='APK bientôt disponible';b.style.opacity=.6}
+}).catch(()=>{document.getElementById('ver').textContent=''});
+}
+</script>
+</body></html>

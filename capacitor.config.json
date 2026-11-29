@@ -1,0 +1,10 @@
+{
+  "appId": "com.twikap.arcade",
+  "appName": "TWIKAP Arcade",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "CapacitorUpdater": { "autoUpdate": false, "statsUrl": "", "resetWhenUpdate": true },
+    "FirebaseAuthentication": { "skipNativeAuth": true, "providers": ["google.com"] }
+  }
+}
