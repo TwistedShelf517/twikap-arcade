@@ -3,6 +3,12 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const SITE = 'https://twistedshelf517.github.io/twikap-arcade/';
 
+// Ouvre un lien externe (navigateur intégré sur Android, nouvel onglet sur le web)
+export async function openUrl(url) {
+  if (Capacitor.isNativePlatform()) { const { Browser } = await import('@capacitor/browser'); return Browser.open({ url }); }
+  window.open(url, '_blank', 'noopener');
+}
+
 export async function initNative(api) {
   if (!Capacitor.isNativePlatform()) return;
   const [{ App }, { CapacitorUpdater }, { Browser }] = await Promise.all([

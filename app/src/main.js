@@ -1,4 +1,6 @@
-import { initNative } from './native.js';
+import { initNative, openUrl } from './native.js';
+const KOFI='https://ko-fi.com/twikap';
+document.addEventListener('click',e=>{const a=e.target.closest('a[target=_blank]');if(a){e.preventDefault();openUrl(a.href)}});
 const WEB_VERSION = typeof __WEB_VERSION__ !== 'undefined' ? __WEB_VERSION__ : 'dev';
 {
 const $=s=>document.getElementById(s);
@@ -789,14 +791,17 @@ const ICONS={
  arrows:['Flèches','#1c1f2b','<path d="M14 44 V22 H32" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M40 22 L31 16 V28Z" fill="#aab4f8"/><path d="M26 34 H44 V46" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M44 52 L38 44 H50Z" fill="#aab4f8"/>'],
  potions:['Fioles','#5b21b6','<rect x="17" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="14" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="16" y="34" width="12" height="13" rx="5" fill="#ec4899"/><rect x="16" y="25" width="12" height="9" fill="#facc15"/><rect x="34" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="31" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="33" y="30" width="12" height="17" rx="5" fill="#22c55e"/>'],
  social:['Social','#0f766e','<circle cx="22" cy="22" r="8" fill="#fff"/><path d="M8 46c0-9 6-13 14-13s14 4 14 13z" fill="#fff"/><circle cx="40" cy="20" r="6" fill="#99f6e4"/><path d="M33 31c8 0 15 3 15 12H38" fill="#99f6e4"/>'],
+ kofi:['Dons','#ff5e5b','<path d="M14 22h26v14a10 10 0 0 1-10 10h-6a10 10 0 0 1-10-10z" fill="#fff"/><path d="M40 25h3a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M27 41c-6-4-8-7-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 3-2 6-8 10z" fill="#ff5e5b"/>'],
  race:['Bolide','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
-const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['arrows','potions','race']],['En ligne',['social']]];
+const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['arrows','potions','race']],['Communauté',['social','kofi'],1]];
 const FLAT=ORDER.flatMap(o=>o[1]);let hsel=0;
-$('launcher').innerHTML='<div class="status"><span id="clk"></span><span>TWIKAP</span></div>'+ORDER.map(([t,ids])=>'<div class="sect">'+t+'</div><div class="grid">'+ids.map(id=>{const [n,bg,svg]=ICONS[id];return '<button class="ico" data-open="'+id+'"><svg viewBox="0 0 58 58"><rect width="58" height="58" fill="'+bg+'"/>'+svg+'</svg>'+(id==='social'?'<b id="sbadge" class="bdg"></b>':'')+n+'</button>'}).join('')+'</div>').join('');
+const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[1].slice(i,i+4));return r});
+const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
+$('launcher').innerHTML='<div class="status"><span id="clk"></span><span>TWIKAP</span></div>'+ORDER.map(([t,ids,sep])=>'<div class="sect'+(sep?' sep':'')+'">'+t+'</div><div class="grid">'+ids.map(id=>{const [n,bg,svg]=ICONS[id];return '<button class="ico" data-open="'+id+'"><svg viewBox="0 0 58 58"><rect width="58" height="58" fill="'+bg+'"/>'+svg+'</svg>'+(id==='social'?'<b id="sbadge" class="bdg"></b>':'')+n+'</button>'}).join('')+'</div>').join('');
 function clock(){const d=new Date();$('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}clock();setInterval(clock,20000);
 function markSel(){document.querySelectorAll('.ico').forEach(b=>b.classList.toggle('sel',b.dataset.open===FLAT[hsel]))}
 
-function homeInput(k){if(k==='right')hsel=(hsel+1)%FLAT.length;else if(k==='left')hsel=(hsel+FLAT.length-1)%FLAT.length;else if(k==='down')hsel=Math.min(FLAT.length-1,hsel+4);else if(k==='up')hsel=Math.max(0,hsel-4);else if(k==='a'){openApp(FLAT[hsel]);return}else return;snd(300,.03,'square',.02);markSel()}
+function homeInput(k){if(k==='right')hsel=(hsel+1)%FLAT.length;else if(k==='left')hsel=(hsel+FLAT.length-1)%FLAT.length;else if(k==='down'||k==='up'){const[r,c]=rc(FLAT[hsel]),nr=Math.max(0,Math.min(ROWS.length-1,r+(k==='down'?1:-1)));hsel=FLAT.indexOf(ROWS[nr][Math.min(c,ROWS[nr].length-1)])}else if(k==='a'){openApp(FLAT[hsel]);return}else return;snd(300,.03,'square',.02);markSel()}
 const send=(k,e)=>{if(!cur){homeInput(k);return}G[cur].input(k,e)};
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&cur){goHome();return}
@@ -829,7 +834,7 @@ for(const bar of [$('xb'),$('xb2')]){
  bar.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&cur&&e.detail===0&&!('hold' in b.dataset))send(b.dataset.k)})}
 msgEl.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&&cur&&cur!=='g2048'&&G[cur].onBtn)G[cur].onBtn(b.dataset.mode)});
 $('back1').addEventListener('click',goHome);$('back2').addEventListener('click',goHome);
-function openApp(id){if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
+function openApp(id){if(id==='kofi'){snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
