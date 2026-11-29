@@ -33,6 +33,10 @@ h2{font:800 30px/1.1 Rubik,sans-serif;margin:0 0 18px}
 .steps li{counter-increment:s;background:var(--card);border-radius:18px;padding:16px 16px 16px 66px;position:relative}
 .steps li:before{content:counter(s);position:absolute;left:16px;top:14px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--p);color:#fff;font-weight:800}
 .steps b{display:block;margin-bottom:2px}.steps span{color:var(--mut)}
+.calm{display:flex;flex-direction:column;gap:4px;background:#12324a;border:1px solid #1f5b80;border-radius:18px;padding:14px 16px;margin-bottom:14px}.calm span{color:#cfe6f5}
+.mock{margin-top:10px;background:#f4f4f7;color:#222;border-radius:16px;padding:14px;font-size:14px;max-width:340px}.mock p{margin:0 0 10px}.mbtns{display:flex;justify-content:flex-end;gap:16px;font-style:normal}.mbtns i{font-style:normal;color:#555;font-weight:700}.mbtns .hl{color:#0b57d0;outline:3px solid var(--y);outline-offset:4px;border-radius:6px}
+.mock.tog span{color:#222;font-weight:600}.mock.tog{display:flex;align-items:center;justify-content:space-between}.sw{width:44px;height:26px;border-radius:13px;background:#0b57d0;position:relative;outline:3px solid var(--y);outline-offset:4px}.sw:after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.note{color:var(--mut);font-size:14px;margin:12px 2px 0}em{font-style:normal;font-weight:700;color:var(--ink)}
 details{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:10px}summary{font-weight:700;cursor:pointer}details p{color:var(--mut);margin:8px 0 0}
 footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
 @media(max-width:700px){.hero{grid-template-columns:1fr}.hero img{width:200px;order:-1}}
@@ -41,7 +45,7 @@ footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
  <div>
   <h1><span>TWIKAP</span> <b>Arcade</b></h1>
   <p class="lead">Sept jeux dans une seule appli : Snake, 2048, Blocs, Astro, Flèches, Fioles et Bolide. Ajoute tes amis, discute avec eux et grimpe dans les classements.</p>
-  <div class="btns"><a class="btn" id="dl" href="twikap-arcade.apk" download>Télécharger pour Android</a><a class="btn alt" href="play/">Jouer dans le navigateur</a></div><p class="ver">Sur iPhone : ouvre « Jouer dans le navigateur » dans Safari, puis Partager › Sur l’écran d’accueil.</p><div style="display:none"></div>
+  <div class="btns"><a class="btn" id="dl" href="twikap-arcade.apk" download>Télécharger pour Android</a><a class="btn alt" href="play/">Jouer dans le navigateur</a></div><p class="ver"><a href="#installer" style="color:var(--c)">Comment installer ? (1 minute)</a> · Sur iPhone : ouvre « Jouer dans le navigateur » dans Safari, puis Partager › Sur l’écran d’accueil.</p><div style="display:none"></div>
   <p class="ver" id="ver">Chargement de la version…</p>
  </div>
  <img src="icon.png" alt="Logo TWIKAP Arcade : monogramme T et M en néon">
@@ -50,14 +54,20 @@ footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
  <h2>Les jeux</h2>
  <div class="games" id="games"></div>
 </section>
-<section class="band">
+<section class="band" id="installer">
  <h2>Installer sur Android</h2>
+ <div class="calm"><b>Pas de panique</b><span>Android affiche des messages d’alerte pour <u>toutes</u> les applis qui ne viennent pas du Play Store. C’est normal, et l’appli est sûre. Il suffit de suivre ces étapes, ça prend 1 minute.</span></div>
  <ol class="steps">
-  <li><b>Télécharge l’APK</b><span>Appuie sur « Télécharger pour Android » en haut de la page.</span></li>
-  <li><b>Ouvre le fichier</b><span>Touche la notification de téléchargement, ou ouvre « Fichiers › Téléchargements ».</span></li>
-  <li><b>Autorise l’installation</b><span>Android demande d’autoriser « les sources inconnues » pour ton navigateur : active-le une fois, puis reviens en arrière.</span></li>
-  <li><b>Installe et joue</b><span>Appuie sur « Installer ». L’appli se met ensuite à jour toute seule à chaque lancement.</span></li>
+  <li><b>Télécharge</b><span>Appuie sur le bouton jaune « Télécharger pour Android ». Si Chrome demande « Télécharger quand même ? », appuie sur <em>Télécharger</em>.</span></li>
+  <li><b>Ouvre le fichier</b><span>Appuie sur <em>Ouvrir</em> en bas de l’écran (ou sur la notification du téléchargement).</span></li>
+  <li><b>Autorise une fois</b><span>Android affiche ce message. Appuie sur <em>Paramètres</em>, active l’interrupteur, puis reviens en arrière.</span>
+   <div class="mock"><p>Pour votre sécurité, votre téléphone n’est pas autorisé à installer des applications inconnues provenant de cette source.</p><div class="mbtns"><i>Annuler</i><i class="hl">Paramètres</i></div></div>
+   <div class="mock tog"><span>Autoriser depuis cette source</span><i class="sw"></i></div></li>
+  <li><b>Installe</b><span>Appuie sur <em>Installer</em>. Si « Play Protect » affiche un message, appuie sur <em>Plus de détails</em> puis <em>Installer quand même</em>.</span>
+   <div class="mock"><p><b>Appli non vérifiée</b><br>Play Protect ne reconnaît pas le développeur de cette appli.</p><div class="mbtns"><i>OK</i><i class="hl">Installer quand même</i></div></div></li>
  </ol>
+ <p class="note">Samsung : si rien ne se passe, le « Blocage automatique » est peut-être activé (Paramètres › Sécurité et confidentialité › Blocage automatique). Désactive-le le temps de l’installation, puis réactive-le.</p>
+ <p class="note">Ensuite, l’appli se met à jour toute seule : tu n’auras pas à refaire ces étapes.</p>
 </section>
 <section class="band">
  <h2>Questions</h2>

@@ -133,14 +133,33 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .upd.force{inset:0;border-radius:0;flex-direction:column;justify-content:center;text-align:center;padding:40px 24px;background:#0b0b14}.upd.force b{font-size:24px;margin-bottom:8px}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#222!important}.or{display:flex;align-items:center;gap:10px;color:#9fb8b5;margin:14px 0 4px;font-size:13px}.or:before,.or:after{content:"";flex:1;height:1px;background:#1f4d4a}
 .lnk{border:0;background:none;color:#5eead4;font:600 14px Rubik,sans-serif;padding:8px 2px;cursor:pointer;text-decoration:underline}.sbig.out{background:#3b1d1d;color:#fca5a5;margin-top:16px}
-body{padding-top:env(safe-area-inset-top)}#appv{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+html{--sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}
+body{padding-top:var(--sat)}#appv{padding-top:var(--sat);padding-bottom:var(--sab)}
+h1,.help,.ahelp{display:none}main{padding-top:8px;padding-bottom:calc(16px + var(--sab))}
+.qbtn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font:800 18px Rubik,sans-serif;cursor:pointer;flex:none}
+.abar .qbtn{background:var(--abtn)}
+.notif{position:fixed;left:10px;right:10px;top:calc(8px + var(--sat));z-index:70;display:flex;gap:12px;align-items:flex-start;background:rgba(22,24,38,.97);color:#fff;border-radius:20px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);font:14px/1.4 Rubik,sans-serif;max-width:520px;margin:0 auto;animation:ndown .35s ease-out}
+.notif img{width:36px;height:36px;border-radius:10px;flex:none}.notif b{display:block;font-size:14px;margin-bottom:2px}.notif span{opacity:.88}
+.notif.out{animation:nup .3s ease-in forwards}
+@keyframes ndown{from{transform:translateY(-130%);opacity:0}to{transform:none;opacity:1}}@keyframes nup{to{transform:translateY(-130%);opacity:0}}
+#splash{position:fixed;inset:0;z-index:100;background:radial-gradient(circle at 50% 38%,#3a1460 0,#0b0b14 62%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px 28px calc(30px + var(--sab));text-align:center;color:#eef0ff;transition:opacity .45s}
+#splash.hide{opacity:0;pointer-events:none}
+#splash img{width:min(56vw,260px);border-radius:28%;animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{from{box-shadow:0 0 30px rgba(255,46,170,.35),0 0 12px rgba(0,229,255,.25);transform:scale(.98)}to{box-shadow:0 0 70px rgba(255,46,170,.6),0 0 34px rgba(0,229,255,.45);transform:scale(1.02)}}
+#splash h2{margin:0;font:800 30px Rubik,sans-serif}#splash h2 span{color:#00e5ff;text-shadow:0 0 16px rgba(0,229,255,.6)}#splash h2 b{color:#ff2eaa;text-shadow:0 0 16px rgba(255,46,170,.6)}
+#splash p{margin:0;max-width:30em;font:500 15px/1.5 Rubik,sans-serif;color:#c9cbe6}
+#splash .bar{width:min(70vw,280px);height:6px;border-radius:3px;background:#24263d;overflow:hidden}#splash .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00e5ff,#ff2eaa);animation:load 3s linear forwards}
+@keyframes load{to{width:100%}}
+@media (prefers-reduced-motion:reduce){#splash img,.notif{animation:none}}
+.onb-skip{display:block;margin:10px auto 0}
 .ahelp{max-width:520px;margin:4px auto 24px;padding:0 16px;font-size:14px;opacity:.75}
 </style></head><body>
+<div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
 <section id="cons">
 <h1>TWIKAP Arcade</h1>
 <div class="shell">
- <div class="chead"><button class="back" id="back1">◀ Menu</button><span id="ctitle">Accueil</span></div>
+ <div class="chead"><button class="back" id="back1">◀ Menu</button><span id="ctitle">Accueil</span><button class="qbtn" id="q1" aria-label="Aide">?</button></div>
  <div class="bezel">
   <div class="hud"><span class="sc">SCORE <b id="sc">0</b></span><button id="mu">SON ON</button><span class="sc">RECORD <b id="be">0</b></span></div>
   <div class="screen" id="screen">
@@ -162,7 +181,7 @@ body{padding-top:env(safe-area-inset-top)}#appv{padding-top:env(safe-area-inset-
 </section>
 </main>
 <section id="appv" hidden>
- <header class="abar"><button class="aback" id="back2" aria-label="Retour">‹</button><div class="atitle" id="atitle"></div><div class="ascore" id="asc"></div></header>
+ <header class="abar"><button class="aback" id="back2" aria-label="Retour">‹</button><div class="atitle" id="atitle"></div><div class="ascore" id="asc"></div><button class="qbtn" id="q2" aria-label="Aide">?</button></header>
  <div class="astage" id="astage">
   <div class="view" id="v-arrows"><canvas id="arrC" width="360" height="560"></canvas></div>
   <div class="view" id="v-potions"><canvas id="potC" width="360" height="520"></canvas></div>

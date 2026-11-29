@@ -202,7 +202,7 @@ const g=G.blocs={score:0,ctrl:'pad',bar:[],labels:['tourner','lâcher'],
    each(p.m,(r,cc)=>{if(gy+r>=0)x.strokeRect((p.x+cc)*S+2,(gy+r)*S+2,S-4,S-4)});x.globalAlpha=1;
    each(p.m,(r,cc)=>{if(p.y+r>=0)cell(x,(p.x+cc)*S,(p.y+r)*S,S,C[p.t])})}
   for(const f of flashes){x.globalAlpha=f.l*.85;x.fillStyle='#fff';x.fillRect(0,f.y*S,200,S)}x.globalAlpha=1;
-  fx.draw(x,dt)}};
+  fx.draw(x,dt);drawNext()}};
 function each(m,fn){m.forEach((row,r)=>row.forEach((v,cc)=>{if(v)fn(r,cc)}))}
 function cell(ctx,a,b,s,col){ctx.fillStyle=col;ctx.fillRect(a+1,b+1,s-2,s-2);ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(a+1,b+1,s-2,3);ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(a+1,b+s-4,s-2,3)}
 function pick(){if(!bag.length)bag='IOTSZJL'.split('').sort(()=>Math.random()-.5);return bag.pop()}
@@ -676,7 +676,7 @@ function clearSubs(){if(unsubUsers){unsubUsers();unsubUsers=null}for(const f in 
  on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;
   if(!u){status='auth';render();badge();return}
   status='load';render();
-  unsubUsers=on.watchUsers(o=>{profs=o;myP=o[me]?Object.assign({},o[me]):null;status=myP?'ok':'setup';subFriends();render();badge();if(myP)syncHook()},
+  unsubUsers=on.watchUsers(o=>{profs=o;myP=o[me]?Object.assign({},o[me]):null;status=myP?'ok':'setup';subFriends();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){goHome();notify('C’est parti, '+myP.pseudo+' !','Ton compte est prêt. Retrouve tes amis et les classements dans Social.')}}},
    e=>{err=errMsg(e);status='off';render()})})})();
 const ICO={rank:'<path d="M5 20V10h4v10zM10 20V4h4v16zM15 20v-7h4v7z"/>',friends:'<circle cx="9" cy="8" r="4"/><path d="M1 20c0-4 4-6 8-6s8 2 8 6z"/><path d="M17 4a4 4 0 010 8M19 14c2 .6 4 2.4 4 6h-3"/>',chat:'<path d="M3 5h18v11H8l-5 4z"/>',me:'<circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-5 4-7 9-7s9 2 9 7z"/>'};
 function tabs(){const n1=incoming().length,n2=friends().reduce((a,f)=>a+unread(f),0);
@@ -685,12 +685,12 @@ const errBox=()=>err?'<p class="warn">'+err+'</p>':'';
 function pane(){
  if(status==='load')return '<div class="sbox center">Connexion…</div>';
  if(status==='off')return '<div class="sbox center"><h3>Hors ligne</h3><p class="mut">Impossible de joindre le serveur. Vérifie ta connexion internet, puis reviens ici. Les jeux marchent quand même hors ligne.</p>'+errBox()+'</div>';
- if(status==='auth')return '<div class="sbox"><h3>'+(mode==='up'?'Créer un compte':'Connexion')+'</h3><p class="mut">Connecte-toi pour avoir tes amis, la discussion et les classements en ligne.</p>'+
+ if(status==='auth')return '<div class="sbox"><h3>'+(G.social&&G.social.onb?'Bienvenue !':(mode==='up'?'Créer un compte':'Connexion'))+'</h3><p class="mut">'+(G.social&&G.social.onb?'Crée ton compte en 10 secondes pour jouer avec tes amis, discuter et grimper dans les classements.':'Connecte-toi pour avoir tes amis, la discussion et les classements en ligne.')+'</p>'+
   '<button class="sbig gbtn" data-act="google"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 01-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0012 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 010-4.4v-3H1.8a11.5 11.5 0 000 10.4z"/><path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 001.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z"/></svg>Continuer avec Google</button>'+
   '<div class="or"><span>ou</span></div>'+
   '<form data-act="email"><label class="lab">E-mail<input id="s-em" type="email" autocomplete="email" required></label><label class="lab">Mot de passe<input id="s-pw" type="password" minlength="6" autocomplete="'+(mode==='up'?'new-password':'current-password')+'" required></label>'+errBox()+
   '<button class="sbig">'+(mode==='up'?'Créer mon compte':'Se connecter')+'</button></form>'+
-  '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?'J’ai déjà un compte':'Pas de compte ? En créer un')+'</button>'+(mode==='in'?' · <button class="lnk" data-act="reset">Mot de passe oublié</button>':'')+'</p></div>';
+  '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?'J’ai déjà un compte':'Pas de compte ? En créer un')+'</button>'+(mode==='in'?' · <button class="lnk" data-act="reset">Mot de passe oublié</button>':'')+'</p>'+(G.social&&G.social.onb?'<button class="lnk onb-skip" data-act="skip">Jouer sans compte pour l’instant</button>':'')+'</div>';
  if(status==='setup')return '<div class="sbox"><h3>Crée ton profil</h3><p class="mut">Choisis un pseudo et une couleur. Tes amis te trouveront avec ton pseudo ou ton code ami.</p><label class="lab">Pseudo<input id="s-ps" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label><div class="avs">'+AVC.map((c,i)=>'<button data-act="pickav" data-v="'+i+'" class="'+(i===pickAv?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div>'+errBox()+'<button class="sbig" data-act="create">Créer mon profil</button><p class="center"><button class="lnk" data-act="logout">Changer de compte</button></p></div>';
  if(tab==='rank'){const g=GAMES.find(x=>x[0]===rankG),f=friends();let ids=Object.keys(profs).filter(id=>sc(id,rankG)>0);if(rankF==='fr')ids=ids.filter(id=>id===me||f.includes(id));
   ids.sort((a,b)=>sc(b,rankG)-sc(a,rankG));
@@ -735,6 +735,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='google'){err='';try{await on.google()}catch(x){err=errMsg(x);render()}}
  else if(a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
  else if(a==='reset'){const em=($('s-em').value||'').trim();if(!em){err='Écris ton e-mail au-dessus, puis appuie sur « Mot de passe oublié ».';render();return}try{await on.resetPwd(em);err='E-mail de réinitialisation envoyé à '+esc(em)+'.'}catch(x){err=errMsg(x)}render()}
+ else if(a==='skip'){G.social.onb=false;try{localStorage.setItem('arc_onb','skip')}catch(_){}goHome();notify('Pas de souci','Tu pourras créer ton compte plus tard dans l’appli Social.')}
  else if(a==='logout'){err='';tab='rank';chatWith=null;await on.logout()}
  else if(a==='pickav'){pickAv=+v;render()}
  else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err='Ton pseudo doit faire au moins 2 caractères.';render();return}err='';
@@ -747,7 +748,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='closechat'){chatWith=null;render()}
  else if(a==='setav'){save({av:+v})}
  else if(a==='rename'){const ps=($('s-ps2').value||'').trim();if(ps.length>=2)save({pseudo:ps.slice(0,16)})}});
-G.social={score:0,key:'social',app:true,dom:true,title:'Social',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){}};
+G.social={state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:'Social',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){}};
 }
 
 /* ---------- accueil + commandes ---------- */
@@ -774,7 +775,7 @@ document.addEventListener('keydown',e=>{
  const k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',' ':'b',Enter:'a',x:'a',z:'a',p:'b'}[e.key];
  if(k){e.preventDefault();if(!e.repeat||!(cur&&G[cur].pd))send(k)}});
 document.addEventListener('keyup',e=>{const k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key];if(k&&cur)send(k+'-')});
-const cvPt=(g,e)=>{const r=g.cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*g.cv.width,y:(e.clientY-r.top)/r.height*g.cv.height}};
+const cvPt=(g,e)=>{const r=g.cv.getBoundingClientRect(),W=g.cv._lw||g.cv.width,H=g.cv._lh||g.cv.height;return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}};
 let t0=null;
 for(const area of [scr,$('astage')]){
 area.addEventListener('pointerdown',e=>{if(!cur)return;const gg=G[cur];if(gg.pd){if(!e.target.closest('button')){try{area.setPointerCapture(e.pointerId)}catch(_){}gg.pd(cvPt(gg,e),e)}return}t0={x:e.clientX,y:e.clientY};if(cur==='g2048')G.g2048.aim(e)});
@@ -803,17 +804,40 @@ function openApp(id){if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];sn
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
- if(g.app){$('appv').hidden=false;$('appv').dataset.app=id;$('atitle').textContent=g.title;$('astage').appendChild(msgEl);$('xb2').innerHTML=bars;$('xb').innerHTML='';$('ahelp').textContent=g.help;document.body.style.overflow='hidden'}
- else{$('appv').hidden=true;$('app').classList.remove('homeM');scr.appendChild(msgEl);$('xb').innerHTML=bars;$('xb2').innerHTML='';$('ctitle').textContent=g.title;$('help').textContent=g.help;document.body.style.overflow=''}
+ if(g.app){$('appv').hidden=false;$('appv').dataset.app=id;$('atitle').textContent=g.title;$('astage').appendChild(msgEl);$('xb2').innerHTML=bars;$('xb').innerHTML='';document.body.style.overflow='hidden'}
+ else{$('appv').hidden=true;$('app').classList.remove('homeM');scr.appendChild(msgEl);$('xb').innerHTML=bars;$('xb2').innerHTML='';$('ctitle').textContent=g.title;document.body.style.overflow=''}
  $('app').classList.toggle('nopad',g.ctrl!=='pad');$('al').textContent=g.labels[0];$('bl').textContent=g.labels[1];
- paint();hud()}
+ paint();hud();helpOnce(id,g.title,g.help)}
 function goHome(){if(cur&&G[cur].leave)G[cur].leave();cur=null;$('appv').hidden=true;document.body.style.overflow='';
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));scr.appendChild(msgEl);paint();
  $('app').classList.add('homeM');$('app').classList.remove('nopad');$('ctitle').textContent='Accueil';$('xb').innerHTML='';$('al').textContent='ouvrir';$('bl').textContent='';
- $('help').textContent='Touche une appli pour l’ouvrir (ou choisis avec la croix et appuie sur A). Les jeux « Arcade » se jouent dans la console, les autres s’ouvrent comme une appli de téléphone.';markSel();snd(330,.06,'triangle',.04)}
+ markSel();snd(330,.06,'triangle',.04)}
+
+/* ---------- notifications, aide, écran net (HiDPI), chargement, premier lancement ---------- */
+const HOME_HELP='Touche une appli pour l’ouvrir, ou choisis avec la croix et appuie sur A. Les jeux « Arcade » se jouent dans la console, les autres s’ouvrent comme une appli.';
+let notifEl=null,notifT=null;
+function notify(title,text,ms){if(notifEl){notifEl.remove();clearTimeout(notifT)}
+ const n=document.createElement('div');n.className='notif';n.setAttribute('role','status');
+ n.innerHTML='<img src="icon.png" alt=""><div><b></b><span></span></div>';n.querySelector('b').textContent=title;n.querySelector('span').textContent=text;
+ const close=()=>{if(!n.isConnected)return;n.classList.add('out');setTimeout(()=>n.remove(),300)};n.onclick=close;
+ document.body.appendChild(n);notifEl=n;notifT=setTimeout(close,ms||Math.min(9000,3500+text.length*35))}
+function helpOnce(id,title,text){if(!text)return;let c=0;try{c=+localStorage.getItem('arc_help_'+id)||0}catch(e){}if(c>=2)return;try{localStorage.setItem('arc_help_'+id,c+1)}catch(e){}setTimeout(()=>notify(title,text),400)}
+$('q1').addEventListener('click',()=>{const g=cur&&G[cur];notify(g?g.title:'Accueil',g?g.help:HOME_HELP)});
+$('q2').addEventListener('click',()=>{const g=cur&&G[cur];if(g&&g.help)notify(g.title,g.help);else if(g)notify(g.title,'Classements, amis et discussions : tout se passe ici.')});
+function hiDPI(c){const W=+c.getAttribute('width'),H=+c.getAttribute('height');c._lw=W;c._lh=H;
+ const fit=()=>{const r=c.getBoundingClientRect();if(!r.width)return;const k=Math.min(4,Math.max(1,Math.ceil((window.devicePixelRatio||1)*r.width/W*4)/4));if(c._k===k)return;c._k=k;c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').setTransform(k,0,0,k,0,0)};
+ fit();try{new ResizeObserver(fit).observe(c)}catch(e){window.addEventListener('resize',fit)}}
+document.querySelectorAll('canvas').forEach(hiDPI);
 for(const id in G){cur=id;G[id].reset()}cur=null;
 G.snake.title='Snake';G.g2048.title='2048';G.blocs.title='Blocs';
 goHome();
+setTimeout(()=>{const s=$('splash');s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()},3000);
+function startOnboarding(){let st0='';try{st0=localStorage.getItem('arc_onb')||''}catch(e){}
+ if(st0){helpOnce('home','Bienvenue sur TWIKAP Arcade',HOME_HELP);return}
+ let tries=0;const wait=()=>{const s=G.social.state();if(s==='load'&&tries++<40){setTimeout(wait,200);return}
+  if(s==='auth'||s==='setup'){G.social.onb=true;openApp('social')}
+  else if(s==='ok'){try{localStorage.setItem('arc_onb','done')}catch(e){}helpOnce('home','Bienvenue sur TWIKAP Arcade',HOME_HELP)}
+  else helpOnce('home','Bienvenue sur TWIKAP Arcade',HOME_HELP)};wait()}
 
 /* ---------- appli Android : retour, mises à jour ---------- */
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),5000)}
