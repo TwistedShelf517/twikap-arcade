@@ -42,7 +42,7 @@ jobs:
 
       - name: Connexion Google native (si google-services.json est présent)
         if: hashFiles('google-services.json') != ''
-        run: npm i --no-save @capacitor-firebase/authentication@^8
+        run: npm i @capacitor-firebase/authentication@^8 && grep capacitor-firebase package.json
 
       - name: Construire la version web
         run: npm run build
