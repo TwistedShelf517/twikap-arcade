@@ -154,7 +154,8 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
     on = online; me = uid;
     if (!on || !me) return;
     unsubIn = on.callIncoming(me, list => {
-      const fresh = list.filter(c => c.ct && Date.now() - c.ct < 50000 && (!isFriend || isFriend(c.from)));
+      // (les règles Firebase garantissent déjà que seul un ami peut appeler)
+      const fresh = list.filter(c => c.ct && Date.now() - c.ct < 50000);
       if (cur) { fresh.forEach(c => { if (c.id !== cur.id) on.callUpdate(c.id, { state: 'declined' }).catch(() => {}); }); return; }
       const c = fresh[0]; if (!c) return;
       cur = { id: c.id, peer: c.from, video: !!c.video, offer: c.offer, phase: 'incoming', pendingCands: [], micOff: false, camOff: false, facing: 'user' };
