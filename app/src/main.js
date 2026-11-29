@@ -2,6 +2,7 @@ import { initNative, openUrl } from './native.js';
 import bblast from './games/bblast.js';
 import lizard from './games/lizard.js';
 import plat from './games/plat.js';
+import { createCalls } from './call.js';
 const KOFI='https://ko-fi.com/twikap';
 document.addEventListener('click',e=>{const a=e.target.closest('a[target=_blank]');if(a){e.preventDefault();openUrl(a.href)}});
 const WEB_VERSION = typeof __WEB_VERSION__ !== 'undefined' ? __WEB_VERSION__ : 'dev';
@@ -656,7 +657,7 @@ const STEP={arrows:3,potions:3,lizard:3};
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null;
-const chats={},subs={};let seen={};try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
+const chats={},subs={};let seen={};let calls=null;try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
 const P=id=>profs[id]||{};
 const name=id=>P(id).pseudo||'Joueur';
 const sc=(id,k)=>((P(id).sc||{})[k])|0;
@@ -689,7 +690,9 @@ function subPhotos(){if(!on||!me)return;const want=[me,...friends()].filter(id=>
 function clearSubs(){for(const id in phSubs){phSubs[id]();delete phSubs[id]}photos={};cardId=null;if(unsubUsers){unsubUsers();unsubUsers=null}for(const f in subs){subs[f]();delete subs[f]}for(const f in chats)delete chats[f];profs={};myP=null}
 (async()=>{const tm=setTimeout(()=>{if(status==='load'){status='off';render()}},12000);
  try{on=await import('./online.js')}catch(e){clearTimeout(tm);status='off';render();return}
+calls=createCalls({notify,snd,buzz,nameOf:id=>name(id),avOf:(id,sz)=>av(id,sz)});
  on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;
+  calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
   if(!u){status='auth';render();badge();return}
   status='load';render();
   unsubUsers=on.watchUsers(o=>{profs=o;myP=o[me]?Object.assign({},o[me]):null;status=myP?'ok':'setup';subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){goHome();notify('C’est parti, '+myP.pseudo+' !','Ton compte est prêt. Retrouve tes amis et les classements dans Social.')}}},
@@ -725,7 +728,7 @@ function pane(){
   '<h4>Demandes en attente'+(og.length?' ('+og.length+')':'')+'</h4>'+(og.length?og.map(id=>'<div class="row"><span data-act="card" data-v="'+id+'" style="display:contents">'+av(id)+'<span class="nm">'+esc(name(id))+'<small>en attente de réponse</small></span></span><button class="sb no" data-act="cancel" data-v="'+id+'">Annuler</button></div>').join(''):'<p class="mut">Aucune demande envoyée.</p>')+
   '<h4>Mes amis'+(fr.length?' ('+fr.length+')':'')+'</h4>'+(fr.length?fr.map(id=>'<div class="row"><span data-act="card" data-v="'+id+'" style="display:contents">'+av(id)+'<span class="nm">'+esc(name(id))+'<small>#'+esc(P(id).code)+'</small></span></span><button class="sb ok" data-act="open" data-v="'+id+'">Message</button><button class="sb no" data-act="rem" data-v="'+id+'">Retirer</button></div>').join(''):'<p class="mut">Pas encore d’amis. Cherche un pseudo ou un code ami au-dessus.</p>')}
  if(tab==='chat'){if(chatWith){const f=chatWith;
-   return '<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="card" data-v="'+f+'">'+av(f,38)+'<span><b>'+esc(name(f))+'</b><small>Discussion privée · vous deux seulement</small></span></span></div><div class="msgs" id="s-msgs">'+msgsHtml(f)+'</div>'+
+   return '<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="card" data-v="'+f+'">'+av(f,38)+'<span><b>'+esc(name(f))+'</b><small>Discussion privée · vous deux seulement</small></span></span><button class="cic" data-act="call" data-v="a" aria-label="Appel audio"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.56 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11 11 0 00.56 3.5 1 1 0 01-.25 1z"/></svg></button><button class="cic" data-act="call" data-v="v" aria-label="Appel vidéo"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button></div><div class="msgs" id="s-msgs">'+msgsHtml(f)+'</div>'+
    '<form class="send" data-act="send"><label class="cam" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 4h6l1.5 2H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3.5z"/><circle cx="12" cy="13" r="4" fill="#0b2120"/><circle cx="12" cy="13" r="2.4"/></svg><input id="s-cimg" type="file" accept="image/*" hidden></label><input id="s-msg" maxlength="300" placeholder="Message…" autocomplete="off" enterkeyhint="send"><button class="sendb" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5V14l9-2-9-2V3.5L22 12z"/></svg></button></form>'}
   const fr=friends().map(f=>{const l=chats[f]||[];return{f,last:l[l.length-1]}}).sort((a,b)=>((b.last&&b.last.t)||0)-((a.last&&a.last.t)||0));
   return '<h4>Discussions</h4>'+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'">'+av(f)+'<span class="nm">'+esc(name(f))+'<small>'+(last?(last.img&&!last.x?'📷 Photo':esc(last.x.slice(0,40))):'Aucun message')+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):'<p class="mut">Ajoute des amis pour discuter avec eux.</p>')}
@@ -777,6 +780,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='rem'){save({out:(myP.out||[]).filter(x=>x!==v),dec:[...new Set([...(myP.dec||[]),v])].slice(-500)});setTimeout(subFriends,300)}
  else if(a==='open'){cardId=null;tab='chat';chatWith=v;render();const i=$('s-msg');if(i)i.focus()}
  else if(a==='closechat'){chatWith=null;render()}
+ else if(a==='call'){if(calls&&chatWith)calls.start(chatWith,v==='v')}
  else if(a==='viewimg'){const mm=(chats[chatWith]||[])[+v];if(mm&&IMGRE.test(mm.img))showImg(mm.img)}
  else if(a==='setav'){save({av:+v})}
  else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if(ps.length<2){err='Ton pseudo doit faire au moins 2 caractères.';render();return}err='';await save({pseudo:ps.slice(0,16),bio});notify('Profil enregistré','Ta carte de profil est à jour.')}

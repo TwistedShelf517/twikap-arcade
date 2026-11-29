@@ -6,7 +6,7 @@ import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut
 } from 'firebase/auth';
 import {
-  getFirestore, collection, doc, setDoc, addDoc, deleteDoc, onSnapshot, query, orderBy, limit, serverTimestamp
+  getFirestore, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { firebaseConfig } from './firebase-config.js';
@@ -61,3 +61,21 @@ export const sendMsg = (a, b, x, img) => addDoc(collection(db, 'chats', chatId(a
 export const savePhoto = (uid, d) => setDoc(doc(db, 'photos', uid), { d });
 export const delPhoto = uid => deleteDoc(doc(db, 'photos', uid));
 export function watchPhoto(uid, cb) { return onSnapshot(doc(db, 'photos', uid), s => cb(s.exists() ? String(s.data().d || '') : ''), () => cb('')); }
+
+// --- Appels (signalisation WebRTC) ---
+export async function callCreate(from, to, video, offer) {
+  const r = await addDoc(collection(db, 'calls'), { from, to, video: !!video, offer, state: 'ringing', ct: Date.now(), t: serverTimestamp() });
+  return r.id;
+}
+export const callUpdate = (id, data) => updateDoc(doc(db, 'calls', id), data);
+export function callWatch(id, cb) { return onSnapshot(doc(db, 'calls', id), s => cb(s.exists() ? s.data() : null), () => cb(null)); }
+export function callIncoming(me, cb) {
+  return onSnapshot(query(collection(db, 'calls'), where('to', '==', me), where('state', '==', 'ringing'), limit(5)),
+    s => cb(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), () => {});
+}
+export const callCand = (id, from, c) => addDoc(collection(db, 'calls', id, 'cands'), { from, c });
+export function callCands(id, me, cb) {
+  return onSnapshot(collection(db, 'calls', id, 'cands'), s => s.docChanges().forEach(ch => {
+    if (ch.type === 'added') { const d = ch.doc.data(); if (d.from !== me && d.c) cb(d.c); }
+  }), () => {});
+}
