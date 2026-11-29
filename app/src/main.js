@@ -12,6 +12,13 @@ const show=(id,t,s)=>{M[id]=[t,s];if(id===cur)paint()};
 const hide=id=>{M[id]=null;if(id===cur)paint()};
 function hud(){if(!cur)return;const g=G[cur],key=g.key||cur;let b=st.get(key);if(g.score>b){b=g.score;st.set(key,b);if(syncHook)syncHook(key,b)}$('sc').textContent=g.score;$('be').textContent=b;$('asc').textContent=g.hudText?g.hudText():'Record '+b}
 const btn=(m,t)=>'<button data-mode="'+m+'">'+t+'</button>';
+function levelMap(title,curL,maxL,cb){const old=document.querySelector('.lvmap');if(old)old.remove();
+ const end=Math.ceil((maxL+1)/20)*20;let h='<div class="lvmap"><div class="lvh"><b>'+title+'</b><button class="lvx" aria-label="Fermer">×</button></div><div class="lvs">';
+ for(let w=0;w<end/20;w++){h+='<div class="lvw">Monde '+(w+1)+'<small>Niveaux '+(w*20+1)+' à '+(w*20+20)+'</small></div><div class="lvg">';
+  for(let n=w*20+1;n<=w*20+20;n++){const lock=n>maxL;h+='<button class="lvn'+(n===curL?' cur':'')+(n<maxL?' done':'')+(lock?' lock':'')+'" data-lv="'+n+'"'+(lock?' disabled':'')+'>'+(lock?'🔒':n)+'</button>'}h+='</div>'}
+ h+='</div></div>';$('astage').insertAdjacentHTML('beforeend',h);const el=document.querySelector('.lvmap');
+ el.addEventListener('click',e=>{if(e.target.closest('.lvx')){el.remove();return}const b=e.target.closest('[data-lv]');if(b&&!b.disabled){el.remove();snd(520,.06,'triangle',.04);cb(+b.dataset.lv)}});
+ const c=el.querySelector('.lvn.cur');if(c)c.scrollIntoView({block:'center'})}
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function rr(x,a,b,w,h,r){x.beginPath();if(x.roundRect)x.roundRect(a,b,w,h,r);else x.rect(a,b,w,h);x.fill()}
 
@@ -264,13 +271,13 @@ function gen(){
  for(let t=0;t<W*H*3;t++)tryAt(rnd()*W|0,rnd()*H|0,rnd()*4|0,3+Math.floor(rnd()*(maxL-2)));
  for(let pass=0;pass<2;pass++)for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)if(occ[yy][xx]<0){const ds=[0,1,2,3].sort(()=>rnd()-.5);for(const d of ds)if(tryAt(xx,yy,d,2+Math.floor(rnd()*6)))break}
 }
-const g=G.arrows={score:0,key:'arrows',app:true,title:'Flèches',labels:['',''],ctrl:'bar',bar:[['new','Recommencer le niveau']],cv:c,
+const g=G.arrows={score:0,key:'arrows',app:true,title:'Flèches',labels:['',''],ctrl:'bar',bar:[['map','🗺 Niveaux'],['new','Recommencer']],cv:c,
  hudText:()=>'Niveau '+lvl,
  help:'Touche une flèche : elle file tout droit dans le sens de sa pointe. Si une autre flèche est sur son chemin, elle rebondit et tu perds un cœur. Vide toute la grille pour passer au niveau suivant.',
  reset(){gen();hearts=3;anim=null;state='play';g.score=lvl;hide('arrows');hud()},
- input(k){if(k==='new'){g.reset();snd(440,.06)}},
+ input(k){if(k==='new'){g.reset();snd(440,.06)}else if(k==='map')levelMap('Flèches · niveaux',lvl,st.get('arrlvl')||1,n=>{lvl=n;g.reset()})},
  pd(p){if(state!=='play'||anim)return;const cx=Math.floor((p.x-ox)/S),cy=Math.floor((p.y-oy)/S);if(cx<0||cy<0||cx>=W||cy>=H)return;const id=occ[cy][cx];if(id>=0)launch(id)},
- onBtn(m){if(m==='next'){lvl++;st.set('arrlvl',lvl);g.reset();snd(520,.08)}else if(m==='retry')g.reset()},
+ onBtn(m){if(m==='next'){lvl++;if(lvl>(st.get('arrlvl')||1))st.set('arrlvl',lvl);g.reset();snd(520,.08)}else if(m==='retry')g.reset()},
  tick(dt){if(hitT>0)hitT-=dt;if(!anim)return;const sp=dt*.034;
   if(anim.block<0){anim.o+=sp*(1+anim.o*.06);if(anim.o>=anim.path.length-anim.L){const a=arrows[anim.id];a.gone=true;a.cells.forEach(([p,q])=>occ[q][p]=-1);
     const e=cpt(anim.exit);fx.burst(e[0],e[1],COL,12,2.5);anim=null;
@@ -328,10 +335,10 @@ function layout(){const m=b.length,rows=m>7?2:1,per=Math.ceil(m/rows);
  const tot=rows*h+(rows-1)*56,y0=(CH-tot)/2+10;pos=[];
  for(let i=0;i<m;i++){const r=Math.floor(i/per),inRow=Math.min(per,m-r*per),k=i-r*per,gap=(CW-inRow*bw)/(inRow+1);pos.push({x:gap+k*(gap+bw),y:y0+r*(h+56),w:bw,h})}}
 const complete=i=>b[i].length===CAP&&b[i].every(v=>v===b[i][0])&&!hid[i].some(Boolean);
-const g=G.potions={score:0,key:'potions',app:true,title:'Fioles',hudText:()=>'Niveau '+lvl,labels:['',''],ctrl:'bar',bar:[['undo','↶ Annuler'],['add','+ Fiole'],['new','Recommencer']],cv:c,
+const g=G.potions={score:0,key:'potions',app:true,title:'Fioles',hudText:()=>'Niveau '+lvl,labels:['',''],ctrl:'bar',bar:[['map','🗺'],['undo','↶ Annuler'],['add','+ Fiole'],['new','Recommencer']],cv:c,
  help:'Touche une fiole, puis une autre pour verser. On ne peut verser que sur la même couleur ou dans une fiole vide. Remplis chaque fiole d’une seule couleur. À partir du niveau 5, les couleurs du fond sont cachées (?). « + Fiole » ajoute une fiole vide une fois par niveau.',
  reset(){genLevel();g.score=lvl;hide('potions');hud()},
- input(k){if(state!=='play'||pour)return;
+ input(k){if(k==='map'){if(!pour)levelMap('Fioles · niveaux',lvl,st.get('potlvl')||1,n=>{lvl=n;g.reset()});return}if(state!=='play'||pour)return;
   if(k==='new'){genLevel();hide('potions');snd(440,.06)}
   else if(k==='undo'){if(hist.length){const h=hist.pop();b=h.b;hid=h.h;if(b.length!==pos.length)layout();undos++;sel=-1;snd(400,.08,'triangle',.05,-150)}}
   else if(k==='add'){if(!extra){extra=true;b.push([]);hid.push([]);layout();snd(660,.1,'triangle',.05,300)}else{snd(140,.1,'sawtooth',.04);buzz(30)}}},
@@ -344,7 +351,7 @@ const g=G.potions={score:0,key:'potions',app:true,title:'Fioles',hudText:()=>'Ni
   let run=1;while(run<A.length&&A[A.length-1-run]===top)run++;
   hist.push({b:b.map(t=>t.slice()),h:hid.map(t=>t.slice())});
   const amt=Math.min(run,CAP-B.length);pour={from:sel,to:i,col:top,amt,t:0,dur:220+amt*90};sel=-1;snd(300,.25,'sine',.05,250)},
- onBtn(m){if(m==='next'){lvl++;st.set('potlvl',lvl);g.reset();snd(520,.08)}},
+ onBtn(m){if(m==='next'){lvl++;if(lvl>(st.get('potlvl')||1))st.set('potlvl',lvl);g.reset();snd(520,.08)}},
  tick(dt){if(shk[1]>0)shk[1]-=dt;if(!pour)return;pour.t=Math.min(1,pour.t+dt/pour.dur);
   if(Math.random()<.4){const q=pos[pour.to];fx.burst(q.x+q.w/2,q.y+14,COLS[pour.col],1,1)}
   if(pour.t>=1){const {from,to,amt}=pour;for(let q=0;q<amt;q++){b[to].push(b[from].pop());hid[from].pop();hid[to].push(false)}
