@@ -136,3 +136,15 @@ export async function enableWebPush(uid, ask) {
     return { ok: true };
   } catch (e) { return { error: String((e && (e.code || e.message)) || e) }; }
 }
+
+// Signaler un bug (marche aussi sans compte)
+export async function reportBug(text, info, img) {
+  try {
+    if (pushUrl === null) { const r = await fetch('https://twistedshelf517.github.io/twikap-arcade/push.json?t=' + Date.now(), { cache: 'no-store' }); pushUrl = r.ok ? ((await r.json()).url || '') : ''; }
+    if (!pushUrl) return { error: 'serveur introuvable' };
+    const h = { 'Content-Type': 'application/json' };
+    if (auth.currentUser) h.Authorization = 'Bearer ' + await auth.currentUser.getIdToken();
+    const r = await fetch(pushUrl, { method: 'POST', headers: h, body: JSON.stringify({ type: 'bug', text, info, img }) });
+    return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
+  } catch (e) { return { error: 'pas de connexion internet' }; }
+}

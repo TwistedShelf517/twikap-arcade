@@ -10,6 +10,31 @@ const ub64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') 
 const enc = new TextEncoder();
 let jwks = null, jwksAt = 0, gTok = null, gTokExp = 0, hkey = null;
 const last = new Map();
+let brevoFrom = null;
+const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Signalement de bug : gardé dans Firebase + envoyé par e-mail (Brevo) à l'adresse du compte Brevo
+async function bugReport(env, req, b) {
+  let uid = '';
+  try { uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', '')); } catch (e) { uid = ''; }
+  const who = uid || ('ip:' + (req.headers.get('CF-Connecting-IP') || '?')), t = Date.now();
+  if (last.has('bug' + who) && t - last.get('bug' + who) < 30000) return json({ error: 'Attends un peu avant d’envoyer un autre signalement.' }, 429);
+  last.set('bug' + who, t);
+  const text = String(b.text || '').trim().slice(0, 3000), info = b.info && typeof b.info === 'object' ? b.info : {};
+  if (text.length < 3) return json({ error: 'Décris le problème.' }, 400);
+  let img = String(b.img || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 900000) img = '';
+  const me = uid ? await getDoc(env, 'users/' + uid) : null, pseudo = str(me, 'pseudo') || (uid ? 'joueur' : 'sans compte');
+  const lines = Object.entries(info).slice(0, 20).map(([k, v]) => k + ' : ' + String(v).slice(0, 200));
+  try { await commit(env, [{ update: { name: DOCS + '/reports/' + rid(), fields: { uid: { stringValue: uid }, pseudo: { stringValue: pseudo }, text: { stringValue: text }, info: { stringValue: lines.join('\n') }, hasImg: { booleanValue: !!img } } }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }] }]); } catch (e) { /* on envoie quand même le mail */ }
+  if (!env.BREVO_KEY) return json({ ok: true, mail: 'non configuré' });
+  if (!brevoFrom) { const a = await (await fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } })).json(); brevoFrom = a && a.email; }
+  if (!brevoFrom) return json({ error: 'mail : compte Brevo introuvable' }, 502);
+  const mail = { sender: { name: 'TWIKAP Arcade', email: brevoFrom }, to: [{ email: brevoFrom }], subject: '🐞 Bug TWIKAP de ' + pseudo + ' : ' + text.slice(0, 60).replace(/\s+/g, ' '),
+    htmlContent: '<h2>Signalement de bug</h2><p><b>Joueur :</b> ' + escH(pseudo) + (uid ? ' (' + escH(uid) + ')' : '') + '</p><p style="white-space:pre-wrap;font-size:16px">' + escH(text) + '</p><hr><pre>' + escH(lines.join('\n')) + '</pre>' + (img ? '<p>Capture en pièce jointe.</p>' : '') };
+  if (img) mail.attachment = [{ name: 'capture.jpg', content: img.split(',')[1] }];
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': env.BREVO_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(mail) });
+  if (!r.ok) return json({ error: 'mail ' + r.status + ' ' + (await r.text()).slice(0, 120) }, 502);
+  return json({ ok: true });
+}
 
 async function verifyIdToken(tok) {
   const [h, p, s] = tok.split('.'); if (!s) throw new Error('jeton');
@@ -99,6 +124,7 @@ export default {
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
       const b = await req.json(), type = String(b.type || '');
+      if (type === 'bug') return await bugReport(env, req, b);
       // Actions depuis une notif Android (clé de réponse au lieu du jeton Firebase)
       if (type === 'reply' || type === 'decline') {
         const uid = await checkReplyKey(env, b.key);
