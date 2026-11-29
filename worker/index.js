@@ -40,7 +40,7 @@ const str = (f, k) => (f && f[k] && f[k].stringValue) || '';
 const arr = (f, k) => ((f && f[k] && f[k].arrayValue && f[k].arrayValue.values) || []).map(v => v.stringValue);
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
@@ -63,10 +63,12 @@ export default {
         if (!call || str(call, 'from') !== uid || str(call, 'to') !== to || str(call, 'state') !== 'ringing') return json({ error: 'appel' }, 400);
         title = (b.video ? '🎥 Appel vidéo de ' : '📞 Appel de ') + name; body = 'Touche pour répondre'; channel = 'calls'; data.callId = String(b.callId);
       } else { if (!arr(me, 'out').includes(to)) return json({ error: 'demande' }, 400); title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = 'social'; }
-      const r = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
+      const send = async () => fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
         body: JSON.stringify({ message: { token, notification: { title, body }, data, webpush: { headers: { Urgency: 'high', TTL: type === 'call' ? '45' : '86400' } }, android: { priority: 'HIGH', ttl: type === 'call' ? '45s' : '86400s', notification: { channel_id: channel, sound: 'default', tag: type === 'msg' ? 'm' + uid : type + uid, default_vibrate_timings: true } } } })
       });
+      if (type === 'test' && b.delay) { const tk = await googleToken(env); ctx.waitUntil(new Promise(res => setTimeout(res, 10000)).then(send)); return json({ ok: true, delayed: 10 }); }
+      const r = await send();
       if (!r.ok) { const t = await r.text(); return json({ error: 'FCM ' + r.status + ' ' + t.slice(0, 160) }, 502); }
       return json({ ok: true });
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }

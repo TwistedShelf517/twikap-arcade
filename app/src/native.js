@@ -46,12 +46,18 @@ export async function initNative(api) {
       if (build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
       if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify('Tout est à jour', 'Tu as la dernière version (' + api.webVersion + ').'); return; }
       // Bundle déjà téléchargé ? sinon on le télécharge
-      let b = null;
-      try { const l = await CapacitorUpdater.list(); b = (l.bundles || []).find(x => x.version === v.web && x.status !== 'error') || null; } catch (e) {}
+      let b = null, all = [];
+      try { all = (await CapacitorUpdater.list()).bundles || []; b = all.find(x => x.version === v.web && x.status !== 'error') || null; } catch (e) {}
       if (!b) {
         if (startup) api.updating(true);
-        try { b = await CapacitorUpdater.download({ url: SITE + v.zip, version: v.web }); }
-        catch (e) { api.updating(false); if (told !== 'err') { told = 'err'; api.notify('Mise à jour', 'Téléchargement impossible pour l’instant, on réessaiera au prochain lancement.'); } return; }
+        // supprime une ancienne tentative ratée de la même version
+        for (const x of all) if (x.version === v.web) { try { await CapacitorUpdater.delete({ id: x.id }); } catch (e) {} }
+        let lastErr = null;
+        for (let i = 0; i < 2 && !b; i++) {
+          try { b = await CapacitorUpdater.download({ url: SITE + v.zip + '?t=' + Date.now(), version: v.web + (i ? '-' + Date.now() % 100000 : '') }); }
+          catch (e) { lastErr = e; }
+        }
+        if (!b) { api.updating(false); if (told !== 'err') { told = 'err'; api.notify('Mise à jour', 'Téléchargement impossible (' + String((lastErr && (lastErr.message || lastErr.code)) || lastErr).slice(0, 80) + '). Si ça continue, réinstalle l’appli depuis le site.'); } return; }
       }
       // Au démarrage : on installe tout de suite (l'appli redémarre toute seule)
       let tried = ''; try { tried = localStorage.getItem('arc_set_try') || ''; } catch (e) {}

@@ -94,12 +94,13 @@ export async function push(type, to, extra = {}) {
     return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
   } catch (e) { return { error: 'réseau' }; }
 }
-export async function enablePush(uid, onTap) {
+export async function enablePush(uid, onTap, onFg) {
   if (!native) return;
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     await PushNotifications.removeAllListeners();
     PushNotifications.addListener('registration', t => saveToken(uid, t.value).catch(() => {}));
+    PushNotifications.addListener('pushNotificationReceived', n => { try { onFg && onFg(n); } catch (e) {} });
     PushNotifications.addListener('pushNotificationActionPerformed', a => { try { onTap(a.notification.data || {}); } catch (e) {} });
     for (const ch of [
       { id: 'calls', name: 'Appels', description: 'Appels audio et vidéo de tes amis', importance: 5, visibility: 1, vibration: true },
