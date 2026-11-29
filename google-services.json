@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1842355988",
+    "project_id": "twikap-arcade",
+    "storage_bucket": "twikap-arcade.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1842355988:android:a78ebd3cf9d7720a8cac01",
+        "android_client_info": {
+          "package_name": "com.twikap.arcade"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1842355988-jfnad1592cj4dvbqdenchc7kbqvn1vbb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.twikap.arcade",
+            "certificate_hash": "04a3b06e688db7cfc18d1c04eed269f539376330"
+          }
+        },
+        {
+          "client_id": "1842355988-shgpgbs9j60eq7umm6d80aqa2nl3ipuk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBoeM8wpvOZi2WMJHqMETvc0WCT4Hkw4M4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1842355988-shgpgbs9j60eq7umm6d80aqa2nl3ipuk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
