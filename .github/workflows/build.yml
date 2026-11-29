@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -92,6 +93,20 @@ jobs:
             echo ""
             if [ -f fingerprints.txt ]; then echo "Empreintes de la clé (à coller dans Firebase) :"; echo '```'; cat fingerprints.txt; echo '```'; fi
           } >> $GITHUB_STEP_SUMMARY
+
+      - name: Serveur de notifications (Cloudflare)
+        if: ${{ env.CF_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        working-directory: worker
+        run: |
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+          printf '%s' "$FIREBASE_SA" | npx --yes wrangler@4 secret put FIREBASE_SA
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "Serveur de notifs : $URL"
+          if [ -n "$URL" ]; then echo "{\"url\":\"$URL\"}" > ../public/push.json; echo "Notifications : $URL" >> $GITHUB_STEP_SUMMARY; fi
 
       - uses: actions/upload-pages-artifact@v3
         with:

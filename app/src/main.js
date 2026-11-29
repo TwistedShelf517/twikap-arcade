@@ -693,6 +693,7 @@ function clearSubs(){for(const id in phSubs){phSubs[id]();delete phSubs[id]}phot
 calls=createCalls({notify,snd,buzz,nameOf:id=>name(id),avOf:(id,sz)=>av(id,sz)});
  on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;
   calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
+  if(u)on.enablePush(u.uid,d=>{if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}});
   if(!u){status='auth';render();badge();return}
   status='load';render();
   unsubUsers=on.watchUsers(o=>{profs=o;myP=o[me]?Object.assign({},o[me]):null;status=myP?'ok':'setup';subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){goHome();notify('C’est parti, '+myP.pseudo+' !','Ton compte est prêt. Retrouve tes amis et les classements dans Social.')}}},
@@ -762,7 +763,7 @@ const code=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math
 root.addEventListener('input',e=>{if(e.target.id==='s-q'){q=e.target.value;render()}});
 root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dataset.act;
  if(f==='email'){const em=$('s-em').value.trim(),pw=$('s-pw').value;err='';try{mode==='up'?await on.emailUp(em,pw):await on.emailIn(em,pw)}catch(x){err=errMsg(x);render()}}
- else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;i.value='';i.focus();snd(880,.05,'triangle',.03);try{await on.sendMsg(me,chatWith,t.slice(0,300))}catch(x){notify('Message non envoyé',errMsg(x))}}});
+ else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;i.value='';i.focus();snd(880,.05,'triangle',.03);const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));on.push('msg',to,{text:t.slice(0,120)})}catch(x){notify('Message non envoyé',errMsg(x))}}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;const a=b.dataset.act,v=b.dataset.v;
  if(a==='tab'){tab=v;chatWith=null;err='';render()}
  else if(a==='rg'){rankG=v;render()}else if(a==='rf'){rankF=v;render()}
@@ -774,7 +775,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='pickav'){pickAv=+v;render()}
  else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err='Ton pseudo doit faire au moins 2 caractères.';render();return}err='';
   await save({pseudo:ps.slice(0,16),av:pickAv,code:code(),out:[],dec:[],sc:{},created:Date.now()});chord([523,659,784],60,.1);syncHook()}
- else if(a==='add'||a==='acc'){save({out:[...new Set([...(myP.out||[]),v])].slice(-200),dec:(myP.dec||[]).filter(x=>x!==v)});a==='acc'?chord([659,880],60,.08):snd(660,.06,'triangle',.04);setTimeout(subFriends,300)}
+ else if(a==='add'||a==='acc'){const pr=save({out:[...new Set([...(myP.out||[]),v])].slice(-200),dec:(myP.dec||[]).filter(x=>x!==v)});if(a==='add')pr.then(()=>on.push('friend',v));a==='acc'?chord([659,880],60,.08):snd(660,.06,'triangle',.04);setTimeout(subFriends,300)}
  else if(a==='dec'){save({dec:[...new Set([...(myP.dec||[]),v])].slice(-500)})}
  else if(a==='cancel'){save({out:(myP.out||[]).filter(x=>x!==v)})}
  else if(a==='rem'){save({out:(myP.out||[]).filter(x=>x!==v),dec:[...new Set([...(myP.dec||[]),v])].slice(-500)});setTimeout(subFriends,300)}
@@ -795,7 +796,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='delph'){try{await on.delPhoto(me);await save({ph:false});delete photos[me]}catch(x){err=errMsg(x);render()}}});
 let confirmBlock=null;
 root.addEventListener('change',async e=>{if(e.target.id!=='s-cimg'||!e.target.files||!e.target.files[0]||!chatWith)return;const to=chatWith,file=e.target.files[0];e.target.value='';
- try{const d=await shrinkChat(file);snd(880,.05,'triangle',.03);await on.sendMsg(me,to,'',d)}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x))}});
+ try{const d=await shrinkChat(file);snd(880,.05,'triangle',.03);await on.sendMsg(me,to,'',d);on.push('msg',to,{text:'📷 Photo'})}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x))}});
 function shrinkChat(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
  img.onload=()=>{URL.revokeObjectURL(u);let s=Math.min(1,900/Math.max(img.width,img.height)),q=.72,d='';
   for(let t=0;t<6;t++){const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);if(d.length<280000)break;s*=.8;q=Math.max(.5,q-.06)}

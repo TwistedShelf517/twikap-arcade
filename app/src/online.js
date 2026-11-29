@@ -79,3 +79,32 @@ export function callCands(id, me, cb) {
     if (ch.type === 'added') { const d = ch.doc.data(); if (d.from !== me && d.c) cb(d.c); }
   }), () => {});
 }
+
+// --- Notifications push (appli fermée) ---
+export const saveToken = (uid, t) => setDoc(doc(db, 'tokens', uid), { t, up: serverTimestamp() });
+let pushUrl = null;
+export async function push(type, to, extra = {}) {
+  try {
+    if (pushUrl === null) { const r = await fetch('https://twistedshelf517.github.io/twikap-arcade/push.json?t=' + Date.now(), { cache: 'no-store' }); pushUrl = r.ok ? ((await r.json()).url || '') : ''; }
+    if (!pushUrl || !auth.currentUser) return;
+    const tok = await auth.currentUser.getIdToken();
+    await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type, to }, extra)) });
+  } catch (e) { /* pas grave : la notif ne part pas */ }
+}
+export async function enablePush(uid, onTap) {
+  if (!native) return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    await PushNotifications.removeAllListeners();
+    PushNotifications.addListener('registration', t => saveToken(uid, t.value).catch(() => {}));
+    PushNotifications.addListener('pushNotificationActionPerformed', a => { try { onTap(a.notification.data || {}); } catch (e) {} });
+    for (const ch of [
+      { id: 'calls', name: 'Appels', description: 'Appels audio et vidéo de tes amis', importance: 5, visibility: 1, vibration: true },
+      { id: 'msgs', name: 'Messages', description: 'Nouveaux messages de tes amis', importance: 4, visibility: 0, vibration: true },
+      { id: 'social', name: 'Amis', description: 'Demandes d’ami', importance: 3, visibility: 0 }
+    ]) await PushNotifications.createChannel(ch).catch(() => {});
+    let perm = await PushNotifications.checkPermissions();
+    if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();
+    if (perm.receive === 'granted') await PushNotifications.register();
+  } catch (e) { /* plugin absent (ancienne appli) */ }
+}

@@ -74,6 +74,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // --- Jetons de notification (lus seulement par le serveur de notifs) ---
+    match /tokens/{uid} {
+      allow read: if isMe(uid);
+      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['t','up'])
+        && request.resource.data.t is string && request.resource.data.t.size() < 4096;
+      allow delete: if isMe(uid);
+    }
+
     // --- Appels (signalisation WebRTC entre amis) ---
     match /calls/{callId} {
       function inCall() { return signedIn() && request.auth.uid in [resource.data.from, resource.data.to]; }

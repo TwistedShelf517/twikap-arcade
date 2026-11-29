@@ -87,6 +87,7 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
       cur.pc = makePc();
       const offer = await cur.pc.createOffer(); await cur.pc.setLocalDescription(offer);
       cur.id = await on.callCreate(me, peer, video, { type: offer.type, sdp: offer.sdp });
+      if (on.push) on.push('call', peer, { callId: cur.id, video: !!video });
       cur.pendingCands.forEach(c => on.callCand(cur.id, me, c).catch(() => {})); cur.pendingCands = [];
       listenCands();
       cur.unsubD = on.callWatch(cur.id, async d => {
