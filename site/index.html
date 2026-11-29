@@ -88,11 +88,13 @@ const G=[['Snake','Mange les pommes, évite ta queue','#1b4332','<path d="M14 40
 ['Fioles','Trie les couleurs','#5b21b6','<rect x="21" y="12" width="16" height="36" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="23" y="32" width="12" height="14" rx="5" fill="#ec4899"/><rect x="23" y="24" width="12" height="8" fill="#facc15"/>'],
 ['Bolide','Grimpe les collines','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/>']];
 document.getElementById('games').innerHTML=G.map(([n,d,bg,s])=>'<div class="g"><svg viewBox="0 0 58 58"><rect width="58" height="58" fill="'+bg+'"/>'+s+'</svg><div><b>'+n+'</b><small>'+d+'</small></div></div>').join('');
+{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(ios){const b=document.getElementById('dl');b.textContent='Installer sur iPhone';b.setAttribute('href','play/');b.removeAttribute('download');b.id='dl-ios'}}
 {const c=(new URLSearchParams(location.search).get('ami')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(c){document.getElementById('icode').textContent='#'+c;document.getElementById('invite').hidden=false}}
 fetch('version.json?t='+Date.now()).then(r=>r.json()).then(v=>{
  const el=document.getElementById('ver');
  el.textContent='Version '+v.nativeName+' · contenu '+v.web+' · mis à jour le '+new Date(v.date).toLocaleDateString('fr-FR');
- if(!v.hasApk){const b=document.getElementById('dl');b.removeAttribute('href');b.textContent='APK bientôt disponible';b.style.opacity=.6}
+ if(!v.hasApk&&document.getElementById('dl')){const b=document.getElementById('dl');b.removeAttribute('href');b.textContent='APK bientôt disponible';b.style.opacity=.6}
 }).catch(()=>{document.getElementById('ver').textContent=''});
 }
 </script>

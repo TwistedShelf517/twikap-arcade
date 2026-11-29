@@ -861,7 +861,14 @@ for(const id in G){cur=id;G[id].reset()}cur=null;
 G.snake.title='Snake';G.g2048.title='2048';G.blocs.title='Blocs';
 goHome();
 setTimeout(()=>{const s=$('splash');s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()},3000);
-function startOnboarding(){let st0='';try{st0=localStorage.getItem('arc_onb')||''}catch(e){}
+function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+ if(!ios||standalone||(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))return false;
+ try{if(sessionStorage.getItem('arc_ios'))return false;sessionStorage.setItem('arc_ios','1')}catch(e){}
+ const share='<svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="#0a84ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14V2M4.5 6.5 9 2l4.5 4.5M5 9H3v11h12V9h-2"/></svg>';
+ const d=document.createElement('div');d.id='ios';d.innerHTML='<button class="x" aria-label="Fermer">×</button><h3>Installe TWIKAP Arcade</h3>Pour l’avoir comme une vraie appli sur ton iPhone :<ol><li>Appuie sur '+share+' <b>Partager</b>, en bas de Safari</li><li>Choisis <b>« Sur l’écran d’accueil »</b></li><li>Appuie sur <b>Ajouter</b></li></ol>';
+ d.querySelector('.x').onclick=()=>d.remove();document.body.appendChild(d);return true}
+function startOnboarding(){iosGuide();let st0='';try{st0=localStorage.getItem('arc_onb')||''}catch(e){}
  if(st0){helpOnce('home','Bienvenue sur TWIKAP Arcade',HOME_HELP);return}
  let tries=0;const wait=()=>{const s=G.social.state();if(s==='load'&&tries++<40){setTimeout(wait,200);return}
   if(s==='auth'||s==='setup'){G.social.onb=true;openApp('social')}
