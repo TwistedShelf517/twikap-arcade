@@ -1,5 +1,5 @@
 // Fonctions propres à l'appli Android : bouton retour, mises à jour automatiques
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const SITE = 'https://twistedshelf517.github.io/twikap-arcade/';
 
@@ -10,7 +10,20 @@ export async function initNative(api) {
   ]);
   try { await CapacitorUpdater.notifyAppReady(); } catch (e) {}
   App.addListener('backButton', () => { if (!api.back()) App.exitApp(); });
-  const openApk = url => Browser.open({ url });
+  const Apk = registerPlugin('ApkUpdater');
+  try { Apk.addListener('progress', p => api.progress && api.progress(p.percent)); } catch (e) {}
+  const openApk = async url => {
+    try {
+      const r = await Apk.install({ url });
+      if (r && r.needsPermission) {
+        api.notify('Une seule fois', 'Autorise TWIKAP Arcade à installer ses mises à jour (active l’interrupteur), puis reviens et appuie encore sur « Mettre à jour ».');
+        await Apk.openSettings();
+      }
+    } catch (e) {
+      if (e && /not implemented|UNIMPLEMENTED/i.test(String(e.code || e.message))) Browser.open({ url });
+      else api.notify('Mise à jour', String((e && e.message) || e));
+    }
+  };
   let checking = false;
   async function check() {
     if (checking) return; checking = true;

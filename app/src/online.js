@@ -6,7 +6,7 @@ import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut
 } from 'firebase/auth';
 import {
-  getFirestore, collection, doc, setDoc, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp
+  getFirestore, collection, doc, setDoc, addDoc, deleteDoc, onSnapshot, query, orderBy, limit, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { firebaseConfig } from './firebase-config.js';
@@ -18,7 +18,7 @@ const db = getFirestore(app);
 const NativeAuth = native ? registerPlugin('FirebaseAuthentication') : null;
 if (!native) getRedirectResult(auth).catch(() => {});
 
-const ALLOWED = ['pseudo', 'av', 'code', 'out', 'dec', 'sc', 'created'];
+const ALLOWED = ['pseudo', 'av', 'code', 'out', 'dec', 'sc', 'created', 'bio', 'ph'];
 
 export function onUser(cb) { return onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: u.email || '' } : null)); }
 
@@ -58,3 +58,6 @@ export function watchChat(a, b, cb) {
   }, () => {});
 }
 export const sendMsg = (a, b, x) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x, t: serverTimestamp() });
+export const savePhoto = (uid, d) => setDoc(doc(db, 'photos', uid), { d });
+export const delPhoto = uid => deleteDoc(doc(db, 'photos', uid));
+export function watchPhoto(uid, cb) { return onSnapshot(doc(db, 'photos', uid), s => cb(s.exists() ? String(s.data().d || '') : ''), () => cb('')); }

@@ -31,4 +31,12 @@ if (fs.existsSync('google-services.json')) {
 } else {
   console.log('Pas de google-services.json : connexion par e-mail seulement dans l’APK');
 }
+// Mises à jour de l'APK depuis l'appli : plugin maison + permission d'installer
+const javaDir = 'android/app/src/main/java/com/twikap/arcade';
+fs.copyFileSync('native/android/ApkUpdaterPlugin.java', javaDir + '/ApkUpdaterPlugin.java');
+fs.copyFileSync('native/android/MainActivity.java', javaDir + '/MainActivity.java');
+const mf = 'android/app/src/main/AndroidManifest.xml';
+let m = fs.readFileSync(mf, 'utf8');
+if (!m.includes('REQUEST_INSTALL_PACKAGES')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');
+fs.writeFileSync(mf, m);
 console.log('Version Android', nv.name, '(code ' + nv.code + ')');
