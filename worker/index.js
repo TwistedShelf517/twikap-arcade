@@ -1,12 +1,14 @@
 // Serveur de notifications TWIKAP Arcade (Cloudflare Worker, gratuit)
 // Reçoit une demande d'un joueur connecté, vérifie qu'il a le droit, puis envoie la notif via Firebase Cloud Messaging.
+// Gère aussi « Répondre » et « Refuser » depuis les notifications Android (sans ouvrir l'appli).
 const PROJECT = 'twikap-arcade';
+const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const ub64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const enc = new TextEncoder();
-let jwks = null, jwksAt = 0, gTok = null, gTokExp = 0;
+let jwks = null, jwksAt = 0, gTok = null, gTokExp = 0, hkey = null;
 const last = new Map();
 
 async function verifyIdToken(tok) {
@@ -19,6 +21,20 @@ async function verifyIdToken(tok) {
   const now = Date.now() / 1000;
   if (!ok || pay.aud !== PROJECT || pay.iss !== 'https://securetoken.google.com/' + PROJECT || pay.exp < now || !pay.sub) throw new Error('jeton invalide');
   return pay.sub;
+}
+// Clé de réponse : permet au téléphone de répondre / refuser depuis la notif sans être dans l'appli
+async function hmacKey(env) {
+  if (hkey) return hkey;
+  const sa = JSON.parse(env.FIREBASE_SA), raw = await crypto.subtle.digest('SHA-256', enc.encode('twikap-reply:' + sa.private_key));
+  hkey = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  return hkey;
+}
+async function makeReplyKey(env, uid) { return uid + '.' + b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(uid))); }
+async function checkReplyKey(env, key) {
+  const i = String(key || '').lastIndexOf('.'); if (i < 1) throw new Error('clé de réponse');
+  const uid = key.slice(0, i), ok = await crypto.subtle.verify('HMAC', await hmacKey(env), ub64u(key.slice(i + 1)), enc.encode(uid));
+  if (!ok) throw new Error('clé de réponse invalide');
+  return uid;
 }
 async function googleToken(env) {
   if (gTok && Date.now() < gTokExp) return gTok;
@@ -33,44 +49,81 @@ async function googleToken(env) {
   gTok = d.access_token; gTokExp = Date.now() + 50 * 60e3; return gTok;
 }
 async function getDoc(env, path) {
-  const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/' + path, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
+  const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS + '/' + path, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
   if (!r.ok) return null; return (await r.json()).fields || null;
+}
+async function commit(env, writes) {
+  const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ writes }) });
+  if (!r.ok) throw new Error('écriture ' + r.status);
 }
 const str = (f, k) => (f && f[k] && f[k].stringValue) || '';
 const arr = (f, k) => ((f && f[k] && f[k].arrayValue && f[k].arrayValue.values) || []).map(v => v.stringValue);
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[b % 62]).join('');
+
+// Construit et envoie la notif. Android : messages et appels en « data » (l'appli affiche sa notif native avec boutons).
+async function deliver(env, ctx, uid, to, type, b) {
+  const [me, them, tok] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to)]);
+  if (!me || !them) return { error: 'profil introuvable', status: 404 };
+  const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
+  if (arr(them, 'dec').includes(uid) && type !== 'test') return { ok: true, blocked: 1 };
+  const name = str(me, 'pseudo') || 'Un joueur', token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
+  if (!token) return { ok: true, notoken: 1 };
+  let title, body, channel, data = { type, sender: uid, name };
+  if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = 'msgs'; }
+  else if (type === 'msg') { if (!friends) return { error: 'amis', status: 403 }; title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; data.text = body; }
+  else if (type === 'call' || type === 'callend') {
+    if (!friends) return { error: 'amis', status: 403 };
+    const call = await getDoc(env, 'calls/' + String(b.callId || 'x'));
+    if (!call || str(call, 'from') !== uid || str(call, 'to') !== to) return { error: 'appel', status: 400 };
+    if (type === 'call' && str(call, 'state') !== 'ringing') return { error: 'appel terminé', status: 400 };
+    if (type === 'callend' && plat !== 'android2') return { ok: true, skipped: 1 };
+    title = (b.video ? '🎥 Appel vidéo de ' : '📞 Appel de ') + name; body = 'Touche pour répondre'; channel = 'calls';
+    data.callId = String(b.callId); data.video = b.video ? '1' : '0';
+  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = 'social'; }
+  const dataOnly = plat === 'android2' && (type === 'msg' || type === 'call' || type === 'callend');
+  const ttl = type === 'call' || type === 'callend' ? 45 : 86400;
+  const message = { token, data, android: { priority: 'HIGH', ttl: ttl + 's' }, webpush: { headers: { Urgency: 'high', TTL: String(ttl) } } };
+  if (!dataOnly) { message.notification = { title, body }; message.android.notification = { channel_id: channel, sound: 'default', tag: type === 'msg' ? 'm' + uid : type + uid, default_vibrate_timings: true }; }
+  const send = async () => fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ message })
+  });
+  if (type === 'test' && b.delay) { await googleToken(env); ctx.waitUntil(new Promise(res => setTimeout(res, 10000)).then(send)); return { ok: true, delayed: 10 }; }
+  const r = await send();
+  if (!r.ok) { const t = await r.text(); return { error: 'FCM ' + r.status + ' ' + t.slice(0, 160), status: 502 }; }
+  return { ok: true };
+}
 
 export default {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
+      const b = await req.json(), type = String(b.type || '');
+      // Actions depuis une notif Android (clé de réponse au lieu du jeton Firebase)
+      if (type === 'reply' || type === 'decline') {
+        const uid = await checkReplyKey(env, b.key);
+        if (type === 'decline') {
+          const id = String(b.callId || ''), call = id && await getDoc(env, 'calls/' + id);
+          if (!call || str(call, 'to') !== uid) return json({ error: 'appel' }, 400);
+          if (str(call, 'state') === 'ringing') await commit(env, [{ update: { name: DOCS + '/calls/' + id, fields: { state: { stringValue: 'declined' } } }, updateMask: { fieldPaths: ['state'] } }]);
+          return json({ ok: true });
+        }
+        const to = String(b.to || ''), text = String(b.text || '').trim().slice(0, 300);
+        if (!to || !text || to === uid) return json({ error: 'requête' }, 400);
+        const [me, them] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to)]);
+        if (!me || !them || !arr(me, 'out').includes(to) || !arr(them, 'out').includes(uid)) return json({ error: 'amis' }, 403);
+        const cid = [uid, to].sort().join('_');
+        await commit(env, [{ update: { name: DOCS + '/chats/' + cid + '/messages/' + rid(), fields: { from: { stringValue: uid }, x: { stringValue: text } } }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+        const r = await deliver(env, ctx, uid, to, 'msg', { text });
+        return json({ ok: true, push: r });
+      }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
-      const b = await req.json(), type = String(b.type || ''), to = String(b.to || '');
-      if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|friend|test)$/.test(type)) return json({ error: 'requête' }, 400);
-      const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' ? 1500 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
-      const [me, them, tok] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to)]);
-      if (!me || !them) return json({ error: 'profil introuvable' }, 404);
-      const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
-      if (arr(them, 'dec').includes(uid)) return json({ ok: true, blocked: 1 });
-      const name = str(me, 'pseudo') || 'Un joueur', token = str(tok, 't');
-      if (!token) return json({ ok: true, notoken: 1 });
-      let title, body, channel, data = { type, sender: uid };
-      if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = 'msgs'; }
-      else if (type === 'msg') { if (!friends) return json({ error: 'amis' }, 403); title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; }
-      else if (type === 'call') {
-        if (!friends) return json({ error: 'amis' }, 403);
-        const call = await getDoc(env, 'calls/' + String(b.callId || 'x'));
-        if (!call || str(call, 'from') !== uid || str(call, 'to') !== to || str(call, 'state') !== 'ringing') return json({ error: 'appel' }, 400);
-        title = (b.video ? '🎥 Appel vidéo de ' : '📞 Appel de ') + name; body = 'Touche pour répondre'; channel = 'calls'; data.callId = String(b.callId);
-      } else { if (!arr(me, 'out').includes(to)) return json({ error: 'demande' }, 400); title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = 'social'; }
-      const send = async () => fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
-        body: JSON.stringify({ message: { token, notification: { title, body }, data, webpush: { headers: { Urgency: 'high', TTL: type === 'call' ? '45' : '86400' } }, android: { priority: 'HIGH', ttl: type === 'call' ? '45s' : '86400s', notification: { channel_id: channel, sound: 'default', tag: type === 'msg' ? 'm' + uid : type + uid, default_vibrate_timings: true } } } })
-      });
-      if (type === 'test' && b.delay) { const tk = await googleToken(env); ctx.waitUntil(new Promise(res => setTimeout(res, 10000)).then(send)); return json({ ok: true, delayed: 10 }); }
-      const r = await send();
-      if (!r.ok) { const t = await r.text(); return json({ error: 'FCM ' + r.status + ' ' + t.slice(0, 160) }, 502); }
-      return json({ ok: true });
+      if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
+      const to = String(b.to || '');
+      if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test)$/.test(type)) return json({ error: 'requête' }, 400);
+      const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
+      const r = await deliver(env, ctx, uid, to, type, b);
+      return json(r, r.status || 200);
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }
   }
 };

@@ -81,7 +81,8 @@ export function callCands(id, me, cb) {
 }
 
 // --- Notifications push (appli fermée) ---
-export const saveToken = (uid, t) => setDoc(doc(db, 'tokens', uid), { t, up: serverTimestamp() });
+export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p || 'web', up: serverTimestamp() });
+export const getPushUrl = () => pushUrl || '';
 let pushUrl = null, pushState = native ? 'inconnu' : (typeof Notification !== 'undefined' ? 'web-' + Notification.permission : 'web-absent');
 export const pushStatus = () => pushState;
 export async function push(type, to, extra = {}) {
@@ -96,10 +97,12 @@ export async function push(type, to, extra = {}) {
 }
 export async function enablePush(uid, onTap, onFg) {
   if (!native) return;
+  let nativeV2 = false;
+  try { await registerPlugin('TwikapNative').canFullScreen(); nativeV2 = true; } catch (e) { nativeV2 = false; }
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     await PushNotifications.removeAllListeners();
-    PushNotifications.addListener('registration', t => saveToken(uid, t.value).catch(() => {}));
+    PushNotifications.addListener('registration', t => saveToken(uid, t.value, nativeV2 ? 'android2' : 'legacy').catch(() => {}));
     PushNotifications.addListener('pushNotificationReceived', n => { try { onFg && onFg(n); } catch (e) {} });
     PushNotifications.addListener('pushNotificationActionPerformed', a => { try { onTap(a.notification.data || {}); } catch (e) {} });
     for (const ch of [
@@ -129,7 +132,7 @@ export async function enableWebPush(uid, ask) {
     const reg = await navigator.serviceWorker.ready;
     const t = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
     if (!t) return { error: 'jeton' };
-    await saveToken(uid, t); pushState = 'web-granted';
+    await saveToken(uid, t, 'web'); pushState = 'web-granted';
     return { ok: true };
   } catch (e) { return { error: String((e && (e.code || e.message)) || e) }; }
 }

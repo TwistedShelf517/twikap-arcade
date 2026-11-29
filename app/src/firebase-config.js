@@ -10,4 +10,4 @@ export const firebaseConfig = {
 };
 
 // Clé publique Web Push (Firebase › Paramètres › Cloud Messaging › Certificats Web Push)
-export const vapidKey = '';
+export const vapidKey = 'BJ7UEhJ2stdOAZzKHdt4t5cLvmYONVbw2Ruvnz9DbRTJchv52j11LnHq0O6a-VzZCrY-wB7GLui4Y6ORd704yPs';

@@ -19,6 +19,7 @@ if (!g.includes('signingConfigs')) {
     buildTypes {`);
   g = g.replace(/release\s*\{\s*minifyEnabled false/, 'release {\n            signingConfig signingConfigs.release\n            minifyEnabled false');
 }
+if (!g.includes('firebase-messaging')) g = g.replace(/dependencies\s*\{/, 'dependencies {\n    implementation "com.google.firebase:firebase-messaging:25.0.1"\n    implementation "androidx.core:core:1.15.0"');
 fs.writeFileSync(gradle, g);
 
 if (fs.existsSync('google-services.json')) {
@@ -33,12 +34,20 @@ if (fs.existsSync('google-services.json')) {
 }
 // Mises à jour de l'APK depuis l'appli : plugin maison + permission d'installer
 const javaDir = 'android/app/src/main/java/com/twikap/arcade';
-fs.copyFileSync('native/android/ApkUpdaterPlugin.java', javaDir + '/ApkUpdaterPlugin.java');
-fs.copyFileSync('native/android/MainActivity.java', javaDir + '/MainActivity.java');
+for (const f of fs.readdirSync('native/android')) if (f.endsWith('.java')) fs.copyFileSync('native/android/' + f, javaDir + '/' + f);
 const mf = 'android/app/src/main/AndroidManifest.xml';
 let m = fs.readFileSync(mf, 'utf8');
 if (!m.includes('REQUEST_INSTALL_PACKAGES')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');
 // Appels audio/vidéo : micro et caméra
 if (!m.includes('RECORD_AUDIO')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />');
+// Notifications natives : appel plein écran, Répondre, service FCM maison (remplace celui du plugin)
+if (!m.includes('USE_FULL_SCREEN_INTENT')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />');
+if (!m.includes('xmlns:tools')) m = m.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android"', '<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"');
+if (!m.includes('TwikapMessagingService')) m = m.replace('</application>', `    <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />
+        <service android:name=".TwikapMessagingService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <receiver android:name=".NotifActionReceiver" android:exported="false" />
+    </application>`);
 fs.writeFileSync(mf, m);
 console.log('Version Android', nv.name, '(code ' + nv.code + ')');

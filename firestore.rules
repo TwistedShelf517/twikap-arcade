@@ -77,7 +77,7 @@ service cloud.firestore {
     // --- Jetons de notification (lus seulement par le serveur de notifs) ---
     match /tokens/{uid} {
       allow read: if isMe(uid);
-      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['t','up'])
+      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['t','up','p'])
         && request.resource.data.t is string && request.resource.data.t.size() < 4096;
       allow delete: if isMe(uid);
     }

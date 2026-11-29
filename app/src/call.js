@@ -1,7 +1,7 @@
 // Appels audio et vidéo entre amis (WebRTC, connexion directe, serveurs STUN gratuits de Google)
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }] };
 
-export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
+export function createCalls({ notify, snd, buzz, nameOf, avOf, nat }) {
   let on = null, me = null, unsubIn = null, cur = null, ringT = null, el = null, timerT = null;
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -98,7 +98,7 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
         }
         if (d.answer && !cur.pc.currentRemoteDescription) { cur.phase = 'connecting'; render(); await cur.pc.setRemoteDescription(d.answer).catch(() => {}); if (cur) flushCands(cur); }
       });
-      ringT2 = setTimeout(() => { if (cur && cur.phase === 'calling') { notify('Pas de réponse', nameOf(peer) + ' n’a pas décroché.'); on.callUpdate(cur.id, { state: 'missed' }).catch(() => {}); end(false); } }, 45000);
+      ringT2 = setTimeout(() => { if (cur && cur.phase === 'calling') { notify('Pas de réponse', nameOf(peer) + ' n’a pas décroché.'); on.callUpdate(cur.id, { state: 'missed' }).catch(() => {}); if (on.push) on.push('callend', peer, { callId: cur.id }).catch(() => {}); end(false); } }, 45000);
       const tone = () => { if (cur && cur.phase === 'calling') { snd(440, .4, 'sine', .03); setTimeout(tone, 3000); } }; tone();
     } catch (e) {
       notify('Appel impossible', e && e.code === 'permission-denied' ? 'Le serveur a refusé l’appel (règles Firebase à mettre à jour, ou vous n’êtes pas amis).' : 'Erreur : ' + esc((e && (e.code || e.message)) || e));
@@ -108,7 +108,7 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
   let ringT2 = null;
   async function accept() {
     const call = cur; if (!call || call.phase !== 'incoming') return;
-    ring(false); call.phase = 'connecting'; render();
+    ring(false); if (nat) nat.cancel(call.id); call.phase = 'connecting'; render();
     try { call.local = await media(call.video); } catch (e) { mediaErr(e); on.callUpdate(call.id, { state: 'declined' }).catch(() => {}); end(false); return; }
     if (cur !== call) return;
     try {
@@ -122,6 +122,8 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
   }
   function end(tellPeer) {
     const c = cur; if (!c) return; cur = null;
+    if (nat && c.id) { nat.cancel(c.id); nat.unlock(); }
+    if (c.id && on && on.push && !c.offer && (c.phase === 'calling')) on.push('callend', c.peer, { callId: c.id }).catch(() => {});
     ring(false); clearTimeout(ringT2); clearInterval(timerT);
     try { c.unsubD && c.unsubD(); c.unsubC && c.unsubC(); } catch (e) {}
     try { c.pc && c.pc.close(); } catch (e) {}
@@ -164,5 +166,23 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
       setTimeout(() => { if (cur && cur.id === c.id && cur.phase === 'incoming') { notify('Appel manqué', 'Tu as manqué un appel de ' + nameOf(c.from) + '.'); end(false); } }, 46000);
     }, e => notify('Appels', 'Impossible de recevoir les appels : ' + esc((e && (e.code || e.message)) || e) + '. Les règles Firebase sont peut-être à republier.'));
   }
-  return { start, setUser, busy: () => !!cur };
+  // Ouverture depuis la notif native : afficher l'appel (et décrocher directement si « Décrocher »)
+  let pendingAns = null;
+  function answerById(callId, auto) {
+    if (!callId) return;
+    if (!on || !me) { pendingAns = { callId, auto }; return; }
+    if (cur && cur.id === callId) { if (auto && cur.phase === 'incoming') accept(); return; }
+    if (cur) return;
+    let first = true; const un = on.callWatch(callId, d => {
+      if (!first) return; first = false; setTimeout(() => un && un(), 0);
+      if (cur && cur.id === callId) { if (auto && cur.phase === 'incoming') accept(); return; }
+      if (!d || d.state !== 'ringing' || cur) { if (nat) { nat.cancel(callId); nat.unlock(); } notify('Appel terminé', 'L’appel' + (d && d.from ? ' de ' + nameOf(d.from) : '') + ' est déjà terminé.'); return; }
+      cur = { id: callId, peer: d.from, video: !!d.video, offer: d.offer, phase: 'incoming', pendingCands: [], micOff: false, camOff: false, facing: 'user' };
+      render();
+      cur.unsubD = on.callWatch(callId, x => { if (cur && cur.id === callId && cur.phase === 'incoming' && (!x || x.state !== 'ringing')) end(false); });
+      if (auto) accept(); else ring(true);
+    });
+  }
+  function flushPending() { if (pendingAns && on && me) { const p = pendingAns; pendingAns = null; answerById(p.callId, p.auto); } }
+  return { start, setUser: (a, b, c) => { setUser(a, b, c); setTimeout(flushPending, 500); }, answerById, busy: () => !!cur };
 }
