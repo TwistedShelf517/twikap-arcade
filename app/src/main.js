@@ -821,6 +821,7 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  b.className=force?'upd force':'upd';
  b.innerHTML='<div><b>'+(force?'Mise à jour obligatoire':'Nouvelle version de l’appli')+'</b><span>Version '+String(nm||'').replace(/[<>&"]/g,'')+' disponible'+(force?' : installe-la pour continuer à jouer.':'.')+'</span></div><button id="upd-go">Télécharger</button>'+(force?'':'<button id="upd-x" aria-label="Fermer">×</button>');
  $('upd-go').onclick=go;const x=$('upd-x');if(x)x.onclick=()=>b.remove()}
+if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 initNative({webVersion:WEB_VERSION,toast,updateBanner,back(){if(cur){goHome();return true}return false}});
 let last=performance.now();
 function loop(t){const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}requestAnimationFrame(loop)}
