@@ -89,17 +89,29 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #appv[data-app=plat]{--abg:#0c1a2e;--acc:#38bdf8;--abtn:#1e3a5f}
 .abar{display:flex;align-items:center;gap:10px;padding:12px 14px 8px;max-width:520px;width:100%;margin:0 auto}
 .aback{width:46px;height:46px;border:0;border-radius:50%;background:var(--abtn);color:#fff;font:800 22px Rubik,sans-serif;cursor:pointer;flex:none}
-.atitle{font:800 20px Rubik,sans-serif;flex:1}
-.ascore{font:700 14px Rubik,sans-serif;color:var(--acc);text-align:right}
+.atitle{font:800 20px Rubik,sans-serif;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ascore{font:700 14px Rubik,sans-serif;color:var(--acc);text-align:right;max-width:48%;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
 .astage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;max-width:520px;width:100%;margin:0 auto;padding:0 10px;display:flex;justify-content:center}
 .astage .view{justify-content:center}
 #arrC{width:min(100%,calc((100dvh - 200px)*360/560));aspect-ratio:360/560;display:block}
 #potC{width:min(100%,calc((100dvh - 210px)*360/520));aspect-ratio:360/520;display:block}
-#carC{width:min(100%,calc((100dvh - 250px)*400/340));aspect-ratio:400/340;display:block;border-radius:14px}
+#v-race .pwrap{position:relative;width:min(100%,calc((100dvh - 230px)*400/440));margin:0 auto}
+#carC{width:100%;aspect-ratio:var(--pa,400/440);display:block;border-radius:14px;touch-action:none}
+.tcb.tw{border-radius:22px;width:118px;height:84px;font-size:18px;letter-spacing:1px}.view.land .tcb.tw{width:130px;height:96px}
 #bbC{width:min(100%,calc((100dvh - 200px)*360/580));aspect-ratio:360/580;display:block;touch-action:none}
 #lizC{width:min(100%,calc((100dvh - 210px)*360/520));aspect-ratio:360/520;display:block;border-radius:14px}
-#platC{width:min(100%,calc((100dvh - 250px)*384/300));aspect-ratio:384/300;display:block;border-radius:14px}
+#v-plat .pwrap{position:relative;width:min(100%,calc((100dvh - 230px)*384/460));margin:0 auto}
+#platC{width:100%;aspect-ratio:var(--pa,384/460);display:block;border-radius:14px;touch-action:none}
+.tc{position:absolute;inset:0;pointer-events:none}
+.tcb{pointer-events:auto;position:absolute;bottom:14px;width:72px;height:72px;border-radius:50%;border:2px solid #ffffff66;background:#ffffff2e;color:#fff;font:800 26px Rubik,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;text-shadow:0 1px 3px #0008}
+.tcb.on{background:#ffffff66;transform:scale(.94)}.tl{left:14px}.tr{left:96px}.tj{right:16px;width:84px;height:84px;bottom:18px;font-size:32px}
+.tcx{pointer-events:auto;position:absolute;top:42px;right:10px;width:42px;height:42px;border-radius:12px;border:0;background:#0007;color:#fff;font-size:20px;cursor:pointer}
+.view.land .pwrap{position:fixed;inset:0;z-index:70;width:auto;margin:0;background:#000}
+.view.land .pwrap canvas{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+.view.land.rot .pwrap{inset:auto;top:0;left:100vw;width:100vh;height:100vw;transform-origin:top left;transform:rotate(90deg)}
+.view.land .tl{left:calc(20px + var(--sat,0px))}.view.land .tr{left:calc(104px + var(--sat,0px))}.view.land .tcb{bottom:22px;width:80px;height:80px}.view.land .tj{right:28px;width:92px;height:92px}
 .astage .msg{border-radius:14px;margin:0 10px}
+.view.land .msg{margin:0;border-radius:0;z-index:5}
 .abtns{display:flex;gap:10px;padding:12px 14px;max-width:520px;width:100%;margin:0 auto}.abtns:empty{display:none}
 .abtns button{flex:1;min-height:52px;border:0;border-radius:26px;background:var(--abtn);color:#fff;font:700 16px Rubik,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 .abtns button:active{transform:scale(.97)}
@@ -286,8 +298,8 @@ html.th-light .warn{background:#ffedd5;color:#7c2d12}
   <div class="view" id="v-potions"><canvas id="potC" width="360" height="520"></canvas></div>
   <div class="view" id="v-bblast"><canvas id="bbC" width="360" height="580"></canvas></div>
   <div class="view" id="v-lizard"><canvas id="lizC" width="360" height="520"></canvas></div>
-  <div class="view" id="v-plat"><canvas id="platC" width="384" height="300"></canvas></div>
-  <div class="view" id="v-race"><canvas id="carC" width="400" height="340"></canvas></div>
+  <div class="view" id="v-plat"><canvas id="platC" width="384" height="460" data-own></canvas></div>
+  <div class="view" id="v-race"><canvas id="carC" width="400" height="440" data-own></canvas></div>
   <div class="view" id="v-social"></div>
   <div class="view" id="v-settings"></div>
  </div>

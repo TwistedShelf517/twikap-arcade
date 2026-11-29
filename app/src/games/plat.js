@@ -1,6 +1,32 @@
 // Aventure : plateformer original. Kap traverse les mondes pour retrouver la princesse Lumi.
 export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
-  const c = $('platC'), x = c.getContext('2d'), fx = FX(), CW = 384, CH = 300, T = 24, ROWS = 12, OY = CH - ROWS * T;
+  const c = $('platC'), x = c.getContext('2d'), fx = FX(), T = 24, ROWS = 12;
+  let CW = 384, CH = 460, OY = CH - ROWS * T - 104, land = false;
+  // Taille du canvas gérée ici (portrait / plein écran paysage) + touches tactiles transparentes
+  const host = $('v-plat'), wrap = document.createElement('div'); wrap.className = 'pwrap'; host.insertBefore(wrap, c); wrap.appendChild(c);
+  wrap.insertAdjacentHTML('beforeend', '<div class="tc"><button class="tcb tl" data-t="left" aria-label="Gauche">◀</button><button class="tcb tr" data-t="right" aria-label="Droite">▶</button><button class="tcb tj" data-t="jump" aria-label="Sauter">⤒</button><button class="tcx" data-t="rot" aria-label="Plein écran">⤢</button></div>');
+  function fit() {
+    if (land) { const r = wrap.getBoundingClientRect(), rotd = host.classList.contains('rot'), w = rotd ? r.height : r.width, h = rotd ? r.width : r.height; CH = 360; CW = Math.max(480, Math.min(820, Math.round(360 * (w / Math.max(1, h))))); }
+    else { CW = 384; CH = 460; }
+    OY = CH - ROWS * T - (land ? 0 : 104); c._lw = CW; c._lh = CH; wrap.style.setProperty('--pa', CW + '/' + CH);
+    const rr = c.getBoundingClientRect(), k = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * (rr.width || CW) / CW));
+    c.width = Math.round(CW * k); c.height = Math.round(CH * k); x.setTransform(k, 0, 0, k, 0, 0);
+  }
+  function setLand(on) {
+    land = on; host.classList.toggle('land', on);
+    host.classList.toggle('rot', on && window.innerHeight > window.innerWidth);
+    wrap.querySelector('.tcx').textContent = on ? '✕' : '⤢';
+    if (window.__paint) window.__paint();
+    requestAnimationFrame(fit);
+  }
+  try { new ResizeObserver(() => { if (land) host.classList.toggle('rot', window.innerHeight > window.innerWidth); fit(); }).observe(wrap); } catch (e) { window.addEventListener('resize', fit); }
+  wrap.querySelectorAll('.tcb,.tcx').forEach(b => {
+    const t = b.dataset.t;
+    const down = e => { e.preventDefault(); e.stopPropagation(); if (t === 'rot') { setLand(!land); return; } try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('on'); G.plat.input(t + '+'); };
+    const up = e => { e.stopPropagation(); if (t === 'rot') return; b.classList.remove('on'); G.plat.input(t + '-'); };
+    b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
   const THEMES = [
     { n: 'Plaine', sky: ['#7dd3fc', '#e0f2fe'], g: '#65a30d', d: '#854d0e', b: '#b45309', hill: '#86efac' },
     { n: 'Désert', sky: ['#fdba74', '#fef3c7'], g: '#eab308', d: '#a16207', b: '#c2410c', hill: '#fcd34d' },
@@ -87,12 +113,14 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   }
   const g = G.plat = {
     score: 0, key: 'plat', app: true, title: 'Aventure', labels: ['', ''], ctrl: 'bar',
-    bar: [['map', '🗺'], ['left', '◀', 1], ['right', '▶', 1], ['jump', 'SAUT', 1]], cv: c,
-    hudText: () => 'Niv. ' + lvl + ' · ' + theme.n + ' · ♥' + Math.max(0, lives) + ' · ' + g.score + ' pts',
-    help: 'Aide Kap à retrouver la princesse Lumi ! ◀ ▶ pour marcher, SAUT pour sauter (reste appuyé pour sauter plus haut). Saute sur les gluants pour les écraser, évite les piques et les trous. Ramasse les pièces et atteins le drapeau.',
+    bar: [['map', '🗺 Niveaux'], ['rot', '⤢ Plein écran']], cv: c,
+    hudText: () => 'Niveau ' + lvl,
+    leave() { if (land) setLand(false); keys = { l: false, r: false, j: false }; },
+    help: 'Aide Kap à retrouver la princesse Lumi ! Touches ◀ ▶ et ⤒ sur l’écran (reste appuyé pour sauter plus haut). « Plein écran » pour jouer en paysage. Saute sur les gluants pour les écraser, évite les piques et les trous. Ramasse les pièces et atteins le drapeau.',
     reset() { lives = 3; g.score = 0; runCoins = 0; start(); },
     input(k) {
-      if (k === 'map') { levelMap('Aventure · niveaux', lvl, st.get('platlvl') || 1, n => { lvl = n; g.reset(); }); return; }
+      if (k === 'rot') { setLand(!land); return; }
+      if (k === 'map') { if (land) setLand(false); levelMap('Aventure · niveaux', lvl, st.get('platlvl') || 1, n => { lvl = n; g.reset(); }); return; }
       if (k === 'left+' || k === 'left') keys.l = true; else if (k === 'left-') keys.l = false;
       else if (k === 'right+' || k === 'right') keys.r = true; else if (k === 'right-') keys.r = false;
       else if (k === 'jump+' || k === 'up' || k === 'a' || k === 'b') { keys.j = true; jumpBuf = 8; }
@@ -150,19 +178,29 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     draw(dt) {
       const th = theme, gr = x.createLinearGradient(0, 0, 0, CH);
       gr.addColorStop(0, th.sky[0]); gr.addColorStop(1, th.sky[1]); x.fillStyle = gr; x.fillRect(0, 0, CW, CH);
-      // décor parallaxe
+      // décor parallaxe : soleil, montagnes, collines, nuages, oiseaux, particules
+      const tt = performance.now();
+      if (th.n !== 'Château') { x.fillStyle = 'rgba(255,240,170,.35)'; x.beginPath(); x.arc(CW - 60, 46, 34 + Math.sin(tt / 700) * 3, 0, 7); x.fill(); x.fillStyle = '#fff7c2'; x.beginPath(); x.arc(CW - 60, 46, 22, 0, 7); x.fill(); }
+      x.fillStyle = th.n === 'Château' ? '#1e1b4b' : th.n === 'Banquise' ? '#cbd5e1' : th.n === 'Désert' ? '#f59e0b55' : '#64748b55';
+      x.beginPath(); x.moveTo(0, CH); for (let i = -1; i < CW / 90 + 2; i++) { const mx = i * 90 - (cam * .1 % 90); x.lineTo(mx, CH - 150 - ((i * 37 + Math.floor(cam * .1 / 90) * 37) % 60 + 60) * (CH > 400 ? 1.4 : 1)); x.lineTo(mx + 45, CH - 110); } x.lineTo(CW, CH); x.fill();
+      if (th.n !== 'Château') { x.strokeStyle = '#1f2937'; x.lineWidth = 2; for (let i = 0; i < 3; i++) { const bx = ((tt / 30 + i * 170) % (CW + 80)) - 40, by = 70 + i * 22 + Math.sin(tt / 400 + i) * 6, w = Math.sin(tt / 120 + i) * 4; x.beginPath(); x.moveTo(bx - 7, by - w); x.quadraticCurveTo(bx - 3, by - 3, bx, by); x.quadraticCurveTo(bx + 3, by - 3, bx + 7, by - w); x.stroke(); } }
       x.fillStyle = th.hill;
       for (let i = -1; i < 6; i++) { const hx = i * 160 - (cam * .3 % 160); x.beginPath(); x.ellipse(hx + 80, CH - 30, 110, 70, 0, Math.PI, 0); x.fill(); }
       if (th.n === 'Château') { x.fillStyle = '#fef9c3'; x.beginPath(); x.arc(300, 50, 18, 0, 7); x.fill(); }
       else { x.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 4; i++) { const cx = (i * 140 - cam * .15) % 600; const X = cx < -60 ? cx + 600 : cx; x.beginPath(); x.ellipse(X, 40 + i % 2 * 25, 30, 12, 0, 0, 7); x.ellipse(X + 20, 34 + i % 2 * 25, 22, 12, 0, 0, 7); x.fill(); } }
+      { const pc = th.n === 'Banquise' ? '#ffffff' : th.n === 'Château' ? '#fde047' : th.n === 'Désert' ? '#fde68a' : '#ffffff'; x.fillStyle = pc;
+        for (let i = 0; i < 26; i++) { const sp = th.n === 'Banquise' ? .03 : .012, px = ((i * 97 + tt * sp * (i % 3 + 1) - cam * .2) % (CW + 20) + CW + 20) % (CW + 20) - 10, py = th.n === 'Banquise' ? ((i * 53 + tt * .04 * (1 + i % 2)) % CH) : (i * 61 % (CH - 40)) + Math.sin(tt / 900 + i) * 8;
+          x.globalAlpha = th.n === 'Château' ? .4 + .4 * Math.sin(tt / 300 + i) : th.n === 'Banquise' ? .8 : .25; x.beginPath(); x.arc(px, py, th.n === 'Banquise' ? 1.8 : 1.4, 0, 7); x.fill(); }
+        x.globalAlpha = 1; }
       x.save(); x.translate(-Math.round(cam), OY);
       const c0 = Math.max(0, Math.floor(cam / T)), c1 = Math.min(cols - 1, c0 + Math.ceil(CW / T) + 1);
       for (let cy = 0; cy < ROWS; cy++) for (let cx = c0; cx <= c1; cx++) {
         const v = map[cy][cx], X = cx * T, Y = cy * T;
-        if (v === 1) { const top = cy === 0 || map[cy - 1][cx] !== 1; x.fillStyle = th.d; x.fillRect(X, Y, T, T); if (top) { x.fillStyle = th.g; x.fillRect(X, Y, T, 7); } else { x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(X + 4, Y + 6, 4, 4); x.fillRect(X + 14, Y + 14, 4, 4); } }
+        if (v === 1) { const top = cy === 0 || map[cy - 1][cx] !== 1; x.fillStyle = th.d; x.fillRect(X, Y, T, T); if (top) { x.fillStyle = th.g; x.fillRect(X, Y, T, 7); const hsh = (cx * 7919) % 11; if (cy > 0 && map[cy - 1][cx] === 0) { if (hsh === 0 && th.n === 'Plaine') { x.fillStyle = '#15803d'; x.fillRect(X + 11, Y - 7, 2, 7); x.fillStyle = cx % 2 ? '#f472b6' : '#facc15'; x.beginPath(); x.arc(X + 12, Y - 8, 3.2, 0, 7); x.fill(); } else if (hsh === 3 && th.n === 'Désert') { x.fillStyle = '#4d7c0f'; x.fillRect(X + 9, Y - 16, 6, 16); x.fillRect(X + 4, Y - 11, 5, 3); x.fillRect(X + 4, Y - 14, 3, 5); } else if (hsh < 3 && th.n !== 'Château') { x.fillStyle = th.n === 'Banquise' ? '#e0f2fe' : '#4d7c0f'; for (let q = 0; q < 3; q++) { x.beginPath(); x.moveTo(X + 6 + q * 5, Y); x.lineTo(X + 8 + q * 5, Y - 5 - Math.sin(tt / 300 + cx + q) * 1.5); x.lineTo(X + 10 + q * 5, Y); x.fill(); } } } } else { x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(X + 4, Y + 6, 4, 4); x.fillRect(X + 14, Y + 14, 4, 4); } }
         else if (v === 2) { x.fillStyle = th.b; x.fillRect(X, Y, T, T); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.strokeRect(X + 1, Y + 1, T - 2, T - 2); x.beginPath(); x.moveTo(X, Y + T / 2); x.lineTo(X + T, Y + T / 2); x.moveTo(X + T / 2, Y); x.lineTo(X + T / 2, Y + T / 2); x.stroke(); }
         else if (v === 3) { x.fillStyle = '#e5e7eb'; x.beginPath(); for (let i = 0; i < 3; i++) { x.moveTo(X + i * 8, Y + T); x.lineTo(X + i * 8 + 4, Y + 8); x.lineTo(X + i * 8 + 8, Y + T); } x.fill(); }
       }
+      { const yb = ROWS * T; if (OY + yb < CH) for (let cx = c0; cx <= c1; cx++) { const X = cx * T; if (map[ROWS - 1][cx] === 1) { x.fillStyle = th.d; x.fillRect(X, yb, T, CH - OY - yb); x.fillStyle = 'rgba(0,0,0,.12)'; for (let q = 0; q < 4; q++) x.fillRect(X + ((cx * 13 + q * 7) % 18), yb + 10 + q * 24, 4, 4); } else { const gg = x.createLinearGradient(0, yb, 0, CH - OY); gg.addColorStop(0, 'rgba(0,0,0,.25)'); gg.addColorStop(1, 'rgba(0,0,0,.85)'); x.fillStyle = gg; x.fillRect(X, yb, T, CH - OY - yb); } } }
       // pièces
       const t = performance.now();
       for (const cn of coins) if (!cn.got && cn.x > cam - 20 && cn.x < cam + CW + 20) { const w = Math.abs(Math.sin(t / 250 + cn.x)) * 7 + 1; x.fillStyle = '#facc15'; x.beginPath(); x.ellipse(cn.x, cn.y, w, 8, 0, 0, 7); x.fill(); x.fillStyle = '#fde68a'; x.fillRect(cn.x - 1, cn.y - 5, 2, 10); }
@@ -197,6 +235,8 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
       x.restore();
       fx.draw(x, dt);
       // barre de progression
+      x.font = '800 15px Rubik,sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#0006'; x.fillText('Niv. ' + lvl + ' · ' + theme.n, 13, 31); x.fillStyle = '#fff'; x.fillText('Niv. ' + lvl + ' · ' + theme.n, 12, 30);
+      x.textAlign = 'right'; const hs = '♥'.repeat(Math.max(0, lives)) + '  ' + g.score; x.fillStyle = '#0006'; x.fillText(hs, CW - 59, 31); x.fillStyle = '#fff'; x.fillText(hs, CW - 60, 30); x.fillStyle = '#ef4444'; x.fillText('♥'.repeat(Math.max(0, lives)), CW - 60 - x.measureText('  ' + g.score).width, 30);
       x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(12, 10, CW - 24, 6); x.fillStyle = '#facc15'; x.fillRect(12, 10, (CW - 24) * Math.min(1, p.x / endX), 6);
     }
   };
