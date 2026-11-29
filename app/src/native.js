@@ -30,9 +30,10 @@ export async function initNative(api) {
       else api.notify('Mise à jour', String((e && e.message) || e));
     }
   };
-  let checking = false;
+  let checking = false, first = true, told = '';
   async function check() {
     if (checking) return; checking = true;
+    const startup = first; first = false;
     try {
       const r = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
       if (!r.ok) return;
@@ -42,15 +43,26 @@ export async function initNative(api) {
       const apkUrl = SITE + (v.apk || 'twikap-arcade.apk');
       if (build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
       if (build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
-      if (v.web && v.web !== api.webVersion && v.zip) {
-        let pending = ''; try { pending = localStorage.getItem('arc_pending_web') || ''; } catch (e) {}
-        if (pending === v.web) return;
-        const b = await CapacitorUpdater.download({ url: SITE + v.zip, version: v.web });
-        await CapacitorUpdater.next({ id: b.id });
-        try { localStorage.setItem('arc_pending_web', v.web); } catch (e) {}
-        api.toast('Mise à jour ' + v.web + ' téléchargée : elle s’installe au prochain lancement.');
+      if (!(v.web && v.web !== api.webVersion && v.zip)) return;
+      // Bundle déjà téléchargé ? sinon on le télécharge
+      let b = null;
+      try { const l = await CapacitorUpdater.list(); b = (l.bundles || []).find(x => x.version === v.web && x.status !== 'error') || null; } catch (e) {}
+      if (!b) {
+        if (startup) api.updating(true);
+        try { b = await CapacitorUpdater.download({ url: SITE + v.zip, version: v.web }); }
+        catch (e) { api.updating(false); if (told !== 'err') { told = 'err'; api.notify('Mise à jour', 'Téléchargement impossible pour l’instant, on réessaiera au prochain lancement.'); } return; }
       }
-    } catch (e) { /* hors ligne : on réessaiera au prochain lancement */ }
+      // Au démarrage : on installe tout de suite (l'appli redémarre toute seule)
+      let tried = ''; try { tried = localStorage.getItem('arc_set_try') || ''; } catch (e) {}
+      if (startup && api.canReload() && tried !== v.web) {
+        try { localStorage.setItem('arc_set_try', v.web); } catch (e) {}
+        await CapacitorUpdater.set({ id: b.id });
+        return;
+      }
+      api.updating(false);
+      await CapacitorUpdater.next({ id: b.id });
+      if (told !== v.web) { told = v.web; api.notify('Mise à jour prête', 'Ferme et rouvre l’appli pour avoir la nouvelle version.'); }
+    } catch (e) { api.updating(false); /* hors ligne : on réessaiera plus tard */ }
     finally { checking = false; }
   }
   check();

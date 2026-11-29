@@ -865,7 +865,7 @@ document.querySelectorAll('canvas').forEach(hiDPI);
 for(const id in G){cur=id;G[id].reset()}cur=null;
 G.snake.title='Snake';G.g2048.title='2048';G.blocs.title='Blocs';
 goHome();
-setTimeout(()=>{const s=$('splash');s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()},3000);
+let updBusy=false;function endSplash(){if(updBusy&&performance.now()<20000){setTimeout(endSplash,300);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,3000);
 let bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e});
 function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
@@ -892,7 +892,7 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  b.innerHTML='<div><b>'+(force?'Mise à jour obligatoire':'Nouvelle version de l’appli')+'</b><span>Version '+String(nm||'').replace(/[<>&"]/g,'')+' disponible'+(force?' : installe-la pour continuer à jouer.':'.')+'</span></div><button id="upd-go">Mettre à jour</button>'+(force?'':'<button id="upd-x" aria-label="Fermer">×</button>');
  $('upd-go').onclick=go;const x=$('upd-x');if(x)x.onclick=()=>b.remove()}
 if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>notify(t,x),progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?'Installation…':'Téléchargement '+p+' %';b.classList.add('prog')}},back(){if(cur){goHome();return true}return false}});
+initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent='Mise à jour en cours… l’appli va redémarrer toute seule.'}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?'Installation…':'Téléchargement '+p+' %';b.classList.add('prog')}},back(){if(cur){goHome();return true}return false}});
 let last=performance.now();
 function loop(t){const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
