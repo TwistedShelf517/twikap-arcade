@@ -69,9 +69,9 @@ export async function callCreate(from, to, video, offer) {
 }
 export const callUpdate = (id, data) => updateDoc(doc(db, 'calls', id), data);
 export function callWatch(id, cb) { return onSnapshot(doc(db, 'calls', id), s => cb(s.exists() ? s.data() : null), () => cb(null)); }
-export function callIncoming(me, cb) {
+export function callIncoming(me, cb, onErr) {
   return onSnapshot(query(collection(db, 'calls'), where('to', '==', me), where('state', '==', 'ringing'), limit(5)),
-    s => cb(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), () => {});
+    s => cb(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), e => { if (onErr) onErr(e); });
 }
 export const callCand = (id, from, c) => addDoc(collection(db, 'calls', id, 'cands'), { from, c });
 export function callCands(id, me, cb) {

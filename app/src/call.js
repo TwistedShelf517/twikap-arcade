@@ -161,7 +161,7 @@ export function createCalls({ notify, snd, buzz, nameOf, avOf }) {
       render(); ring(true);
       cur.unsubD = on.callWatch(c.id, d => { if (cur && cur.id === c.id && cur.phase === 'incoming' && (!d || d.state !== 'ringing')) { if (d && d.state !== 'active') notify('Appel manqué', 'Tu as manqué un appel de ' + nameOf(c.from) + '.'); end(false); } });
       setTimeout(() => { if (cur && cur.id === c.id && cur.phase === 'incoming') { notify('Appel manqué', 'Tu as manqué un appel de ' + nameOf(c.from) + '.'); end(false); } }, 46000);
-    });
+    }, e => notify('Appels', 'Impossible de recevoir les appels : ' + esc((e && (e.code || e.message)) || e) + '. Les règles Firebase sont peut-être à republier.'));
   }
   return { start, setUser, busy: () => !!cur };
 }

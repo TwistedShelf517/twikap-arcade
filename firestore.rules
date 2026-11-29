@@ -85,7 +85,9 @@ service cloud.firestore {
     // --- Appels (signalisation WebRTC entre amis) ---
     match /calls/{callId} {
       function inCall() { return signedIn() && request.auth.uid in [resource.data.from, resource.data.to]; }
-      allow read: if signedIn() && (resource == null || inCall());
+      // liste des appels entrants : seulement ceux qui me sont destinés
+      allow list: if signedIn() && resource.data.to == request.auth.uid;
+      allow get: if inCall();
       allow create: if signedIn() && request.resource.data.from == request.auth.uid
         && request.resource.data.to is string && areFriends(request.auth.uid, request.resource.data.to);
       allow update: if inCall();
