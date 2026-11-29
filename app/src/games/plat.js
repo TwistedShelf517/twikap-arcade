@@ -1,0 +1,205 @@
+// Aventure : plateformer original. Kap traverse les mondes pour retrouver la princesse Lumi.
+export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
+  const c = $('platC'), x = c.getContext('2d'), fx = FX(), CW = 384, CH = 300, T = 24, ROWS = 12, OY = CH - ROWS * T;
+  const THEMES = [
+    { n: 'Plaine', sky: ['#7dd3fc', '#e0f2fe'], g: '#65a30d', d: '#854d0e', b: '#b45309', hill: '#86efac' },
+    { n: 'Désert', sky: ['#fdba74', '#fef3c7'], g: '#eab308', d: '#a16207', b: '#c2410c', hill: '#fcd34d' },
+    { n: 'Banquise', sky: ['#bae6fd', '#f8fafc'], g: '#e0f2fe', d: '#7dd3fc', b: '#38bdf8', hill: '#ffffff' },
+    { n: 'Château', sky: ['#1e1b4b', '#4c1d95'], g: '#6b7280', d: '#374151', b: '#7f1d1d', hill: '#312e81' }
+  ];
+  let lvl = st.get('platlvl') || 1, midCheck = null, map, coins, foes, cols, p, cam, keys, lives, state, check, time, theme, endX, flagY, princess, jumpBuf = 0, coyote = 0, inv = 0, runCoins = 0;
+  const solid = (cx, cy) => { if (cx < 0) return true; if (cx >= cols || cy < 0) return false; if (cy >= ROWS) return false; const v = map[cy][cx]; return v === 1 || v === 2; };
+  const tileAt = (cx, cy) => (cx < 0 || cx >= cols || cy < 0 || cy >= ROWS) ? 0 : map[cy][cx];
+
+  function gen() {
+    const r = rng(lvl * 9173 + 11), len = Math.min(260, 90 + lvl * 8);
+    theme = THEMES[Math.floor((lvl - 1) / 5) % THEMES.length];
+    midCheck = null; cols = len; map = Array.from({ length: ROWS }, () => Array(len).fill(0)); coins = []; foes = [];
+    let h = 10; // hauteur du sol (ligne du dessus du sol)
+    const ground = (cx, top) => { for (let y = top; y < ROWS; y++) map[y][cx] = 1; };
+    let cx = 0;
+    const flat = n => { for (let i = 0; i < n && cx < len - 14; i++, cx++) ground(cx, h); };
+    flat(10); check = { x: 3 * T, y: (h - 1) * T };
+    const diff = Math.min(1, lvl / 25);
+    while (cx < len - 16) {
+      const k = r();
+      if (k < .2) { // trou
+        const w = 2 + (r() < diff ? 1 : 0); cx += w;
+        if (r() < .5) for (let i = 0; i < w; i++) coins.push({ x: (cx - w + i) * T + T / 2, y: (h - 3) * T, got: false });
+        flat(3);
+      } else if (k < .35) { // marche
+        const nh = Math.max(6, Math.min(10, h + (r() < .5 ? -1 : 1) * (1 + (r() < .3 ? 1 : 0))));
+        h = nh; flat(4 + (r() * 3 | 0));
+      } else if (k < .5) { // ennemi
+        flat(2); const n = 1 + (r() < diff ? 1 : 0);
+        for (let i = 0; i < n; i++) foes.push({ x: (cx + i * 2) * T + 4, y: (h - 1) * T + 6, vx: -.6 - diff * .5, w: 18, h: 18, dead: 0 });
+        flat(5);
+      } else if (k < .62) { // plateforme de briques avec pièces
+        flat(1); const py = h - 4, w = 3 + (r() * 2 | 0);
+        for (let i = 0; i < w; i++) { map[py][cx + i] = 2; coins.push({ x: (cx + i) * T + T / 2, y: (py - 1) * T + T / 2, got: false }); }
+        flat(w + 1);
+      } else if (k < .72 && lvl > 2) { // piques
+        flat(2); const w = 1 + (r() < diff ? 1 : 0); for (let i = 0; i < w; i++) { ground(cx, h); map[h - 1][cx] = 3; cx++; } flat(3);
+      } else if (k < .82) { // pont flottant au-dessus d'un grand trou
+        const w = 4 + (r() < diff ? 1 : 0); const py = h - 2;
+        for (let i = 0; i < w; i++) { if (i >= 1 && i <= w - 2) map[py][cx + i] = 2; if (i === Math.floor(w / 2)) coins.push({ x: (cx + i) * T + T / 2, y: (py - 2) * T, got: false }); }
+        cx += w; flat(3);
+      } else if (k < .9) { // colonne
+        flat(1); const ch = 2 + (r() < .5 ? 1 : 0); for (let y = h - ch; y < h; y++) map[y][cx] = 2; ground(cx, h); cx++; flat(3);
+      } else { // arc de pièces
+        flat(1); for (let i = 0; i < 5; i++) coins.push({ x: (cx + i) * T + T / 2, y: (h - 2 - Math.round(Math.sin(i / 4 * Math.PI) * 2)) * T + T / 2, got: false }); flat(5);
+      }
+      if (!midCheck && cx > len / 2) midCheck = { x: cx * T - 2 * T, y: (h - 1) * T };
+    }
+    while (cx < len) { ground(cx, h); cx++; }
+    endX = (len - 8) * T; flagY = (h - 1) * T; princess = lvl % 5 === 0;
+  }
+  function spawn() { p = { x: check.x, y: check.y - 4, vx: 0, vy: 0, w: 14, h: 20, on: false, dir: 1, walk: 0 }; inv = 60; }
+  function hurt() {
+    if (inv > 0 || state !== 'play') return;
+    lives--; buzz(120); shake(true); snd(180, .35, 'sawtooth', .06, -120);
+    fx.burst(p.x + 7 - cam, p.y + 10 + OY, '#ef4444', 18, 3);
+    if (lives <= 0) {
+      state = 'over'; hud();
+      show('plat', 'Game over', 'Score : ' + g.score + '<span class="mb">' + btn('retry', 'Réessayer le niveau') + '</span>');
+      return;
+    }
+    spawn();
+  }
+  function win() {
+    state = 'win'; const bonus = 500 + Math.max(0, Math.round((200 - time / 1000) * 5));
+    g.score += bonus; hud(); chord([523, 659, 784, 1047, 1319], 90, .15); buzz(80);
+    show('plat', princess ? 'Lumi est sauvée !' : 'Niveau ' + lvl + ' terminé !',
+      (princess ? 'Bravo Kap ! Mais une nouvelle aventure commence…<br>' : 'La princesse est dans un autre château… continue !<br>') + '+' + bonus + ' points<span class="mb">' + btn('next', 'Niveau suivant') + '</span>');
+  }
+  function moveX(o, dx) {
+    o.x += dx;
+    const y0 = Math.floor(o.y / T), y1 = Math.floor((o.y + o.h - 1) / T);
+    if (dx > 0) { const cx = Math.floor((o.x + o.w) / T); for (let y = y0; y <= y1; y++) if (solid(cx, y)) { o.x = cx * T - o.w; return true; } }
+    else if (dx < 0) { const cx = Math.floor(o.x / T); for (let y = y0; y <= y1; y++) if (solid(cx, y)) { o.x = (cx + 1) * T; return true; } }
+    return false;
+  }
+  function moveY(o, dy) {
+    o.y += dy; o.on = false;
+    const x0 = Math.floor(o.x / T), x1 = Math.floor((o.x + o.w - 1) / T);
+    if (dy > 0) { const cy = Math.floor((o.y + o.h) / T); for (let cx = x0; cx <= x1; cx++) if (solid(cx, cy)) { o.y = cy * T - o.h; o.vy = 0; o.on = true; return; } }
+    else if (dy < 0) { const cy = Math.floor(o.y / T); for (let cx = x0; cx <= x1; cx++) if (solid(cx, cy)) { o.y = (cy + 1) * T; o.vy = 0; snd(200, .04, 'square', .03); return; } }
+  }
+  const g = G.plat = {
+    score: 0, key: 'plat', app: true, title: 'Aventure', labels: ['', ''], ctrl: 'bar',
+    bar: [['map', '🗺'], ['left', '◀', 1], ['right', '▶', 1], ['jump', 'SAUT', 1]], cv: c,
+    hudText: () => 'Niv. ' + lvl + ' · ' + theme.n + ' · ♥' + Math.max(0, lives) + ' · ' + g.score + ' pts',
+    help: 'Aide Kap à retrouver la princesse Lumi ! ◀ ▶ pour marcher, SAUT pour sauter (reste appuyé pour sauter plus haut). Saute sur les gluants pour les écraser, évite les piques et les trous. Ramasse les pièces et atteins le drapeau.',
+    reset() { lives = 3; g.score = 0; runCoins = 0; start(); },
+    input(k) {
+      if (k === 'map') { levelMap('Aventure · niveaux', lvl, st.get('platlvl') || 1, n => { lvl = n; g.reset(); }); return; }
+      if (k === 'left+' || k === 'left') keys.l = true; else if (k === 'left-') keys.l = false;
+      else if (k === 'right+' || k === 'right') keys.r = true; else if (k === 'right-') keys.r = false;
+      else if (k === 'jump+' || k === 'up' || k === 'a' || k === 'b') { keys.j = true; jumpBuf = 8; }
+      else if (k === 'jump-' || k === 'up-') keys.j = false;
+    },
+    onBtn(m) {
+      if (m === 'next') { lvl++; if (lvl > (st.get('platlvl') || 1)) st.set('platlvl', lvl); start(); snd(520, .08); }
+      else if (m === 'retry') { lives = 3; g.score = 0; start(); }
+    },
+    tick(dt) {
+      if (inv > 0) inv -= dt / 16.67;
+      if (state !== 'play') return;
+      const k = Math.min(2, dt / 16.67); time += dt;
+      if (jumpBuf > 0) jumpBuf -= k;
+      // keyboard up releases (keyup sends 'up-' only for arrows) : release jump if no key
+      const acc = p.on ? .45 : .3, max = 3.1;
+      if (keys.l && !keys.r) { p.vx = Math.max(-max, p.vx - acc * k); p.dir = -1; }
+      else if (keys.r && !keys.l) { p.vx = Math.min(max, p.vx + acc * k); p.dir = 1; }
+      else { p.vx *= Math.pow(theme.n === 'Banquise' ? .97 : .78, k); if (Math.abs(p.vx) < .05) p.vx = 0; }
+      coyote = p.on ? 6 : coyote - k;
+      if (jumpBuf > 0 && coyote > 0) { p.vy = -9.6; jumpBuf = 0; coyote = 0; snd(520, .09, 'square', .04, 300); }
+      if (!keys.j && p.vy < -3.5) p.vy = -3.5;
+      p.vy = Math.min(10, p.vy + .5 * k);
+      moveX(p, p.vx * k); moveY(p, p.vy * k);
+      p.walk += Math.abs(p.vx) * k;
+      // tomber dans un trou
+      if (p.y > ROWS * T + 40) { hurt(); return; }
+      // piques
+      const cxL = Math.floor((p.x + 2) / T), cxR = Math.floor((p.x + p.w - 3) / T), cyB = Math.floor((p.y + p.h - 2) / T);
+      if (tileAt(cxL, cyB) === 3 || tileAt(cxR, cyB) === 3) { hurt(); return; }
+      // pièces
+      for (const cn of coins) if (!cn.got && Math.abs(cn.x - (p.x + 7)) < 14 && Math.abs(cn.y - (p.y + 10)) < 16) {
+        cn.got = true; g.score += 10; runCoins++; snd(988, .05, 'square', .04); setTimeout(() => snd(1319, .08, 'square', .04), 60);
+        fx.burst(cn.x - cam, cn.y + OY, '#facc15', 6, 2); hud();
+      }
+      // ennemis
+      for (const f of foes) {
+        if (f.dead) { f.dead -= k; if (f.dead <= 0) f.gone = true; continue; }
+        if (Math.abs(f.x - p.x) > CW) continue;
+        const nx = f.x + f.vx * k, ahead = f.vx < 0 ? Math.floor(nx / T) : Math.floor((nx + f.w) / T), fy = Math.floor((f.y + f.h + 2) / T);
+        if (solid(ahead, Math.floor((f.y + 4) / T)) || !solid(ahead, fy)) f.vx = -f.vx; else f.x = nx;
+        if (p.x < f.x + f.w && p.x + p.w > f.x && p.y < f.y + f.h && p.y + p.h > f.y) {
+          if (p.vy > 0 && p.y + p.h - f.y < 12) {
+            f.dead = 30; p.vy = keys.j ? -9 : -6; g.score += 50; hud(); snd(330, .12, 'square', .05, -200); buzz(25);
+            fx.burst(f.x + 9 - cam, f.y + 9 + OY, '#a855f7', 14, 2.5); fx.text(f.x + 9 - cam, f.y + OY, '+50', '#fff', 14);
+          } else hurt();
+        }
+      }
+      foes = foes.filter(f => !f.gone);
+      // checkpoint et drapeau
+      if (midCheck && check !== midCheck && p.x > midCheck.x && p.on) { check = midCheck; chord([784, 988], 60, .08); fx.text(p.x + 7 - cam, p.y + OY - 10, 'Point de passage !', '#fff', 15); }
+      if (p.x >= endX) { win(); return; }
+      cam += ((p.x - CW * .4) - cam) * Math.min(1, .15 * k); cam = Math.max(0, Math.min(cols * T - CW, cam));
+    },
+    draw(dt) {
+      const th = theme, gr = x.createLinearGradient(0, 0, 0, CH);
+      gr.addColorStop(0, th.sky[0]); gr.addColorStop(1, th.sky[1]); x.fillStyle = gr; x.fillRect(0, 0, CW, CH);
+      // décor parallaxe
+      x.fillStyle = th.hill;
+      for (let i = -1; i < 6; i++) { const hx = i * 160 - (cam * .3 % 160); x.beginPath(); x.ellipse(hx + 80, CH - 30, 110, 70, 0, Math.PI, 0); x.fill(); }
+      if (th.n === 'Château') { x.fillStyle = '#fef9c3'; x.beginPath(); x.arc(300, 50, 18, 0, 7); x.fill(); }
+      else { x.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 4; i++) { const cx = (i * 140 - cam * .15) % 600; const X = cx < -60 ? cx + 600 : cx; x.beginPath(); x.ellipse(X, 40 + i % 2 * 25, 30, 12, 0, 0, 7); x.ellipse(X + 20, 34 + i % 2 * 25, 22, 12, 0, 0, 7); x.fill(); } }
+      x.save(); x.translate(-Math.round(cam), OY);
+      const c0 = Math.max(0, Math.floor(cam / T)), c1 = Math.min(cols - 1, c0 + Math.ceil(CW / T) + 1);
+      for (let cy = 0; cy < ROWS; cy++) for (let cx = c0; cx <= c1; cx++) {
+        const v = map[cy][cx], X = cx * T, Y = cy * T;
+        if (v === 1) { const top = cy === 0 || map[cy - 1][cx] !== 1; x.fillStyle = th.d; x.fillRect(X, Y, T, T); if (top) { x.fillStyle = th.g; x.fillRect(X, Y, T, 7); } else { x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(X + 4, Y + 6, 4, 4); x.fillRect(X + 14, Y + 14, 4, 4); } }
+        else if (v === 2) { x.fillStyle = th.b; x.fillRect(X, Y, T, T); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.strokeRect(X + 1, Y + 1, T - 2, T - 2); x.beginPath(); x.moveTo(X, Y + T / 2); x.lineTo(X + T, Y + T / 2); x.moveTo(X + T / 2, Y); x.lineTo(X + T / 2, Y + T / 2); x.stroke(); }
+        else if (v === 3) { x.fillStyle = '#e5e7eb'; x.beginPath(); for (let i = 0; i < 3; i++) { x.moveTo(X + i * 8, Y + T); x.lineTo(X + i * 8 + 4, Y + 8); x.lineTo(X + i * 8 + 8, Y + T); } x.fill(); }
+      }
+      // pièces
+      const t = performance.now();
+      for (const cn of coins) if (!cn.got && cn.x > cam - 20 && cn.x < cam + CW + 20) { const w = Math.abs(Math.sin(t / 250 + cn.x)) * 7 + 1; x.fillStyle = '#facc15'; x.beginPath(); x.ellipse(cn.x, cn.y, w, 8, 0, 0, 7); x.fill(); x.fillStyle = '#fde68a'; x.fillRect(cn.x - 1, cn.y - 5, 2, 10); }
+      // drapeau / château
+      const fxp = endX + T * 2;
+      if (princess) {
+        x.fillStyle = '#9ca3af'; x.fillRect(fxp - 10, flagY - 70, 90, 70 + T); x.fillStyle = '#4b5563'; for (let i = 0; i < 5; i++) x.fillRect(fxp - 10 + i * 20, flagY - 82, 12, 12); x.fillStyle = '#1f2937'; x.beginPath(); x.roundRect(fxp + 22, flagY - 26, 26, 26 + T, [13, 13, 0, 0]); x.fill();
+        // Lumi
+        const ly = flagY - 22 + Math.sin(t / 300) * 2; x.fillStyle = '#f472b6'; x.beginPath(); x.moveTo(fxp + 8, ly + 26); x.lineTo(fxp + 26, ly + 26); x.lineTo(fxp + 17, ly + 6); x.fill();
+        x.fillStyle = '#fed7aa'; x.beginPath(); x.arc(fxp + 17, ly + 4, 6, 0, 7); x.fill(); x.fillStyle = '#facc15'; x.fillRect(fxp + 12, ly - 5, 10, 4);
+      } else {
+        x.fillStyle = '#e5e7eb'; x.fillRect(fxp, flagY - 110, 4, 110 + T); x.fillStyle = '#22c55e'; x.beginPath(); x.moveTo(fxp + 4, flagY - 108); x.lineTo(fxp + 34, flagY - 96 + Math.sin(t / 200) * 3); x.lineTo(fxp + 4, flagY - 84); x.fill();
+      }
+      if (midCheck) { const mx = midCheck.x + T; x.fillStyle = '#e5e7eb'; x.fillRect(mx, midCheck.y - 26, 3, 50); x.fillStyle = check === midCheck ? '#22c55e' : '#ef4444'; x.beginPath(); x.moveTo(mx + 3, midCheck.y - 26); x.lineTo(mx + 19, midCheck.y - 20); x.lineTo(mx + 3, midCheck.y - 14); x.fill(); }
+      // ennemis (gluants)
+      for (const f of foes) {
+        if (f.x < cam - 30 || f.x > cam + CW + 30) continue;
+        const sq = f.dead ? .3 : 1 + Math.sin(t / 120 + f.x) * .08, hh = f.h * sq;
+        x.fillStyle = '#a855f7'; x.beginPath(); x.roundRect(f.x, f.y + f.h - hh, f.w, hh, [9, 9, 3, 3]); x.fill();
+        if (!f.dead) { x.fillStyle = '#fff'; const ex = f.vx < 0 ? 3 : 7; x.fillRect(f.x + ex, f.y + 5, 4, 5); x.fillRect(f.x + ex + 6, f.y + 5, 4, 5); x.fillStyle = '#111'; x.fillRect(f.x + ex + (f.vx < 0 ? 0 : 2), f.y + 7, 2, 3); x.fillRect(f.x + ex + 6 + (f.vx < 0 ? 0 : 2), f.y + 7, 2, 3); }
+      }
+      // Kap
+      if (!(inv > 0 && Math.floor(inv / 4) % 2)) {
+        const X = Math.round(p.x), Y = Math.round(p.y), d = p.dir, leg = p.on && Math.abs(p.vx) > .3 ? Math.sin(p.walk / 5) * 3 : 0;
+        x.fillStyle = '#1e3a8a'; x.fillRect(X + 3 + leg, Y + 15, 4, 5); x.fillRect(X + 8 - leg, Y + 15, 4, 5);
+        x.fillStyle = '#2563eb'; x.beginPath(); x.roundRect(X + 1, Y + 7, 12, 10, 3); x.fill();
+        x.fillStyle = '#f97316'; x.fillRect(X + (d > 0 ? -3 : 9), Y + 7, 8, 3);
+        x.fillStyle = '#fed7aa'; x.beginPath(); x.arc(X + 7, Y + 4, 6, 0, 7); x.fill();
+        x.fillStyle = '#14b8a6'; x.beginPath(); x.arc(X + 7, Y + 2, 6.3, Math.PI, 0); x.fill(); x.fillRect(X + (d > 0 ? 7 : -1), Y + 1, 8, 2.5);
+        x.fillStyle = '#111'; x.fillRect(X + 7 + d * 2, Y + 4, 2, 2);
+      }
+      x.restore();
+      fx.draw(x, dt);
+      // barre de progression
+      x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(12, 10, CW - 24, 6); x.fillStyle = '#facc15'; x.fillRect(12, 10, (CW - 24) * Math.min(1, p.x / endX), 6);
+    }
+  };
+  function start() { keys = { l: false, r: false, j: false }; gen(); state = 'play'; time = 0; cam = 0; spawn(); hide('plat'); hud(); }
+  keys = { l: false, r: false, j: false }; theme = THEMES[0]; lives = 3;
+}

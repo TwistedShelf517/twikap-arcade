@@ -1,4 +1,7 @@
 import { initNative, openUrl } from './native.js';
+import bblast from './games/bblast.js';
+import lizard from './games/lizard.js';
+import plat from './games/plat.js';
 const KOFI='https://ko-fi.com/twikap';
 document.addEventListener('click',e=>{const a=e.target.closest('a[target=_blank]');if(a){e.preventDefault();openUrl(a.href)}});
 const WEB_VERSION = typeof __WEB_VERSION__ !== 'undefined' ? __WEB_VERSION__ : 'dev';
@@ -647,9 +650,9 @@ function bomb(){if(state!=='play'||paused||bombs<=0){snd(140,.1,'sawtooth',.03);
 /* ---------- SOCIAL (Firebase : connexion, profil, amis, discussions, classements) ---------- */
 {
 const root=$('v-social');
-const GAMES=[['snake','Snake','pts'],['g2048inf','2048 infini','pts'],['g2048goal','2048 objectif','pts'],['blocs','Blocs','pts'],['space','Astro','pts'],['arrows','Flèches','niv.'],['potions','Fioles','niv.'],['race0','Bolide Campagne','m'],['race1','Bolide Lune','m'],['race2','Bolide Désert','m'],['race3','Bolide Arctique','m']];
-const CAPS={snake:4000,blocs:2000000,space:5000000,g2048inf:1e15,g2048goal:1e7,arrows:10000,potions:10000,race0:200000,race1:200000,race2:200000,race3:200000};
-const STEP={arrows:3,potions:3};
+const GAMES=[['bblast','Block Blast','pts'],['lizard','Lézard','niv.'],['plat','Aventure','pts'],['snake','Snake','pts'],['g2048inf','2048 infini','pts'],['g2048goal','2048 objectif','pts'],['blocs','Blocs','pts'],['space','Astro','pts'],['arrows','Flèches','niv.'],['potions','Fioles','niv.'],['race0','Bolide Campagne','m'],['race1','Bolide Lune','m'],['race2','Bolide Désert','m'],['race3','Bolide Arctique','m']];
+const CAPS={bblast:5000000,lizard:10000,plat:1000000,snake:4000,blocs:2000000,space:5000000,g2048inf:1e15,g2048goal:1e7,arrows:10000,potions:10000,race0:200000,race1:200000,race2:200000,race3:200000};
+const STEP={arrows:3,potions:3,lizard:3};
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null;
@@ -855,9 +858,12 @@ const ICONS={
  potions:['Fioles','#5b21b6','<rect x="17" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="14" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="16" y="34" width="12" height="13" rx="5" fill="#ec4899"/><rect x="16" y="25" width="12" height="9" fill="#facc15"/><rect x="34" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="31" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="33" y="30" width="12" height="17" rx="5" fill="#22c55e"/>'],
  social:['Social','#0f766e','<circle cx="22" cy="22" r="8" fill="#fff"/><path d="M8 46c0-9 6-13 14-13s14 4 14 13z" fill="#fff"/><circle cx="40" cy="20" r="6" fill="#99f6e4"/><path d="M33 31c8 0 15 3 15 12H38" fill="#99f6e4"/>'],
  settings:['Paramètres','#334155','<circle cx="29" cy="29" r="13" fill="none" stroke="#e2e8f0" stroke-width="7" stroke-dasharray="6 4.2"/><circle cx="29" cy="29" r="9" fill="none" stroke="#e2e8f0" stroke-width="4"/>'],
+ bblast:['Block Blast','#312e81','<g><rect x="9" y="9" width="12" height="12" rx="3" fill="#f43f5e"/><rect x="23" y="9" width="12" height="12" rx="3" fill="#f43f5e"/><rect x="23" y="23" width="12" height="12" rx="3" fill="#facc15"/><rect x="37" y="23" width="12" height="12" rx="3" fill="#facc15"/><rect x="9" y="37" width="12" height="12" rx="3" fill="#22c55e"/><rect x="23" y="37" width="12" height="12" rx="3" fill="#06b6d4"/><rect x="37" y="37" width="12" height="12" rx="3" fill="#06b6d4"/></g>'],
+ lizard:['Lézard','#4d7c0f','<path d="M12 44 Q14 30 26 30 T40 18" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round"/><path d="M12 44 L7 50" stroke="#15803d" stroke-width="4" stroke-linecap="round"/><ellipse cx="42" cy="16" rx="8" ry="6" fill="#16a34a" transform="rotate(-35 42 16)"/><circle cx="44" cy="12" r="2.4" fill="#fff"/><circle cx="44.6" cy="11.6" r="1.2" fill="#111"/><circle cx="47" cy="40" r="3" fill="#1c1917"/>'],
+ plat:['Aventure','#38bdf8','<rect y="42" width="58" height="16" fill="#854d0e"/><rect y="40" width="58" height="5" fill="#65a30d"/><rect x="36" y="24" width="10" height="10" fill="#b45309"/><circle cx="20" cy="22" r="6" fill="#fed7aa"/><path d="M14 21a6 6 0 0112 0z" fill="#14b8a6"/><rect x="15" y="28" width="11" height="9" rx="2" fill="#2563eb"/><rect x="15" y="36" width="4" height="4" fill="#1e3a8a"/><rect x="22" y="36" width="4" height="4" fill="#1e3a8a"/><circle cx="44" cy="12" r="4" fill="#facc15"/>'],
  kofi:['Dons','#ff5e5b','<path d="M14 22h26v14a10 10 0 0 1-10 10h-6a10 10 0 0 1-10-10z" fill="#fff"/><path d="M40 25h3a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M27 41c-6-4-8-7-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 3-2 6-8 10z" fill="#ff5e5b"/>'],
  race:['Bolide','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
-const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['arrows','potions','race']],['Communauté',['social','kofi','settings'],1]];
+const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['bblast','arrows','potions','lizard','race','plat']],['Communauté',['social','kofi','settings'],1]];
 const FLAT=ORDER.flatMap(o=>o[1]);let hsel=0;
 const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[1].slice(i,i+4));return r});
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
@@ -926,6 +932,7 @@ $('q2').addEventListener('click',()=>{const g=cur&&G[cur];if(g&&g.help)notify(g.
 function hiDPI(c){const W=+c.getAttribute('width'),H=+c.getAttribute('height');c._lw=W;c._lh=H;
  const fit=()=>{const r=c.getBoundingClientRect();if(!r.width)return;const k=Math.min(4,Math.max(1,Math.ceil((window.devicePixelRatio||1)*r.width/W*4)/4));if(c._k===k)return;c._k=k;c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').setTransform(k,0,0,k,0,0)};
  fit();try{new ResizeObserver(fit).observe(c)}catch(e){window.addEventListener('resize',fit)}}
+{const ctx={G,$,st,snd,chord,buzz,shake,FX,show,hide,btn,hud,rng,levelMap};bblast(ctx);lizard(ctx);plat(ctx)}
 document.querySelectorAll('canvas').forEach(hiDPI);
 for(const id in G){cur=id;G[id].reset()}cur=null;
 G.snake.title='Snake';G.g2048.title='2048';G.blocs.title='Blocs';

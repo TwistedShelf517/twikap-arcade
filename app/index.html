@@ -82,6 +82,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #appv[data-app=arrows]{--abg:#1c1f2b;--acc:#8b95f0;--abtn:#2c3146}
 #appv[data-app=potions]{--abg:linear-gradient(#2b1660,#140a33);--acc:#e14bd6;--abtn:#4a2591}
 #appv[data-app=race]{--abg:#10233d;--acc:#57cc99;--abtn:#1f3b5e}
+#appv[data-app=bblast]{--abg:linear-gradient(#1e1b4b,#0f0c29);--acc:#facc15;--abtn:#312e81}
+#appv[data-app=lizard]{--abg:#1a2e05;--acc:#a3e635;--abtn:#365314}
+#appv[data-app=plat]{--abg:#0c1a2e;--acc:#38bdf8;--abtn:#1e3a5f}
 .abar{display:flex;align-items:center;gap:10px;padding:12px 14px 8px;max-width:520px;width:100%;margin:0 auto}
 .aback{width:46px;height:46px;border:0;border-radius:50%;background:var(--abtn);color:#fff;font:800 22px Rubik,sans-serif;cursor:pointer;flex:none}
 .atitle{font:800 20px Rubik,sans-serif;flex:1}
@@ -91,6 +94,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #arrC{width:min(100%,calc((100dvh - 200px)*360/560));aspect-ratio:360/560;display:block}
 #potC{width:min(100%,calc((100dvh - 210px)*360/520));aspect-ratio:360/520;display:block}
 #carC{width:min(100%,calc((100dvh - 250px)*400/340));aspect-ratio:400/340;display:block;border-radius:14px}
+#bbC{width:min(100%,calc((100dvh - 200px)*360/580));aspect-ratio:360/580;display:block;touch-action:none}
+#lizC{width:min(100%,calc((100dvh - 210px)*360/520));aspect-ratio:360/520;display:block;border-radius:14px}
+#platC{width:min(100%,calc((100dvh - 250px)*384/300));aspect-ratio:384/300;display:block;border-radius:14px}
 .astage .msg{border-radius:14px;margin:0 10px}
 .abtns{display:flex;gap:10px;padding:12px 14px;max-width:520px;width:100%;margin:0 auto}.abtns:empty{display:none}
 .abtns button{flex:1;min-height:52px;border:0;border-radius:26px;background:var(--abtn);color:#fff;font:700 16px Rubik,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -234,6 +240,9 @@ textarea.bio-in{display:block;width:100%;margin-top:6px;min-height:84px;border-r
  <div class="astage" id="astage">
   <div class="view" id="v-arrows"><canvas id="arrC" width="360" height="560"></canvas></div>
   <div class="view" id="v-potions"><canvas id="potC" width="360" height="520"></canvas></div>
+  <div class="view" id="v-bblast"><canvas id="bbC" width="360" height="580"></canvas></div>
+  <div class="view" id="v-lizard"><canvas id="lizC" width="360" height="520"></canvas></div>
+  <div class="view" id="v-plat"><canvas id="platC" width="384" height="300"></canvas></div>
   <div class="view" id="v-race"><canvas id="carC" width="400" height="340"></canvas></div>
   <div class="view" id="v-social"></div>
   <div class="view" id="v-settings"></div>
