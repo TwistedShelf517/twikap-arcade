@@ -38,7 +38,7 @@ export async function initNative(api) {
     try {
       const r = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
       if (!r.ok) return;
-      const v = await r.json();
+      let v = await r.json();
       const info = await App.getInfo();
       const build = parseInt(info.build, 10) || 0;
       const apkUrl = SITE + (v.apk || 'twikap-arcade.apk');
@@ -53,7 +53,13 @@ export async function initNative(api) {
         // supprime une ancienne tentative ratée de la même version
         for (const x of all) if (x.version === v.web) { try { await CapacitorUpdater.delete({ id: x.id }); } catch (e) {} }
         let lastErr = null;
-        for (let i = 0; i < 2 && !b; i++) {
+        for (let i = 0; i < 4 && !b; i++) {
+          if (i) {
+            // le site vient peut-être d'être republié : on relit version.json pour avoir le bon fichier
+            await new Promise(r => setTimeout(r, i * 4000));
+            try { const r2 = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' }); if (r2.ok) { const v2 = await r2.json(); if (v2.zip) v = v2; } } catch (e) {}
+            if (v.web === api.webVersion) { api.updating(false); return; }
+          }
           try { b = await CapacitorUpdater.download({ url: SITE + v.zip + '?t=' + Date.now(), version: v.web + (i ? '-' + Date.now() % 100000 : '') }); }
           catch (e) { lastErr = e; }
         }
