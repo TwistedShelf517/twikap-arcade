@@ -1,0 +1,15 @@
+{
+  "id": "n2",
+  "title": "Quoi de neuf ?",
+  "push": {
+    "title": "🎮 TWIKAP Arcade mis à jour !",
+    "body": "Carnage refait, cartes à débloquer, vraies musiques et plein écran. Viens voir !"
+  },
+  "items": [
+    ["🏎️", "Carnage refait : vraie route, ciel, villes de nuit, ombres, flou de vitesse"],
+    ["🗺️", "Les cartes de Carnage se débloquent avec l’argent du jeu"],
+    ["🎵", "Vraies musiques dans Carnage et Tongkitong"],
+    ["📱", "Plein écran en jeu (installe l’APK 1.9 quand on te le propose)"],
+    ["🐍", "Snake plus fluide, Blocs plus jolis, petits correctifs partout"]
+  ]
+}

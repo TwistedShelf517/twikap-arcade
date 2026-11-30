@@ -17,6 +17,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      announce: ${{ steps.news.outputs.send }}
+      push_url: ${{ steps.worker.outputs.url }}
     env:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -47,6 +50,14 @@ jobs:
 
       - name: Construire la version web
         run: npm run build
+
+      - name: Nouveautés à annoncer ?
+        id: news
+        run: |
+          LIVE=$(curl -fsS https://twistedshelf517.github.io/twikap-arcade/news.json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).id)}catch(e){console.log('')}})" || true)
+          NEW=$(node -p "require('./app/src/news.json').id")
+          echo "En ligne : '$LIVE' · nouveau : '$NEW'"
+          if [ "$LIVE" != "$NEW" ]; then echo "send=1" >> $GITHUB_OUTPUT; echo "Annonce prévue : $NEW" >> $GITHUB_STEP_SUMMARY; fi
 
       - name: Préparer le projet Android
         run: |
@@ -95,6 +106,7 @@ jobs:
           } >> $GITHUB_STEP_SUMMARY
 
       - name: Serveur de notifications (Cloudflare)
+        id: worker
         if: ${{ env.CF_TOKEN != '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -108,7 +120,7 @@ jobs:
           if [ -n "$BREVO_KEY" ]; then printf '%s' "$BREVO_KEY" | npx --yes wrangler@4 secret put BREVO_KEY; fi
           URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "Serveur de notifs : $URL"
-          if [ -n "$URL" ]; then echo "{\"url\":\"$URL\"}" > ../public/push.json; echo "Notifications : $URL" >> $GITHUB_STEP_SUMMARY; fi
+          if [ -n "$URL" ]; then echo "{\"url\":\"$URL\"}" > ../public/push.json; echo "Notifications : $URL" >> $GITHUB_STEP_SUMMARY; echo "url=$URL" >> $GITHUB_OUTPUT; fi
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -123,3 +135,15 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      # Prévient tous les joueurs (une seule fois par identifiant de app/src/news.json)
+      - uses: actions/checkout@v4
+        if: needs.build.outputs.announce == '1' && needs.build.outputs.push_url != ''
+      - name: Notifier tout le monde de la mise à jour
+        if: needs.build.outputs.announce == '1' && needs.build.outputs.push_url != ''
+        env:
+          PUSH_URL: ${{ needs.build.outputs.push_url }}
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          sleep 60
+          node scripts/broadcast.mjs

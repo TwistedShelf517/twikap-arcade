@@ -5,6 +5,7 @@ import bblast from './games/bblast.js';
 import lizard from './games/lizard.js';
 import plat from './games/plat.js';
 import { createCalls } from './call.js';
+import NEWS from './news.json';
 const KOFI='https://ko-fi.com/twikap';
 document.addEventListener('click',e=>{const a=e.target.closest('a[target=_blank]');if(a){e.preventDefault();openUrl(a.href)}});
 const WEB_VERSION = typeof __WEB_VERSION__ !== 'undefined' ? __WEB_VERSION__ : 'dev';
@@ -714,7 +715,7 @@ let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank'
 let fAdd=false,fMenu=null,fConf=null;const chats={},subs={},rsubs={},reads={},lastD={},lastR={};let seen={};let calls=null;
 let natQ=null;const seenAct=new Set();
 function natAction(o){if(!o||!o.action)return;const k=o.action+'|'+(o.callId||o.from)+'|'+(o.t||'');if(seenAct.has(k))return;seenAct.add(k);if(!me||!calls){natQ=o;return}if(o.action==='chat')openFromNotif({type:'msg',from:o.from});else if(o.action==='answer'||o.action==='incoming'){openApp('social');calls.answerById(o.callId,o.action==='answer')}}
-function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}else if(d.type==='race'&&d.code){if(window.__c3dBack){try{window.__c3d&&window.__c3d.close&&window.__c3d.close()}catch(_){}}setTimeout(()=>openC3d(String(d.code)),300)}}
+function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}else if(d.type==='update'){setTimeout(()=>newsOnce(true),400)}else if(d.type==='race'&&d.code){if(window.__c3dBack){try{window.__c3d&&window.__c3d.close&&window.__c3d.close()}catch(_){}}setTimeout(()=>openC3d(String(d.code)),300)}}
 let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||'',code:qp.get('code')||''}}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.twkOpen)openFromNotif(e.data.twkOpen)});try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
 const P=id=>profs[id]||{};
@@ -1097,9 +1098,8 @@ function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)
  const share='<svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="#0a84ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14V2M4.5 6.5 9 2l4.5 4.5M5 9H3v11h12V9h-2"/></svg>';
  const d=document.createElement('div');d.id='ios';d.innerHTML='<button class="x" aria-label="Fermer">×</button><h3>Installe TWIKAP Arcade</h3>Pour l’avoir comme une vraie appli sur ton iPhone :<ol><li>Appuie sur '+share+' <b>Partager</b>, '+(other?'en haut à droite dans la barre d’adresse (ou menu ··· puis Partager)':'en bas de Safari')+'</li><li>Choisis <b>« Sur l’écran d’accueil »</b></li><li>Appuie sur <b>Ajouter</b></li></ol>';
  if(other)d.className='top';d.querySelector('.x').onclick=()=>d.remove();document.body.appendChild(d);return true}
-const NEWS={id:'n2',t:'Quoi de neuf ?',l:[['🏎️','Carnage refait : vraie route, ciel, villes de nuit, ombres, flou de vitesse'],['🗺️','Les cartes de Carnage se débloquent avec l’argent du jeu'],['🎵','Vraies musiques dans Carnage et Tongkitong'],['📱','Plein écran en jeu (installe l’APK 1.9 quand on te le propose)'],['🐍','Snake plus fluide, Blocs plus jolis, petits correctifs partout']]};
-function newsOnce(){let s0='';try{s0=localStorage.getItem('arc_news')||''}catch(e){}if(s0===NEWS.id)return;try{localStorage.setItem('arc_news',NEWS.id)}catch(e){}
- const d=document.createElement('div');d.className='news';d.innerHTML='<div class="newsc"><h3>'+NEWS.t+'</h3>'+NEWS.l.map(([i,t])=>'<p><i>'+i+'</i><span>'+t+'</span></p>').join('')+'<button>C’est parti !</button></div>';
+function newsOnce(force){let s0='';try{s0=localStorage.getItem('arc_news')||''}catch(e){}if(s0===NEWS.id&&!force)return;if(document.querySelector('.news'))return;try{localStorage.setItem('arc_news',NEWS.id)}catch(e){}
+ const d=document.createElement('div');d.className='news';d.innerHTML='<div class="newsc"><h3>'+NEWS.title+'</h3>'+NEWS.items.map(([i,t])=>'<p><i>'+i+'</i><span>'+t+'</span></p>').join('')+'<button>C’est parti !</button></div>';
  const close=()=>{d.classList.add('out');setTimeout(()=>d.remove(),250)};d.querySelector('button').onclick=close;d.onclick=e=>{if(e.target===d)close()};document.body.appendChild(d)}
 function startOnboarding(){iosGuide();let st0='';try{st0=localStorage.getItem('arc_onb')||''}catch(e){}
  if(!cur||cur==='social')openApp('social');

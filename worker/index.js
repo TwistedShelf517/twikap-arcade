@@ -122,6 +122,38 @@ async function deliver(env, ctx, uid, to, type, b) {
   return { ok: true };
 }
 
+
+// ---------- Annonce de mise à jour à tous les joueurs (appelée par GitHub Actions, page par page) ----------
+async function broadcastKey(env) {
+  const sa = JSON.parse(env.FIREBASE_SA), k = await crypto.subtle.importKey('raw', enc.encode('twikap-broadcast:' + sa.private_key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', k, enc.encode('broadcast')));
+}
+async function broadcast(env, b) {
+  if (!b.key || b.key !== await broadcastKey(env)) return { error: 'clé', status: 403 };
+  const id = String(b.id || '').slice(0, 40), title = String(b.title || 'TWIKAP Arcade').slice(0, 80), body = String(b.body || '').slice(0, 200);
+  if (!id || !body) return { error: 'requête', status: 400 };
+  // une seule annonce par identifiant, même si la CI est relancée
+  if (!b.page) { const m = await getDoc(env, 'meta/broadcast'); if (str(m, 'id') === id && !b.force) return { ok: true, already: 1 }; }
+  const q = new URLSearchParams({ pageSize: '35' }); if (b.page) q.set('pageToken', String(b.page));
+  const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS + '/tokens?' + q, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
+  if (!r.ok) return { error: 'liste ' + r.status, status: 502 };
+  const d = await r.json(), docs = d.documents || [], dead = [];
+  let sent = 0, failed = 0;
+  await Promise.all(docs.map(async doc => {
+    const f = doc.fields || {}, token = str(f, 't'), plat = str(f, 'p') || 'legacy';
+    if (!token) return;
+    const message = { token, notification: { title, body }, data: { type: 'update', id },
+      android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: plat === 'android2' ? 'social2' : 'social', sound: 'default', tag: 'update' } },
+      webpush: { headers: { TTL: '172800' } } };
+    const res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ message }) });
+    if (res.ok) sent++; else { failed++; if (res.status === 404) dead.push(doc.name); }
+  }));
+  const writes = dead.map(name => ({ delete: name }));
+  if (!b.page) writes.push({ update: { name: DOCS + '/meta/broadcast', fields: { id: { stringValue: id } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
+  if (writes.length) try { await commit(env, writes); } catch (e) {}
+  return { ok: true, sent, failed, removed: dead.length, next: d.nextPageToken || null };
+}
+
 export default {
   // chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
@@ -141,6 +173,7 @@ export default {
     try {
       const b = await req.json(), type = String(b.type || '');
       if (type === 'bug') return await bugReport(env, req, b);
+      if (type === 'broadcast') { const r = await broadcast(env, b); return json(r, r.status || 200); }
       // Actions depuis une notif Android (clé de réponse au lieu du jeton Firebase)
       if (type === 'reply' || type === 'decline') {
         const uid = await checkReplyKey(env, b.key);
