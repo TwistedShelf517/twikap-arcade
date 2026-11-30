@@ -87,7 +87,7 @@ export function launch(ctx = {}) {
     mode = 'menu'; showModel(carStats(save.car, save.cars[save.car]).model);
     ui.innerHTML = '<div class="c3menu"><div class="c3logo">CARNAGE<small>combat · course · apocalypse</small></div>' + money() +
       '<div class="c3list"><button class="c3big" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="quit">✕ Quitter</button></div>' +
-      '<button class="c3b c3gfx" data-a="gfx">⚙ Graphismes : ' + (save.gfx === 'fluide' ? 'Fluide' : 'Beau') + '</button><div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
+      '<button class="c3b c3gfx" data-a="steer">🎮 Direction : ' + STEER[save.steer || 'slide'] + '</button>' + ((save.steer === 'tilt') ? ' <button class="c3b c3gfx" data-a="tiltinv">⇄ Inverser' + (save.tiltInv ? ' ✓' : '') + '</button>' : '') + ' <button class="c3b c3gfx" data-a="gfx">⚙ Graphismes : ' + (save.gfx === 'fluide' ? 'Fluide' : 'Beau') + '</button><div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
   }
   function maps() {
     ui.innerHTML = top('Choisis la carte', 'menu') + '<div class="c3maps">' + MAPS.map((m, k) => '<button class="c3map" data-a="go" data-v="' + k + '" style="--a:' + m.sky[0] + ';--b:' + m.sky[1] + '"><b>' + m.name + '</b><span>' + m.desc + '</span><i>Gains ×' + m.mult + (save.best[m.id] ? ' · record : ' + save.best[m.id] + 'e' : '') + '</i></button>').join('') + '</div>';
@@ -193,7 +193,7 @@ export function launch(ctx = {}) {
       '<div class="c3msg"></div><div class="c3wrong">MAUVAIS SENS</div>' +
       '<div class="c3meters"><div class="c3m"><span>VIE</span><i class="hp"><s></s></i></div><div class="c3m"><span>BOOST</span><i class="bo"><s></s></i></div></div>' +
       '<div class="c3speed"><b>0</b><span>km/h</span></div>' +
-      '<div class="c3steer"><div class="c3knob"></div><span>◀ DIRECTION ▶</span></div>' +
+      steerHTML() +
       '<div class="c3pad">' +
       '<button class="c3c c3gas" data-k="gas">GAZ</button>' +
       '<button class="c3c c3brk" data-k="brake">FREIN</button>' +
@@ -204,6 +204,14 @@ export function launch(ctx = {}) {
       '<button class="c3lever" data-a="gear"><i></i><b>D</b><b>R</b></button>' +
       '</div>';
     bindControls(); setWIcon();
+  }
+  const STEER = { slide: 'Glisser', arrows: 'Flèches', wheel: 'Volant', tilt: 'Inclinaison' };
+  function steerHTML() {
+    const m = save.steer || 'slide';
+    if (m === 'arrows') return '<div class="c3arr"><button class="c3c c3al" data-st="-1">◀</button><button class="c3c c3ar" data-st="1">▶</button></div>';
+    if (m === 'wheel') return '<div class="c3wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="9"/><circle cx="50" cy="50" r="9" fill="rgba(255,255,255,.75)"/><path d="M50 50 L10 54 M50 50 L90 54 M50 50 L50 92" stroke="rgba(255,255,255,.75)" stroke-width="8" stroke-linecap="round"/><rect x="45" y="3" width="10" height="9" rx="2" fill="#f87171"/></svg></div>';
+    if (m === 'tilt') return '<div class="c3tilt"><div class="c3tbar"><i></i></div><span>PENCHE LE TÉLÉPHONE</span></div>';
+    return '<div class="c3steer"><div class="c3knob"></div><span>◀ DIRECTION ▶</span></div>';
   }
   function setWIcon() { const c = race && race.me(); if (!c) return; const w = c.weapons[c.wi]; const e = $('.c3wic'); if (e && w) e.textContent = WP[w.id].icon; }
 
@@ -216,13 +224,52 @@ export function launch(ctx = {}) {
       const up = e => { b.classList.remove('on'); I[k] = 0; };
       b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); b.addEventListener('contextmenu', e => e.preventDefault());
     });
-    const sz = $('.c3steer'), knob = $('.c3knob'); let sid = null, s0 = 0;
-    const pos = e => rotated ? e.clientY : e.clientX;
-    sz.addEventListener('pointerdown', e => { e.preventDefault(); sid = e.pointerId; s0 = pos(e); try { sz.setPointerCapture(sid); } catch (_) {} sz.classList.add('on'); });
-    sz.addEventListener('pointermove', e => { if (e.pointerId !== sid) return; const d = Math.max(-1, Math.min(1, (pos(e) - s0) / 55)); I.steer = d; knob.style.transform = 'translateX(' + d * 60 + 'px)'; });
-    const end = e => { if (e.pointerId !== sid) return; sid = null; I.steer = 0; knob.style.transform = ''; sz.classList.remove('on'); };
-    sz.addEventListener('pointerup', end); sz.addEventListener('pointercancel', end);
+    bindSteerOnly();
   }
+  function bindSteerOnly() {
+    const I = race.input; I.steer = 0;
+    const mode_ = save.steer || 'slide';
+    stopTilt();
+    if (mode_ === 'slide') {
+      const sz = $('.c3steer'), knob = $('.c3knob'); let sid = null, s0 = 0;
+      const pos = e => rotated ? e.clientY : e.clientX;
+      sz.addEventListener('pointerdown', e => { e.preventDefault(); sid = e.pointerId; s0 = pos(e); try { sz.setPointerCapture(sid); } catch (_) {} sz.classList.add('on'); });
+      sz.addEventListener('pointermove', e => { if (e.pointerId !== sid) return; const d = Math.max(-1, Math.min(1, (pos(e) - s0) / 55)); I.steer = d; knob.style.transform = 'translateX(' + d * 60 + 'px)'; });
+      const end = e => { if (e.pointerId !== sid) return; sid = null; I.steer = 0; knob.style.transform = ''; sz.classList.remove('on'); };
+      sz.addEventListener('pointerup', end); sz.addEventListener('pointercancel', end);
+    } else if (mode_ === 'arrows') {
+      const held = new Set();
+      ui.querySelectorAll('[data-st]').forEach(b => {
+        const v = +b.dataset.st;
+        const dn = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('on'); held.add(v); I.steer = [...held].reduce((a, x) => a + x, 0); };
+        const up = () => { b.classList.remove('on'); held.delete(v); I.steer = [...held].reduce((a, x) => a + x, 0); };
+        b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+      });
+    } else if (mode_ === 'wheel') {
+      const wh = $('.c3wheel'), svg = wh.querySelector('svg'); let wid = null, a0 = 0, rot = 0;
+      const ang = e => { const r = wh.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+      wh.addEventListener('pointerdown', e => { e.preventDefault(); wid = e.pointerId; a0 = ang(e) - rot; try { wh.setPointerCapture(wid); } catch (_) {} });
+      wh.addEventListener('pointermove', e => { if (e.pointerId !== wid) return; let d = ang(e) - a0; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; rot = Math.max(-2, Math.min(2, d)); I.steer = Math.max(-1, Math.min(1, rot / 1.6)); svg.style.transform = 'rotate(' + rot + 'rad)'; });
+      const end = e => { if (e.pointerId !== wid) return; wid = null; rot = 0; I.steer = 0; svg.style.transition = 'transform .25s'; svg.style.transform = ''; setTimeout(() => svg.style.transition = '', 260); };
+      wh.addEventListener('pointerup', end); wh.addEventListener('pointercancel', end);
+    } else startTilt();
+  }
+  // inclinaison du téléphone (accéléromètre)
+  let tiltOn = false;
+  function onMotion(e) {
+    const g = e.accelerationIncludingGravity; if (!g || !race) return;
+    // en paysage, l'inclinaison « volant » fait passer la gravité vers l'axe long (y) du téléphone
+    const side = Math.abs(g.x || 0) > .5 ? Math.sign(g.x) : (screen.orientation && screen.orientation.angle === 270 ? -1 : 1);
+    let v = (g.y || 0) * side / 4.2; if (save.tiltInv) v = -v;
+    if (Math.abs(v) < .07) v = 0;
+    race.input.steer = Math.max(-1, Math.min(1, v));
+    const bar = $('.c3tbar i'); if (bar) bar.style.transform = 'translateX(' + race.input.steer * 46 + 'px)';
+  }
+  function startTilt() {
+    const go = () => { if (!tiltOn) { addEventListener('devicemotion', onMotion); tiltOn = true; } };
+    try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted') go(); }).catch(() => {}); else go(); } catch (e) { go(); }
+  }
+  function stopTilt() { if (tiltOn) { removeEventListener('devicemotion', onMotion); tiltOn = false; } }
   // clavier (tests / PC)
   const keys = {};
   const kd = e => {
@@ -284,7 +331,7 @@ export function launch(ctx = {}) {
   function pauseUI() {
     if (net) { ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>En ligne</h2><p style="color:#a8a29e;margin:0">La course continue pendant ce menu.</p><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big c3dim" data-a="lobby">Quitter la course</button></div></div>'); paused = true; return; }
     paused = true; race.input.gas = race.input.brake = race.input.fire = race.input.boost = race.input.hand = 0;
-    ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>Pause</h2><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big" data-a="again">↻ Recommencer</button><button class="c3big c3dim" data-a="menu">Abandonner</button></div></div>');
+    ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>Pause</h2><button class="c3b" data-a="steer">🎮 Direction : ' + STEER[save.steer || 'slide'] + '</button><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big" data-a="again">↻ Recommencer</button><button class="c3big c3dim" data-a="menu">Abandonner</button></div></div>');
   }
 
   // ---------- actions ----------
@@ -310,6 +357,8 @@ export function launch(ctx = {}) {
     else if (a === 'reset') race.respawnMe();
     else if (a === 'sw') { race.switchWeapon(); setWIcon(); }
     else if (a === 'gear') race.toggleGear();
+    else if (a === 'steer') { const ks = Object.keys(STEER); save.steer = ks[(ks.indexOf(save.steer || 'slide') + 1) % ks.length]; writeSave(save); if (mode === 'race' && race) { const p = $('.c3pause'); const old = $('.c3steer,.c3arr,.c3wheel,.c3tilt'); if (old) old.outerHTML = steerHTML(); bindSteerOnly(); if (p) p.querySelector('[data-a=steer]').textContent = '🎮 Direction : ' + STEER[save.steer]; } else menu(); }
+    else if (a === 'tiltinv') { save.tiltInv = !save.tiltInv; writeSave(save); menu(); }
     else if (a === 'gfx') { save.gfx = save.gfx === 'fluide' ? 'beau' : 'fluide'; writeSave(save); resize(); menu(); }
     else if (a === 'create') joinRoom(makeCode());
     else if (a === 'join') { const c = (ui.querySelector('#c3code').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 4) joinRoom(c); }
@@ -399,7 +448,7 @@ export function launch(ctx = {}) {
     close(); return true;
   }
   function close() {
-    alive = false; cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
+    alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
     removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
     renderer.dispose(); root.remove(); window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
   }

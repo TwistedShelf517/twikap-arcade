@@ -1,33 +1,12 @@
 // CARNAGE — la course : physique arcade, IA, armes, tours, caméra
 import * as THREE from 'three';
 import { WEAPONS, LAPS } from './data.js';
+import { makeAudio } from './audio.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const CAR_R = 2.1;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapA = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
-
-// ---------- sons synthétiques ----------
-function makeAudio(enabled) {
-  let ac = null; try { if (enabled) ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
-  if (!ac) return { engine() {}, shot() {}, boom() {}, hit() {}, stop() {}, beep() {}, splat() {} };
-  const master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination);
-  const nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  const o1 = ac.createOscillator(), o2 = ac.createOscillator(), lp = ac.createBiquadFilter(), eg = ac.createGain();
-  o1.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 600; eg.gain.value = 0;
-  o1.connect(lp); o2.connect(lp); lp.connect(eg); eg.connect(master); o1.start(); o2.start();
-  const noise = (t, dur, f, vol, q = 1) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; fl.type = 'lowpass'; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(fl); fl.connect(g); g.connect(master); s.start(t, Math.random() * .5); s.stop(t + dur); };
-  let lastShot = 0;
-  return {
-    engine(sp, thr, boost) { const t = ac.currentTime, f = 42 + sp * 3.2 + thr * 14; o1.frequency.setTargetAtTime(f, t, .05); o2.frequency.setTargetAtTime(f * .5, t, .05); lp.frequency.setTargetAtTime(380 + sp * 22 + (boost ? 900 : 0), t, .08); eg.gain.setTargetAtTime(.05 + thr * .05 + (boost ? .04 : 0), t, .1); },
-    shot(kind, vol = 1) { const t = ac.currentTime; if (kind === 'mg') { if (t - lastShot < .06) return; lastShot = t; noise(t, .07, 2600, .22 * vol, 2); } else if (kind === 'shotgun') noise(t, .25, 1800, .5 * vol); else if (kind === 'flame') noise(t, .12, 900, .08 * vol); else noise(t, .35, 1200, .3 * vol); },
-    boom(vol = 1) { const t = ac.currentTime; noise(t, 1.1, 420, .9 * vol); noise(t, .3, 2200, .4 * vol); },
-    hit() { noise(ac.currentTime, .1, 3500, .15); },
-    splat() { noise(ac.currentTime, .2, 700, .3, 4); },
-    beep(f, d = .15) { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d); },
-    stop() { try { ac.close(); } catch (e) {} },
-  };
-}
 
 // ---------- zombie (fait de blocs) ----------
 function makeZombie(r) {
@@ -99,13 +78,14 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (c.remote || c.dead > 0 || c.inv > 0 || (state === 'done' && !opts.net) || c.finished) return;
     c.hp -= d; c.flash = .12; c.lastHit = by;
     if (c.local) { shake = Math.min(1, shake + d / 40); audio.hit(); opts.onHit && opts.onHit(d); }
+    else if (by && by.local && t - (by.tickT || 0) > .09) { by.tickT = t; audio.tick(); }
     if (c.hp <= 0) kill(c, by);
   }
   function kill(c, by, fromNet) {
     if (!fromNet && opts.onNetDead) opts.onNetDead(c, by);
     c.hp = 0; c.dead = 2.6; c.deaths++;
     fx.explode(c.x, 1, c.z, 1.4); audio.boom(c.local ? 1 : .6);
-    if (by && by !== c) { by.kills++; if (by.local) { by.money += 80; opts.onKill && opts.onKill(c); } }
+    if (by && by !== c) { by.kills++; if (by.local) { by.money += 80; audio.kill(); opts.onKill && opts.onKill(c); } }
     if (c.local) { shake = 1; opts.onDead && opts.onDead(by); }
     c.vy = 9; c.spinV = (R() - .5) * 8;
   }
@@ -141,14 +121,14 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       const mesh = new THREE.Mesh(rocketG, rocketM); scene.add(mesh);
       const tg = w.id === 'homing' ? targetAhead(c, 160, .9) : null;
       proj.push({ k: w.id, x: sx, y: 1.2, z: sz, vx: fx_ * (w.id === 'homing' ? 62 : 85) + c.vx * .5, vz: fz_ * (w.id === 'homing' ? 62 : 85) + c.vz * .5, life: 3.2, dmg: def.dmg * mul, by: c, mesh, tg });
-      audio.shot('rocket', vol);
+      audio.shot(w.id, vol);
     } else if (w.id === 'mine') {
       const mesh = new THREE.Group(), b = new THREE.Mesh(mineG, mineM), l = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), mineL); l.position.y = .2; mesh.add(b, l);
       const mx = c.x - fx_ * 3.2, mz = c.z - fz_ * 3.2; mesh.position.set(mx, .12, mz); scene.add(mesh);
-      mines.push({ x: mx, z: mz, arm: .6, life: 40, dmg: def.dmg * mul, by: c, mesh, light: l });
+      mines.push({ x: mx, z: mz, arm: .6, life: 40, dmg: def.dmg * mul, by: c, mesh, light: l }); audio.shot('mine', vol);
     } else if (w.id === 'flame') {
       for (let k = 0; k < 3; k++) fx.flameJet(sx, 1.1, sz, Math.sin(c.h + (R() - .5) * .25), Math.cos(c.h + (R() - .5) * .25), c.vx, c.vz);
-      audio.shot('flame', vol);
+      if (c.local) { audio.flame(true); c.flaming = t; }
       for (const o of cars) { if (o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d < 15 && (dx * fx_ + dz * fz_) / d > .9) { damage(o, def.dmg * mul * .05, c); o.burn = 1.5; } }
     }
   }
@@ -205,7 +185,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const lat = 21 * c.stats.grip * (.8 + sk * .28), vmax = kmax > .002 ? Math.sqrt(lat / kmax) : 999;
     const band = c.rubber || 1;
     I.gas = sp < vmax * band ? 1 : 0; I.brake = sp > vmax * 1.08 * band ? 1 : 0; I.hand = Math.abs(ang) > .7 && sp > 18 ? 1 : 0;
-    I.boost = kmax < .006 && sk > .25 && c.boost > c.stats.boostCap * .3 && R() < .02 + sk * .05 ? 1 : (I.boost && kmax < .008 ? 1 : 0);
+    I.boost = c.bLock ? 0 : (kmax < .006 && sk > .25 && c.boost > c.stats.boostCap * .3 && R() < .02 + sk * .05 ? 1 : (I.boost && kmax < .008 && c.boost > 0 ? 1 : 0));
     // coincée → marche arrière
     if (state === 'race' && Math.abs(sp) < 2.5) c.stuck += dt; else c.stuck = Math.max(0, c.stuck - dt);
     if (c.stuck > 1.6) { c.aiRev = 1.1; c.stuck = 0; }
@@ -225,11 +205,13 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const I = c.input, S = c.stats, [fx_, fz_] = fwd(c), rx = fz_, rz = -fx_; // r = côté gauche
     let vF = c.vx * fx_ + c.vz * fz_, vL = c.vx * rx + c.vz * rz;
     const racing = state === 'race' && !c.finished, top = S.top * (c.rubber || 1);
-    const gas = racing ? I.gas : 0, boosting = racing && I.boost && c.boost > 0;
+    if (c.boost <= 0) c.bLock = true; if (!I.boost && c.boost > S.boostCap * .25) c.bLock = false;
+    const gas = racing ? I.gas : 0, boosting = racing && I.boost && c.boost > 0 && !c.bLock; c.boosting = boosting;
     if (c.gear > 0) { if (gas) vF += S.acc * Math.max(0, 1 - vF / top) * dt * 1.15 + (vF < 0 ? S.brake * dt : 0); }
     else if (gas) vF -= S.acc * .65 * Math.max(0, 1 + vF / (top * .35)) * dt + (vF > 0 ? S.brake * dt : 0);
-    if (boosting) { vF += S.boostF * dt * (vF < top * 1.4 ? 1 : 0); c.boost = Math.max(0, c.boost - dt); }
-    else c.boost = Math.min(S.boostCap, c.boost + dt * .16);
+    if (boosting) { vF += S.boostF * dt * (vF < top * 1.25 ? 1 : 0); c.boost = Math.max(0, c.boost - dt); }
+    else if (!I.boost) c.boost = Math.min(S.boostCap, c.boost + dt * .18);
+    if (vF > top * 1.27) vF -= (vF - top * 1.27) * Math.min(1, dt * 3);
     if (I.brake && racing) { const b = S.brake * dt; vF = Math.abs(vF) <= b ? 0 : vF - Math.sign(vF) * b; }
     if (!gas && !I.brake) { const d = (4 + Math.abs(vF) * .05) * dt; vF = Math.abs(vF) <= d ? 0 : vF - Math.sign(vF) * d; }
     if (state === 'count' || c.finished && !c.ai) { vF *= 1 - 2 * dt; }
@@ -253,7 +235,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       const s = Math.sign(q.off), nx = T.tz[q.i] * s, nz = -T.tx[q.i] * s, pen = Math.abs(q.off) - lim;
       c.x -= nx * pen; c.z -= nz * pen;
       const vn = c.vx * nx + c.vz * nz;
-      if (vn > 0) { c.vx -= nx * vn * 1.35; c.vz -= nz * vn * 1.35; c.vx *= .965; c.vz *= .965; if (vn > 6) { fx.sparks(c.x + nx * 1.6, .8, c.z + nz * 1.6, -nx, -nz, 6 + vn | 0); if (vn > 14) damage(c, (vn - 14) * .9, null); if (c.local) { shake = Math.min(1, shake + vn / 50); audio.hit(); } } }
+      if (vn > 0) { c.vx -= nx * vn * 1.35; c.vz -= nz * vn * 1.35; c.vx *= .965; c.vz *= .965; if (vn > 6) { fx.sparks(c.x + nx * 1.6, .8, c.z + nz * 1.6, -nx, -nz, 6 + vn | 0); if (vn > 14) damage(c, (vn - 14) * .9, null); if (c.local) { shake = Math.min(1, shake + vn / 50); audio.crash(vn / 28); } } }
     }
     // sens / progression
     const pi = c.ti; c.ti = q.i;
@@ -291,7 +273,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (!A.remote) { A.x -= nx * pen * ka; A.z -= nz * pen * ka; } if (!B.remote) { B.x += nx * pen * kb; B.z += nz * pen * kb; }
       const rv = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz;
       if (rv < 0) { const j = -1.4 * rv / (1 / ma + 1 / mb); if (!A.remote) { A.vx -= j * nx / ma; A.vz -= j * nz / ma; } if (!B.remote) { B.vx += j * nx / mb; B.vz += j * nz / mb; }
-        if (-rv > 9) { const dm = (-rv - 9) * .8; damage(A, dm * kb * 1.4, B); damage(B, dm * ka * 1.4, A); fx.sparks(A.x + nx * CAR_R, 1, A.z + nz * CAR_R, nx, nz, 8); if (A.local || B.local) { shake = Math.min(1, shake + -rv / 40); audio.hit(); } } }
+        if (-rv > 9) { const dm = (-rv - 9) * .8; damage(A, dm * kb * 1.4, B); damage(B, dm * ka * 1.4, A); fx.sparks(A.x + nx * CAR_R, 1, A.z + nz * CAR_R, nx, nz, 8); if (A.local || B.local) { shake = Math.min(1, shake + -rv / 40); audio.crash(-rv / 22); } } }
     }
   }
 
@@ -338,7 +320,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const sh = shake * shake * .9; shake = Math.max(0, shake - dt * 1.8);
     camera.position.set(cam.x + (R() - .5) * sh, cam.y + (R() - .5) * sh, cam.z + (R() - .5) * sh);
     look.set(cam.lx, cam.ly, cam.lz); camera.lookAt(look);
-    const fov = 62 + clamp(sp / c.stats.top, 0, 1.4) * 14 + (c.input.boost && c.boost > 0 ? 6 : 0);
+    const fov = 62 + clamp(sp / c.stats.top, 0, 1.4) * 14 + (c.boosting ? 7 : 0);
     cam.fov += (fov - cam.fov) * clamp(dt * 3, 0, 1); camera.fov = cam.fov; camera.updateProjectionMatrix();
     // l'ombre suit la voiture
     world.sun.position.set(c.x + world.sunDir.x * 150, world.sunDir.y * 150, c.z + world.sunDir.z * 150); world.sun.target.position.set(c.x, 0, c.z);
@@ -366,8 +348,8 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     t += dt;
     if (state === 'count') {
       countT -= dt; const s = Math.ceil(countT);
-      if (s !== lastBeep && s >= 0) { lastBeep = s; if (s > 0) audio.beep(440); opts.onCount && opts.onCount(s); }
-      if (countT <= 0) { state = 'race'; audio.beep(880, .4); opts.onCount && opts.onCount(0); }
+      if (s !== lastBeep && s >= 0) { lastBeep = s; if (s > 0) audio.beep(660); opts.onCount && opts.onCount(s); }
+      if (countT <= 0) { state = 'race'; audio.go(); opts.onCount && opts.onCount(0); }
     } else if (state === 'done') endT += dt;
     // élastique léger selon la place du joueur
     const m = me();
@@ -402,7 +384,14 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       c.tail.material.color.setHex(c.input.brake ? 0xff2020 : 0x550000);
     }
     fx.update(dt); updCam(dt);
-    if (m) audio.engine(Math.abs(m.vF), m.input.gas && state === 'race' ? 1 : 0, m.input.boost && m.boost > 0 && state === 'race');
+    if (m) {
+      const live = m.dead <= 0 && state !== 'count';
+      audio.engine(Math.abs(m.vF), m.input.gas && state === 'race' ? 1 : 0, !!m.boosting);
+      audio.skid(live ? clamp((Math.abs(m.vL) - 4) / 9, 0, 1) + (m.input.hand && Math.abs(m.vF) > 8 ? .4 : 0) : 0);
+      audio.boost(live && !!m.boosting);
+      if (m.flaming && t - m.flaming > .12) { m.flaming = 0; audio.flame(false); }
+      let near = 0; for (const f of world.fires) { const d = Math.hypot(f[0] - m.x, f[2] - m.z); if (d < 60) near = Math.max(near, 1 - d / 60); } audio.ambient(near);
+    }
   }
   updCam(0, true);
 

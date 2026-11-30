@@ -1,12 +1,12 @@
 // CARNAGE — données : voitures, armes, améliorations, cartes
 export const CARS = [
-  { id: 'sedan', name: 'Berline', model: 'sedan', price: 0, top: 44, acc: 17, grip: 1.0, hp: 100, mass: 1.0 },
-  { id: 'hatch', name: 'Hot Hatch', model: 'hatchback-sports', price: 1500, top: 47, acc: 20, grip: 1.06, hp: 90, mass: .9 },
-  { id: 'suv', name: 'Tout-terrain', model: 'suv', price: 2500, top: 42, acc: 16, grip: .96, hp: 150, mass: 1.3 },
-  { id: 'police', name: 'Interceptor', model: 'police', price: 4000, top: 49, acc: 20, grip: 1.06, hp: 120, mass: 1.1 },
-  { id: 'truck', name: 'Bélier', model: 'truck', price: 5000, top: 40, acc: 14, grip: .92, hp: 230, mass: 1.7 },
-  { id: 'gt', name: 'Bolide GT', model: 'race', price: 8000, top: 55, acc: 23, grip: 1.15, hp: 95, mass: .9 },
-  { id: 'proto', name: 'Prototype X', model: 'race-future', price: 14000, top: 59, acc: 25, grip: 1.2, hp: 115, mass: .95 },
+  { id: 'sedan', name: 'Berline', model: 'sedan', price: 0, top: 31, acc: 12, grip: 1.0, hp: 100, mass: 1.0 },
+  { id: 'hatch', name: 'Hot Hatch', model: 'hatchback-sports', price: 1500, top: 33, acc: 13.5, grip: 1.06, hp: 90, mass: .9 },
+  { id: 'suv', name: 'Tout-terrain', model: 'suv', price: 2500, top: 30, acc: 11.5, grip: .96, hp: 150, mass: 1.3 },
+  { id: 'police', name: 'Interceptor', model: 'police', price: 4000, top: 34, acc: 13.5, grip: 1.06, hp: 120, mass: 1.1 },
+  { id: 'truck', name: 'Bélier', model: 'truck', price: 5000, top: 28.5, acc: 10.5, grip: .92, hp: 230, mass: 1.7 },
+  { id: 'gt', name: 'Bolide GT', model: 'race', price: 8000, top: 37, acc: 15, grip: 1.15, hp: 95, mass: .9 },
+  { id: 'proto', name: 'Prototype X', model: 'race-future', price: 14000, top: 39.5, acc: 16, grip: 1.2, hp: 115, mass: .95 },
 ];
 export const AI_MODELS = ['sedan-sports', 'taxi', 'van', 'suv-luxury', 'police', 'hatchback-sports', 'race', 'truck', 'ambulance', 'delivery'];
 export const AI_NAMES = ['Rouille', 'Crâne', 'Vipère', 'Mad Dog', 'Cendre', 'Ferraille', 'Zombie', 'Kraken', 'Nitro', 'Brutus', 'Scorpion', 'Fantôme'];
@@ -83,8 +83,8 @@ export function carStats(id, up) {
   const e = u.engine || 0, t = u.turbo || 0, b = u.brakes || 0, a = u.armor || 0;
   return {
     id: c.id, model: c.model, name: c.name, mass: c.mass,
-    top: c.top * (1 + e * .055), acc: c.acc * (1 + e * .08), grip: c.grip * (1 + b * .035),
+    top: c.top * (1 + e * .035), acc: c.acc * (1 + e * .06), grip: c.grip * (1 + b * .035),
     brake: 34 * (1 + b * .15), hp: Math.round(c.hp * (1 + a * .13)),
-    boostF: 16 * (1 + t * .12), boostCap: 3 * (1 + t * .12),
+    boostF: 9 * (1 + t * .08), boostCap: 2.6 * (1 + t * .12),
   };
 }
