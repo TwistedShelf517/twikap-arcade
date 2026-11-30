@@ -14,7 +14,7 @@ export const CSS = `
 .c3big{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.18)!important;backdrop-filter:blur(6px);padding:12px 16px;border-radius:14px;font-weight:800;font-size:16px;text-align:left;transition:transform .1s}
 .c3big:active{transform:scale(.97);background:rgba(250,204,21,.25)}
 .c3dim{opacity:.6}
-.c3foot{margin-top:12px;font-size:12px;color:#a8a29e}
+.c3gfx{margin-top:10px}.c3foot{margin-top:12px;font-size:12px;color:#a8a29e}
 .c3top{display:flex;align-items:center;gap:12px}.c3top h2{margin:0;font:900 24px Impact,'Arial Black',sans-serif;letter-spacing:1px;flex:1}.c3top .c3money{margin:0}
 .c3b{background:rgba(255,255,255,.12);padding:8px 12px;border-radius:10px;font-weight:700;font-size:13px}
 .c3b:disabled{opacity:.35}.c3buy{background:#ca8a04;color:#111!important}.c3eq{background:#16a34a}

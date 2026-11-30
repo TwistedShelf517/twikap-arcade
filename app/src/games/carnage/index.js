@@ -35,7 +35,7 @@ export function launch(ctx = {}) {
   function resize() {
     rotated = innerHeight > innerWidth; rot.classList.toggle('rot', rotated);
     VW = Math.max(innerWidth, innerHeight); VH = Math.min(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, save.hq ? 2 : 1.4)); renderer.setSize(VW, VH, false);
+    renderer.setPixelRatio(save.gfx === 'fluide' ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)); renderer.setSize(VW, VH, false);
     cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; camera.aspect = VW / VH; camera.updateProjectionMatrix();
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); }
   }
@@ -87,7 +87,7 @@ export function launch(ctx = {}) {
     mode = 'menu'; showModel(carStats(save.car, save.cars[save.car]).model);
     ui.innerHTML = '<div class="c3menu"><div class="c3logo">CARNAGE<small>combat · course · apocalypse</small></div>' + money() +
       '<div class="c3list"><button class="c3big" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="quit">✕ Quitter</button></div>' +
-      '<div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
+      '<button class="c3b c3gfx" data-a="gfx">⚙ Graphismes : ' + (save.gfx === 'fluide' ? 'Fluide' : 'Beau') + '</button><div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
   }
   function maps() {
     ui.innerHTML = top('Choisis la carte', 'menu') + '<div class="c3maps">' + MAPS.map((m, k) => '<button class="c3map" data-a="go" data-v="' + k + '" style="--a:' + m.sky[0] + ';--b:' + m.sky[1] + '"><b>' + m.name + '</b><span>' + m.desc + '</span><i>Gains ×' + m.mult + (save.best[m.id] ? ' · record : ' + save.best[m.id] + 'e' : '') + '</i></button>').join('') + '</div>';
@@ -170,7 +170,7 @@ export function launch(ctx = {}) {
     // post-traitement : halo lumineux sur les feux et explosions
     if (composer) composer.dispose();
     composer = null;
-    if (save.fx !== 0) { composer = new EffectComposer(renderer); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); }
+    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); }
     // pré-compile les shaders pendant le chargement
     renderer.compile(scene, camera);
     raceUI(); mode = 'race';
@@ -310,6 +310,7 @@ export function launch(ctx = {}) {
     else if (a === 'reset') race.respawnMe();
     else if (a === 'sw') { race.switchWeapon(); setWIcon(); }
     else if (a === 'gear') race.toggleGear();
+    else if (a === 'gfx') { save.gfx = save.gfx === 'fluide' ? 'beau' : 'fluide'; writeSave(save); resize(); menu(); }
     else if (a === 'create') joinRoom(makeCode());
     else if (a === 'join') { const c = (ui.querySelector('#c3code').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 4) joinRoom(c); }
     else if (a === 'leave') { if (net) net.close(); net = null; online(); }
