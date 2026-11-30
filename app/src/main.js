@@ -794,6 +794,7 @@ function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();try{localStora
 function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith);if(m._h!==html){const stick=m._stick!==false;m.innerHTML=html;m._h=html;const l=(chats[chatWith]||[]).slice(-1)[0];if(stick||(l&&l.from===me)){m.scrollTop=m.scrollHeight;m._stick=true}}markSeen()}
 function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML='<img alt="Photo" src="'+src+'"><button aria-label="Fermer">×</button>';d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
 function fmtN(v){const u=['K','M','B','T','Q'];let i=-1;while(v>=1000&&i<4){v/=1000;i++}return Math.floor(v)+u[i]}
+window.__myName=()=>myP&&myP.pseudo;
 function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  if(inChat&&root.dataset.cw===chatWith&&$('s-msgs')){updMsgs();if(cur==='social')hud();return}
  root.dataset.cw=inChat?chatWith:'';$('appv').classList.toggle('chatfull',!!inChat);const a=document.activeElement,keep=a&&root.contains(a)&&a.id?{id:a.id,v:a.value,s:a.selectionStart}:null;
@@ -866,7 +867,7 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
  else if(fr.includes(id))acts='<button class="sb ok" data-act="open" data-v="'+id+'">Message</button><button class="sb no" data-act="rem" data-v="'+id+'">Retirer</button>';
  else if(inc.includes(id))acts='<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button><button class="sb no" data-act="dec" data-v="'+id+'">Refuser</button>';
  else if(og.includes(id))acts='<span class="tag">Demande envoyée</span>';
- else acts='<button class="sb ok" data-act="add" data-v="'+id+'">Ajouter en ami</button>';
+ else acts='<span class="tag">Pour l’ajouter, demande-lui son code ami (onglet Amis).</span>';
  if(!isMe)acts+='<button class="sb no" data-act="block" data-v="'+id+'">'+(confirmBlock===id?'Confirmer le blocage':'Bloquer')+'</button>';
  return '<div class="pc-ov" data-act="closecard"><div class="pc" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>'+av(id,96)+'<h3>'+esc(name(id))+'</h3><p class="mut">#'+esc(p.code||'')+'</p><p class="bio">'+(p.bio?esc(p.bio):'<span class="mut">Pas encore de bio.</span>')+'</p>'+(recs?'<h4>Records</h4><div class="stats">'+recs+'</div>':'<p class="mut">Pas encore de record.</p>')+'<div class="acts">'+acts+'</div></div></div>'}
 G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:'Social',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
@@ -962,8 +963,9 @@ const ICONS={
  lizard:['Lézard','#4d7c0f','<path d="M12 44 Q14 30 26 30 T40 18" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round"/><path d="M12 44 L7 50" stroke="#15803d" stroke-width="4" stroke-linecap="round"/><ellipse cx="42" cy="16" rx="8" ry="6" fill="#16a34a" transform="rotate(-35 42 16)"/><circle cx="44" cy="12" r="2.4" fill="#fff"/><circle cx="44.6" cy="11.6" r="1.2" fill="#111"/><circle cx="47" cy="40" r="3" fill="#1c1917"/>'],
  plat:['Aventure','#38bdf8','<rect y="42" width="58" height="16" fill="#854d0e"/><rect y="40" width="58" height="5" fill="#65a30d"/><rect x="36" y="24" width="10" height="10" fill="#b45309"/><circle cx="20" cy="22" r="6" fill="#fed7aa"/><path d="M14 21a6 6 0 0112 0z" fill="#14b8a6"/><rect x="15" y="28" width="11" height="9" rx="2" fill="#2563eb"/><rect x="15" y="36" width="4" height="4" fill="#1e3a8a"/><rect x="22" y="36" width="4" height="4" fill="#1e3a8a"/><circle cx="44" cy="12" r="4" fill="#facc15"/>'],
  kofi:['Dons','#ff5e5b','<path d="M14 22h26v14a10 10 0 0 1-10 10h-6a10 10 0 0 1-10-10z" fill="#fff"/><path d="M40 25h3a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M27 41c-6-4-8-7-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 3-2 6-8 10z" fill="#ff5e5b"/>'],
+ carnage:['Carnage','#1c0a0a','<defs><linearGradient id="cg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs><path d="M10 40 Q14 18 22 28 Q24 12 32 24 Q38 10 44 30 Q50 22 48 40Z" fill="url(#cg1)" opacity=".9"/><path d="M8 44 L14 36 H40 L50 42 V48 H8Z" fill="#111"/><path d="M18 37 L22 31 H34 L38 37Z" fill="#333"/><circle cx="17" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/><circle cx="42" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/>'],
  race:['Bolide','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
-const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['bblast','arrows','potions','lizard','race','plat']]];
+const ORDER=[['Arcade',['snake','g2048','blocs','space']],['Jeux',['bblast','arrows','potions','lizard','race','plat']],['3D',['carnage']]];
 const FLAT=ORDER.flatMap(o=>o[1]);let hsel=0;
 const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[1].slice(i,i+4));return r});
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
@@ -1006,7 +1008,8 @@ for(const bar of [$('xb'),$('xb2')]){
 msgEl.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&&cur&&cur!=='g2048'&&G[cur].onBtn)G[cur].onBtn(b.dataset.mode)});
 $('back1').addEventListener('click',()=>{if(!cur)openApp('social');else goHome()});$('back2').addEventListener('click',()=>{if(cur==='settings')openApp('social');else goHome()});
 $('a-don').addEventListener('click',()=>{snd(520,.06,'triangle',.04,200);openUrl(KOFI)});$('a-set').addEventListener('click',()=>openApp('settings'));
-function openApp(id){if(id==='kofi'){snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
+function openC3d(){snd(520,.06,'triangle',.04,200);import('./games/carnage/index.js').then(m=>m.launch({name:(window.__myName&&window.__myName())||'Moi',sound:!mute,onExit:()=>{}})).catch(e=>notify('Carnage','Chargement impossible : '+(e&&e.message||e)))}
+function openApp(id){if(id==='carnage'){openC3d();return}if(id==='kofi'){snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
@@ -1066,7 +1069,7 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  b.innerHTML='<div><b>'+(force?'Mise à jour obligatoire':'Nouvelle version de l’appli')+'</b><span>Version '+String(nm||'').replace(/[<>&"]/g,'')+' disponible'+(force?' : installe-la pour continuer à jouer.':'.')+'</span></div><button id="upd-go">Mettre à jour</button>'+(force?'':'<button id="upd-x" aria-label="Fermer">×</button>');
  $('upd-go').onclick=go;const x=$('upd-x');if(x)x.onclick=()=>b.remove()}
 if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent='Mise à jour en cours… l’appli va redémarrer toute seule.'}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?'Installation…':'Téléchargement '+p+' %';b.classList.add('prog')}},back(){if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
+initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent='Mise à jour en cours… l’appli va redémarrer toute seule.'}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?'Installation…':'Téléchargement '+p+' %';b.classList.add('prog')}},back(){if(window.__c3dBack)return window.__c3dBack();if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
 let last=performance.now();
 function loop(t){const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
