@@ -10,11 +10,20 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Lensflare, LensflareElement } from 'three/examples/jsm/objects/Lensflare.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const fmt = n => Math.round(n).toLocaleString('fr-FR');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, t: { value: 0 } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform sampler2D tDiffuse;uniform float t;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,1.12);col=(col-.5)*1.06+.5;col*=vec3(1.03,1.,.96);vec2 d=vUv-.5;col*=1.-dot(d,d)*.9;col+=(h(vUv*vec2(1920.,1080.)+t)-.5)*.025;gl_FragColor=vec4(col,c.a);}',
+};
+function flareTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.2, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 export function launch(ctx = {}) {
   const save = loadSave();
   const sound = ctx.sound !== false;
@@ -87,7 +96,7 @@ export function launch(ctx = {}) {
     mode = 'menu'; showModel(carStats(save.car, save.cars[save.car]).model);
     ui.innerHTML = '<div class="c3menu"><div class="c3logo">CARNAGE<small>combat · course · apocalypse</small></div>' + money() +
       '<div class="c3list"><button class="c3big" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="quit">✕ Quitter</button></div>' +
-      '<button class="c3b c3gfx" data-a="steer">🎮 Direction : ' + STEER[save.steer || 'slide'] + '</button>' + ((save.steer === 'tilt') ? ' <button class="c3b c3gfx" data-a="tiltinv">⇄ Inverser' + (save.tiltInv ? ' ✓' : '') + '</button>' : '') + ' <button class="c3b c3gfx" data-a="gfx">⚙ Graphismes : ' + (save.gfx === 'fluide' ? 'Fluide' : 'Beau') + '</button><div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
+      '<button class="c3b c3gfx" data-a="musq">🎵 Musique : ' + (save.music === false ? 'Off' : 'On') + '</button> <button class="c3b c3gfx" data-a="steer">🎮 Direction : ' + STEER[save.steer || 'slide'] + '</button>' + ((save.steer === 'tilt') ? ' <button class="c3b c3gfx" data-a="tiltinv">⇄ Inverser' + (save.tiltInv ? ' ✓' : '') + '</button>' : '') + ' <button class="c3b c3gfx" data-a="gfx">⚙ Graphismes : ' + (save.gfx === 'fluide' ? 'Fluide' : 'Beau') + '</button><div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
   }
   function maps() {
     ui.innerHTML = top('Choisis la carte', 'menu') + '<div class="c3maps">' + MAPS.map((m, k) => '<button class="c3map" data-a="go" data-v="' + k + '" style="--a:' + m.sky[0] + ';--b:' + m.sky[1] + '"><b>' + m.name + '</b><span>' + m.desc + '</span><i>Gains ×' + m.mult + (save.best[m.id] ? ' · record : ' + save.best[m.id] + 'e' : '') + '</i></button>').join('') + '</div>';
@@ -139,6 +148,8 @@ export function launch(ctx = {}) {
     disposeScene();
     scene = new THREE.Scene(); fx = makeFX(scene);
     world = buildWorld(scene, map, models, mi + 1);
+    { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = map.night ? .25 : .6; pm.dispose(); }
+    if (!map.night && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); L.position.copy(world.sunDir).multiplyScalar(1000); scene.add(L); }
     { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
     // participants : moi + 6 IA
     const me = { id: 'me', name: ctx.name || 'Moi', local: true, ai: !!window.__c3dAuto, skill: .8, stats: carStats(save.car, save.cars[save.car]), weapons: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) };
@@ -156,7 +167,7 @@ export function launch(ctx = {}) {
     }
     resultsShown = false; ew = 0; zKills = 0; paused = false;
     race = createRace({ scene, camera, world, models, fx, roster, opts: {
-      sound, net: !!net,
+      sound, net: !!net, music: save.music !== false, song: mi,
       onNetDead: net ? (c, by) => net && net.send({ t: 'dead', v: c.id, by: by && by.id }) : null,
       onNetFin: net ? (c, ft) => net && net.send({ t: 'fin', id: c.id, ft }) : null,
       onCount: s => flash(s > 0 ? String(s) : 'GO !', s > 0 ? 'c3cnt' : 'c3go', 800),
@@ -170,7 +181,7 @@ export function launch(ctx = {}) {
     // post-traitement : halo lumineux sur les feux et explosions
     if (composer) composer.dispose();
     composer = null;
-    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); }
+    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); }
     // pré-compile les shaders pendant le chargement
     renderer.compile(scene, camera);
     raceUI(); mode = 'race';
@@ -317,6 +328,7 @@ export function launch(ctx = {}) {
   function showResults() {
     resultsShown = true;
     const res = race.results(), map = MAPS[curMap], meC = race.me(), place = res.indexOf(meC) + 1;
+    if (place <= 3) race.audio.win(); else race.audio.lose();
     const gain = Math.round((REWARD[place - 1] + meC.kills * 80 + zKills * 25) * map.mult);
     save.money += gain; save.races++; if (place === 1) save.wins++;
     if (!save.best[map.id] || place < save.best[map.id]) save.best[map.id] = place;
@@ -329,6 +341,7 @@ export function launch(ctx = {}) {
       '<div class="c3row2">' + (net ? '<button class="c3big" data-a="lobby">↩ Retour au salon</button>' : '<button class="c3big" data-a="again">↻ Rejouer</button>') + '<button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>');
   }
   function pauseUI() {
+    if (race && !net) race.audio.pause();
     if (net) { ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>En ligne</h2><p style="color:#a8a29e;margin:0">La course continue pendant ce menu.</p><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big c3dim" data-a="lobby">Quitter la course</button></div></div>'); paused = true; return; }
     paused = true; race.input.gas = race.input.brake = race.input.fire = race.input.boost = race.input.hand = 0;
     ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>Pause</h2><button class="c3b" data-a="steer">🎮 Direction : ' + STEER[save.steer || 'slide'] + '</button><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big" data-a="again">↻ Recommencer</button><button class="c3big c3dim" data-a="menu">Abandonner</button></div></div>');
@@ -353,11 +366,12 @@ export function launch(ctx = {}) {
     else if (a === 'upw') { const w = WP[v], l = save.weapons[v]; const c = wUpCost(w, l); if (l < 3 && save.money >= c) { save.money -= c; save.weapons[v] = l + 1; writeSave(save); garage(); } }
     else if (a === 'eq') { const i = save.wpn.indexOf(v); if (i >= 0) { if (save.wpn.length > 1) save.wpn.splice(i, 1); } else { save.wpn.push(v); if (save.wpn.length > 2) save.wpn.shift(); } writeSave(save); garage(); }
     else if (a === 'pause') pauseUI();
-    else if (a === 'resume') { paused = false; const p = $('.c3pause'); if (p) p.remove(); }
+    else if (a === 'resume') { paused = false; const p = $('.c3pause'); if (p) p.remove(); if (race) race.audio.resume(); }
     else if (a === 'reset') race.respawnMe();
     else if (a === 'sw') { race.switchWeapon(); setWIcon(); }
     else if (a === 'gear') race.toggleGear();
     else if (a === 'steer') { const ks = Object.keys(STEER); save.steer = ks[(ks.indexOf(save.steer || 'slide') + 1) % ks.length]; writeSave(save); if (mode === 'race' && race) { const p = $('.c3pause'); const old = $('.c3steer,.c3arr,.c3wheel,.c3tilt'); if (old) old.outerHTML = steerHTML(); bindSteerOnly(); if (p) p.querySelector('[data-a=steer]').textContent = '🎮 Direction : ' + STEER[save.steer]; } else menu(); }
+    else if (a === 'musq') { save.music = save.music === false; writeSave(save); menu(); }
     else if (a === 'tiltinv') { save.tiltInv = !save.tiltInv; writeSave(save); menu(); }
     else if (a === 'gfx') { save.gfx = save.gfx === 'fluide' ? 'beau' : 'fluide'; writeSave(save); resize(); menu(); }
     else if (a === 'create') joinRoom(makeCode());
@@ -442,18 +456,19 @@ export function launch(ctx = {}) {
 
   // ---------- fermeture / retour ----------
   function back() {
-    if (mode === 'race') { if (resultsShown) { disposeScene(); menu(); } else if (paused) { paused = false; const p = $('.c3pause'); if (p) p.remove(); } else pauseUI(); return true; }
+    if (mode === 'race') { if (resultsShown) { disposeScene(); menu(); } else if (paused) { paused = false; const p = $('.c3pause'); if (p) p.remove(); if (race) race.audio.resume(); } else pauseUI(); return true; }
     if (mode === 'lobby') { if (net) net.close(); net = null; online(); return true; }
     if (!ui.querySelector('.c3menu')) { menu(); return true; }
     close(); return true;
   }
   function close() {
-    alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
+    document.removeEventListener('visibilitychange', onVis); alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
     removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
     renderer.dispose(); root.remove(); window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
   }
   window.__c3dBack = back; window.__c3d = { race: () => race, save, close };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race' && race && !paused && !resultsShown) pauseUI(); });
+  const onVis = () => { if (!race) return; if (document.hidden) { if (mode === 'race' && !paused && !resultsShown) pauseUI(); race.audio.pause(); } else if (!paused || net) race.audio.resume(); };
+  document.addEventListener('visibilitychange', onVis);
   menu();
   if (ctx.join) joinRoom(String(ctx.join).toUpperCase());
   return { close, back };

@@ -66,9 +66,9 @@ export const CSS = `
 .c3c.on{transform:scale(.92);background:rgba(255,255,255,.32)!important}
 .c3gas{right:calc(18px + env(safe-area-inset-right,0px));bottom:18px;width:104px;height:104px;font-size:16px!important;border-color:rgba(74,222,128,.7)!important}
 .c3brk{right:calc(132px + env(safe-area-inset-right,0px));bottom:14px;width:78px;height:78px;border-color:rgba(248,113,113,.7)!important}
-.c3hb{right:calc(132px + env(safe-area-inset-right,0px));bottom:100px;width:66px;height:66px;font-size:9px!important}
+.c3hb{right:calc(208px + env(safe-area-inset-right,0px));bottom:24px;width:66px;height:66px;font-size:9px!important}
 .c3fire{right:calc(22px + env(safe-area-inset-right,0px));bottom:134px;width:86px;height:86px;border-color:rgba(251,146,60,.8)!important}.c3fire b{display:block;font-size:22px;color:#fdba74}.c3fire.cd{opacity:.55}
-.c3boost{right:calc(208px + env(safe-area-inset-right,0px));bottom:24px;width:66px;height:66px;font-size:9px!important;border-color:rgba(34,211,238,.8)!important}
+.c3boost{right:calc(132px + env(safe-area-inset-right,0px));bottom:100px;width:66px;height:66px;font-size:9px!important;border-color:rgba(34,211,238,.8)!important}
 .c3sw{right:calc(114px + env(safe-area-inset-right,0px));bottom:178px;width:44px;height:44px;font-size:18px!important}
 .c3lever{position:absolute;pointer-events:auto;right:calc(206px + env(safe-area-inset-right,0px));bottom:100px;width:46px;height:80px;border-radius:14px;background:rgba(0,0,0,.4)!important;border:2px solid rgba(255,255,255,.3)!important;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 0}
 .c3lever b{font:900 13px Rubik,sans-serif;opacity:.45;position:relative;z-index:1}.c3lever b:first-of-type{opacity:1;color:#4ade80}

@@ -36,9 +36,13 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   const rocketM = new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0x331100, roughness: .4 });
   const mineG = new THREE.CylinderGeometry(.6, .7, .25, 14), mineM = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: .5, metalness: .6 }), mineL = new THREE.MeshBasicMaterial({ color: 0xff2222 });
 
+  const shiny = new Map();
+  const glowMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(.25, 'rgba(255,240,190,.6)'); gr.addColorStop(1, 'rgba(255,230,160,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: world.night ? .9 : .35, fog: false }); })();
   roster.forEach((p, k) => {
     const src = models[p.stats.model] || models.sedan;
     const g = new THREE.Group(), m = src.clone(true); m.scale.setScalar(1.8); g.add(m);
+    m.traverse(o => { if (o.isMesh) { if (!shiny.has(o.material)) { const sm = o.material.clone(); sm.metalness = .35; sm.roughness = .38; sm.envMapIntensity = 1.1; shiny.set(o.material, sm); } o.material = shiny.get(o.material); } });
+    for (const sx of [-.7, .7]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(world.night ? 3.2 : 1.4); gl.position.set(sx, .9, 2.45); g.add(gl); }
     const wheels = {}; m.traverse(o => { if (o.name && o.name.startsWith('wheel')) wheels[o.name.replace('wheel-', '')] = o; if (o.name === 'body') g.userData.body = o; });
     // ombre douce sous la voiture
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.4), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false }));
@@ -64,6 +68,11 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     });
   });
 
+  // ---------- traces de pneus (anneau d'instances) ----------
+  const SKN = 1600, skGeo = new THREE.PlaneGeometry(.38, .9); skGeo.rotateX(-Math.PI / 2);
+  const skid = new THREE.InstancedMesh(skGeo, new THREE.MeshBasicMaterial({ color: 0x0a0a0a, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), SKN);
+  skid.count = 0; skid.frustumCulled = false; skid.renderOrder = 1; scene.add(skid); let skI = 0; const skO = new THREE.Object3D();
+  function skidMark(x, z, h) { skO.position.set(x, .035, z); skO.rotation.set(0, h, 0); skO.updateMatrix(); skid.setMatrixAt(skI, skO.matrix); skI = (skI + 1) % SKN; skid.count = Math.max(skid.count, skI === 0 ? SKN : skI); skid.instanceMatrix.needsUpdate = true; }
   // ---------- zombies ----------
   { let s = 7; const zr = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     for (const i of world.zSpots) { const z = makeZombie(zr); scene.add(z.g); zombies.push({ ...z, i, off: (zr() - .5) * (W + 6), dir: zr() < .5 ? 1 : -1, sp: .8 + zr() * .8, ph: zr() * 6, dead: 0 }); }
@@ -206,7 +215,9 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     let vF = c.vx * fx_ + c.vz * fz_, vL = c.vx * rx + c.vz * rz;
     const racing = state === 'race' && !c.finished, top = S.top * (c.rubber || 1);
     if (c.boost <= 0) c.bLock = true; if (!I.boost && c.boost > S.boostCap * .25) c.bLock = false;
-    const gas = racing ? I.gas : 0, boosting = racing && I.boost && c.boost > 0 && !c.bLock; c.boosting = boosting;
+    let autoGas = false;
+    if (c.local) { if (I.gas) { c.gasHeld = (c.gasHeld || 0) + dt; if (c.gasHeld >= 5) c.fireGas = 2; } else c.gasHeld = 0; if (c.fireGas === undefined) c.fireGas = 2; if (racing && I.fire && !I.gas && !I.brake && c.fireGas > 0) { autoGas = true; c.fireGas = Math.max(0, c.fireGas - dt); } }
+    const gas = racing ? (I.gas || autoGas ? 1 : 0) : 0, boosting = racing && I.boost && c.boost > 0 && !c.bLock; c.boosting = boosting;
     if (c.gear > 0) { if (gas) vF += S.acc * Math.max(0, 1 - vF / top) * dt * 1.15 + (vF < 0 ? S.brake * dt : 0); }
     else if (gas) vF -= S.acc * .65 * Math.max(0, 1 + vF / (top * .35)) * dt + (vF > 0 ? S.brake * dt : 0);
     if (boosting) { vF += S.boostF * dt * (vF < top * 1.25 ? 1 : 0); c.boost = Math.max(0, c.boost - dt); }
@@ -248,6 +259,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     // effets
     const fast = Math.abs(vL) > 5 || (hand && spd > 10);
     if (fast && R() < .7) { const bx = c.x - f2x * 1.6, bz = c.z - f2z * 1.6; fx.drift(bx + r2x * 1, 0, bz + r2z * 1); fx.drift(bx - r2x * 1, 0, bz - r2z * 1); }
+    if (fast || (I.brake && spd > 14)) { c.skD = (c.skD || 0) + spd * dt; if (c.skD > .7) { c.skD = 0; const bx = c.x - f2x * 1.5, bz = c.z - f2z * 1.5; skidMark(bx + r2x * .85, bz + r2z * .85, c.h); skidMark(bx - r2x * .85, bz - r2z * .85, c.h); } }
     if (boosting && R() < .9) { fx.add.add(c.x - f2x * 2.6, .7, c.z - f2z * 2.6, -f2x * 8, 0, -f2z * 8, .18, 1.4, .3, .5, .7, 1, 1); }
     if (c.hp < c.stats.hp * .35 && R() < .4) fx.smokeP(c.x + f2x * 1.6, 1.2, c.z + f2z * 1.6, .5, c.hp < c.stats.hp * .15 ? .05 : .4);
     if (c.burn > 0) { c.burn -= dt; damage(c, 6 * dt, c.lastHit); if (R() < .6) fx.flame(c.x, 1.2, c.z, .9); }
@@ -349,7 +361,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (state === 'count') {
       countT -= dt; const s = Math.ceil(countT);
       if (s !== lastBeep && s >= 0) { lastBeep = s; if (s > 0) audio.beep(660); opts.onCount && opts.onCount(s); }
-      if (countT <= 0) { state = 'race'; audio.go(); opts.onCount && opts.onCount(0); }
+      if (countT <= 0) { state = 'race'; audio.go(); if (opts.music !== false) audio.music(true, opts.song || 0); opts.onCount && opts.onCount(0); }
     } else if (state === 'done') endT += dt;
     // élastique léger selon la place du joueur
     const m = me();
@@ -396,7 +408,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   updCam(0, true);
 
   return {
-    cars, input, step, me, get state() { return state; }, get time() { return t; }, finishOrder,
+    cars, input, step, me, audio, get state() { return state; }, get time() { return t; }, finishOrder,
     netState, owned: () => cars.filter(c => !c.remote),
     netRecv(id, s) { const c = cars.find(x => x.id === id); if (!c || !c.remote) return; s.at = performance.now(); c.net = s; if (c.dead > 0 && !s.d && c.dead < 2) { c.dead = 0; c.g.visible = true; c.y = 0; } },
     netDead(id, by) { const c = cars.find(x => x.id === id), k = cars.find(x => x.id === by); if (c && c.remote && c.dead <= 0) kill(c, k, true); },

@@ -458,22 +458,22 @@ export function launch(ctx = {}) {
     ui.innerHTML = '<div class="tkover"><h2>PARTIE TERMINÉE</h2><p>Score <b>' + fmt(score) + '</b> · niveau ' + lvl + '</p><div class="tkgain">+ ' + fmt(earned) + ' $<small>' + coinsRun + ' pièces · bonus de score</small></div><div class="tkrow2"><button class="tkbig" data-a="play">↻ Rejouer</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="menu">Menu</button></div></div>';
   }
   function pause() {
-    if (mode !== 'play') return; mode = 'paused';
+    if (mode !== 'play') return; mode = 'paused'; try { ac && ac.suspend(); } catch (e) {}
     ui.innerHTML = '<div class="tkover"><h2>PAUSE</h2><div class="tkrow2"><button class="tkbig" data-a="resume">▶ Reprendre</button><button class="tkbig dim" data-a="abandon">Abandonner</button></div></div>';
   }
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, v = b.dataset.v;
     if (a === 'play') play(1); else if (a === 'cont') play(save.maxLvl); else if (a === 'shop') { root.classList.add('inmenu'); shop(); } else if (a === 'menu') menu(); else if (a === 'quit') close();
-    else if (a === 'pause') pause(); else if (a === 'resume') { ui.innerHTML = ''; mode = 'play'; last = performance.now(); } else if (a === 'abandon') { lives = 1; ui.innerHTML = ''; mode = 'play'; die(); deadT = .01; }
+    else if (a === 'pause') pause(); else if (a === 'resume') { ui.innerHTML = ''; mode = 'play'; last = performance.now(); try { ac && ac.resume(); } catch (e) {} } else if (a === 'abandon') { lives = 1; ui.innerHTML = ''; mode = 'play'; die(); deadT = .01; }
     else if (a === 'wear') { save.skin = v; store(save); shop(); }
     else if (a === 'buys') { const s = SKINS.find(k => k.id === v); if (save.money >= s.price) { save.money -= s.price; save.skins.push(v); save.skin = v; store(save); shop(); } }
     else if (a === 'buyu') { const u = UP.find(k => k.id === v), l = save.up[v] || 0; if (u.cost[l] != null && save.money >= u.cost[l]) { save.money -= u.cost[l]; save.up[v] = l + 1; store(save); shop(); } }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); try { ac && ac.suspend(); } catch (e) {} } else if (mode !== 'paused') { try { ac && ac.resume(); } catch (e) {} } });
 
   function back() {
     if (mode === 'play') { pause(); return true; }
-    if (mode === 'paused') { ui.innerHTML = ''; mode = 'play'; return true; }
+    if (mode === 'paused') { ui.innerHTML = ''; mode = 'play'; try { ac && ac.resume(); } catch (e) {} return true; }
     if (ui.querySelector('.tkshop') || mode === 'over') { menu(); return true; }
     close(); return true;
   }
