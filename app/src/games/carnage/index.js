@@ -379,15 +379,16 @@ export function launch(ctx = {}) {
     } else if (d.t === 'map') { lobbyMap = d.map | 0; if (mode === 'lobby') lobby(); }
     else if (d.t === 'start') { if (mode !== 'race') startRace(d.map | 0, d.roster); }
     else if (!race) return;
-    else if (d.t === 's') race.netRecv(d.u, d);
+    else if (d.t === 's') { if (!d.gone) race.netRecv(d.u, d); if (d.ai && d.u === net.host) for (const o of d.ai) race.netRecv(o.id, o); }
     else if (d.t === 'ai') { for (const o of d.l || []) race.netRecv(o.id, o); }
     else if (d.t === 'dead') race.netDead(d.v, d.by);
     else if (d.t === 'fin') race.netFin(d.id, d.ft);
   }
   function netTick(dt) {
-    if (!race || !net) return; netT -= dt; if (netT > 0) return; netT = 1 / 12;
-    const m = race.me(); if (m && !m.gone) net.send(Object.assign({ t: 's' }, race.netState(m)));
-    if (net.isHost) net.send({ t: 'ai', l: race.cars.filter(c => c.ai && !c.remote).map(c => Object.assign({ id: c.id }, race.netState(c))) });
+    if (!race || !net) return; netT -= dt; if (netT > 0) return; netT = 1 / 9;
+    const m = race.me(), o = Object.assign({ t: 's' }, m && !m.gone ? race.netState(m) : { gone: 1 });
+    if (net.isHost) o.ai = race.cars.filter(c => c.ai && !c.remote).map(c => Object.assign({ id: c.id }, race.netState(c)));
+    net.send(o);
   }
 
   // ---------- fermeture / retour ----------
