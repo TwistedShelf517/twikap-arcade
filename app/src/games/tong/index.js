@@ -4,6 +4,7 @@ import { genLevel, yAt, TYPE_NAMES, WORLD_W, rng } from './level.js';
 import { makeBoss, makeHero, makeBarrel, makeCrab, plankTex, palm, flipflop, SKINS } from './models.js';
 import { Particles } from '../carnage/fx.js';
 import { CSS } from './style.js';
+import { makeMusic } from '../music.js';
 
 const KEY = 'arc_tong';
 const UP = [
@@ -31,6 +32,7 @@ export function launch(ctx = {}) {
     smash: () => { tone(180, .2, 'sawtooth', .08, -120); tone(90, .3, 'square', .05, -40); }, die: () => { tone(500, .6, 'square', .07, -420); }, throw: () => tone(140, .15, 'triangle', .07, 60),
     win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .05), i * 110)), score: () => tone(1200, .06, 'triangle', .04), stomp: () => tone(60, .25, 'sine', .15, -20),
   };
+  const music = makeMusic(ac, null, .32);
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
   // ---------- rendu ----------
@@ -40,7 +42,7 @@ export function launch(ctx = {}) {
   const camera = new THREE.PerspectiveCamera(36, 1, .5, 900);
   let SW = 400, SH = 600;
   function resize() { const r = stage.getBoundingClientRect(); SW = Math.max(100, r.width); SH = Math.max(100, r.height); renderer.setSize(SW, SH, false); cv.style.width = SW + 'px'; cv.style.height = SH + 'px'; camera.aspect = SW / SH; camera.updateProjectionMatrix(); }
-  addEventListener('resize', () => setTimeout(resize, 50));
+  const onRz = () => setTimeout(() => { if (alive) resize(); }, 50); addEventListener('resize', onRz);
 
   // ---------- état ----------
   let scene, fx, L, hero, H, boss, barrels = [], crabs = [], springs = [], items = [], rivets = [], holes = [], meshes = {};
@@ -156,6 +158,7 @@ export function launch(ctx = {}) {
     buildScene(); resetRun();
     bonus = L.type === 'rivets' ? 6000 : 5000; bonusT = 0; throwT = 2.2; flipT = L.flip || 0;
     mode = 'play'; t = 0; banner(TYPE_NAMES[L.type] + ' · Niveau ' + lvl, 1800);
+    music.play(L.type === 'rivets' ? 'tongboss' : lvl % 2 ? 'tong0' : 'tong1');
     hudBuild();
   }
   function resetRun() {
@@ -366,9 +369,9 @@ export function launch(ctx = {}) {
   // ---------- caméra ----------
   const cam = { y: 8 };
   function updCam(dt, snap) {
-    const W = camera.aspect < 1 ? 21 : WORLD_W + 2, needD = (W / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.aspect;
+    const W = camera.aspect < 1 ? 22.5 : WORLD_W + 2, needD = (W / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.aspect;
     const visH = 2 * needD * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), top = Math.max(...L.girders.map(g => Math.max(g.yL, g.yR))) + 9;
-    const ty = Math.max(visH / 2 - 2.5, Math.min(top - visH / 2 + 1, H.y + 3));
+    const ty = Math.max(visH / 2 - 1.2, Math.min(top - visH / 2 + 1.6, H.y + 3));
     cam.y = snap ? ty : cam.y + (ty - cam.y) * Math.min(1, dt * 3);
     const sh = shake * shake; shake = Math.max(0, shake - dt * 2);
     const tx = Math.max(W / 2 - 1.5, Math.min(WORLD_W - W / 2 + 1.5, H.x)); cam.x = snap || cam.x == null ? tx : cam.x + (tx - cam.x) * Math.min(1, dt * 3);
@@ -436,7 +439,7 @@ export function launch(ctx = {}) {
   function menu() {
     mode = 'menu'; root.classList.add('inmenu');
     if (!scene || !L || L.lvl !== 1) { L = genLevel(1); if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); buildScene(); resetRun(); }
-    mode = 'menuplay'; resize(); updCam(0, true); cam.y = 18;
+    mode = 'menuplay'; resize(); updCam(0, true); cam.y = 18; music.play('tongmenu');
     ui.innerHTML = '<div class="tkmenu"><div class="tklogo">TONGKITONG<small>la tong géante attaque</small></div><div class="tkcoin">' + fmt(save.money) + ' $ · record ' + fmt(save.best) + '</div>' +
       '<button class="tkbig" data-a="play">▶ Jouer</button>' + (save.maxLvl > 1 ? '<button class="tkbig" data-a="cont">⏩ Continuer · niveau ' + save.maxLvl + '</button>' : '') +
       '<button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="quit">✕ Quitter</button></div>';
@@ -452,7 +455,7 @@ export function launch(ctx = {}) {
     resize(); startLevel(from || 1); updCam(0, true);
   }
   function gameOver() {
-    mode = 'over'; const earned = coinsRun * 10 + Math.round(score / 100);
+    mode = 'over'; music.play('tongmenu'); const earned = coinsRun * 10 + Math.round(score / 100);
     save.money += earned; save.best = Math.max(save.best, score); store(save);
     ctx.onScore && ctx.onScore(score);
     ui.innerHTML = '<div class="tkover"><h2>PARTIE TERMINÉE</h2><p>Score <b>' + fmt(score) + '</b> · niveau ' + lvl + '</p><div class="tkgain">+ ' + fmt(earned) + ' $<small>' + coinsRun + ' pièces · bonus de score</small></div><div class="tkrow2"><button class="tkbig" data-a="play">↻ Rejouer</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="menu">Menu</button></div></div>';
@@ -469,7 +472,9 @@ export function launch(ctx = {}) {
     else if (a === 'buys') { const s = SKINS.find(k => k.id === v); if (save.money >= s.price) { save.money -= s.price; save.skins.push(v); save.skin = v; store(save); shop(); } }
     else if (a === 'buyu') { const u = UP.find(k => k.id === v), l = save.up[v] || 0; if (u.cost[l] != null && save.money >= u.cost[l]) { save.money -= u.cost[l]; save.up[v] = l + 1; store(save); shop(); } }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); try { ac && ac.suspend(); } catch (e) {} } else if (mode !== 'paused') { try { ac && ac.resume(); } catch (e) {} } });
+  const onVis = () => { if (document.hidden) { if (mode === 'play') pause(); try { ac && ac.suspend(); } catch (e) {} } else if (mode !== 'paused') { try { ac && ac.resume(); } catch (e) {} } };
+  document.addEventListener('visibilitychange', onVis);
+  root.addEventListener('pointerdown', () => { if (mode !== 'paused' && !document.hidden) try { ac && ac.state !== 'running' && ac.resume(); } catch (e) {} }, { passive: true });
 
   function back() {
     if (mode === 'play') { pause(); return true; }
@@ -478,7 +483,7 @@ export function launch(ctx = {}) {
     close(); return true;
   }
   function close() {
-    alive = false; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
+    alive = false; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', onVis); removeEventListener('resize', onRz); music.stop();
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     renderer.dispose(); root.remove(); try { ac && ac.close(); } catch (e) {} window.__tkBack = null; window.__tk = null; ctx.onExit && ctx.onExit();
   }
