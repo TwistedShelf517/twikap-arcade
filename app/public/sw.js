@@ -25,7 +25,7 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const d = e.notification.data || {};
-  const url = new URL('./?open=' + encodeURIComponent(d.type || '') + '&from=' + encodeURIComponent(d.from || ''), self.registration.scope).href;
+  const url = new URL('./?open=' + encodeURIComponent(d.type || '') + '&from=' + encodeURIComponent(d.from || '') + (d.code ? '&code=' + encodeURIComponent(d.code) : ''), self.registration.scope).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     for (const c of cs) if ('focus' in c) { c.postMessage({ twkOpen: d }); return c.focus(); }
     return clients.openWindow(url);

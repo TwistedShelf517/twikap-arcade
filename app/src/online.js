@@ -93,6 +93,11 @@ export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p
 export const getPushUrl = () => pushUrl || '';
 let pushUrl = null, pushState = native ? 'inconnu' : (typeof Notification !== 'undefined' ? 'web-' + Notification.permission : 'web-absent');
 export const pushStatus = () => pushState;
+export async function idToken() { return auth.currentUser ? auth.currentUser.getIdToken() : ''; }
+export async function pushBase() {
+  if (pushUrl === null) { try { const r = await fetch('https://twistedshelf517.github.io/twikap-arcade/push.json?t=' + Date.now(), { cache: 'no-store' }); pushUrl = r.ok ? ((await r.json()).url || '') : ''; } catch (e) { return ''; } }
+  return pushUrl;
+}
 export async function push(type, to, extra = {}) {
   try {
     if (pushUrl === null) { const r = await fetch('https://twistedshelf517.github.io/twikap-arcade/push.json?t=' + Date.now(), { cache: 'no-store' }); pushUrl = r.ok ? ((await r.json()).url || '') : ''; }

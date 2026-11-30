@@ -694,8 +694,8 @@ let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank'
 let fAdd=false,fMenu=null,fConf=null;const chats={},subs={},rsubs={},reads={},lastD={},lastR={};let seen={};let calls=null;
 let natQ=null;const seenAct=new Set();
 function natAction(o){if(!o||!o.action)return;const k=o.action+'|'+(o.callId||o.from)+'|'+(o.t||'');if(seenAct.has(k))return;seenAct.add(k);if(!me||!calls){natQ=o;return}if(o.action==='chat')openFromNotif({type:'msg',from:o.from});else if(o.action==='answer'||o.action==='incoming'){openApp('social');calls.answerById(o.callId,o.action==='answer')}}
-function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}}
-let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||''}}catch(_){}
+function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}else if(d.type==='race'&&d.code){if(window.__c3dBack){try{window.__c3d&&window.__c3d.close&&window.__c3d.close()}catch(_){}}setTimeout(()=>openC3d(String(d.code)),300)}}
+let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||'',code:qp.get('code')||''}}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.twkOpen)openFromNotif(e.data.twkOpen)});try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
 const P=id=>profs[id]||{};
 const name=id=>P(id).pseudo||'Joueur';
@@ -808,7 +808,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith);if(m._h!==html){const stick=m._stick!==false;m.innerHTML=html;m._h=html;const l=(chats[chatWith]||[]).slice(-1)[0];if(stick||(l&&l.from===me)){m.scrollTop=m.scrollHeight;m._stick=true}}markSeen()}
 function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML='<img alt="Photo" src="'+src+'"><button aria-label="Fermer">×</button>';d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
 function fmtN(v){const u=['K','M','B','T','Q'];let i=-1;while(v>=1000&&i<4){v/=1000;i++}return Math.floor(v)+u[i]}
-window.__myName=()=>myP&&myP.pseudo;
+window.__myName=()=>myP&&myP.pseudo;window.__socOnline=()=>me&&on&&myP?on:null;window.__socFriends=()=>friends().map(id=>({id,name:name(id)}));
 function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  if(inChat&&root.dataset.cw===chatWith&&$('s-msgs')){updMsgs();if(cur==='social')hud();return}
  root.dataset.cw=inChat?chatWith:'';$('appv').classList.toggle('chatfull',!!inChat);const a=document.activeElement,keep=a&&root.contains(a)&&a.id?{id:a.id,v:a.value,s:a.selectionStart}:null;
@@ -1026,7 +1026,7 @@ for(const bar of [$('xb'),$('xb2')]){
 msgEl.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&&cur&&cur!=='g2048'&&G[cur].onBtn)G[cur].onBtn(b.dataset.mode)});
 $('back1').addEventListener('click',()=>{if(!cur)openApp('social');else goHome()});$('back2').addEventListener('click',()=>{if(cur==='settings')openApp('social');else goHome()});
 $('a-don').addEventListener('click',()=>{snd(520,.06,'triangle',.04,200);openUrl(KOFI)});$('a-set').addEventListener('click',()=>openApp('settings'));
-function openC3d(){snd(520,.06,'triangle',.04,200);import('./games/carnage/index.js').then(m=>m.launch({name:(window.__myName&&window.__myName())||'Moi',sound:!mute,onExit:()=>{}})).catch(e=>notify('Carnage','Chargement impossible : '+(e&&e.message||e)))}
+function openC3d(join){if(window.__c3dBack&&!join)return;snd(520,.06,'triangle',.04,200);const so=window.__socOnline&&window.__socOnline();import('./games/carnage/index.js').then(m=>{if(window.__c3dBack&&join){/* déjà ouvert */}m.launch({name:(window.__myName&&window.__myName())||'Moi',sound:!mute,join,onExit:()=>{},net:so?{token:()=>so.idToken(),url:()=>so.pushBase()}:null,friends:()=>window.__socFriends?window.__socFriends():[],invite:(id,code)=>so&&so.push('race',id,{code})})}).catch(e=>notify('Carnage','Chargement impossible : '+(e&&e.message||e)))}
 function openApp(id){if(id==='carnage'){openC3d();return}if(id==='kofi'){snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':'')+'>'+l+'</button>').join('');

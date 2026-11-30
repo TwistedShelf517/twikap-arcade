@@ -79,4 +79,12 @@ export const CSS = `
 .c3res table{border-collapse:collapse;min-width:280px;font-size:14px}.c3res td{padding:3px 10px}.c3res tr.me{background:rgba(250,204,21,.2);color:#fde047;font-weight:800}
 .c3gain{font:900 28px Impact,sans-serif;color:#4ade80;text-align:center}.c3gain small{display:block;font:600 11px Rubik,sans-serif;color:#a8a29e}
 .c3row2{display:flex;gap:8px}.c3row2 .c3big{text-align:center}
+.c3on{display:flex;flex-direction:column;gap:10px;max-width:420px}.c3join{display:flex;gap:8px}.c3join input{flex:1;min-width:0;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.25);border-radius:14px;color:#fff;font:900 22px Impact,'Arial Black',sans-serif;letter-spacing:6px;text-align:center;text-transform:uppercase;padding:8px}
+.c3err{background:rgba(185,28,28,.35);border:1px solid #ef4444;border-radius:12px;padding:8px 12px;margin:0;font-size:13px}
+.c3code{font-family:Impact,'Arial Black',sans-serif;letter-spacing:4px;color:#fde047}
+.c3lob{display:flex;flex-direction:column;gap:10px;max-width:520px}.c3pls{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.c3pl{background:rgba(20,18,24,.8);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:8px 10px;font-weight:800;font-size:13px}.c3pl small{display:block;font-weight:500;font-size:10px;color:#a8a29e}.c3pl.me{border-color:#facc15}.c3pl.ai{opacity:.45;font-weight:600}
+.c3chips{display:flex;gap:6px;flex-wrap:wrap}.c3chips button{background:rgba(255,255,255,.1);border-radius:999px;padding:7px 12px;font-weight:700;font-size:12px}.c3chips button.on{background:#facc15;color:#111}
+.c3go{text-align:center!important;background:linear-gradient(180deg,#16a34a,#15803d)!important}
+.c3invl{display:flex;flex-direction:column;gap:6px;width:min(420px,80%);max-height:55%;overflow-y:auto}
 `;

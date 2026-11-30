@@ -4,6 +4,7 @@ import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, l
 import { buildWorld, loadModels, loadModel } from './world.js';
 import { createRace } from './race.js';
 import { makeFX } from './fx.js';
+import { connectRoom, makeCode } from './net.js';
 import { CSS } from './style.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -64,7 +65,8 @@ export function launch(ctx = {}) {
     if (!alive) return; raf = requestAnimationFrame(frame);
     let dt = Math.min(.05, (now - last) / 1000); last = now;
     if (mode === 'race' && race) {
-      if (!paused) { const ts = window.__c3dTS || 1, s = Math.ceil(dt * ts / (1 / 60)); for (let k = 0; k < s; k++) race.step(dt * ts / s); }
+      if (net) netTick(dt);
+      if (!paused || net) { const ts = window.__c3dTS || 1, s = Math.ceil(dt * ts / (1 / 60)); for (let k = 0; k < s; k++) race.step(dt * ts / s); }
       if (composer) composer.render(); else renderer.render(scene, camera);
       hudT -= dt; if (hudT <= 0) { hudT = .08; hud(); }
       drawMini();
@@ -75,7 +77,7 @@ export function launch(ctx = {}) {
       renderer.render(gScene, camera);
     }
   }
-  let ew = 0; const endWait = dt => (ew += dt) > 1.6;
+  let ew = 0; const endWait = dt => { ew += dt; if (!net) return ew > 1.6; const hum = race.cars.filter(c => !c.ai && !c.gone); return ew > 25 || (ew > 1.6 && hum.every(c => c.finished)); };
   raf = requestAnimationFrame(frame);
 
   // ---------- menus ----------
@@ -126,7 +128,7 @@ export function launch(ctx = {}) {
 
   // ---------- course ----------
   let resultsShown = false, curMap = 0, msgT = null, zKills = 0;
-  async function startRace(mi) {
+  async function startRace(mi, spec) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + '</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>';
     const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', 'tree-large', 'tree-small', ...AI_MODELS, ...CARS.map(c => c.model)]);
@@ -140,10 +142,11 @@ export function launch(ctx = {}) {
     { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
     // participants : moi + 6 IA
     const me = { id: 'me', name: ctx.name || 'Moi', local: true, ai: !!window.__c3dAuto, skill: .8, stats: carStats(save.car, save.cars[save.car]), weapons: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) };
-    const roster = [];
+    let roster = [];
+    if (spec) roster = spec.map(p => Object.assign({}, p, { local: p.id === net.me, remote: p.id !== net.me && (!p.ai || !net.isHost), ai: !!p.ai, skill: p.skill || .5 }));
     const names = AI_NAMES.slice().sort(() => Math.random() - .5);
     const slot = Math.floor(Math.random() * 3) + 4; // le joueur part dans le peloton
-    for (let k = 0; k < 7; k++) {
+    if (!spec) for (let k = 0; k < 7; k++) {
       if (k === slot) { roster.push(me); continue; }
       const sk = Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * 5 + Math.random() * 2.5))];
       const up = { engine: Math.round(sk * 4), turbo: Math.round(sk * 4), brakes: Math.round(sk * 3), armor: Math.round(sk * 3) };
@@ -153,7 +156,9 @@ export function launch(ctx = {}) {
     }
     resultsShown = false; ew = 0; zKills = 0; paused = false;
     race = createRace({ scene, camera, world, models, fx, roster, opts: {
-      sound,
+      sound, net: !!net,
+      onNetDead: net ? (c, by) => net && net.send({ t: 'dead', v: c.id, by: by && by.id }) : null,
+      onNetFin: net ? (c, ft) => net && net.send({ t: 'fin', id: c.id, ft }) : null,
       onCount: s => flash(s > 0 ? String(s) : 'GO !', s > 0 ? 'c3cnt' : 'c3go', 800),
       onLap: l => flash(l > LAPS ? '' : l === LAPS ? 'DERNIER TOUR' : 'TOUR ' + l + '/' + LAPS, 'c3lapm', 1600),
       onKill: v => { flash('💥 ' + esc(v.name) + ' détruit · +80 $', 'c3kill', 1600); buzz(60); },
@@ -274,9 +279,10 @@ export function launch(ctx = {}) {
     ctx.onScore && ctx.onScore(save.wins, save.money);
     ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 VICTOIRE !' : place + 'e place') + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
       '<div class="c3gain">+ ' + fmt(gain) + ' $<small>' + fmt(REWARD[place - 1]) + ' place · ' + meC.kills + ' destructions · ' + zKills + ' zombies · ×' + map.mult + '</small></div>' +
-      '<div class="c3row2"><button class="c3big" data-a="again">↻ Rejouer</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>');
+      '<div class="c3row2">' + (net ? '<button class="c3big" data-a="lobby">↩ Retour au salon</button>' : '<button class="c3big" data-a="again">↻ Rejouer</button>') + '<button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>');
   }
   function pauseUI() {
+    if (net) { ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>En ligne</h2><p style="color:#a8a29e;margin:0">La course continue pendant ce menu.</p><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big c3dim" data-a="lobby">Quitter la course</button></div></div>'); paused = true; return; }
     paused = true; race.input.gas = race.input.brake = race.input.fire = race.input.boost = race.input.hand = 0;
     ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>Pause</h2><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big" data-a="again">↻ Recommencer</button><button class="c3big c3dim" data-a="menu">Abandonner</button></div></div>');
   }
@@ -304,24 +310,100 @@ export function launch(ctx = {}) {
     else if (a === 'reset') race.respawnMe();
     else if (a === 'sw') { race.switchWeapon(); setWIcon(); }
     else if (a === 'gear') race.toggleGear();
+    else if (a === 'create') joinRoom(makeCode());
+    else if (a === 'join') { const c = (ui.querySelector('#c3code').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length >= 4) joinRoom(c); }
+    else if (a === 'leave') { if (net) net.close(); net = null; online(); }
+    else if (a === 'lmap') { if (net && net.isHost) { lobbyMap = +v; net.send({ t: 'map', map: lobbyMap }); lobby(); } }
+    else if (a === 'lstart') hostStart();
+    else if (a === 'lobby') { if (net && net.isHost) net.send({ t: 'end' }); disposeScene(); if (net) lobby(); else menu(); }
+    else if (a === 'invite') inviteUI();
+    else if (a === 'inv1') { ctx.invite && ctx.invite(v, net.code); b.textContent = 'Envoyé ✓'; b.disabled = true; }
+    else if (a === 'invclose') { const o = ui.querySelector('.c3inv'); if (o) o.remove(); }
+    else if (a === 'copy') { try { navigator.clipboard.writeText(net.code); b.textContent = 'Copié ✓'; } catch (e) {} }
   });
-  function online() {
-    ui.innerHTML = top('En ligne', 'menu') + '<div class="c3pane c3center"><p>Le mode en ligne arrive dans la prochaine mise à jour.</p></div>';
+  // ---------- en ligne ----------
+  let net = null, lobbyMap = 0, netT = 0;
+  function online(err) {
+    mode = 'menu';
+    if (!ctx.net) { ui.innerHTML = top('En ligne', 'menu') + '<div class="c3pane c3center"><p>Connecte-toi dans Social pour jouer en ligne avec tes amis.</p></div>'; return; }
+    ui.innerHTML = top('En ligne', 'menu') + '<div class="c3pane"><div class="c3on">' + (err ? '<p class="c3err">' + esc(err) + '</p>' : '') +
+      '<button class="c3big" data-a="create">➕ Créer un salon</button>' +
+      '<div class="c3join"><input id="c3code" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters"><button class="c3big" data-a="join">Rejoindre</button></div>' +
+      '<p class="c3sub">Jusqu’à 7 joueurs. Tes amis entrent avec le code du salon ou depuis ton invitation. Les places libres sont prises par des IA.</p></div></div>';
+  }
+  async function joinRoom(code) {
+    ui.innerHTML = '<div class="c3load"><b>Salon ' + esc(code) + '</b><small>Connexion…</small></div>';
+    try {
+      const token = await ctx.net.token(), url = await ctx.net.url();
+      if (!token || !url) throw new Error('Connecte-toi dans Social d’abord');
+      const st = carStats(save.car, save.cars[save.car]);
+      net = await connectRoom({ url, token, code, hello: { name: ctx.name || 'Joueur', car: st, wpn: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) }, onMsg, onClose: () => { net = null; if (mode !== 'race') online('Déconnecté du salon.'); else flash('Connexion perdue', 'c3dead', 2500); } });
+      lobbyMap = net.map || 0; lobby();
+    } catch (e) { net = null; online(e && e.message || 'Connexion impossible'); }
+  }
+  function lobby() {
+    if (!net) return online();
+    mode = 'lobby';
+    const mem = net.members, slots = [];
+    for (let k = 0; k < 7; k++) { const m = mem[k]; slots.push(m ? '<div class="c3pl' + (m.u === net.me ? ' me' : '') + '">' + (m.u === net.host ? '👑 ' : '') + esc(m.name) + '<small>' + esc(m.car && m.car.name || '') + '</small></div>' : '<div class="c3pl ai">IA</div>'); }
+    const mp = MAPS[lobbyMap];
+    ui.innerHTML = top('Salon <span class="c3code">' + esc(net.code) + '</span>', 'leave') + '<div class="c3pane"><div class="c3lob"><div class="c3pls">' + slots.join('') + '</div>' +
+      (net.isHost ? '<div class="c3chips">' + MAPS.map((m, k) => '<button class="' + (k === lobbyMap ? 'on' : '') + '" data-a="lmap" data-v="' + k + '">' + m.name + '</button>').join('') + '</div><button class="c3big c3go" data-a="lstart">▶ Lancer la course · ' + mp.name + '</button>'
+        : '<p class="c3sub">Carte : <b>' + mp.name + '</b><br>En attente de l’hôte…</p>') +
+      '<div class="c3row2"><button class="c3b" data-a="invite">📨 Inviter des amis</button><button class="c3b" data-a="copy">📋 Copier le code</button></div></div></div>';
+  }
+  function inviteUI() {
+    const fr = (ctx.friends && ctx.friends()) || [];
+    ui.insertAdjacentHTML('beforeend', '<div class="c3res c3inv"><h2>Inviter</h2><div class="c3invl">' + (fr.length ? fr.map(f => '<div class="c3row"><div><b>' + esc(f.name) + '</b></div><button class="c3b c3buy" data-a="inv1" data-v="' + esc(f.id) + '">Inviter</button></div>').join('') : '<p class="c3sub">Ajoute des amis dans Social pour les inviter.</p>') + '</div><button class="c3big c3dim" data-a="invclose">Fermer</button></div>');
+  }
+  function hostStart() {
+    if (!net || !net.isHost) return;
+    const roster = net.members.slice(0, 7).map(m => ({ id: m.u, name: m.name, stats: Object.assign({ id: 'x' }, m.car), weapons: m.wpn && m.wpn.length ? m.wpn : [{ id: 'mg', lvl: 1 }] }));
+    const names = AI_NAMES.slice().sort(() => Math.random() - .5);
+    for (let k = roster.length; k < 7; k++) {
+      const sk = Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * 5 + Math.random() * 2.5))];
+      const st = carStats(base.id, { engine: Math.round(sk * 4), turbo: Math.round(sk * 4), brakes: Math.round(sk * 3), armor: Math.round(sk * 3) }); st.model = Math.random() < .5 ? base.model : AI_MODELS[Math.random() * AI_MODELS.length | 0];
+      const lv = 1 + Math.round(sk * 2);
+      roster.push({ id: 'ai' + k, name: names[k], ai: true, skill: sk, stats: st, weapons: [{ id: 'mg', lvl: lv }, { id: ['rocket', 'mine', 'shotgun', 'homing', 'flame'][Math.random() * 5 | 0], lvl: lv }] });
+    }
+    // mélange la grille
+    roster.sort(() => Math.random() - .5);
+    net.send({ t: 'start', map: lobbyMap, roster });
+    startRace(lobbyMap, roster);
+  }
+  function onMsg(d) {
+    if (d.t === 'join' || d.t === 'leave') {
+      if (race && mode === 'race' && d.t === 'leave') { race.netLeave(d.u); if (d.host === net.me) race.takeAI(); }
+      if (mode === 'lobby') lobby();
+    } else if (d.t === 'map') { lobbyMap = d.map | 0; if (mode === 'lobby') lobby(); }
+    else if (d.t === 'start') { if (mode !== 'race') startRace(d.map | 0, d.roster); }
+    else if (!race) return;
+    else if (d.t === 's') race.netRecv(d.u, d);
+    else if (d.t === 'ai') { for (const o of d.l || []) race.netRecv(o.id, o); }
+    else if (d.t === 'dead') race.netDead(d.v, d.by);
+    else if (d.t === 'fin') race.netFin(d.id, d.ft);
+  }
+  function netTick(dt) {
+    if (!race || !net) return; netT -= dt; if (netT > 0) return; netT = 1 / 12;
+    const m = race.me(); if (m && !m.gone) net.send(Object.assign({ t: 's' }, race.netState(m)));
+    if (net.isHost) net.send({ t: 'ai', l: race.cars.filter(c => c.ai && !c.remote).map(c => Object.assign({ id: c.id }, race.netState(c))) });
   }
 
   // ---------- fermeture / retour ----------
   function back() {
     if (mode === 'race') { if (resultsShown) { disposeScene(); menu(); } else if (paused) { paused = false; const p = $('.c3pause'); if (p) p.remove(); } else pauseUI(); return true; }
+    if (mode === 'lobby') { if (net) net.close(); net = null; online(); return true; }
     if (!ui.querySelector('.c3menu')) { menu(); return true; }
     close(); return true;
   }
   function close() {
-    alive = false; cancelAnimationFrame(raf); disposeScene();
+    alive = false; cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
     removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
-    renderer.dispose(); root.remove(); window.__c3dBack = null; ctx.onExit && ctx.onExit();
+    renderer.dispose(); root.remove(); window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
   }
-  window.__c3dBack = back; window.__c3d = { race: () => race, save };
+  window.__c3dBack = back; window.__c3d = { race: () => race, save, close };
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race' && race && !paused && !resultsShown) pauseUI(); });
   menu();
+  if (ctx.join) joinRoom(String(ctx.join).toUpperCase());
   return { close, back };
 }

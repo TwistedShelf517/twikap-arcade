@@ -104,6 +104,10 @@ async function deliver(env, ctx, uid, to, type, b) {
     if (type === 'callend' && plat !== 'android2') return { ok: true, skipped: 1 };
     title = (b.video ? '🎥 Appel vidéo de ' : '📞 Appel de ') + name; body = 'Touche pour répondre'; channel = 'calls';
     data.callId = String(b.callId); data.video = b.video ? '1' : '0';
+  } else if (type === 'race') {
+    if (!friends) return { error: 'amis', status: 403 };
+    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (code.length < 4) return { error: 'code', status: 400 };
+    title = '🏁 ' + name + ' t’invite sur Carnage'; body = 'Salon ' + code + ' · touche pour rejoindre la course'; channel = plat === 'android2' ? 'social2' : 'social'; data.code = code;
   } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = plat === 'android2' ? 'social2' : 'social'; }
   const dataOnly = plat === 'android2' && (type === 'msg' || type === 'call' || type === 'callend');
   const ttl = type === 'call' || type === 'callend' ? 45 : 86400;
@@ -121,6 +125,16 @@ async function deliver(env, ctx, uid, to, type, b) {
 export default {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    // Salons temps réel de Carnage (WebSocket → Durable Object)
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/room/')) {
+      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
+      const code = url.pathname.slice(6).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      if (code.length < 4 || !env.ROOMS) return json({ error: 'salon' }, 400);
+      let uid; try { uid = await verifyIdToken(url.searchParams.get('t') || ''); } catch (e) { return json({ error: 'jeton' }, 401); }
+      const h = new Headers(req.headers); h.set('X-Uid', uid);
+      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(req.url, { headers: h }));
+    }
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
       const b = await req.json(), type = String(b.type || '');
@@ -146,10 +160,61 @@ export default {
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
       const to = String(b.to || '');
-      if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test)$/.test(type)) return json({ error: 'requête' }, 400);
+      if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
       const r = await deliver(env, ctx, uid, to, type, b);
       return json(r, r.status || 200);
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }
   }
 };
+
+// ---------- Salon Carnage : relais des positions / tirs entre joueurs (7 max) ----------
+export class Room {
+  constructor(state, env) { this.state = state; this.env = env; }
+  async fetch(req) {
+    const uid = req.headers.get('X-Uid') || '';
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment({ uid, j: Date.now() });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  live(except) { return this.state.getWebSockets().filter(w => w !== except && w.readyState === 1).map(ws => ({ ws, a: ws.deserializeAttachment() || {} })); }
+  players(except) { return this.live(except).filter(x => x.a.hello).sort((p, q) => p.a.j - q.a.j); }
+  host(except) { const p = this.players(except); return p.length ? p[0].a.uid : ''; }
+  bc(o, except) { const s = JSON.stringify(o); for (const w of this.state.getWebSockets()) if (w !== except) { try { w.send(s); } catch (e) {} } }
+  list(except) { return this.players(except).map(x => ({ u: x.a.uid, name: x.a.hello.name, car: x.a.hello.car, wpn: x.a.hello.wpn })); }
+  async webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 8000) return;
+    let d; try { d = JSON.parse(msg); } catch (e) { return; }
+    const a = ws.deserializeAttachment() || {};
+    if (d.t === 'hello') {
+      for (const x of this.live(ws)) if (x.a.uid === a.uid) { try { x.ws.close(4000, 'dup'); } catch (e) {} }
+      const race = await this.state.storage.get('race');
+      if (race && Date.now() - race.at < 12 * 60e3 && !race.ids.includes(a.uid)) { ws.send(JSON.stringify({ t: 'busy' })); ws.close(4001, 'busy'); return; }
+      if (this.players(ws).filter(x => x.a.uid !== a.uid).length >= 7) { ws.send(JSON.stringify({ t: 'full' })); ws.close(4002, 'full'); return; }
+      const car = d.car && typeof d.car === 'object' ? d.car : {};
+      a.hello = { name: String(d.name || 'Joueur').slice(0, 16), car: { model: String(car.model || 'sedan').slice(0, 24), top: +car.top || 44, acc: +car.acc || 17, grip: +car.grip || 1, brake: +car.brake || 34, hp: +car.hp || 100, boostF: +car.boostF || 16, boostCap: +car.boostCap || 3, mass: +car.mass || 1, name: String(car.name || '').slice(0, 20) }, wpn: Array.isArray(d.wpn) ? d.wpn.slice(0, 2).map(w => ({ id: String(w.id).slice(0, 10), lvl: Math.max(1, Math.min(3, w.lvl | 0)) })) : [] };
+      ws.serializeAttachment(a);
+      ws.send(JSON.stringify({ t: 'welcome', you: a.uid, host: this.host(), members: this.list(), map: (await this.state.storage.get('map')) || 0, racing: !!race }));
+      this.bc({ t: 'join', m: { u: a.uid, name: a.hello.name, car: a.hello.car, wpn: a.hello.wpn }, host: this.host() }, ws);
+      return;
+    }
+    if (!a.hello) return;
+    d.u = a.uid;
+    const isHost = this.host() === a.uid;
+    if (d.t === 'start') { if (!isHost) return; await this.state.storage.put('race', { at: Date.now(), ids: this.players().map(x => x.a.uid) }); }
+    else if (d.t === 'map') { if (!isHost) return; await this.state.storage.put('map', d.map | 0); }
+    else if (d.t === 'end') { if (!isHost) return; await this.state.storage.delete('race'); }
+    else if (d.t === 'ai' && !isHost) return;
+    this.bc(d, ws);
+  }
+  async gone(ws) {
+    const a = ws.deserializeAttachment() || {};
+    if (!a.hello) return;
+    const left = this.players(ws);
+    this.bc({ t: 'leave', u: a.uid, host: this.host(ws) }, ws);
+    if (!left.length) { await this.state.storage.deleteAll(); }
+  }
+  async webSocketClose(ws, code) { try { ws.close(1000, 'bye'); } catch (e) {} await this.gone(ws); }
+  async webSocketError(ws) { await this.gone(ws); }
+}
