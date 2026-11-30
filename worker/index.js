@@ -169,6 +169,13 @@ export default {
       const h = new Headers(req.headers); h.set('X-Uid', uid);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(req.url, { headers: h }));
     }
+    // Présence des amis (en ligne / à quoi ils jouent) : une connexion légère tant que l'appli est ouverte
+    if (url.pathname === '/presence') {
+      if (req.headers.get('Upgrade') !== 'websocket' || !env.PRESENCE) return json({ error: 'websocket' }, 426);
+      let uid; try { uid = await verifyIdToken(url.searchParams.get('t') || ''); } catch (e) { return json({ error: 'jeton' }, 401); }
+      const h = new Headers(req.headers); h.set('X-Uid', uid);
+      return env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request(req.url, { headers: h }));
+    }
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
       const b = await req.json(), type = String(b.type || '');
@@ -252,4 +259,61 @@ export class Room {
   }
   async webSocketClose(ws, code) { try { ws.close(1000, 'bye'); } catch (e) {} await this.gone(ws); }
   async webSocketError(ws) { await this.gone(ws); }
+}
+
+// ---------- Présence : qui est en ligne, à quoi il joue, vu pour la dernière fois ----------
+export class Presence {
+  constructor(state, env) {
+    this.state = state;
+    // les « ping » de maintien sont répondus sans réveiller l'objet (gratuit)
+    try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {}
+  }
+  async fetch(req) {
+    const uid = req.headers.get('X-Uid') || '', hide = new URL(req.url).searchParams.get('h') === '1';
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    const was = this.status(uid).on;
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment({ uid, hide, act: '', subs: [], j: Date.now() });
+    if (!hide && !was) this.notify(uid, { on: 1, act: '' });
+    if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + 60e3);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  socks(except) { return this.state.getWebSockets().filter(w => w !== except && w.readyState === 1).map(ws => ({ ws, a: ws.deserializeAttachment() || {} })); }
+  status(uid, except) { let on = 0, act = ''; for (const { a } of this.socks(except)) if (a.uid === uid && !a.hide) { on = 1; if (a.act) act = a.act; } return { on, act }; }
+  notify(uid, st) { const msg = JSON.stringify({ t: 'p', u: uid, ...st }); for (const { ws, a } of this.socks()) if (a.subs && a.subs.includes(uid)) { try { ws.send(msg); } catch (e) {} } }
+  async webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 12000) return;
+    let d; try { d = JSON.parse(msg); } catch (e) { return; }
+    const a = ws.deserializeAttachment() || {};
+    if (d.t === 'sub') {
+      a.subs = (Array.isArray(d.ids) ? d.ids : []).filter(x => typeof x === 'string' && x.length < 64).slice(0, 200); ws.serializeAttachment(a);
+      const out = {}, off = [];
+      for (const u of a.subs) { out[u] = this.status(u); if (!out[u].on) off.push('s:' + u); }
+      if (off.length) { const m = await this.state.storage.get(off); for (const k of off) { const v = m.get(k); if (v) out[k.slice(2)].seen = v; } }
+      ws.send(JSON.stringify({ t: 'all', s: out }));
+    } else if (d.t === 'act') {
+      a.act = String(d.g || '').slice(0, 24); ws.serializeAttachment(a);
+      if (!a.hide) this.notify(a.uid, this.status(a.uid));
+    }
+  }
+  async gone(ws) {
+    const a = ws.deserializeAttachment() || {};
+    if (!a.uid || a.hide) return;
+    const st = this.status(a.uid, ws);
+    if (st.on) { this.notify(a.uid, st); return; }
+    const now = Date.now(); await this.state.storage.put('s:' + a.uid, now);
+    this.notify(a.uid, { on: 0, act: '', seen: now });
+  }
+  async webSocketClose(ws) { try { ws.close(1000, 'bye'); } catch (e) {} await this.gone(ws); }
+  async webSocketError(ws) { await this.gone(ws); }
+  // toutes les minutes : on coupe les connexions mortes (téléphone sans réseau, appli tuée)
+  async alarm() {
+    const now = Date.now();
+    for (const ws of this.state.getWebSockets()) {
+      const a = ws.deserializeAttachment() || {};
+      let t = 0; try { const x = this.state.getWebSocketAutoResponseTimestamp(ws); t = x ? x.getTime() : 0; } catch (e) {}
+      if (now - Math.max(t, a.j || 0) > 100e3) { try { ws.close(4008, 'inactif'); } catch (e) {} await this.gone(ws); }
+    }
+    if (this.state.getWebSockets().length) await this.state.storage.setAlarm(Date.now() + 60e3);
+  }
 }
