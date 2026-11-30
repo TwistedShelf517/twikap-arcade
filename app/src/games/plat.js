@@ -13,7 +13,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     c.width = Math.round(CW * k); c.height = Math.round(CH * k); x.setTransform(k, 0, 0, k, 0, 0);
   }
   function setLand(on) {
-    land = on; host.classList.toggle('land', on);
+    land = on; if (window.__gameMode) window.__gameMode(on, true); host.classList.toggle('land', on);
     host.classList.toggle('rot', on && window.innerHeight > window.innerWidth);
     wrap.querySelector('.tcx').textContent = on ? '✕' : '⤢';
     if (window.__paint) window.__paint();
@@ -34,13 +34,13 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     { n: 'Château', sky: ['#1e1b4b', '#4c1d95'], g: '#6b7280', d: '#374151', b: '#7f1d1d', hill: '#312e81' }
   ];
   let lvl = st.get('platlvl') || 1, midCheck = null, map, coins, foes, cols, p, cam, keys, lives, state, check, time, theme, endX, flagY, princess, jumpBuf = 0, coyote = 0, inv = 0, runCoins = 0;
-  const solid = (cx, cy) => { if (cx < 0) return true; if (cx >= cols || cy < 0) return false; if (cy >= ROWS) return false; const v = map[cy][cx]; return v === 1 || v === 2; };
+  const solid = (cx, cy) => { if (cx < 0) return true; if (cx >= cols || cy < 0) return false; if (cy >= ROWS) return false; const v = map[cy][cx]; return v === 1 || v === 2 || v >= 4; };
   const tileAt = (cx, cy) => (cx < 0 || cx >= cols || cy < 0 || cy >= ROWS) ? 0 : map[cy][cx];
 
   function gen() {
     const r = rng(lvl * 9173 + 11), len = Math.min(260, 90 + lvl * 8);
     theme = THEMES[Math.floor((lvl - 1) / 5) % THEMES.length];
-    midCheck = null; cols = len; map = Array.from({ length: ROWS }, () => Array(len).fill(0)); coins = []; foes = [];
+    midCheck = null; bumps = []; cols = len; map = Array.from({ length: ROWS }, () => Array(len).fill(0)); coins = []; foes = [];
     let h = 10; // hauteur du sol (ligne du dessus du sol)
     const ground = (cx, top) => { for (let y = top; y < ROWS; y++) map[y][cx] = 1; };
     let cx = 0;
@@ -61,8 +61,8 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
         for (let i = 0; i < n; i++) foes.push({ x: (cx + i * 2) * T + 4, y: (h - 1) * T + 6, vx: -.6 - diff * .5, w: 18, h: 18, dead: 0 });
         flat(5);
       } else if (k < .62) { // plateforme de briques avec pièces
-        flat(1); const py = h - 4, w = 3 + (r() * 2 | 0);
-        for (let i = 0; i < w; i++) { map[py][cx + i] = 2; coins.push({ x: (cx + i) * T + T / 2, y: (py - 1) * T + T / 2, got: false }); }
+        flat(1); const py = h - 3, w = 3 + (r() * 2 | 0), q = 1 + (r() * (w - 2) | 0);
+        for (let i = 0; i < w; i++) { map[py][cx + i] = i === q ? 5 : 4; if (i !== q) coins.push({ x: (cx + i) * T + T / 2, y: (py - 1) * T + T / 2, got: false }); }
         flat(w + 1);
       } else if (k < .72 && lvl > 2) { // piques
         flat(2); const w = 1 + (r() < diff ? 1 : 0); for (let i = 0; i < w; i++) { ground(cx, h); map[h - 1][cx] = 3; cx++; } flat(3);
@@ -109,8 +109,26 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     o.y += dy; o.on = false;
     const x0 = Math.floor(o.x / T), x1 = Math.floor((o.x + o.w - 1) / T);
     if (dy > 0) { const cy = Math.floor((o.y + o.h) / T); for (let cx = x0; cx <= x1; cx++) if (solid(cx, cy)) { o.y = cy * T - o.h; o.vy = 0; o.on = true; return; } }
-    else if (dy < 0) { const cy = Math.floor(o.y / T); for (let cx = x0; cx <= x1; cx++) if (solid(cx, cy)) { o.y = (cy + 1) * T; o.vy = 0; snd(200, .04, 'square', .03); return; } }
+    else if (dy < 0) { const cy = Math.floor(o.y / T); let hit = -1;
+      for (let cx = x0; cx <= x1; cx++) if (solid(cx, cy)) { if (hit < 0 || Math.abs(cx * T + T / 2 - (o.x + o.w / 2)) < Math.abs(hit * T + T / 2 - (o.x + o.w / 2))) hit = cx; }
+      if (hit >= 0) { o.y = (cy + 1) * T; o.vy = 0; if (o === p) headBump(hit, cy); else snd(200, .04, 'square', .03); return; } }
   }
+  // Coup de tête dans un bloc (par en dessous) : les briques cassent, les blocs « ? » donnent une pièce
+  let bumps = [];
+  function headBump(cx, cy) {
+    const v = tileAt(cx, cy), X = cx * T + T / 2, Y = cy * T + T / 2;
+    for (const f of foes) if (!f.dead && f.x + f.w > cx * T && f.x < (cx + 1) * T && Math.abs(f.y + f.h - cy * T) < 6) { f.dead = 30; g.score += 50; fx.burst(f.x + f.w / 2 - cam, f.y + OY, '#a855f7', 12, 2.5); }
+    if (v === 4) {
+      map[cy][cx] = 0; g.score += 5; hud(); buzz(25); snd(150, .12, 'square', .05, -80); snd(90, .15, 'triangle', .05);
+      fx.burst(X - cam, Y + OY, theme.b, 16, 3.2); fx.burst(X - cam, Y + OY, '#1f2937', 6, 2);
+      for (const cn of coins) if (!cn.got && Math.abs(cn.x - X) < 4 && cn.y < Y && cn.y > Y - T * 1.6) { cn.got = true; g.score += 10; runCoins++; fx.burst(cn.x - cam, cn.y + OY, '#facc15', 8, 2.2); setTimeout(() => snd(1319, .08, 'square', .04), 60); }
+    } else if (v === 5) {
+      map[cy][cx] = 6; bumps.push({ cx, cy, t: 0, coin: true }); g.score += 10; runCoins++; hud(); buzz(15);
+      snd(988, .05, 'square', .04); setTimeout(() => snd(1319, .1, 'square', .04), 70);
+      fx.text && fx.text(X - cam, Y + OY - 20, '+10', '#ffe066');
+    } else { bumps.push({ cx, cy, t: 0 }); snd(200, .04, 'square', .03); }
+  }
+  window.__platDbg = { get p() { return p; }, get map() { return map; }, get coins() { return coins; }, get score() { return g.score; } };
   const g = G.plat = {
     score: 0, key: 'plat', app: true, title: 'Aventure', labels: ['', ''], ctrl: 'bar',
     bar: [['map', '🗺 Niveaux'], ['rot', '⤢ Plein écran']], cv: c,
@@ -132,6 +150,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     },
     tick(dt) {
       if (inv > 0) inv -= dt / 16.67;
+      if (bumps.length) { for (const b of bumps) b.t += dt; bumps = bumps.filter(b => b.t < 450); }
       if (state !== 'play') return;
       const k = Math.min(2, dt / 16.67); time += dt;
       if (jumpBuf > 0) jumpBuf -= k;
@@ -198,6 +217,13 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
         const v = map[cy][cx], X = cx * T, Y = cy * T;
         if (v === 1) { const top = cy === 0 || map[cy - 1][cx] !== 1; x.fillStyle = th.d; x.fillRect(X, Y, T, T); if (top) { x.fillStyle = th.g; x.fillRect(X, Y, T, 7); const hsh = (cx * 7919) % 11; if (cy > 0 && map[cy - 1][cx] === 0) { if (hsh === 0 && th.n === 'Plaine') { x.fillStyle = '#15803d'; x.fillRect(X + 11, Y - 7, 2, 7); x.fillStyle = cx % 2 ? '#f472b6' : '#facc15'; x.beginPath(); x.arc(X + 12, Y - 8, 3.2, 0, 7); x.fill(); } else if (hsh === 3 && th.n === 'Désert') { x.fillStyle = '#4d7c0f'; x.fillRect(X + 9, Y - 16, 6, 16); x.fillRect(X + 4, Y - 11, 5, 3); x.fillRect(X + 4, Y - 14, 3, 5); } else if (hsh < 3 && th.n !== 'Château') { x.fillStyle = th.n === 'Banquise' ? '#e0f2fe' : '#4d7c0f'; for (let q = 0; q < 3; q++) { x.beginPath(); x.moveTo(X + 6 + q * 5, Y); x.lineTo(X + 8 + q * 5, Y - 5 - Math.sin(tt / 300 + cx + q) * 1.5); x.lineTo(X + 10 + q * 5, Y); x.fill(); } } } } else { x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(X + 4, Y + 6, 4, 4); x.fillRect(X + 14, Y + 14, 4, 4); } }
         else if (v === 2) { x.fillStyle = th.b; x.fillRect(X, Y, T, T); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.strokeRect(X + 1, Y + 1, T - 2, T - 2); x.beginPath(); x.moveTo(X, Y + T / 2); x.lineTo(X + T, Y + T / 2); x.moveTo(X + T / 2, Y); x.lineTo(X + T / 2, Y + T / 2); x.stroke(); }
+        else if (v >= 4) {
+          const bp = bumps.find(b => b.cx === cx && b.cy === cy), oy = bp ? -Math.sin(Math.min(1, bp.t / 180) * Math.PI) * 6 : 0, YY = Y + oy;
+          if (v === 4) { x.fillStyle = th.b; x.fillRect(X, YY, T, T); x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(X, YY, T, 3); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X, YY + T / 2); x.lineTo(X + T, YY + T / 2); x.moveTo(X + T / 3, YY); x.lineTo(X + T / 3, YY + T / 2); x.moveTo(X + 2 * T / 3, YY + T / 2); x.lineTo(X + 2 * T / 3, YY + T); x.stroke(); x.strokeRect(X + .75, YY + .75, T - 1.5, T - 1.5); }
+          else if (v === 5) { const pulse = .85 + .15 * Math.sin(performance.now() / 220); x.fillStyle = '#f59e0b'; x.fillRect(X, YY, T, T); x.fillStyle = 'rgba(255,240,180,' + (.35 * pulse) + ')'; x.fillRect(X + 2, YY + 2, T - 4, T - 4); x.strokeStyle = '#92400e'; x.lineWidth = 2; x.strokeRect(X + 1, YY + 1, T - 2, T - 2); x.fillStyle = '#92400e'; for (const [a, b] of [[3, 3], [T - 5, 3], [3, T - 5], [T - 5, T - 5]]) x.fillRect(X + a, YY + b, 2, 2); x.fillStyle = '#fff'; x.font = '900 16px Rubik,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', X + T / 2, YY + T / 2 + 1); }
+          else { x.fillStyle = '#7c4a1e'; x.fillRect(X, YY, T, T); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.strokeRect(X + 1, YY + 1, T - 2, T - 2); }
+          if (bp && bp.coin && bp.t < 420) { const k = bp.t / 420; x.globalAlpha = 1 - k; x.fillStyle = '#facc15'; x.beginPath(); x.ellipse(X + T / 2, Y - 10 - k * 34, 6 * Math.abs(Math.cos(k * 9)) + 1, 8, 0, 0, 7); x.fill(); x.globalAlpha = 1; }
+        }
         else if (v === 3) { x.fillStyle = '#e5e7eb'; x.beginPath(); for (let i = 0; i < 3; i++) { x.moveTo(X + i * 8, Y + T); x.lineTo(X + i * 8 + 4, Y + 8); x.lineTo(X + i * 8 + 8, Y + T); } x.fill(); }
       }
       { const yb = ROWS * T; if (OY + yb < CH) for (let cx = c0; cx <= c1; cx++) { const X = cx * T; if (map[ROWS - 1][cx] === 1) { x.fillStyle = th.d; x.fillRect(X, yb, T, CH - OY - yb); x.fillStyle = 'rgba(0,0,0,.12)'; for (let q = 0; q < 4; q++) x.fillRect(X + ((cx * 13 + q * 7) % 18), yb + 10 + q * 24, 4, 4); } else { const gg = x.createLinearGradient(0, yb, 0, CH - OY); gg.addColorStop(0, 'rgba(0,0,0,.25)'); gg.addColorStop(1, 'rgba(0,0,0,.85)'); x.fillStyle = gg; x.fillRect(X, yb, T, CH - OY - yb); } } }
