@@ -354,7 +354,7 @@ function heart(cx,cy,s,col){x.fillStyle=col;x.beginPath();x.moveTo(cx,cy+s*.75);
 {
 const c=$('potC'),x=c.getContext('2d'),fx=FX(),CW=360,CH=520,CAP=4;
 const COLS=['#ef4444','#3b82f6','#22c55e','#facc15','#a855f7','#f97316','#ec4899','#14b8a6','#84cc16','#e7e5e4','#6366f1','#7c2d12'];
-let lvl=st.get('potlvl')||1,b,hid,sel,hist,undos,extra,state,pour,pos,segH,bw,shk=[-1,0];
+let lvl=st.get('potlvl')||1,b,hid,sel,hist,undos,extra,state,pour,pos,segH,bw,shk=[-1,0],tq=[];
 function solvable(start){const seen=new Set();let nodes=0;
  const key=s=>s.map(t=>t.map(v=>String.fromCharCode(97+v)).join('')).sort().join('|');
  const done=s=>s.every(t=>!t.length||(t.length===CAP&&t.every(v=>v===t[0])));
@@ -371,7 +371,7 @@ function genLevel(){const r=rng(lvl*104729+7),n=Math.min(12,3+Math.floor((lvl-1)
   b=[];for(let i=0;i<n;i++)b.push(seg.slice(i*CAP,i*CAP+CAP));b.push([],[]);
   if(b.some(t=>t.length&&t.every(v=>v===t[0])))continue;if(solvable(b))break}
  const hideOn=lvl>=5;hid=b.map(t=>t.map((v,i)=>hideOn&&i<t.length-1));
- sel=-1;hist=[];undos=0;extra=false;pour=null;state='play';layout()}
+ sel=-1;hist=[];undos=0;extra=false;pour=null;tq=[];state='play';layout()}
 function layout(){const m=b.length,rows=m>7?2:1,per=Math.ceil(m/rows);
  bw=Math.min(42,(CW-16)/per-10);segH=Math.min(rows>1?40:56,bw*1.1);const h=CAP*segH+22;
  const tot=rows*h+(rows-1)*56,y0=(CH-tot)/2+10;pos=[];
@@ -380,11 +380,31 @@ const complete=i=>b[i].length===CAP&&b[i].every(v=>v===b[i][0])&&!hid[i].some(Bo
 const g=G.potions={score:0,key:'potions',app:true,title:'Fioles',hudText:()=>'Niveau '+lvl,labels:['',''],ctrl:'bar',bar:[['map','🗺'],['undo','↶ Annuler'],['add','+ Fiole'],['new','↺ Rejouer']],cv:c,
  help:'Touche une fiole, puis une autre pour verser. On ne peut verser que sur la même couleur ou dans une fiole vide. Remplis chaque fiole d’une seule couleur. À partir du niveau 5, les couleurs du fond sont cachées (?). « + Fiole » ajoute une fiole vide une fois par niveau.',
  reset(){genLevel();g.score=lvl;hide('potions');hud()},
- input(k){if(k==='map'){if(!pour)levelMap('Fioles · niveaux',lvl,st.get('potlvl')||1,n=>{lvl=n;g.reset()});return}if(state!=='play'||pour)return;
+ input(k){tq=[];if(k==='map'){if(!pour)levelMap('Fioles · niveaux',lvl,st.get('potlvl')||1,n=>{lvl=n;g.reset()});return}if(state!=='play'||pour)return;
   if(k==='new'){genLevel();hide('potions');snd(440,.06)}
   else if(k==='undo'){if(hist.length){const h=hist.pop();b=h.b;hid=h.h;if(b.length!==pos.length)layout();undos++;sel=-1;snd(400,.08,'triangle',.05,-150)}}
   else if(k==='add'){if(!extra){extra=true;b.push([]);hid.push([]);layout();snd(660,.1,'triangle',.05,300)}else{snd(140,.1,'sawtooth',.04);buzz(30)}}},
- pd(p){if(state!=='play'||pour)return;let i=-1;pos.forEach((q,k)=>{if(p.x>=q.x-6&&p.x<=q.x+q.w+6&&p.y>=q.y-24&&p.y<=q.y+q.h+8)i=k});
+ pd(p){if(state!=='play')return;let i=-1;pos.forEach((q,k)=>{if(p.x>=q.x-6&&p.x<=q.x+q.w+6&&p.y>=q.y-24&&p.y<=q.y+q.h+8)i=k});
+  // pendant qu'une fiole coule, on garde les touches en mémoire et on les joue dans l'ordre
+  if(pour){if(i>=0&&tq.length<10){tq.push(i);snd(560,.03,'triangle',.03)}return}
+  tap(i)},
+ onBtn(m){if(m==='next'){lvl++;if(lvl>(st.get('potlvl')||1))st.set('potlvl',lvl);g.reset();snd(520,.08)}},
+ tick(dt){if(shk[1]>0)shk[1]-=dt;if(!pour)return;pour.t=Math.min(1,pour.t+dt/pour.dur);
+  if(Math.random()<.5){const q=pos[pour.to];fx.burst(q.x+q.w/2,q.y+14,COLS[pour.col],1,1)}
+  if(pour.t>=1){const {from,to,amt}=pour;for(let q=0;q<amt;q++){b[to].push(b[from].pop());hid[from].pop();hid[to].push(false)}
+   if(hid[from].length)hid[from][hid[from].length-1]=false;pour=null;
+   if(complete(to)){const q=pos[to];fx.burst(q.x+q.w/2,q.y+q.h/2,COLS[b[to][0]],22,3);chord([659,784,1047],60,.1);buzz(25)}
+   if(b.every((t,i)=>!t.length||complete(i))){tq=[];state='win';hud();const stars=undos===0&&!extra?3:undos<=3?2:1;chord([523,659,784,1047,1319],80,.15);buzz(80);
+    show('potions','Niveau '+lvl+' réussi !','<span style="color:#ffe066;font-size:30px;letter-spacing:4px">'+'★'.repeat(stars)+'<span style="opacity:.3">'+'★'.repeat(3-stars)+'</span></span><span class="mb">'+btn('next','Niveau suivant')+'</span>')}
+   while(tq.length&&!pour&&state==='play')tap(tq.shift())}},
+ draw(dt){
+  x.clearRect(0,0,CW,CH);
+  b.forEach((t,i)=>drawBottle(i));
+  tq.forEach((i,k)=>{const q=pos[i];if(!q)return;x.fillStyle='rgba(255,224,102,.9)';x.beginPath();x.arc(q.x+q.w/2,q.y-30-k*2,4,0,7);x.fill()});
+  if(pour){const a=pos[pour.from],q=pos[pour.to];x.strokeStyle=COLS[pour.col];x.lineWidth=5;x.lineCap='round';x.beginPath();
+   const sx=a.x+a.w/2,sy=a.y-20,ex=q.x+q.w/2,ey=q.y+10;x.moveTo(sx,sy);x.quadraticCurveTo((sx+ex)/2,Math.min(sy,ey)-40,ex,ey);x.stroke()}
+  fx.draw(x,dt)}};
+function tap(i){
   if(i<0){sel=-1;return}
   if(sel<0){if(b[i].length&&!complete(i)){sel=i;snd(520,.04,'triangle',.04)}return}
   if(i===sel){sel=-1;return}
@@ -392,21 +412,7 @@ const g=G.potions={score:0,key:'potions',app:true,title:'Fioles',hudText:()=>'Ni
   if(B.length===CAP||(B.length&&B[B.length-1]!==top)){shk=[i,300];snd(140,.1,'sawtooth',.04);buzz(30);sel=b[i].length&&!complete(i)?i:-1;return}
   let run=1;while(run<A.length&&A[A.length-1-run]===top)run++;
   hist.push({b:b.map(t=>t.slice()),h:hid.map(t=>t.slice())});
-  const amt=Math.min(run,CAP-B.length);pour={from:sel,to:i,col:top,amt,t:0,dur:220+amt*90};sel=-1;snd(300,.25,'sine',.05,250)},
- onBtn(m){if(m==='next'){lvl++;if(lvl>(st.get('potlvl')||1))st.set('potlvl',lvl);g.reset();snd(520,.08)}},
- tick(dt){if(shk[1]>0)shk[1]-=dt;if(!pour)return;pour.t=Math.min(1,pour.t+dt/pour.dur);
-  if(Math.random()<.4){const q=pos[pour.to];fx.burst(q.x+q.w/2,q.y+14,COLS[pour.col],1,1)}
-  if(pour.t>=1){const {from,to,amt}=pour;for(let q=0;q<amt;q++){b[to].push(b[from].pop());hid[from].pop();hid[to].push(false)}
-   if(hid[from].length)hid[from][hid[from].length-1]=false;pour=null;
-   if(complete(to)){const q=pos[to];fx.burst(q.x+q.w/2,q.y+q.h/2,COLS[b[to][0]],22,3);chord([659,784,1047],60,.1);buzz(25)}
-   if(b.every((t,i)=>!t.length||complete(i))){state='win';hud();const stars=undos===0&&!extra?3:undos<=3?2:1;chord([523,659,784,1047,1319],80,.15);buzz(80);
-    show('potions','Niveau '+lvl+' réussi !','<span style="color:#ffe066;font-size:30px;letter-spacing:4px">'+'★'.repeat(stars)+'<span style="opacity:.3">'+'★'.repeat(3-stars)+'</span></span><span class="mb">'+btn('next','Niveau suivant')+'</span>')}}},
- draw(dt){
-  x.clearRect(0,0,CW,CH);
-  b.forEach((t,i)=>drawBottle(i));
-  if(pour){const a=pos[pour.from],q=pos[pour.to];x.strokeStyle=COLS[pour.col];x.lineWidth=5;x.lineCap='round';x.beginPath();
-   const sx=a.x+a.w/2,sy=a.y-20,ex=q.x+q.w/2,ey=q.y+10;x.moveTo(sx,sy);x.quadraticCurveTo((sx+ex)/2,Math.min(sy,ey)-40,ex,ey);x.stroke()}
-  fx.draw(x,dt)}};
+  const amt=Math.min(run,CAP-B.length);pour={from:sel,to:i,col:top,amt,t:0,dur:110+amt*45};sel=-1;snd(300,.16,'sine',.05,250)}
 function drawBottle(i){const q=pos[i];let X=q.x,Y=q.y;const W=q.w,Hh=q.h;
  if(i===sel)Y-=18;if(pour&&i===pour.from)Y-=20;if(shk[0]===i&&shk[1]>0)X+=Math.sin(shk[1]/25)*4;
  const nw=W*.56,nx=X+(W-nw)/2;
@@ -1072,7 +1078,15 @@ let notifEl=null,notifT=null;
 function notify(title,text,ms){if(notifEl){notifEl.remove();clearTimeout(notifT)}
  const n=document.createElement('div');n.className='notif';n.setAttribute('role','status');
  n.innerHTML='<img src="icon.png" alt=""><div><b></b><span></span></div>';n.querySelector('b').textContent=title;n.querySelector('span').textContent=text;
- const close=()=>{if(!n.isConnected)return;n.classList.add('out');setTimeout(()=>n.remove(),300)};n.onclick=close;
+ const close=()=>{if(!n.isConnected)return;n.classList.add('out');setTimeout(()=>n.remove(),300)};
+ // glisser à gauche, à droite ou vers le haut pour la faire disparaître
+ let sx=0,sy=0,dx=0,dy=0,drag=false,moved=false;
+ n.addEventListener('pointerdown',e=>{drag=true;moved=false;sx=e.clientX;sy=e.clientY;dx=dy=0;n.style.transition='none';try{n.setPointerCapture(e.pointerId)}catch(_){}});
+ n.addEventListener('pointermove',e=>{if(!drag)return;dx=e.clientX-sx;dy=Math.min(0,e.clientY-sy);if(Math.abs(dx)>6||dy<-6)moved=true;n.style.transform='translate('+dx+'px,'+dy+'px)';n.style.opacity=String(Math.max(.2,1-Math.max(Math.abs(dx)/260,-dy/120)))});
+ const up=()=>{if(!drag)return;drag=false;n.style.transition='transform .22s ease-out,opacity .22s';
+  if(Math.abs(dx)>70||dy<-35){const tx=Math.abs(dx)>70?Math.sign(dx)*innerWidth:dx,ty=Math.abs(dx)>70?dy:-160;n.style.transform='translate('+tx+'px,'+ty+'px)';n.style.opacity='0';setTimeout(()=>n.remove(),230)}
+  else{n.style.transform='';n.style.opacity='';if(!moved)close()}};
+ n.addEventListener('pointerup',up);n.addEventListener('pointercancel',up);
  document.body.appendChild(n);notifEl=n;notifT=setTimeout(close,ms||Math.min(9000,3500+text.length*35))}
 function helpOnce(id,title,text){if(!text)return;let c=0;try{c=+localStorage.getItem('arc_help_'+id)||0}catch(e){}if(c>=1)return;try{localStorage.setItem('arc_help_'+id,1)}catch(e){}setTimeout(()=>notify(title,text,1000),300)}
 $('q1').addEventListener('click',()=>{const g=cur&&G[cur];notify(g?g.title:'Accueil',g?g.help:HOME_HELP)});
