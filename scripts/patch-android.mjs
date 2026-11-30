@@ -2,6 +2,8 @@
 import fs from 'fs';
 
 const nv = JSON.parse(fs.readFileSync('native-version.json', 'utf8'));
+// PLAY=1 : version Google Play (pas d'auto-installation d'APK, le Play Store gère les mises à jour)
+const PLAY = process.env.PLAY === '1';
 const gradle = 'android/app/build.gradle';
 let g = fs.readFileSync(gradle, 'utf8');
 g = g.replace(/versionCode \d+/, 'versionCode ' + nv.code)
@@ -34,13 +36,14 @@ if (fs.existsSync('google-services.json')) {
 }
 // Mises à jour de l'APK depuis l'appli : plugin maison + permission d'installer
 const javaDir = 'android/app/src/main/java/com/twikap/arcade';
-for (const f of fs.readdirSync('native/android')) if (f.endsWith('.java')) fs.copyFileSync('native/android/' + f, javaDir + '/' + f);
+for (const f of fs.readdirSync('native/android')) if (f.endsWith('.java') && !(PLAY && f === 'ApkUpdaterPlugin.java')) fs.copyFileSync('native/android/' + f, javaDir + '/' + f);
+if (PLAY) { const ma = javaDir + '/MainActivity.java'; fs.writeFileSync(ma, fs.readFileSync(ma, 'utf8').replace(/\s*registerPlugin\(ApkUpdaterPlugin\.class\);/, '')); console.log('Version Google Play : sans mise à jour d’APK intégrée'); }
 // Son unique TWIKAP pour les notifications
 fs.mkdirSync('android/app/src/main/res/raw', { recursive: true });
 fs.copyFileSync('native/android/res/raw/twikap.wav', 'android/app/src/main/res/raw/twikap.wav');
 const mf = 'android/app/src/main/AndroidManifest.xml';
 let m = fs.readFileSync(mf, 'utf8');
-if (!m.includes('REQUEST_INSTALL_PACKAGES')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');
+if (!PLAY && !m.includes('REQUEST_INSTALL_PACKAGES')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');
 // Appels audio/vidéo : micro et caméra
 if (!m.includes('RECORD_AUDIO')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />');
 // Notifications natives : appel plein écran, Répondre, service FCM maison (remplace celui du plugin)

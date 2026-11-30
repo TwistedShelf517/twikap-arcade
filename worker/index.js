@@ -92,24 +92,40 @@ async function deliver(env, ctx, uid, to, type, b) {
   const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
   if (arr(them, 'dec').includes(uid) && type !== 'test') return { ok: true, blocked: 1 };
   const name = str(me, 'pseudo') || 'Un joueur', token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
+  const v2 = /^android[23]$/.test(plat), soc = /3$/.test(plat) ? 'social3' : v2 ? 'social2' : 'social';
   if (!token) return { ok: true, notoken: 1 };
   let title, body, channel, data = { type, sender: uid, name };
-  if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = plat === 'android2' ? 'social2' : 'msgs'; }
+  if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = v2 ? soc : 'msgs'; }
   else if (type === 'msg') { if (!friends) return { error: 'amis', status: 403 }; title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; data.text = body; }
   else if (type === 'call' || type === 'callend') {
     if (!friends) return { error: 'amis', status: 403 };
     const call = await getDoc(env, 'calls/' + String(b.callId || 'x'));
     if (!call || str(call, 'from') !== uid || str(call, 'to') !== to) return { error: 'appel', status: 400 };
     if (type === 'call' && str(call, 'state') !== 'ringing') return { error: 'appel terminé', status: 400 };
-    if (type === 'callend' && plat !== 'android2') return { ok: true, skipped: 1 };
+    if (type === 'callend' && !v2) return { ok: true, skipped: 1 };
     title = (b.video ? '🎥 Appel vidéo de ' : '📞 Appel de ') + name; body = 'Touche pour répondre'; channel = 'calls';
     data.callId = String(b.callId); data.video = b.video ? '1' : '0';
   } else if (type === 'race') {
     if (!friends) return { error: 'amis', status: 403 };
     const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (code.length < 4) return { error: 'code', status: 400 };
-    title = '🏁 ' + name + ' t’invite sur Carnage'; body = 'Salon ' + code + ' · touche pour rejoindre la course'; channel = plat === 'android2' ? 'social2' : 'social'; data.code = code;
-  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = plat === 'android2' ? 'social2' : 'social'; }
-  const dataOnly = plat === 'android2' && (type === 'msg' || type === 'call' || type === 'callend');
+    title = '🏁 ' + name + ' t’invite sur Carnage'; body = 'Salon ' + code + ' · touche pour rejoindre la course'; channel = soc; data.code = code;
+  } else if (type === 'beat') {
+    if (!friends) return { error: 'amis', status: 403 };
+    const game = String(b.game || 'un jeu').slice(0, 30), more = Math.min(20, b.more | 0);
+    title = '🏆 ' + name + ' a battu ton record !'; body = 'À ' + game + (b.score ? ' avec ' + String(b.score).slice(0, 16) : '') + (more ? ' (et ' + more + ' autre' + (more > 1 ? 's' : '') + ')' : '') + '. Viens te venger !';
+    channel = soc; data.key = String(b.key || '').slice(0, 20);
+  } else if (type === 'gmsg') {
+    const gid = String(b.gid || '').slice(0, 40), grp = gid && await getDoc(env, 'groups/' + gid);
+    if (!grp || !arr(grp, 'm').includes(uid) || !arr(grp, 'm').includes(to)) return { error: 'groupe', status: 403 };
+    title = '👥 ' + (str(grp, 'n') || 'Groupe'); body = name + ' : ' + String(b.text || '📷 Photo').slice(0, 110); channel = 'msgs'; data.gid = gid;
+  } else if (type === 'duel') {
+    if (!friends) return { error: 'amis', status: 403 };
+    const k = String(b.k || 'turn');
+    title = k === 'new' ? '🔴 ' + name + ' te défie à Puissance 4 !' : k === 'end' ? '🔴 Partie terminée contre ' + name : '🔴 À toi de jouer !';
+    body = k === 'new' ? 'Touche pour jouer ton premier coup' : k === 'end' ? String(b.text || 'Touche pour voir le résultat').slice(0, 80) : name + ' a joué, c’est ton tour';
+    channel = soc; data.id = String(b.id || '').slice(0, 40);
+  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = soc; }
+  const dataOnly = v2 && (type === 'msg' || type === 'call' || type === 'callend');
   const ttl = type === 'call' || type === 'callend' ? 45 : 86400;
   const message = { token, data, android: { priority: 'HIGH', ttl: ttl + 's' }, webpush: { headers: { Urgency: 'high', TTL: String(ttl) } } };
   if (!dataOnly) { message.notification = { title, body }; message.android.notification = { channel_id: channel, sound: 'default', tag: type === 'msg' ? 'm' + uid : type + uid, default_vibrate_timings: true }; }
@@ -143,7 +159,7 @@ async function broadcast(env, b) {
     const f = doc.fields || {}, token = str(f, 't'), plat = str(f, 'p') || 'legacy';
     if (!token) return;
     const message = { token, notification: { title, body }, data: { type: 'update', id },
-      android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: plat === 'android2' ? 'social2' : 'social', sound: 'default', tag: 'update' } },
+      android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: /3$/.test(plat) ? 'social3' : plat === 'android2' ? 'social2' : 'social', sound: 'default', tag: 'update' } },
       webpush: { headers: { TTL: '172800' } } };
     const res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ message }) });
     if (res.ok) sent++; else { failed++; if (res.status === 404) dead.push(doc.name); }
@@ -202,8 +218,8 @@ export default {
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
       const to = String(b.to || '');
-      if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race)$/.test(type)) return json({ error: 'requête' }, 400);
-      const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
+      if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
+      const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
       const r = await deliver(env, ctx, uid, to, type, b);
       return json(r, r.status || 200);
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }

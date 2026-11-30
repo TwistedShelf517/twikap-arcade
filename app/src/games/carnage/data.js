@@ -7,7 +7,12 @@ export const CARS = [
   { id: 'truck', name: 'Bélier', model: 'truck', price: 5000, top: 28.5, acc: 10.5, grip: .92, hp: 230, mass: 1.7 },
   { id: 'gt', name: 'Bolide GT', model: 'race', price: 8000, top: 37, acc: 15, grip: 1.15, hp: 95, mass: .9 },
   { id: 'proto', name: 'Prototype X', model: 'race-future', price: 14000, top: 39.5, acc: 16, grip: 1.2, hp: 115, mass: .95 },
+  { id: 'taxi', name: 'Taxi fou', model: 'taxi', price: 2000, top: 32.5, acc: 13, grip: 1.03, hp: 105, mass: 1.0 },
+  { id: 'amb', name: 'Ambulance', model: 'ambulance', price: 3500, top: 30.5, acc: 11.5, grip: .97, hp: 170, mass: 1.35, regen: 2.5 },
+  { id: 'coupe', name: 'Coupé Sport', model: 'sedan-sports', price: 10000, top: 38, acc: 15.5, grip: 1.17, hp: 100, mass: .92 },
+  { id: 'broyeur', name: 'Broyeur', model: 'garbage-truck', price: 11000, top: 29.5, acc: 11.5, grip: .93, hp: 300, mass: 2.1 },
 ];
+CARS.sort((a, b) => a.price - b.price);
 export const AI_MODELS = ['sedan-sports', 'taxi', 'van', 'suv-luxury', 'police', 'hatchback-sports', 'race', 'truck', 'ambulance', 'delivery'];
 export const AI_NAMES = ['Rouille', 'Crâne', 'Vipère', 'Mad Dog', 'Cendre', 'Ferraille', 'Zombie', 'Kraken', 'Nitro', 'Brutus', 'Scorpion', 'Fantôme'];
 
@@ -27,6 +32,8 @@ export const WEAPONS = [
   { id: 'mine', name: 'Mines', price: 1100, icon: '◉', dmg: 42, cd: 2.2, desc: 'Posées derrière toi' },
   { id: 'flame', name: 'Lance-flammes', price: 2800, icon: '♨', dmg: 34, cd: .05, desc: 'Brûle tout devant toi' },
   { id: 'homing', name: 'Missile guidé', price: 4200, icon: '⌖', dmg: 46, cd: 3.2, desc: 'Suit la voiture devant toi' },
+  { id: 'oil', name: 'Flaque d’huile', price: 1600, icon: '◍', dmg: 0, cd: 2.6, desc: 'Fait déraper ceux qui roulent dessus' },
+  { id: 'laser', name: 'Rayon laser', price: 5200, icon: '⚡', dmg: 30, cd: .95, desc: 'Touche instantanément la voiture visée' },
 ];
 export const wUpCost = (w, lvl) => Math.round((w.price || 900) * (lvl === 1 ? .7 : 1.3));
 
@@ -82,7 +89,7 @@ export function carStats(id, up) {
   const c = CARS.find(x => x.id === id) || CARS[0], u = up || {};
   const e = u.engine || 0, t = u.turbo || 0, b = u.brakes || 0, a = u.armor || 0;
   return {
-    id: c.id, model: c.model, name: c.name, mass: c.mass,
+    id: c.id, model: c.model, name: c.name, mass: c.mass, regen: c.regen || 0,
     top: c.top * (1 + e * .035), acc: c.acc * (1 + e * .06), grip: c.grip * (1 + b * .035),
     brake: 34 * (1 + b * .15), hp: Math.round(c.hp * (1 + a * .13)),
     boostF: 9 * (1 + t * .08), boostCap: 2.6 * (1 + t * .12),

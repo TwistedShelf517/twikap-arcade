@@ -30,13 +30,21 @@ export function flipflop(col = '#ec4899', strap = '#22d3ee', scale = 1) {
 }
 
 // ---------- la tong géante (le boss) ----------
-export function makeBoss() {
+// Variantes du boss : couleur de la semelle / des bras / de la bride
+export const BOSSES = [
+  { n: 'Tong Rose', sole: '#ff3d7f', strap: '#00d1ff', arm: '#ff3d7f' },
+  { n: 'Tong Glacée', sole: '#60a5fa', strap: '#e0f2fe', arm: '#3b82f6' },
+  { n: 'Tong de Feu', sole: '#f97316', strap: '#fde047', arm: '#dc2626' },
+  { n: 'Tong Dorée', sole: '#facc15', strap: '#7c3aed', arm: '#eab308' },
+];
+export function makeBoss(v = 0) {
+  const B = BOSSES[v % BOSSES.length];
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const sole = new THREE.Mesh(new THREE.ExtrudeGeometry(soleShape(), { depth: .16, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3, curveSegments: 24 }),
-    new THREE.MeshStandardMaterial({ color: '#ff3d7f', roughness: .55, map: cv(64, 256, x => { const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#ffd2e2'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256); for (let i = 0; i < 26; i++) { x.fillStyle = 'rgba(160,0,60,.18)'; x.fillRect(0, i * 10, 64, 3); } }) }));
+    new THREE.MeshStandardMaterial({ color: B.sole, roughness: .55, map: cv(64, 256, x => { const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#ffd2e2'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256); for (let i = 0; i < 26; i++) { x.fillStyle = 'rgba(160,0,60,.18)'; x.fillRect(0, i * 10, 64, 3); } }) }));
   sole.scale.set(5.2, 5.2, 4); sole.position.z = -.4; body.add(sole); // debout, face au joueur
   // bride
-  const sm = std('#00d1ff', { roughness: .35, metalness: .1 });
+  const sm = std(B.strap, { roughness: .35, metalness: v === 3 ? .6 : .1 });
   for (const s of [-1, 1]) {
     const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.5, .5), new THREE.Vector3(s * .55, .9, 1.05), new THREE.Vector3(s * 1.05, .1, .55)]);
     body.add(new THREE.Mesh(new THREE.TubeGeometry(c, 20, .16, 10), sm));
@@ -56,7 +64,7 @@ export function makeBoss() {
   const arms = [];
   for (const s of [-1, 1]) {
     const sh = new THREE.Group(); sh.position.set(s * 1.05, -.5, .2); body.add(sh);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 1.4, 8), std('#ff3d7f')); arm.position.y = -.7; sh.add(arm);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 1.4, 8), std(B.arm)); arm.position.y = -.7; sh.add(arm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(.26, 10, 8), std('#ffffff')); hand.position.y = -1.45; sh.add(hand);
     sh.rotation.z = s * .5; arms.push(sh);
   }

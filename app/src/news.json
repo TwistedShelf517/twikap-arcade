@@ -1,15 +1,17 @@
 {
-  "id": "n2",
-  "title": "Quoi de neuf ?",
+  "id": "n3",
+  "title": "Grosse mise à jour 🔥",
   "push": {
-    "title": "🎮 TWIKAP Arcade mis à jour !",
-    "body": "Carnage refait, cartes à débloquer, vraies musiques et plein écran. Viens voir !"
+    "title": "🔥 Grosse mise à jour TWIKAP Arcade !",
+    "body": "Puissance 4 en ligne, Bolide en 3D, groupes, vocaux, défis entre amis, niveaux et cadeau du jour. Viens voir !"
   },
   "items": [
-    ["🏎️", "Carnage refait : vraie route, ciel, villes de nuit, ombres, flou de vitesse"],
-    ["🗺️", "Les cartes de Carnage se débloquent avec l’argent du jeu"],
-    ["🎵", "Vraies musiques dans Carnage et Tongkitong"],
-    ["📱", "Plein écran en jeu (installe l’APK 1.9 quand on te le propose)"],
-    ["🐍", "Snake plus fluide, Blocs plus jolis, petits correctifs partout"]
+    ["🏆", "Défis : si tu bats le record d’un ami, il reçoit une notif pour se venger"],
+    ["🔴", "Nouveau jeu : Puissance 4 contre l’ordi ou contre tes amis en ligne"],
+    ["🏔️", "Bolide entièrement refait en 3D"],
+    ["👥", "Groupes de discussion, messages vocaux (micro) et réactions (appui long)"],
+    ["⭐", "Niveau de joueur, 17 succès et récompense du jour avec série"],
+    ["🏎️", "Carnage : 4 voitures, huile et laser, course du jour avec classement"],
+    ["🩴", "Tongkitong : nouveaux boss, ambiances et mode infini"]
   ]
 }

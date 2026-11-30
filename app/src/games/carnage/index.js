@@ -104,11 +104,21 @@ export function launch(ctx = {}) {
     audio.music(save.music !== false, 'menu');
     const chip = (a, t) => '<button class="c3chip" data-a="' + a + '">' + t + '</button>';
     ui.innerHTML = '<div class="c3menu"><div class="c3head"><div class="c3logo">CARNAGE<small>combat · course · apocalypse</small></div>' + money() + '</div>' +
-      '<div class="c3grid"><button class="c3big c3hero" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button></div>' +
+      '<div class="c3grid"><button class="c3big c3hero" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3day" data-a="daily">📅 Course du jour</button></div>' +
       '<div class="c3chips2">' + chip('musq', '🎵 ' + (save.music === false ? 'Off' : 'On')) + chip('steer', '🎮 ' + STEER[save.steer || 'slide']) + (save.steer === 'tilt' ? chip('tiltinv', '⇄ Inverser' + (save.tiltInv ? ' ✓' : '')) : '') + chip('gfx', '⚙ ' + (save.gfx === 'fluide' ? 'Fluide' : 'Beau')) + chip('quit', '✕ Quitter') + '</div>' +
       '<div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
   }
   const MAP_PRICE = [0, 1500, 3500, 6500, 10000];
+  // ----- Course du jour : même carte pour tout le monde, classement au chrono -----
+  const dayKey = () => { const d = new Date(); return '' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
+  const dayMap = () => { let h = 0; for (const ch of dayKey()) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % MAPS.length; };
+  const fmtT = ms => { const s = ms / 1000, m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0'); };
+  let dailyRun = false;
+  async function dailyScreen() {
+    mode = 'menu'; const mi = dayMap(), m = MAPS[mi], k = dayKey(), mine = (save.daily && save.daily.d === k) ? save.daily.t : 0;
+    ui.innerHTML = top('📅 Course du jour', 'menu') + '<div class="c3pane c3dayp"><div class="c3dayc" style="--a:' + m.sky[0] + ';--b:' + m.sky[1] + '"><b>' + m.name + '</b><span>Même circuit pour tout le monde aujourd’hui. Le meilleur chrono gagne.</span><em>' + (mine ? 'Ton meilleur temps : ' + fmtT(mine) : 'Première course du jour : +400 $') + '</em></div><button class="c3big c3hero" data-a="dailygo">🏁 Partir</button><h4>Classement du jour</h4><div class="c3lb">' + (ctx.daily ? '<p class="c3mut">Chargement…</p>' : '<p class="c3mut">Connecte-toi dans Social pour voir le classement.</p>') + '</div></div>';
+    if (ctx.daily) { const L = await ctx.daily.get(k); const box = ui.querySelector('.c3lb'); if (!box) return; const meU = ctx.daily.me(); box.innerHTML = L && L.length ? L.slice(0, 10).map((r, i) => '<div class="' + (r.u === meU ? 'me' : '') + '"><i>' + (i + 1) + '</i><span>' + esc(r.n) + '</span><b>' + fmtT(r.t) + '</b></div>').join('') : '<p class="c3mut">' + (L ? 'Personne n’a encore couru aujourd’hui. À toi !' : 'Classement indisponible pour l’instant.') + '</p>'; }
+  }
   const thumbs = {};
   function trackThumb(m, w, h) {
     // tracé de la carte vu de dessus (Catmull-Rom fermé sur ses points)
@@ -189,10 +199,10 @@ export function launch(ctx = {}) {
     const slot = Math.floor(Math.random() * 3) + 4; // le joueur part dans le peloton
     if (!spec) for (let k = 0; k < 7; k++) {
       if (k === slot) { roster.push(me); continue; }
-      const sk = Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * 5 + Math.random() * 2.5))];
+      const sk = dailyRun ? .45 + k * .05 : Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * (CARS.length - 3) + Math.random() * 2.5))];
       const up = { engine: Math.round(sk * 4), turbo: Math.round(sk * 4), brakes: Math.round(sk * 3), armor: Math.round(sk * 3) };
       const st = carStats(base.id, up); st.model = Math.random() < .5 ? base.model : AI_MODELS[Math.random() * AI_MODELS.length | 0];
-      const extra = ['rocket', 'mine', 'shotgun', 'homing', 'flame'][Math.random() * 5 | 0], lv = 1 + Math.round(sk * 2);
+      const extra = ['rocket', 'mine', 'shotgun', 'homing', 'flame', 'oil', 'laser'][Math.random() * 7 | 0], lv = 1 + Math.round(sk * 2);
       roster.push({ id: 'ai' + k, name: names[k % names.length], ai: true, skill: sk, stats: st, weapons: [{ id: 'mg', lvl: lv }, { id: extra, lvl: lv }] });
     }
     resultsShown = false; ew = 0; zKills = 0; paused = false; audio.music(false); audio.resume();
@@ -367,9 +377,17 @@ export function launch(ctx = {}) {
     const d = place === 1 ? .07 : place === 2 ? .035 : place === 3 ? .01 : place <= 5 ? -.03 : -.06;
     save.skill = Math.max(0, Math.min(1, save.skill + d)); writeSave(save);
     ctx.onScore && ctx.onScore(save.wins, save.money);
+    let dayHtml = '';
+    if (dailyRun && meC.finished) {
+      const k = dayKey(), ms = Math.round(meC.fT * 1000), first = !save.daily || save.daily.d !== k, better = first || ms < save.daily.t;
+      if (first) { save.money += 400; }
+      if (better) { save.daily = { d: k, t: ms }; if (ctx.daily) ctx.daily.put(k, ms).catch(() => {}); }
+      writeSave(save);
+      dayHtml = '<div class="c3gain c3dayr">📅 ' + fmtT(ms) + (better ? ' · nouveau record du jour !' : ' · record : ' + fmtT(save.daily.t)) + (first ? '<small>+400 $ première course du jour</small>' : '') + '</div>';
+    }
     ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 VICTOIRE !' : place + 'e place') + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
-      '<div class="c3gain">+ ' + fmt(gain) + ' $<small>' + fmt(REWARD[place - 1]) + ' place · ' + meC.kills + ' destructions · ' + zKills + ' zombies · ×' + map.mult + '</small></div>' +
-      '<div class="c3row2">' + (net ? '<button class="c3big" data-a="lobby">↩ Retour au salon</button>' : '<button class="c3big" data-a="again">↻ Rejouer</button>') + '<button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>');
+      dayHtml + '<div class="c3gain">+ ' + fmt(gain) + ' $<small>' + fmt(REWARD[place - 1]) + ' place · ' + meC.kills + ' destructions · ' + zKills + ' zombies · ×' + map.mult + '</small></div>' +
+      '<div class="c3row2">' + (net ? '<button class="c3big" data-a="lobby">↩ Retour au salon</button>' : dailyRun ? '<button class="c3big" data-a="daily">📅 Classement</button>' : '<button class="c3big" data-a="again">↻ Rejouer</button>') + '<button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>');
   }
   function pauseUI() {
     if (race && !net) audio.pause();
@@ -382,11 +400,13 @@ export function launch(ctx = {}) {
   ui.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, v = b.dataset.v;
     if (a === 'menu') { disposeScene(); menu(); }
-    else if (a === 'solo') maps();
+    else if (a === 'solo') { dailyRun = false; maps(); }
+    else if (a === 'daily') dailyScreen();
+    else if (a === 'dailygo') { dailyRun = true; startRace(dayMap()); }
     else if (a === 'online') online();
     else if (a === 'garage') { disposeScene(); gTab = 'cars'; garage(); }
     else if (a === 'quit') close();
-    else if (a === 'go') startRace(+v);
+    else if (a === 'go') { dailyRun = false; startRace(+v); }
     else if (a === 'buymap') { const k = +v, m = MAPS[k]; if (save.money >= MAP_PRICE[k]) { save.money -= MAP_PRICE[k]; save.maps[m.id] = 1; writeSave(save); maps(); flashMenu('🔓 ' + m.name + ' débloquée !'); } else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); } }
     else if (a === 'again') startRace(curMap);
     else if (a === 'gtab') { gTab = v; garage(); }
@@ -457,10 +477,10 @@ export function launch(ctx = {}) {
     const roster = net.members.slice(0, 7).map(m => ({ id: m.u, name: m.name, stats: Object.assign({ id: 'x' }, m.car), weapons: m.wpn && m.wpn.length ? m.wpn : [{ id: 'mg', lvl: 1 }] }));
     const names = AI_NAMES.slice().sort(() => Math.random() - .5);
     for (let k = roster.length; k < 7; k++) {
-      const sk = Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * 5 + Math.random() * 2.5))];
+      const sk = Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * (CARS.length - 3) + Math.random() * 2.5))];
       const st = carStats(base.id, { engine: Math.round(sk * 4), turbo: Math.round(sk * 4), brakes: Math.round(sk * 3), armor: Math.round(sk * 3) }); st.model = Math.random() < .5 ? base.model : AI_MODELS[Math.random() * AI_MODELS.length | 0];
       const lv = 1 + Math.round(sk * 2);
-      roster.push({ id: 'ai' + k, name: names[k], ai: true, skill: sk, stats: st, weapons: [{ id: 'mg', lvl: lv }, { id: ['rocket', 'mine', 'shotgun', 'homing', 'flame'][Math.random() * 5 | 0], lvl: lv }] });
+      roster.push({ id: 'ai' + k, name: names[k], ai: true, skill: sk, stats: st, weapons: [{ id: 'mg', lvl: lv }, { id: ['rocket', 'mine', 'shotgun', 'homing', 'flame', 'oil', 'laser'][Math.random() * 7 | 0], lvl: lv }] });
     }
     // mélange la grille
     roster.sort(() => Math.random() - .5);

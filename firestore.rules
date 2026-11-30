@@ -46,7 +46,7 @@ service cloud.firestore {
         && request.resource.data.code == resource.data.code
         && okScores(request.resource.data.sc, resource.data.sc)
         && request.time > resource.data.upd + duration.value(2, 's');
-      allow delete: if false;
+      allow delete: if isMe(uid);
     }
 
     // --- Photo de profil : visible par le propriétaire et ses amis ---
@@ -63,20 +63,27 @@ service cloud.firestore {
     match /chats/{chatId}/messages/{msgId} {
       function member() { return signedIn() && request.auth.uid in chatId.split('_'); }
       function okMsg(m) {
-        return m.keys().hasOnly(['from','x','t','img','k','cs','cd','cv'])
+        return m.keys().hasOnly(['from','x','t','img','k','cs','cd','cv','au','ad'])
           && m.from == request.auth.uid
           && m.t == request.time
           && m.x is string && m.x.size() <= 300
-          && (m.x.size() >= 1 || 'img' in m || ('k' in m && m.k == 'call'))
+          && (m.x.size() >= 1 || 'img' in m || 'au' in m || ('k' in m && m.k == 'call'))
           && (!('k' in m) || (m.k == 'call' && m.cs in ['done','missed','declined','cancel'] && m.cd is int && m.cd >= 0 && m.cd <= 86400 && m.cv is bool))
-          && (!('img' in m) || (m.img is string && m.img.size() < 300000 && m.img.matches('^data:image/jpeg;base64,.*')));
+          && (!('img' in m) || (m.img is string && m.img.size() < 300000 && m.img.matches('^data:image/jpeg;base64,.*')))
+          && (!('au' in m) || (m.au is string && m.au.size() < 300000 && m.au.matches('^data:audio/[a-z0-9]+(;codecs=[a-z0-9.]+)?;base64,.*') && m.ad is int && m.ad >= 1 && m.ad <= 120));
       }
       allow read: if member();
       allow create: if member() && okMsg(request.resource.data);
       // « Supprimer pour tout le monde » : seul l'auteur peut vider son message (texte et photo effacés, la date reste)
       allow update: if member() && resource.data.from == request.auth.uid && !('k' in resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del'])
-        && request.resource.data.del == true && request.resource.data.x == '' && !('img' in request.resource.data);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del', 'au'])
+        && request.resource.data.del == true && request.resource.data.x == '' && !('img' in request.resource.data) && !('au' in request.resource.data);
+      // Réactions emoji : chacun ne change que la sienne
+      allow update: if member()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['re'])
+        && request.resource.data.re is map && request.resource.data.re.size() <= 20
+        && request.resource.data.re.diff(resource.data.get('re', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.re) || (request.resource.data.re[request.auth.uid] is string && request.resource.data.re[request.auth.uid].size() <= 8));
       allow delete: if false;
     }
 
@@ -87,6 +94,77 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['r','d'])
         && (!('r' in request.resource.data) || (request.resource.data.r is timestamp && request.resource.data.r <= request.time))
         && (!('d' in request.resource.data) || (request.resource.data.d is timestamp && request.resource.data.d <= request.time));
+    }
+
+    // --- Statistiques publiques : niveau (bonus d'XP), série de jours, victoires Puissance 4 ---
+    match /stats/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['b','s','d','sm','p4'])
+        && (!('b' in request.resource.data) || (request.resource.data.b is int && request.resource.data.b >= 0 && request.resource.data.b <= 10000000))
+        && (!('s' in request.resource.data) || (request.resource.data.s is int && request.resource.data.s >= 0 && request.resource.data.s <= 100000))
+        && (!('sm' in request.resource.data) || (request.resource.data.sm is int && request.resource.data.sm >= 0 && request.resource.data.sm <= 100000))
+        && (!('p4' in request.resource.data) || (request.resource.data.p4 is int && request.resource.data.p4 >= 0 && request.resource.data.p4 <= 1000000))
+        && (!('d' in request.resource.data) || (request.resource.data.d is string && request.resource.data.d.size() == 10));
+      allow delete: if isMe(uid);
+    }
+
+    // --- Puissance 4 entre amis (au tour par tour) ---
+    match /duels/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.p;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['p','a','b','bd','tn','w','n','lc','t'])
+        && request.resource.data.a == request.auth.uid && request.resource.data.b is string && request.resource.data.b != request.auth.uid
+        && request.resource.data.p == [request.auth.uid, request.resource.data.b]
+        && request.resource.data.bd is string && request.resource.data.bd.size() == 42 && request.resource.data.n == 0
+        && request.resource.data.tn == request.resource.data.b && request.resource.data.w == ''
+        && areFriends(request.auth.uid, request.resource.data.b);
+      allow update: if signedIn() && request.auth.uid in resource.data.p && resource.data.w == '' && resource.data.tn == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bd','tn','w','n','lc','t'])
+        && request.resource.data.n == resource.data.n + 1 && request.resource.data.bd is string && request.resource.data.bd.size() == 42
+        && request.resource.data.tn in resource.data.p && request.resource.data.tn != request.auth.uid
+        && request.resource.data.w in ['', 'nul', request.auth.uid];
+      allow delete: if signedIn() && request.auth.uid in resource.data.p;
+    }
+
+    // --- Course du jour de Carnage : chacun n'écrit que son propre chrono ---
+    match /daily/{day} {
+      function okT(v) { return v is map && v.keys().hasOnly(['t','n']) && v.t is int && v.t > 15000 && v.t < 3600000 && v.n is string && v.n.size() <= 16; }
+      allow read: if signedIn();
+      allow create: if signedIn() && day.size() == 8 && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.t.keys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t'])
+        && request.resource.data.t.diff(resource.data.t).affectedKeys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
+    }
+
+    // --- Groupes de discussion (3 à 12 membres) ---
+    match /groups/{gid} {
+      function okG(d) { return d.m is list && d.m.size() <= 12 && d.n is string && d.n.size() >= 1 && d.n.size() <= 24; }
+      allow read: if signedIn() && request.auth.uid in resource.data.m;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['n','m','o','t']) && request.resource.data.o == request.auth.uid
+        && okG(request.resource.data) && request.auth.uid in request.resource.data.m && request.resource.data.m.size() >= 3;
+      // un membre peut renommer, ajouter des membres ou se retirer lui-même
+      allow update: if signedIn() && request.auth.uid in resource.data.m && okG(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n','m','t'])
+        && (request.resource.data.m.hasAll(resource.data.m) || request.resource.data.m.toSet() == resource.data.m.toSet().difference([request.auth.uid].toSet()));
+      match /messages/{mid} {
+        function gm() { return signedIn() && request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.m; }
+        function okGMsg(m) {
+          return m.keys().hasOnly(['from','x','t','img','au','ad']) && m.from == request.auth.uid && m.t == request.time
+            && m.x is string && m.x.size() <= 300 && (m.x.size() >= 1 || 'img' in m || 'au' in m)
+            && (!('img' in m) || (m.img is string && m.img.size() < 300000 && m.img.matches('^data:image/jpeg;base64,.*')))
+            && (!('au' in m) || (m.au is string && m.au.size() < 300000 && m.au.matches('^data:audio/[a-z0-9]+(;codecs=[a-z0-9.]+)?;base64,.*') && m.ad is int && m.ad >= 1 && m.ad <= 120));
+        }
+        allow read: if gm();
+        allow create: if gm() && okGMsg(request.resource.data);
+        allow update: if gm() && resource.data.from == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del', 'au'])
+          && request.resource.data.del == true && request.resource.data.x == '' && !('img' in request.resource.data) && !('au' in request.resource.data);
+        allow update: if gm()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['re'])
+          && request.resource.data.re is map && request.resource.data.re.size() <= 20
+          && request.resource.data.re.diff(resource.data.get('re', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.re) || (request.resource.data.re[request.auth.uid] is string && request.resource.data.re[request.auth.uid].size() <= 8));
+        allow delete: if false;
+      }
     }
 
     // --- Jetons de notification (lus seulement par le serveur de notifs) ---

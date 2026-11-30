@@ -7,10 +7,10 @@ export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 166
 const yAt = (g, x) => g.yL + (g.yR - g.yL) * (x - g.x0) / (g.x1 - g.x0);
 export { yAt };
 
-export function genLevel(lvl) {
-  const type = TYPES[(lvl - 1) % 4], tier = Math.floor((lvl - 1) / 4), r = rng(lvl * 7919 + 3);
+export function genLevel(lvl, o = {}) {
+  const type = o.type || TYPES[(lvl - 1) % 4], tier = o.tier != null ? o.tier : Math.floor((lvl - 1) / 4), r = rng((o.seed || lvl) * 7919 + 3);
   const d = Math.min(1, tier * .22 + ((lvl - 1) % 4) * .04);
-  const L = { type, lvl, tier, girders: [], lifts: [], ladders: [], items: [], rivets: [], crabs: 0, springs: false, bucket: null,
+  const L = { type, lvl, tier, bossV: tier % 4, girders: [], lifts: [], ladders: [], items: [], rivets: [], crabs: 0, springs: false, bucket: null,
     throwT: Math.max(1.05, 2.7 - tier * .35 - ((lvl - 1) % 4) * .05), barrelSpeed: 4.6 + tier * .7, ladderP: .22 + d * .35, wildP: .06 + d * .14, time: 6000 };
   const lad = (x, gb, gt, broken) => L.ladders.push({ x, yb: yAt(gb, x), yt: yAt(gt, x), broken: !!broken });
   const jitter = (a, b) => a + (b - a) * r();

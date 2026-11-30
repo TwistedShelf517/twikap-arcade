@@ -1,7 +1,7 @@
 // TONGKITONG — plateformes 3D : grimpe jusqu'à la Tong d'or en évitant les tonneaux de tongs
 import * as THREE from 'three';
-import { genLevel, yAt, TYPE_NAMES, WORLD_W, rng } from './level.js';
-import { makeBoss, makeHero, makeBarrel, makeCrab, plankTex, palm, flipflop, SKINS } from './models.js';
+import { genLevel, yAt, TYPE_NAMES, WORLD_W, rng, TYPES as TYPES_INF } from './level.js';
+import { makeBoss, makeHero, makeBarrel, makeCrab, plankTex, palm, flipflop, SKINS, BOSSES } from './models.js';
 import { Particles } from '../carnage/fx.js';
 import { CSS } from './style.js';
 import { makeMusic } from '../music.js';
@@ -52,16 +52,19 @@ export function launch(ctx = {}) {
 
   function buildScene() {
     scene = new THREE.Scene();
-    const sky = L.type === 'ascenseurs' ? ['#ffb36b', '#6d28d9'] : L.type === 'jetee' ? ['#a5f3fc', '#2563eb'] : L.type === 'rivets' ? ['#fca5a5', '#1e1b4b'] : ['#fde68a', '#38bdf8'];
+    const amb = L.tier % 4;
+    let sky = L.type === 'ascenseurs' ? ['#ffb36b', '#6d28d9'] : L.type === 'jetee' ? ['#a5f3fc', '#2563eb'] : L.type === 'rivets' ? ['#fca5a5', '#1e1b4b'] : ['#fde68a', '#38bdf8'];
+    if (amb === 1) sky = ['#fdba74', '#9d174d']; else if (amb === 2) sky = ['#312e81', '#020617']; else if (amb === 3) sky = ['#64748b', '#1e293b'];
     scene.background = new THREE.Color(sky[1]); scene.fog = new THREE.Fog(sky[0], 70, 180);
     const skyM = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(sky[0]) }, b: { value: new THREE.Color(sky[1]) } },
       vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a,b;varying vec3 p;void main(){gl_FragColor=vec4(mix(a,b,clamp(p.y*1.6+.2,0.,1.)),1.);}' }));
     scene.add(skyM);
-    scene.add(new THREE.HemisphereLight('#fff6e0', '#3b5a7a', 1.1));
-    const sun = new THREE.DirectionalLight('#fff1d0', 2.4); sun.position.set(18, 50, 30); sun.target.position.set(13, 15, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    scene.add(new THREE.HemisphereLight(amb === 2 ? '#8ea2ff' : amb === 3 ? '#cbd5e1' : '#fff6e0', '#3b5a7a', amb === 2 ? .55 : amb === 3 ? .8 : 1.1));
+    const sun = new THREE.DirectionalLight(amb === 1 ? '#ffb27a' : amb === 2 ? '#a5b4fc' : '#fff1d0', amb === 2 ? 1.1 : amb === 3 ? 1.5 : 2.4); sun.position.set(18, 50, 30); sun.target.position.set(13, 15, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 30, bottom: -26, near: 5, far: 120 }); sun.shadow.bias = -.0005; scene.add(sun, sun.target);
     // soleil, mer, îles
-    const sd = new THREE.Mesh(new THREE.CircleGeometry(7, 32), new THREE.MeshBasicMaterial({ color: '#fff7c2', fog: false })); sd.position.set(48, 46, -170); scene.add(sd);
+    const sd = new THREE.Mesh(new THREE.CircleGeometry(amb === 2 ? 5 : 7, 32), new THREE.MeshBasicMaterial({ color: amb === 2 ? '#e0e7ff' : amb === 1 ? '#ffb86b' : '#fff7c2', fog: false })); sd.position.set(48, amb === 1 ? 14 : 46, -170); sd.visible = amb !== 3; scene.add(sd);
+    if (amb === 2) { const sg = new THREE.BufferGeometry(), sp = []; for (let k = 0; k < 500; k++) { const a = Math.random() * 6.28, y = .1 + Math.random() * .9, q = Math.sqrt(1 - y * y); sp.push(Math.cos(a) * q * 380, y * 380, Math.sin(a) * q * 380 - 60); } sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, fog: false }))); }
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 400, 80, 40), new THREE.MeshStandardMaterial({ color: '#1d8fd0', roughness: .25, metalness: .2, flatShading: true }));
     sea.rotation.x = -Math.PI / 2; sea.position.set(13, -3, -150); scene.add(sea); meshes.sea = sea;
     const sand = new THREE.Mesh(new THREE.BoxGeometry(80, 6, 30), new THREE.MeshStandardMaterial({ color: '#f1d39a', roughness: 1 })); sand.position.set(13, -3.02, -4); sand.receiveShadow = true; scene.add(sand);
@@ -108,7 +111,7 @@ export function launch(ctx = {}) {
     // seau d'où sortent les crabes
     if (L.bucket) { const bk = new THREE.Mesh(new THREE.CylinderGeometry(.9, .7, 1.4, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#ef4444', side: THREE.DoubleSide })); bk.position.set(L.bucket.x, L.bucket.y + .7, 0); bk.castShadow = true; scene.add(bk); }
     // boss
-    boss = makeBoss(); boss.g.position.set(L.boss.x, L.boss.y + 2.95, -.4); boss.g.scale.setScalar(.95); scene.add(boss.g);
+    boss = makeBoss(L.bossV); boss.g.position.set(L.boss.x, L.boss.y + 2.95, -.4); boss.g.scale.setScalar(.95); scene.add(boss.g);
     boss.held = makeBarrel(0); boss.held.g.visible = false; scene.add(boss.held.g);
     // héros
     hero = makeHero(save.skin); scene.add(hero.g);
@@ -152,12 +155,13 @@ export function launch(ctx = {}) {
   }
 
   // ---------- niveau ----------
+  let inf = false;
   function startLevel(n, keepScore) {
-    lvl = n; L = genLevel(lvl);
+    lvl = n; L = inf ? genLevel(n, { type: TYPES_INF[(Math.random() * 4) | 0], tier: Math.floor((n - 1) / 2), seed: (Date.now() & 0xffff) + n }) : genLevel(lvl);
     if (scene) { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     buildScene(); resetRun();
     bonus = L.type === 'rivets' ? 6000 : 5000; bonusT = 0; throwT = 2.2; flipT = L.flip || 0;
-    mode = 'play'; t = 0; banner(TYPE_NAMES[L.type] + ' · Niveau ' + lvl, 1800);
+    mode = 'play'; t = 0; banner((inf ? '♾ ' : '') + TYPE_NAMES[L.type] + ' · Niveau ' + lvl + (L.type !== 'rivets' && L.bossV ? ' · ' + BOSSES[L.bossV].n : ''), 2000);
     music.play(L.type === 'rivets' ? 'tongboss' : lvl % 2 ? 'tong0' : 'tong1');
     hudBuild();
   }
@@ -338,7 +342,7 @@ export function launch(ctx = {}) {
         bossAnim -= dt; const k = 1 - bossAnim / .55;
         b.arms[0].rotation.z = -.5 - k * 2.4; b.arms[1].rotation.z = .5 + k * 2.4;
         b.held.g.visible = !L.springs; b.held.g.position.set(L.boss.x, L.boss.y + 3 + k * 2.4, .6);
-        if (bossAnim <= 0) { b.held.g.visible = false; throwBarrel(); throwT = L.throwT * (.8 + Math.random() * .4); bossAnim = 0; b.arms[0].rotation.z = -.5; b.arms[1].rotation.z = .5; }
+        if (bossAnim <= 0) { b.held.g.visible = false; throwBarrel(); const dbl = (L.bossV === 1 && Math.random() < .35) || (L.bossV === 3 && Math.random() < .5); throwT = dbl ? .7 : L.throwT * (.8 + Math.random() * .4); bossAnim = 0; b.arms[0].rotation.z = -.5; b.arms[1].rotation.z = .5; }
       } else { const s = Math.sin(t * 6); b.arms[0].rotation.z = -.5 + s * .15; b.arms[1].rotation.z = .5 - s * .15; }
       if (L.type === 'rivets' && Math.random() < dt * .4) { sfx.stomp(); shake = .2; b.body.position.y = .3; }
     }
@@ -397,7 +401,7 @@ export function launch(ctx = {}) {
       if (mode !== 'menuplay') { updBarrels(dt); updCrabs(dt); }
       updBoss(dt);
       if (mode === 'dead') { deadT -= dt; if (deadT <= 0) { lives--; if (lives <= 0) gameOver(); else { resetRun(); mode = 'play'; banner('Encore ' + lives + ' vie' + (lives > 1 ? 's' : ''), 1200); } } }
-      if (mode === 'win') { winT -= dt; if (winT <= 0) { save.maxLvl = Math.max(save.maxLvl, lvl + 1); store(save); startLevel(lvl + 1); } }
+      if (mode === 'win') { winT -= dt; if (winT <= 0) { if (!inf) { save.maxLvl = Math.max(save.maxLvl, lvl + 1); store(save); } startLevel(lvl + 1); } }
       if (mode !== 'menuplay') animHero(dt);
       for (const it of items) if (it.on) { it.m.rotation.y += dt * 3; if (it.k !== 'coin') it.m.position.y = it.y + Math.sin(t * 3 + it.x) * .15; }
       if (meshes.trophy) meshes.trophy.rotation.y += dt * 1.5;
@@ -442,7 +446,7 @@ export function launch(ctx = {}) {
     mode = 'menuplay'; resize(); updCam(0, true); cam.y = 18; music.play('tongmenu');
     ui.innerHTML = '<div class="tkmenu"><div class="tklogo">TONGKITONG<small>la tong géante attaque</small></div><div class="tkcoin">' + fmt(save.money) + ' $ · record ' + fmt(save.best) + '</div>' +
       '<button class="tkbig" data-a="play">▶ Jouer</button>' + (save.maxLvl > 1 ? '<button class="tkbig" data-a="cont">⏩ Continuer · niveau ' + save.maxLvl + '</button>' : '') +
-      '<button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="quit">✕ Quitter</button></div>';
+      '<button class="tkbig" data-a="inf">♾ Mode infini' + (save.bestInf ? ' · record ' + fmt(save.bestInf) : '') + '</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="quit">✕ Quitter</button></div>';
   }
   function shop() {
     ui.innerHTML = '<div class="tkmenu tkshop"><div class="tkst"><button class="tkb" data-a="menu">◀</button><b>Boutique</b><span class="tkcoin">' + fmt(save.money) + ' $</span></div><h4>Tenues</h4><div class="tkskins">' +
@@ -456,9 +460,10 @@ export function launch(ctx = {}) {
   }
   function gameOver() {
     mode = 'over'; music.play('tongmenu'); const earned = coinsRun * 10 + Math.round(score / 100);
+    const newInf = inf && score > (save.bestInf || 0); if (inf) save.bestInf = Math.max(save.bestInf || 0, score);
     save.money += earned; save.best = Math.max(save.best, score); store(save);
     ctx.onScore && ctx.onScore(score);
-    ui.innerHTML = '<div class="tkover"><h2>PARTIE TERMINÉE</h2><p>Score <b>' + fmt(score) + '</b> · niveau ' + lvl + '</p><div class="tkgain">+ ' + fmt(earned) + ' $<small>' + coinsRun + ' pièces · bonus de score</small></div><div class="tkrow2"><button class="tkbig" data-a="play">↻ Rejouer</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="menu">Menu</button></div></div>';
+    ui.innerHTML = '<div class="tkover"><h2>' + (inf ? '♾ MODE INFINI' : 'PARTIE TERMINÉE') + '</h2><p>Score <b>' + fmt(score) + '</b> · niveau ' + lvl + (newInf ? ' · <b>nouveau record !</b>' : inf ? ' · record ' + fmt(save.bestInf) : '') + '</p><div class="tkgain">+ ' + fmt(earned) + ' $<small>' + coinsRun + ' pièces · bonus de score</small></div><div class="tkrow2"><button class="tkbig" data-a="' + (inf ? 'inf' : 'play') + '">↻ Rejouer</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="menu">Menu</button></div></div>';
   }
   function pause() {
     if (mode !== 'play') return; mode = 'paused'; try { ac && ac.suspend(); } catch (e) {}
@@ -466,7 +471,7 @@ export function launch(ctx = {}) {
   }
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, v = b.dataset.v;
-    if (a === 'play') play(1); else if (a === 'cont') play(save.maxLvl); else if (a === 'shop') { root.classList.add('inmenu'); shop(); } else if (a === 'menu') menu(); else if (a === 'quit') close();
+    if (a === 'play') { inf = false; play(1); } else if (a === 'inf') { inf = true; play(1); } else if (a === 'cont') { inf = false; play(save.maxLvl); } else if (a === 'shop') { root.classList.add('inmenu'); shop(); } else if (a === 'menu') menu(); else if (a === 'quit') close();
     else if (a === 'pause') pause(); else if (a === 'resume') { ui.innerHTML = ''; mode = 'play'; last = performance.now(); try { ac && ac.resume(); } catch (e) {} } else if (a === 'abandon') { lives = 1; ui.innerHTML = ''; mode = 'play'; die(); deadT = .01; }
     else if (a === 'wear') { save.skin = v; store(save); shop(); }
     else if (a === 'buys') { const s = SKINS.find(k => k.id === v); if (save.money >= s.price) { save.money -= s.price; save.skins.push(v); save.skin = v; store(save); shop(); } }

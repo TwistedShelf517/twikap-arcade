@@ -37,6 +37,14 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   const rocketM = new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0x331100, roughness: .4 });
   const mineG = new THREE.CylinderGeometry(.6, .7, .25, 14), mineM = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: .5, metalness: .6 }), mineL = new THREE.MeshBasicMaterial({ color: 0xff2222 });
 
+  const oilG = new THREE.CircleGeometry(2.9, 20); oilG.rotateX(-Math.PI / 2);
+  const oilM = new THREE.MeshStandardMaterial({ color: 0x07070a, roughness: .05, metalness: .6, transparent: true, opacity: .9, envMapIntensity: 2, polygonOffset: true, polygonOffsetFactor: -2 });
+  const slicks = [], beams = [];
+  function beam(x0, z0, x1, z1) {
+    const len = Math.hypot(x1 - x0, z1 - z0), g = new THREE.CylinderGeometry(.09, .09, len, 6, 1, true); g.rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set((x0 + x1) / 2, 1.15, (z0 + z1) / 2); m.lookAt(x1, 1.15, z1); scene.add(m); beams.push({ m, life: .22 });
+  }
   const shiny = new Map();
   const blobMat = new THREE.MeshBasicMaterial({ map: blobTex(), color: 0, transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   const glowMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(.25, 'rgba(255,240,190,.6)'); gr.addColorStop(1, 'rgba(255,230,160,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: world.night ? .9 : .35, fog: false }); })();
@@ -137,6 +145,14 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       const mesh = new THREE.Group(), b = new THREE.Mesh(mineG, mineM), l = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), mineL); l.position.y = .2; mesh.add(b, l);
       const mx = c.x - fx_ * 3.2, mz = c.z - fz_ * 3.2; mesh.position.set(mx, .12, mz); scene.add(mesh);
       mines.push({ x: mx, z: mz, arm: .6, life: 40, dmg: def.dmg * mul, by: c, mesh, light: l }); audio.shot('mine', vol);
+    } else if (w.id === 'oil') {
+      const mx = c.x - fx_ * 3.6, mz = c.z - fz_ * 3.6, mesh = new THREE.Mesh(oilG, oilM); mesh.position.set(mx, .045, mz); mesh.rotation.z = R() * 6; scene.add(mesh);
+      slicks.push({ x: mx, z: mz, life: 14, mesh, by: c }); audio.shot('mine', vol * .7);
+    } else if (w.id === 'laser') {
+      const tg = targetAhead(c, 95, .14), ex = tg ? tg.x : c.x + fx_ * 95, ez = tg ? tg.z : c.z + fz_ * 95;
+      beam(sx, sz, ex, ez); audio.shot('rocket', vol * .8);
+      if (tg) { damage(tg, def.dmg * mul, c); fx.sparks(tg.x, 1.2, tg.z, -fx_, -fz_, 10); tg.vx += fx_ * 3; tg.vz += fz_ * 3; }
+      if (c.local) shake = Math.min(1, shake + .12);
     } else if (w.id === 'flame') {
       for (let k = 0; k < 3; k++) fx.flameJet(sx, 1.1, sz, Math.sin(c.h + (R() - .5) * .25), Math.cos(c.h + (R() - .5) * .25), c.vx, c.vz);
       if (c.local) { audio.flame(true); c.flaming = t; }
@@ -170,6 +186,12 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       }
       if (p.life <= 0) proj.splice(i, 1);
     }
+    for (let i = slicks.length - 1; i >= 0; i--) {
+      const s0 = slicks[i]; s0.life -= dt; if (s0.life < 1.5) s0.mesh.material.opacity = Math.max(0, s0.life / 1.5) * .9;
+      for (const c of cars) if (c.dead <= 0 && Math.hypot(c.x - s0.x, c.z - s0.z) < 3 && (c !== s0.by || s0.life < 12.5)) { if (!(c.slip > 0)) { c.slipDir = R() < .5 ? -1 : 1; if (c.local) shake = Math.min(1, shake + .2); } c.slip = 1.4; }
+      if (s0.life <= 0) { scene.remove(s0.mesh); slicks.splice(i, 1); }
+    }
+    for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i]; b.life -= dt; b.m.material.opacity = Math.max(0, b.life / .22); if (b.life <= 0) { scene.remove(b.m); b.m.geometry.dispose(); beams.splice(i, 1); } }
     for (let i = mines.length - 1; i >= 0; i--) {
       const m = mines[i]; m.arm -= dt; m.life -= dt; m.light.visible = (t * 4 | 0) % 2 === 0;
       let boom = m.life <= 0;
@@ -203,8 +225,8 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (c.aiRev > 0) { c.aiRev -= dt; c.gear = -1; I.gas = 1; I.brake = 0; I.steer = -I.steer; } else c.gear = 1;
     // tirs
     const w = c.weapons[c.wi] || { id: 'mg' }; let want = false;
-    if (w.id === 'mine') { want = cars.some(o => o !== c && o.dead <= 0 && Math.hypot(o.x - c.x, o.z - c.z) < 22 && ((o.x - c.x) * fx_ + (o.z - c.z) * fz_) < 0); }
-    else { const tg = targetAhead(c, w.id === 'flame' ? 14 : w.id === 'shotgun' ? 26 : w.id === 'mg' ? 55 : 110, w.id === 'homing' ? .8 : .22); want = !!tg; }
+    if (w.id === 'mine' || w.id === 'oil') { want = cars.some(o => o !== c && o.dead <= 0 && Math.hypot(o.x - c.x, o.z - c.z) < 22 && ((o.x - c.x) * fx_ + (o.z - c.z) * fz_) < 0); }
+    else { const tg = targetAhead(c, w.id === 'flame' ? 14 : w.id === 'shotgun' ? 26 : w.id === 'mg' ? 55 : w.id === 'laser' ? 90 : 110, w.id === 'homing' ? .8 : w.id === 'laser' ? .12 : .22); want = !!tg; }
     c.burst = (c.burst || 0) - dt;
     if (c.burst < -(2.6 - sk * 1.4)) c.burst = .5 + sk * .7;
     I.fire = want && c.burst > 0 ? 1 : 0;
@@ -234,8 +256,10 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const spd = Math.abs(vF), hand = I.hand && racing;
     const yaw = c.steer * 2.2 * clamp(spd / 7, 0, 1) * (1 - .45 * clamp(spd / S.top, 0, 1)) * (hand ? 1.55 : 1) * (vF >= 0 ? 1 : -1);
     c.h -= yaw * dt;
+    if (c.slip > 0) c.h += (c.slipDir || 1) * 1.7 * dt * clamp(spd / 14, 0, 1);
     // adhérence latérale (dérapage au frein à main)
-    const grip = hand ? 1.4 : 7.5 * S.grip;
+    if (c.slip > 0) c.slip -= dt;
+    const grip = (hand ? 1.4 : 7.5 * S.grip) * (c.slip > 0 ? .18 : 1);
     vL *= Math.exp(-grip * dt);
     if (hand) vF *= 1 - .35 * dt;
     // reconstruit la vitesse dans le nouveau repère
@@ -264,6 +288,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (fast || (I.brake && spd > 14)) { c.skD = (c.skD || 0) + spd * dt; if (c.skD > .7) { c.skD = 0; const bx = c.x - f2x * 1.5, bz = c.z - f2z * 1.5; skidMark(bx + r2x * .85, bz + r2z * .85, c.h); skidMark(bx - r2x * .85, bz - r2z * .85, c.h); } }
     if (boosting && R() < .9) { fx.add.add(c.x - f2x * 2.6, .7, c.z - f2z * 2.6, -f2x * 8, 0, -f2z * 8, .18, 1.4, .3, .5, .7, 1, 1); }
     if (c.hp < c.stats.hp * .35 && R() < .4) fx.smokeP(c.x + f2x * 1.6, 1.2, c.z + f2z * 1.6, .5, c.hp < c.stats.hp * .15 ? .05 : .4);
+    if (c.stats.regen && c.dead <= 0 && c.hp < c.stats.hp) c.hp = Math.min(c.stats.hp, c.hp + c.stats.regen * dt);
     if (c.burn > 0) { c.burn -= dt; damage(c, 6 * dt, c.lastHit); if (R() < .6) fx.flame(c.x, 1.2, c.z, .9); }
     // visuel
     c.roll += ((-vL * .012 - c.steer * spd * .004) - c.roll) * clamp(dt * 6, 0, 1);
@@ -428,6 +453,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (opts.audio) audio.quiet(); else audio.stop();
       for (const p of proj) if (p.mesh) scene.remove(p.mesh);
       for (const m of mines) scene.remove(m.mesh);
+      for (const s0 of slicks) scene.remove(s0.mesh); for (const b of beams) scene.remove(b.m);
     },
   };
 }

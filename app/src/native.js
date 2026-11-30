@@ -42,8 +42,10 @@ export async function initNative(api) {
       const info = await App.getInfo();
       const build = parseInt(info.build, 10) || 0;
       const apkUrl = SITE + (v.apk || 'twikap-arcade.apk');
-      if (build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
-      if (build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
+      // version Play Store : c'est le Store qui met à jour l'appli, on ne propose pas d'APK
+      const store = !Capacitor.isPluginAvailable('ApkUpdater');
+      if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
+      if (!store && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
       if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify('Tout est à jour', 'Tu as la dernière version (' + api.webVersion + ').'); return; }
       // Bundle déjà téléchargé ? sinon on le télécharge
       let b = null, all = [];

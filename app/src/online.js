@@ -3,10 +3,10 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth, initializeAuth, indexedDBLocalPersistence, onAuthStateChanged,
   GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, deleteUser
 } from 'firebase/auth';
 import {
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { firebaseConfig, vapidKey } from './firebase-config.js';
@@ -40,6 +40,12 @@ export async function google() {
 export const emailIn = (e, p) => signInWithEmailAndPassword(auth, e, p);
 export const emailUp = (e, p) => createUserWithEmailAndPassword(auth, e, p);
 export const resetPwd = e => sendPasswordResetEmail(auth, e);
+// Suppression du compte (exigée par le Play Store) : profil, photo, statistiques, jeton de notif puis le compte lui-même
+export async function deleteAccount(uid) {
+  for (const c of ['photos', 'tokens', 'stats', 'users']) { try { await deleteDoc(doc(db, c, uid)); } catch (e) {} }
+  const u = auth.currentUser; if (u) await deleteUser(u);
+  try { if (native) await NativeAuth.signOut(); } catch (e) {}
+}
 export async function logout() { try { if (native) await NativeAuth.signOut(); } catch (e) {} return signOut(auth); }
 
 export function watchUsers(cb, err) {
@@ -53,15 +59,38 @@ export function saveProfile(uid, data) {
   return setDoc(doc(db, 'users', uid), body);
 }
 const chatId = (a, b) => [a, b].sort().join('_');
+// conversation privée (b = uid d'un ami) ou de groupe (b = 'g:' + id du groupe)
+const msgCol = (a, b) => String(b).startsWith('g:') ? collection(db, 'groups', String(b).slice(2), 'messages') : collection(db, 'chats', chatId(a, b), 'messages');
+const msgDoc = (a, b, id) => doc(msgCol(a, b), id);
 export function watchChat(a, b, cb, onErr) {
-  return onSnapshot(query(collection(db, 'chats', chatId(a, b), 'messages'), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
-    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+  return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
+    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
 export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });
 // « Supprimer pour tout le monde » : le message reste à sa place mais vidé (texte et photo effacés)
-export const delMsg = (a, b, id) => updateDoc(doc(db, 'chats', chatId(a, b), 'messages', id), { x: '', del: true, img: deleteField() });
-export const sendMsg = (a, b, x, img) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), img ? { from: a, x, img, t: serverTimestamp() } : { from: a, x, t: serverTimestamp() });
+export const delMsg = (a, b, id) => updateDoc(msgDoc(a, b, id), { x: '', del: true, img: deleteField(), au: deleteField() });
+// Groupes de discussion : groups/{id} = { n: nom, m: [membres], o: créateur }
+export const newGroup = (o, n, m) => addDoc(collection(db, 'groups'), { n: String(n).slice(0, 24), m, o, t: serverTimestamp() });
+export const watchGroups = (uid, cb) => onSnapshot(query(collection(db, 'groups'), where('m', 'array-contains', uid), limit(30)), s => cb(s.docs.map(d => { const v = d.data(); return { id: d.id, n: String(v.n || 'Groupe'), m: Array.isArray(v.m) ? v.m : [], o: v.o }; })), () => cb(null));
+export const setGroup = (id, o) => updateDoc(doc(db, 'groups', id), Object.assign({}, o, { t: serverTimestamp() }));
+// Statistiques publiques (niveau, série, victoires Puissance 4)
+export const getStats = async uid => { try { const d = await getDoc(doc(db, 'stats', uid)); return d.exists() ? d.data() : null; } catch (e) { return null; } };
+export const saveStats = (uid, o) => setDoc(doc(db, 'stats', uid), o, { merge: true });
+// Puissance 4 entre amis (au tour par tour) : duels/{id} = { p:[a,b], bd:42 cases '0'/'1'/'2', tn: à qui le tour, w: gagnant ('', uid ou 'nul') }
+const duelOf = d => { const v = d.data(); return { id: d.id, p: v.p || [], a: v.a, b: v.b, bd: String(v.bd || ''), tn: v.tn, w: v.w || '', n: v.n | 0, lc: v.lc ?? -1, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }; };
+export const newDuel = (a, b) => addDoc(collection(db, 'duels'), { p: [a, b], a, b, bd: '0'.repeat(42), tn: b, w: '', n: 0, lc: -1, t: serverTimestamp() });
+export const watchDuel = (id, cb) => onSnapshot(doc(db, 'duels', id), d => cb(d.exists() ? duelOf(d) : null), () => cb(null));
+export const myDuels = (uid, cb) => onSnapshot(query(collection(db, 'duels'), where('p', 'array-contains', uid), limit(40)), s => cb(s.docs.map(duelOf).sort((x, y) => y.t - x.t)), () => cb([]));
+export const playDuel = (id, o) => updateDoc(doc(db, 'duels', id), Object.assign({}, o, { t: serverTimestamp() }));
+export const delDuel = id => deleteDoc(doc(db, 'duels', id));
+// Course du jour de Carnage : daily/{AAAAMMJJ} = { t: { uid: { t: temps en ms, n: pseudo } } }
+export const getDaily = async day => { try { const d = await getDoc(doc(db, 'daily', day)); const t = d.exists() ? d.data().t || {} : {}; return Object.entries(t).map(([u, v]) => ({ u, t: v.t | 0, n: String(v.n || 'Joueur') })).filter(x => x.t > 0).sort((a, b) => a.t - b.t); } catch (e) { return null; } };
+export const putDaily = (day, uid, n, t) => setDoc(doc(db, 'daily', day), { t: { [uid]: { t: Math.round(t), n: String(n || 'Joueur').slice(0, 16) } } }, { merge: true });
+export const sendVoice = (a, b, au, ad) => addDoc(msgCol(a, b), { from: a, x: '', au, ad, t: serverTimestamp() });
+// réaction emoji : chacun ne modifie que la sienne (vide = retirer)
+export const reactMsg = (a, b, id, emo) => updateDoc(msgDoc(a, b, id), { ['re.' + a]: emo ? emo : deleteField() });
+export const sendMsg = (a, b, x, img) => addDoc(msgCol(a, b), img ? { from: a, x, img, t: serverTimestamp() } : { from: a, x, t: serverTimestamp() });
 // Accusés de réception : d = reçu sur le téléphone, r = lu
 export const markChat = (a, b, k) => setDoc(doc(db, 'chats', chatId(a, b), 'reads', a), { [k]: serverTimestamp() }, { merge: true }).catch(() => {});
 export function watchReads(a, b, cb) {
@@ -117,13 +146,14 @@ export async function enablePush(uid, onTap, onFg) {
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     await PushNotifications.removeAllListeners();
-    PushNotifications.addListener('registration', t => saveToken(uid, t.value, nativeV2 ? 'android2' : 'legacy').catch(() => {}));
+    PushNotifications.addListener('registration', t => saveToken(uid, t.value, nativeV2 ? 'android3' : 'legacy3').catch(() => {}));
     PushNotifications.addListener('pushNotificationReceived', n => { try { onFg && onFg(n); } catch (e) {} });
     PushNotifications.addListener('pushNotificationActionPerformed', a => { try { onTap(a.notification.data || {}); } catch (e) {} });
     for (const ch of [
       { id: 'calls', name: 'Appels', description: 'Appels audio et vidéo de tes amis', importance: 5, visibility: 1, vibration: true },
       { id: 'msgs', name: 'Messages', description: 'Nouveaux messages de tes amis', importance: 4, visibility: 0, vibration: true },
-      { id: 'social', name: 'Amis', description: 'Demandes d’ami', importance: 3, visibility: 0 }
+      { id: 'social', name: 'Amis', description: 'Demandes d’ami', importance: 3, visibility: 0 },
+      { id: 'social3', name: 'Amis et défis', description: 'Demandes d’ami, records battus, Puissance 4, nouveautés', importance: 4, visibility: 0, vibration: true, sound: 'twikap.wav' }
     ]) await PushNotifications.createChannel(ch).catch(() => {});
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();

@@ -1,0 +1,150 @@
+// BOLIDE 3D — rendu three.js du jeu de colline (la physique 2D reste dans main.js : 1 unité 3D = 20 px)
+import * as THREE from 'three';
+import { loadModel } from './carnage/world.js';
+
+const U = 20;
+export function create(host2d) {
+  const cv = document.createElement('canvas');
+  cv.className = 'b3d'; cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:block';
+  host2d.parentNode.insertBefore(cv, host2d);
+  host2d.style.position = 'relative'; host2d.style.zIndex = '1';
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .5, 900);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#6b4a2b', 1.1); scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#fff4dc', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, near: 1, far: 80 }); sun.shadow.bias = -.0008; scene.add(sun, sun.target);
+  const tmp = new THREE.Color();
+
+  // ---------- ciel, astres, nuages (fixes à l'écran) ----------
+  let skyTex = null;
+  const skyG = new THREE.Group(); scene.add(skyG);
+  function makeSky(SG) {
+    const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, SG.sky[0]); g.addColorStop(1, SG.sky[1]); x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+    if (skyTex) skyTex.dispose(); skyTex = new THREE.CanvasTexture(c); skyTex.colorSpace = THREE.SRGBColorSpace; scene.background = skyTex;
+    scene.fog = new THREE.Fog(new THREE.Color(SG.sky[1]), 60, SG.space ? 400 : 230);
+    while (skyG.children.length) skyG.remove(skyG.children[0]);
+    const disc = (col, r, x0, y0) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.set(x0, y0, -200); skyG.add(m); return m; };
+    if (SG.space) {
+      const p = []; for (let i = 0; i < 400; i++) p.push((Math.random() - .5) * 900, Math.random() * 300 - 40, -250);
+      const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); skyG.add(new THREE.Points(g2, new THREE.PointsMaterial({ color: '#fff', size: 1.4, sizeAttenuation: false, fog: false })));
+      disc('#4f8ef7', 14, 60, 55); const land = disc('#57cc99', 5, 57, 58); land.position.z = -199;
+    } else {
+      disc('#fff6c9', 10, 70, 58);
+      const cm = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, fog: false });
+      for (let i = 0; i < 7; i++) { const cl = new THREE.Group(); for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.CircleGeometry(5 + Math.random() * 4, 20), cm); s.position.set(k * 6 - 9, Math.random() * 3, 0); s.scale.y = .55; cl.add(s); } cl.position.set(-160 + i * 55 + Math.random() * 20, 40 + Math.random() * 30, -190); skyG.add(cl); }
+    }
+  }
+
+  // ---------- montagnes lointaines (parallaxe) ----------
+  let hills = [];
+  function makeHills(SG) {
+    for (const h of hills) { scene.remove(h.m); h.m.geometry.dispose(); }
+    hills = [];
+    [[-70, SG.hill[0], 22, .006, .55], [-36, SG.hill[1], 12, .011, .25]].forEach(([z, col, amp, fr, par]) => {
+      const N = 900, W = 6000, pos = [], idx = [];
+      for (let i = 0; i <= N; i++) { const X = -W / 2 + W * i / N, y = Math.sin(X * fr * 20) * amp + Math.sin(X * fr * 46) * amp * .4 + amp * .6; pos.push(X, -60, 0, X, y, 0); if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col })); m.position.z = z; scene.add(m); hills.push({ m, par });
+    });
+  }
+
+  // ---------- terrain par morceaux ----------
+  const CH_W = 480, STEP = 8, chunks = new Map();
+  let groundFn = null, stage = null, deco = null;
+  const tree = (SG) => {
+    const g = new THREE.Group();
+    if (SG.n === 'Désert') { const m = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: .9 }); const t = new THREE.Mesh(new THREE.CylinderGeometry(.35, .4, 3, 8), m); t.position.y = 1.5; g.add(t); for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 1.2, 6), m); a.position.set(s * .6, 1.8 + s * .2, 0); g.add(a); const b = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .6, 6), m); b.rotation.z = Math.PI / 2; b.position.set(s * .35, 1.25 + s * .2, 0); g.add(b); } }
+    else if (SG.space) { const m = new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 1, flatShading: true }); const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.8 + Math.random() * .8, 0), m); r.position.y = .3; r.scale.y = .6; g.add(r); }
+    else { const snow = SG.n === 'Arctique'; const tr = new THREE.Mesh(new THREE.CylinderGeometry(.18, .25, 1.4, 6), new THREE.MeshStandardMaterial({ color: '#6b4423' })); tr.position.y = .7; g.add(tr); const lm = new THREE.MeshStandardMaterial({ color: snow ? '#e2f1f8' : '#2f855a', roughness: .9, flatShading: true }); for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.3 - k * .3, 1.6, 7), lm); c.position.y = 1.6 + k * .8; g.add(c); } }
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; } }); return g;
+  };
+  function buildChunk(i) {
+    const x0 = i * CH_W, n = CH_W / STEP, pos = [], col = [], idx = [];
+    const top = new THREE.Color(stage.top), dirt = new THREE.Color(stage.dirt), deep = new THREE.Color(stage.dirt).multiplyScalar(.45), line = new THREE.Color(stage.line);
+    const push = (X, Y, Z, c) => { pos.push(X, Y, Z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+    // dessus (herbe) : de l'avant (z = 3.5) vers l'arrière (z = -9)
+    for (let k = 0; k <= n; k++) { const X = (x0 + k * STEP) / U, Y = -groundFn(x0 + k * STEP) / U; const a = push(X, Y, 3.5, top), b = push(X, Y + .02, -9, tmp.copy(top).multiplyScalar(.82)); if (k < n) idx.push(a, a + 2, b, b, a + 2, b + 2); }
+    // face avant : bande d'herbe, liseré, terre qui s'assombrit
+    const base = pos.length / 3, rows = [[0, top], [.35, top], [.42, line], [1.3, dirt], [6, tmp.copy(dirt).lerp(deep, .5).clone()], [40, deep]];
+    for (let k = 0; k <= n; k++) { const X = (x0 + k * STEP) / U, Y = -groundFn(x0 + k * STEP) / U; for (const [d, c] of rows) push(X, Y - d, 3.5, c); }
+    const R = rows.length; for (let k = 0; k < n; k++) for (let r = 0; r < R - 1; r++) { const a = base + k * R + r, b = a + R; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const grp = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 })); m.receiveShadow = true; grp.add(m);
+    // décor : arbres / cactus / rochers en retrait, cailloux sur la face
+    let s = (i * 9301 + 49297) % 233280; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let k = 0; k < 5; k++) { const px = x0 + rnd() * CH_W, t = tree(stage); t.position.set(px / U, -groundFn(px) / U - .05, -2.5 - rnd() * 6); t.scale.setScalar(.8 + rnd() * .7); grp.add(t); }
+    const rm = new THREE.MeshStandardMaterial({ color: tmp.copy(dirt).multiplyScalar(.7).getHex(), roughness: 1, flatShading: true });
+    for (let k = 0; k < 8; k++) { const px = x0 + rnd() * CH_W, r = new THREE.Mesh(new THREE.DodecahedronGeometry(.15 + rnd() * .35, 0), rm); r.position.set(px / U, -groundFn(px) / U - 1 - rnd() * 5, 3.55); grp.add(r); }
+    scene.add(grp); return grp;
+  }
+  function freeChunk(grp) { scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); }
+
+  // ---------- voiture ----------
+  let car = null, wheels = [], wb = 2.9;
+  const pivot = new THREE.Group(); scene.add(pivot);
+  loadModel('suv').then(src => {
+    const m = src.clone(true); const wl = {};
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); o.material.roughness = .35; o.material.metalness = .3; } if (o.name && o.name.startsWith('wheel')) wl[o.name] = o; });
+    const fr = wl['wheel-front-left'] || wl['wheel-front-right'], bk = wl['wheel-back-left'] || wl['wheel-back-right'];
+    const wbM = fr && bk ? Math.abs(fr.position.z - bk.position.z) : 1.2, wy = fr ? fr.position.y : .3, wz = fr && bk ? (fr.position.z + bk.position.z) / 2 : 0;
+    const sc = wb / wbM; m.scale.setScalar(sc); m.rotation.y = Math.PI / 2; m.position.set(-wz * sc, -wy * sc, 0);
+    wheels = Object.values(wl); pivot.add(m); car = m;
+  }).catch(() => {});
+
+  // ---------- objets : pièces et bidons ----------
+  const coinG = new THREE.CylinderGeometry(.42, .42, .1, 20), coinM = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: .8, roughness: .25, emissive: '#7a5200', emissiveIntensity: .4 });
+  const canM = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: .4, metalness: .3 }), capM = new THREE.MeshStandardMaterial({ color: '#111827' });
+  const itemMeshes = new Map();
+  function itemMesh(it) {
+    let m = itemMeshes.get(it); if (m) return m;
+    if (it.t === 'c') { m = new THREE.Mesh(coinG, coinM); m.rotation.x = Math.PI / 2; }
+    else { m = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.8, 1, .45), canM); m.add(b); const c = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .2, 8), capM); c.position.set(.25, .58, 0); m.add(c); }
+    m.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    scene.add(m); itemMeshes.set(it, m); return m;
+  }
+
+  let W = 0, H = 0;
+  return {
+    render(s) {
+      if (s.SG !== stage || s.ground !== groundFn) {
+        stage = s.SG; groundFn = s.ground; makeSky(stage); makeHills(stage);
+        for (const g of chunks.values()) freeChunk(g); chunks.clear();
+        hemi.color.set(stage.space ? '#c7d2fe' : '#ffffff'); hemi.intensity = stage.space ? .7 : 1.1; sun.intensity = stage.space ? 1.6 : 2.3;
+      }
+      // taille et position calées sur le canvas 2D
+      const r = host2d, w = r.offsetWidth, h = r.offsetHeight;
+      if (w !== W || h !== H) { W = w; H = h; renderer.setSize(w, h, false); cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.style.borderRadius = getComputedStyle(r).borderRadius; }
+      cv.style.left = r.offsetLeft + 'px'; cv.style.top = r.offsetTop + 'px';
+      const CW = s.CW, CH = s.CH;
+      camera.aspect = CW / CH; const d = (CH / U / 2) / Math.tan(THREE.MathUtils.degToRad(20));
+      const cx = (s.camX + CW / 2) / U, cy = -(s.camY + CH / 2) / U;
+      camera.position.set(cx, cy + 1.2, d); camera.lookAt(cx, cy, 0); camera.updateProjectionMatrix();
+      skyG.position.set(cx, cy, 0);
+      for (const hh of hills) hh.m.position.set(cx * hh.par, cy * .3 - 6, hh.m.position.z);
+      sun.position.set(cx - 12, cy + 30, 25); sun.target.position.set(cx + 4, cy, 0);
+      // morceaux de terrain visibles
+      const i0 = Math.floor((s.camX - 300) / CH_W), i1 = Math.floor((s.camX + CW + 300) / CH_W);
+      for (let i = i0; i <= i1; i++) if (!chunks.has(i)) chunks.set(i, buildChunk(i));
+      for (const [i, g] of chunks) if (i < i0 - 1 || i > i1 + 1) { freeChunk(g); chunks.delete(i); }
+      // voiture
+      const mx = (s.w1.x + s.w2.x) / 2, my = (s.w1.y + s.w2.y) / 2;
+      pivot.position.set(mx / U, -my / U, 0); pivot.rotation.z = -s.ang;
+      for (const wh of wheels) wh.rotation.x = s.spin;
+      // objets
+      const t = performance.now() / 1000, seen = new Set();
+      for (const it of s.items) {
+        if (it.got || it.x < s.camX - 60 || it.x > s.camX + CW + 60) continue;
+        const m = itemMesh(it), iy = s.ground(it.x) - (it.t === 'f' ? 24 : 26);
+        m.position.set(it.x / U, -iy / U, 0); if (it.t === 'c') m.rotation.z = t * 3 + it.x; else m.rotation.y = Math.sin(t * 2 + it.x) * .4;
+        seen.add(it);
+      }
+      for (const [it, m] of itemMeshes) if (!seen.has(it)) { scene.remove(m); itemMeshes.delete(it); }
+      renderer.render(scene, camera);
+    },
+    dispose() { for (const g of chunks.values()) freeChunk(g); chunks.clear(); renderer.dispose(); cv.remove(); },
+  };
+}
