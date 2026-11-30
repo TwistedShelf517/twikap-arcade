@@ -22,7 +22,7 @@ function makeZombie(r) {
 
 export function createRace({ scene, camera, world, models, fx, roster, opts = {} }) {
   const T = world.T, n = T.n, W = T.W;
-  const audio = makeAudio(opts.sound !== false);
+  const audio = opts.audio || makeAudio(opts.sound !== false);
   const R = Math.random;
   const cars = [];
   const proj = [], mines = [];
@@ -423,7 +423,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       return finishOrder.concat(left);
     },
     dispose() {
-      audio.stop();
+      if (opts.audio) audio.quiet(); else audio.stop();
       for (const p of proj) if (p.mesh) scene.remove(p.mesh);
       for (const m of mines) scene.remove(m.mesh);
     },

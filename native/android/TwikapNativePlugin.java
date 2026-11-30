@@ -1,6 +1,11 @@
 package com.twikap.arcade;
 
 import android.app.NotificationManager;
+import android.content.pm.ActivityInfo;
+import android.view.WindowManager;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -97,5 +102,30 @@ public class TwikapNativePlugin extends Plugin {
             getContext().startActivity(i);
         } catch (Exception e) { /* rien */ }
         call.resolve();
+    }
+
+    // Mode jeu : plein écran (barres système cachées) et paysage forcé si demandé
+    @PluginMethod
+    public void gameMode(PluginCall call) {
+        final boolean on = call.getBoolean("on", false), land = call.getBoolean("landscape", false);
+        if (getActivity() == null) { call.resolve(); return; }
+        getActivity().runOnUiThread(() -> {
+            try {
+                android.view.Window w = getActivity().getWindow();
+                WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+                if (on) {
+                    getActivity().setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                    c.hide(WindowInsetsCompat.Type.systemBars());
+                    c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams lp = w.getAttributes(); lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; w.setAttributes(lp); }
+                } else {
+                    getActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                    c.show(WindowInsetsCompat.Type.systemBars());
+                    w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            } catch (Exception e) { /* rien */ }
+            call.resolve();
+        });
     }
 }
