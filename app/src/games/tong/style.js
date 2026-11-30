@@ -4,8 +4,8 @@ export const CSS = `
 .tkstage{position:relative;flex:1;min-height:0;overflow:hidden}.tkstage canvas{position:absolute;left:0;top:0;display:block}
 .tkhud{position:absolute;inset:0;pointer-events:none}
 .tktop{position:absolute;left:8px;right:56px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;gap:6px}
-.tktop div{background:rgba(10,15,35,.55);backdrop-filter:blur(4px);border-radius:12px;padding:4px 10px;text-align:center;min-width:56px}
-.tktop b{display:block;font:900 18px/1.1 Impact,'Arial Black',sans-serif;letter-spacing:.5px;color:#fde047}.tktop small{font:800 9px Rubik,sans-serif;letter-spacing:1.5px;opacity:.75}
+.tktop div{background:rgba(10,15,35,.4);backdrop-filter:blur(3px);border-radius:10px;padding:2px 8px;text-align:center;min-width:48px}
+.tktop b{display:block;font:900 15px/1.1 Impact,'Arial Black',sans-serif;letter-spacing:.5px;color:#fde047}.tktop small{font:800 9px Rubik,sans-serif;letter-spacing:1.5px;opacity:.75}
 .tkli{color:#f43f5e!important}.tkbo.low{color:#f87171!important;animation:tkb .4s infinite alternate}@keyframes tkb{to{opacity:.4}}
 .tkpause{position:absolute;right:8px;top:calc(8px + env(safe-area-inset-top,0px));width:42px;height:42px;border-radius:12px;background:rgba(10,15,35,.55)!important;pointer-events:auto;font-weight:900}
 .tkban{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:900 26px Impact,'Arial Black',sans-serif;letter-spacing:1px;text-align:center;color:#fff;text-shadow:0 3px 0 #be185d,0 0 18px rgba(0,0,0,.5);opacity:0;transition:opacity .25s;white-space:nowrap}

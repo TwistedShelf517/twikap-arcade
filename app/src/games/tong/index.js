@@ -367,7 +367,7 @@ export function launch(ctx = {}) {
   const cam = { y: 8 };
   function updCam(dt, snap) {
     const W = camera.aspect < 1 ? 21 : WORLD_W + 2, needD = (W / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.aspect;
-    const visH = 2 * needD * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), top = Math.max(...L.girders.map(g => Math.max(g.yL, g.yR))) + 5;
+    const visH = 2 * needD * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), top = Math.max(...L.girders.map(g => Math.max(g.yL, g.yR))) + 9;
     const ty = Math.max(visH / 2 - 2.5, Math.min(top - visH / 2 + 1, H.y + 3));
     cam.y = snap ? ty : cam.y + (ty - cam.y) * Math.min(1, dt * 3);
     const sh = shake * shake; shake = Math.max(0, shake - dt * 2);
