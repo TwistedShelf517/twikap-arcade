@@ -1,7 +1,7 @@
 // CARNAGE — construction d'une carte : ciel, sol, route, barrières, bâtiments, feux, décor
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { rng, asphaltTex, groundTex, concreteTex, facadeTex, metalTex, checkerTex, bannerTex } from './fx.js';
+import { rng, asphaltSet, kerbTex, groundTex, concreteTex, facadeTex, metalTex, checkerTex, bannerTex, EMI } from './fx.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL || './') + 'c3d/';
 const cache = {};
@@ -38,13 +38,18 @@ export function buildWorld(scene, map, models, seed = 1) {
   const night = !!map.night, W = map.w;
   // ---------- ciel ----------
   scene.background = new THREE.Color(map.sky[1]);
-  scene.fog = new THREE.FogExp2(map.fog, map.fogD);
+  scene.fog = new THREE.FogExp2(map.fog, map.fogD * .85);
+  const sunDir = night ? new THREE.Vector3(.35, .55, -.6).normalize() : new THREE.Vector3(-.62, .42, -.55).normalize();
+  const skyU = { a: { value: new THREE.Color(map.sky[0]) }, b: { value: new THREE.Color(map.sky[1]) }, f: { value: new THREE.Color(map.fog) }, sd: { value: sunDir }, sc: { value: new THREE.Color(map.sun) }, t: { value: 0 }, nt: { value: night ? 1 : 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { a: { value: new THREE.Color(map.sky[0]) }, b: { value: new THREE.Color(map.sky[1]) }, f: { value: new THREE.Color(map.fog) } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform vec3 a,b,f;varying vec3 vP;void main(){float h=clamp(vP.y,0.,1.);vec3 c=mix(a,b,pow(h,.55));c=mix(f,c,smoothstep(-.02,.18,vP.y));gl_FragColor=vec4(c,1.);}',
+    fragmentShader: 'uniform vec3 a,b,f,sd,sc;uniform float t,nt;varying vec3 vP;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(hs(i),hs(i+vec2(1.,0.)),q.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),q.x),q.y);}float fbm(vec2 p){float v=0.,w=.5;for(int i=0;i<5;i++){v+=w*vn(p);p=p*2.03+vec2(1.7,9.2);w*=.5;}return v;}' +
+      'void main(){vec3 d=normalize(vP);float h=clamp(d.y,0.,1.);vec3 c=mix(b,a,pow(h,.45));float s=max(dot(d,sd),0.);c+=sc*(pow(s,8.)*.35+pow(s,64.)*.6)*(1.-nt*.6);' +
+      'if(d.y>0.){vec2 uv=d.xz/(d.y+.15)*1.6+vec2(t*.006,t*.002);float n=fbm(uv);float cov=smoothstep(.42,.78,n)*smoothstep(.0,.22,d.y);float lit=pow(max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(sd.x,0.,sd.z))),0.),2.);vec3 cc=mix(f*.55,mix(b,sc,.5)*1.15,.35+.55*lit)*(1.-nt*.75);c=mix(c,cc,cov*.85);}' +
+      'float disk=smoothstep(.9994,.9998,s);c=mix(c,sc*(nt>.5?1.2:3.5),disk);c=mix(f,c,smoothstep(-.03,.2,d.y));gl_FragColor=vec4(c,1.);}',
   }));
+  sky.onBeforeRender = () => { skyU.t.value = performance.now() / 1000; };
   sky.renderOrder = -1; scene.add(sky);
   if (night) {
     const g = new THREE.BufferGeometry(), p = [];
@@ -56,9 +61,8 @@ export function buildWorld(scene, map, models, seed = 1) {
   const hemi = new THREE.HemisphereLight(map.hemi[0], map.hemi[1], night ? .55 : 1.05); scene.add(hemi);
   const sun = new THREE.DirectionalLight(map.sun, map.sunI);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.near = 10; sc.far = 400; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4;
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -65; sc.right = sc.top = 65; sc.near = 10; sc.far = 420; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4;
   scene.add(sun); scene.add(sun.target);
-  const sunDir = new THREE.Vector3(-.5, .9, -.35).normalize();
 
   // ---------- tracé ----------
   const curve = new THREE.CatmullRomCurve3(map.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
@@ -96,6 +100,8 @@ export function buildWorld(scene, map, models, seed = 1) {
   ground.rotation.x = -Math.PI / 2; ground.position.y = -.05; ground.receiveShadow = true; scene.add(ground);
 
   // ---------- route (ruban) + bas-côtés ----------
+  // oriente les triangles vers le haut (sinon le ruban est invisible vu de dessus)
+  const upFix = g => { g.computeVertexNormals(); const nm = g.attributes.normal; let sy = 0; for (let i = 0; i < nm.count; i++) sy += nm.getY(i); if (sy < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.index.needsUpdate = true; g.computeVertexNormals(); } return g; };
   function ribbon(w0, w1, y, mat, vScale) {
     const pos = [], uv = [], idx = [];
     for (let i = 0; i <= n; i++) {
@@ -103,11 +109,30 @@ export function buildWorld(scene, map, models, seed = 1) {
       pos.push(px[k] + nx * w0, y, pz[k] + nz * w0, px[k] + nx * w1, y, pz[k] + nz * w1); uv.push(0, v, 1, v);
       if (i < n) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); upFix(g);
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
   }
-  const at = asphaltTex(seed + 7, night);
-  ribbon(W / 2, -W / 2, .02, new THREE.MeshStandardMaterial({ map: at, roughness: .92, metalness: 0, color: night ? 0x9aa0aa : 0xffffff }), 22);
+  const as = asphaltSet(seed + 7, night);
+  ribbon(W / 2, -W / 2, .02, new THREE.MeshStandardMaterial({ map: as.map, roughnessMap: as.rough, normalMap: as.normal, normalScale: new THREE.Vector2(.9, .9), roughness: 1, metalness: 0, envMapIntensity: night ? 1.4 : 1, color: night ? 0x9aa0aa : 0xffffff }), 28);
+  // vibreurs dans les virages
+  {
+    const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : 0xffffff });
+    const sm = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0; for (let k = -6; k <= 6; k++) a += Math.abs(curv[(i + k + n) % n]); sm[i] = a / 13; }
+    const pos = [], uv = [], idx = [];
+    for (const side of [1, -1]) {
+      let run = false;
+      for (let i = 0; i <= n; i++) {
+        const k = i % n, on = sm[k] > .006 && i < n;
+        if (on) {
+          const nx = tz[k], nz = -tx[k], w0 = side > 0 ? W / 2 - 1.3 : -(W / 2 + .1), w1 = side > 0 ? W / 2 + .1 : -(W / 2 - 1.3), y0 = side > 0 ? .045 : .07, y1 = side > 0 ? .07 : .045, v = cum[k] / 4, b = pos.length / 3;
+          pos.push(px[k] + nx * w0, y0, pz[k] + nz * w0, px[k] + nx * w1, y1, pz[k] + nz * w1); uv.push(0, v, 1, v);
+          if (run) idx.push(b - 2, b, b - 1, b - 1, b, b + 1);
+          run = true;
+        } else run = false;
+      }
+    }
+    if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); upFix(g); const m = new THREE.Mesh(g, km); m.receiveShadow = true; scene.add(m); }
+  }
   const st = groundTex(seed + 9, '#3a332c');
   const shoulderMat = new THREE.MeshStandardMaterial({ map: st, roughness: 1, color: 0x9a8f80 });
   ribbon(W / 2 + 4, W / 2, .01, shoulderMat, 12); ribbon(-W / 2, -W / 2 - 4, .01, shoulderMat, 12);
@@ -166,7 +191,9 @@ export function buildWorld(scene, map, models, seed = 1) {
   const towers = [], houses = Object.keys(models).filter(k => k.startsWith('building-type'));
 
   // ---------- front de rue : bâtiments serrés le long du tracé ----------
-  const facadesF = [0, 1, 2, 3, 4, 5].map(k => new THREE.MeshStandardMaterial({ map: facadeTex(seed * 31 + k, night ? .2 : .05, map.ruin), roughness: .92 }));
+  const facMat = (sd, lit) => { const t = facadeTex(sd, lit, map.ruin), m = new THREE.MeshStandardMaterial({ map: t, roughness: .9 }); if (night) { m.emissiveMap = EMI.get(t); m.emissive = new THREE.Color(1.6, 1.25, .9); } return m; };
+  const facClone = (mat, rx, ry) => { const m = mat.clone(); m.map = mat.map.clone(); m.map.repeat.set(rx, ry); m.map.needsUpdate = true; if (mat.emissiveMap) { m.emissiveMap = mat.emissiveMap.clone(); m.emissiveMap.repeat.set(rx, ry); m.emissiveMap.needsUpdate = true; } return m; };
+  const facadesF = [0, 1, 2, 3, 4, 5].map(k => facMat(seed * 31 + k, night ? .22 : .05));
   const roofF = new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 1 }), trimM = new THREE.MeshStandardMaterial({ color: 0x5c554f, roughness: .9 });
   if (map.style === 'city' || map.style === 'industry') {
     for (let i = 0; i < n; i += 9) for (const s of [-1, 1]) {
@@ -175,7 +202,7 @@ export function buildWorld(scene, map, models, seed = 1) {
       const off = s * (W / 2 + 10 + fd / 2 + r() * 2), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;
       if (T.dist(x, z) < W / 2 + 8 + fd * .45 || !free(x, z, Math.max(fw, fd) * .5)) continue;
       take(x, z, Math.max(fw, fd) * .5);
-      const fm = facadesF[r() * 6 | 0].clone(); fm.map = fm.map.clone(); fm.map.repeat.set(Math.max(1, Math.round(fw / 7)), Math.max(1, Math.round(h / 12))); fm.map.needsUpdate = true;
+      const fm = facClone(facadesF[r() * 6 | 0], Math.max(1, Math.round(fw / 13)), Math.max(1, Math.round(h / 26)));
       const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(fw, h, fd), [fm, fm, roofF, roofF, fm, fm]); b.position.y = h / 2; b.castShadow = b.receiveShadow = true; g.add(b);
       const cor = new THREE.Mesh(new THREE.BoxGeometry(fw + .6, .6, fd + .6), trimM); cor.position.y = h; g.add(cor);
       const ground_ = new THREE.Mesh(new THREE.BoxGeometry(fw + .2, 3.2, fd + .2), new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1 })); ground_.position.y = 1.6; g.add(ground_);
@@ -215,11 +242,11 @@ export function buildWorld(scene, map, models, seed = 1) {
     }
   }
   // tours procédurales (villes)
-  const facades = [0, 1, 2, 3].map(k => new THREE.MeshStandardMaterial({ map: facadeTex(seed * 13 + k, night ? .18 : .04, map.ruin), roughness: .95 }));
+  const facades = [0, 1, 2, 3].map(k => facMat(seed * 13 + k, night ? .2 : .04));
   const roofM = new THREE.MeshStandardMaterial({ color: 0x2b2725, roughness: 1 });
   for (let t = 0; t < map.towers; t++) {
     const fw = 14 + r() * 12, fd = 14 + r() * 12, h = 22 + r() * 55, p = spot(9, 70, Math.max(fw, fd) * .6 + 2); if (!p) continue;
-    const mat = facades[t % 4]; const fm = mat.clone(); fm.map = mat.map.clone(); fm.map.needsUpdate = true; fm.map.repeat.set(Math.max(1, Math.round(fw / 8)), Math.max(1, Math.round(h / 16)));
+    const fm = facClone(facades[t % 4], Math.max(1, Math.round(fw / 13)), Math.max(1, Math.round(h / 26)));
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(fw, h, fd), [fm, fm, roofM, roofM, fm, fm]); body.position.y = h / 2; body.castShadow = body.receiveShadow = true; g.add(body);
     if (r() < map.ruin) { // sommet effondré
@@ -310,6 +337,17 @@ export function buildWorld(scene, map, models, seed = 1) {
   // points d'apparition des zombies
   for (let k = 0; k < map.zombies; k++) zSpots.push(r() * n | 0);
 
+  // ---------- horizon : silhouettes lointaines (profondeur) ----------
+  {
+    let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += px[i]; cz += pz[i]; } cx /= n; cz /= n;
+    const far = map.style === 'town' ? 60 : 150, sil = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(map.fog).lerp(new THREE.Color(night ? '#02030a' : '#1a1410'), night ? .55 : .3), fog: false }), far);
+    const o = new THREE.Object3D();
+    for (let k = 0; k < far; k++) {
+      const a = r() * 6.283, d = 520 + r() * 300, hh = map.style === 'town' ? 8 + r() * 25 : 25 + r() * r() * 150, w = 20 + r() * 40;
+      o.position.set(cx + Math.cos(a) * d, hh / 2 - 4, cz + Math.sin(a) * d); o.rotation.set(0, r() * 3, 0); o.scale.set(w, hh, 15 + r() * 30); o.updateMatrix(); sil.setMatrixAt(k, o.matrix);
+    }
+    sil.frustumCulled = false; scene.add(sil);
+  }
   // ---------- grille de départ ----------
   const grid7 = [];
   for (let k = 0; k < 8; k++) {

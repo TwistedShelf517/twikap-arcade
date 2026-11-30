@@ -51,18 +51,94 @@ export function concreteTex(seed, hazard) {
   for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(40,30,20,${r() * .35})`; x.beginPath(); x.arc(r() * W, H * .6 + r() * H * .4, 2 + r() * 8, 0, 7); x.fill(); }
   return tex(c, true);
 }
-// Façade d'immeuble : fenêtres cassées, noircies, quelques lumières
-export function facadeTex(seed, lit, burnt) {
-  const r = rng(seed), W = 128, H = 256, [c, x] = cv(W, H);
-  const tone = 70 + r() * 70; noise(x, W, H, [tone + 20, tone + 10, tone], 22, r);
-  const cols = 4, rows = 10, cw = W / cols, ch = H / rows;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const v = r(); x.fillStyle = v < lit ? `rgba(255,${180 + r() * 60 | 0},${90 + r() * 60 | 0},.95)` : v < .55 ? 'rgba(12,14,18,.95)' : `rgba(40,55,70,${.7 + r() * .3})`;
-    x.fillRect(i * cw + 5, j * ch + 5, cw - 10, ch - 9);
-    if (r() < .25) { x.fillStyle = 'rgba(0,0,0,.9)'; x.beginPath(); x.moveTo(i * cw + 5, j * ch + 5); x.lineTo(i * cw + cw * r(), j * ch + ch * r()); x.lineTo(i * cw + cw - 5, j * ch + 5); x.fill(); }
+export const EMI = new WeakMap(); // texture de façade -> carte d'émission (fenêtres allumées)
+// --- carte de normales à partir d'une hauteur (niveaux de gris) ---
+function normalFrom(hc, W, H, k) {
+  const hd = hc.getContext('2d').getImageData(0, 0, W, H).data, [c, x] = cv(W, H), o = x.createImageData(W, H), a = o.data;
+  const hgt = (i, j) => hd[(((j + H) % H) * W + ((i + W) % W)) * 4] / 255;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const dx = (hgt(i - 1, j) - hgt(i + 1, j)) * k, dy = (hgt(i, j - 1) - hgt(i, j + 1)) * k, l = Math.hypot(dx, dy, 1), p = (j * W + i) * 4;
+    a[p] = (dx / l * .5 + .5) * 255; a[p + 1] = (dy / l * .5 + .5) * 255; a[p + 2] = (1 / l * .5 + .5) * 255; a[p + 3] = 255;
   }
-  for (let i = 0; i < burnt * 12; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 40); g.addColorStop(0, 'rgba(0,0,0,.8)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.save(); x.translate(r() * W, r() * H); x.scale(1, 2.2); x.fillStyle = g; x.fillRect(-40, -40, 80, 80); x.restore(); }
+  x.putImageData(o, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+// Bitume HD : granulat, rustines, fissures en relief, flaques brillantes, lignes usées
+export function asphaltSet(seed, night) {
+  const r = rng(seed), W = 512, H = 1024, [c, x] = cv(W, H), [hc, hx] = cv(W, H), [rc, rx] = cv(W, H);
+  const base = night ? [38, 40, 46] : [54, 53, 52];
+  { const d = x.createImageData(W, H), a = d.data, hd = hx.createImageData(W, H), b = hd.data;
+    for (let i = 0; i < a.length; i += 4) { const g = r(), n = (g - .5) * 38 + (r() < .04 ? 40 : 0); a[i] = base[0] + n; a[i + 1] = base[1] + n; a[i + 2] = base[2] + n; a[i + 3] = 255; const hv = 128 + (g - .5) * 90; b[i] = b[i + 1] = b[i + 2] = hv; b[i + 3] = 255; }
+    x.putImageData(d, 0, 0); hx.putImageData(hd, 0, 0); }
+  rx.fillStyle = '#e0e0e0'; rx.fillRect(0, 0, W, H); // rugosité élevée par défaut
+  // taches et rustines de bitume neuf
+  for (let i = 0; i < 26; i++) { const w = 30 + r() * 140, h = 30 + r() * 180, X = r() * W, Y = r() * H, dark = r() < .6; x.fillStyle = dark ? `rgba(18,18,20,${.3 + r() * .3})` : `rgba(110,105,98,${.15 + r() * .2})`; x.fillRect(X, Y, w, h); hx.fillStyle = 'rgba(150,150,150,.4)'; hx.fillRect(X, Y, w, h); x.strokeStyle = 'rgba(10,10,10,.5)'; x.lineWidth = 2; x.strokeRect(X, Y, w, h); }
+  // traces d'usure (bandes de roulement plus sombres et lisses)
+  for (const lx of [.27, .73]) { const gr = x.createLinearGradient(W * (lx - .1), 0, W * (lx + .1), 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(W * (lx - .1), 0, W * .2, H); rx.fillStyle = 'rgba(120,120,120,.35)'; rx.fillRect(W * (lx - .07), 0, W * .14, H); }
+  // fissures (creux dans la hauteur)
+  for (let i = 0; i < 34; i++) {
+    let X = r() * W, Y = r() * H; const lw = .8 + r() * 2.2; x.lineWidth = lw; hx.lineWidth = lw + 2; x.strokeStyle = 'rgba(8,8,8,.85)'; hx.strokeStyle = 'rgba(20,20,20,1)';
+    x.beginPath(); hx.beginPath(); x.moveTo(X, Y); hx.moveTo(X, Y);
+    for (let k = 0; k < 10; k++) { X += (r() - .5) * 46; Y += (r() - .5) * 46; x.lineTo(X, Y); hx.lineTo(X, Y); if (r() < .2) { x.moveTo(X, Y); hx.moveTo(X, Y); } }
+    x.stroke(); hx.stroke();
+  }
+  // nids-de-poule et flaques (lisses = reflets)
+  for (let i = 0; i < 9; i++) {
+    const X = r() * W, Y = r() * H, rw = 10 + r() * 26, rh = 7 + r() * 18, a = r() * 3;
+    x.fillStyle = 'rgba(12,12,14,.8)'; x.beginPath(); x.ellipse(X, Y, rw, rh, a, 0, 7); x.fill();
+    hx.fillStyle = '#202020'; hx.beginPath(); hx.ellipse(X, Y, rw, rh, a, 0, 7); hx.fill();
+  }
+  for (let i = 0; i < 7; i++) {
+    const X = r() * W, Y = r() * H, rw = 30 + r() * 70, rh = 20 + r() * 60, g = rx.createRadialGradient(X, Y, 0, X, Y, Math.max(rw, rh));
+    g.addColorStop(0, 'rgba(25,25,25,1)'); g.addColorStop(.7, 'rgba(25,25,25,.9)'); g.addColorStop(1, 'rgba(25,25,25,0)'); rx.fillStyle = g; rx.beginPath(); rx.ellipse(X, Y, rw, rh, r() * 3, 0, 7); rx.fill();
+    const g2 = x.createRadialGradient(X, Y, 0, X, Y, Math.max(rw, rh)); g2.addColorStop(0, 'rgba(0,0,0,.35)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g2; x.beginPath(); x.ellipse(X, Y, rw, rh, 0, 0, 7); x.fill();
+  }
+  // lignes de bord continues + pointillés centraux, peinture usée en relief
+  const line = (lx, w, col, dash) => { for (let y = 0; y < H; y += 3) { if (dash && (y % 256) > 140) continue; if (r() < .12) continue; const al = .5 + r() * .45; x.fillStyle = col.replace('A', al.toFixed(2)); x.fillRect(lx + (r() - .5), y, w, 3); hx.fillStyle = 'rgba(200,200,200,.6)'; hx.fillRect(lx, y, w, 3); rx.fillStyle = 'rgba(150,150,150,.8)'; rx.fillRect(lx, y, w, 3); } };
+  line(18, 12, 'rgba(232,230,220,A)'); line(W - 30, 12, 'rgba(232,230,220,A)'); line(W / 2 - 7, 14, 'rgba(240,185,40,A)', true);
+  const map = tex(c, true), rough = new THREE.CanvasTexture(rc); rough.wrapS = rough.wrapT = THREE.RepeatWrapping; rough.anisotropy = 4;
+  return { map, rough, normal: normalFrom(hc, W, H, 3.2) };
+}
+// Vibreurs rouge / blanc
+export function kerbTex() {
+  const [c, x] = cv(64, 128);
+  for (let j = 0; j < 4; j++) { x.fillStyle = j % 2 ? '#f2f2ee' : '#d4231d'; x.fillRect(0, j * 32, 64, 32); }
+  x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 0, 6, 128); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(58, 0, 6, 128);
+  for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * .25})`; x.fillRect(Math.random() * 64, Math.random() * 128, 2, 2); }
   return tex(c, true);
+}
+// Ombre de contact douce (dégradé)
+export function blobTex() {
+  const [c, x] = cv(64, 128), g = x.createRadialGradient(32, 64, 4, 32, 64, 62);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.45, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.save(); x.scale(1, 1); x.fillStyle = g; x.fillRect(0, 0, 64, 128); x.restore();
+  const t = new THREE.CanvasTexture(c); return t;
+}
+// Façade HD : bandeaux d'étage, encadrements, appuis, fenêtres murées/cassées, suie, enseignes ; carte d'émission pour la nuit
+export function facadeTex(seed, lit, burnt) {
+  const r = rng(seed), W = 256, H = 512, [c, x] = cv(W, H), [ec, ex] = cv(W, H);
+  const hue = r(), tone = 85 + r() * 70, wall = hue < .33 ? [tone + 30, tone + 12, tone - 5] : hue < .66 ? [tone + 8, tone + 6, tone + 4] : [tone + 25, tone - 5, tone - 18];
+  noise(x, W, H, wall, 20, r); ex.fillStyle = '#000'; ex.fillRect(0, 0, W, H);
+  const brick = r() < .4;
+  if (brick) { x.fillStyle = 'rgba(0,0,0,.12)'; for (let y = 0; y < H; y += 6) { x.fillRect(0, y, W, 1); for (let xx = (y / 6 % 2) * 7; xx < W; xx += 14) x.fillRect(xx, y, 1, 6); } }
+  const cols = 4, rows = 8, cw = W / cols, ch = H / rows;
+  for (let j = 0; j < rows; j++) {
+    x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(0, j * ch, W, 4); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, j * ch + 4, W, 2);
+    for (let i = 0; i < cols; i++) {
+      const X = i * cw + 11, Y = j * ch + 14, w = cw - 22, h = ch - 26;
+      x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(X - 4, Y - 4, w + 8, h + 9); // encadrement
+      x.fillStyle = `rgba(${wall[0] + 40},${wall[1] + 40},${wall[2] + 40},.9)`; x.fillRect(X - 5, Y + h + 2, w + 10, 4); // appui
+      const v = r();
+      if (v < lit) { const gr = x.createLinearGradient(0, Y, 0, Y + h); gr.addColorStop(0, '#ffe2a0'); gr.addColorStop(1, '#ff9a3c'); x.fillStyle = gr; x.fillRect(X, Y, w, h); ex.fillStyle = gr; ex.fillRect(X, Y, w, h); }
+      else if (v < .3) { x.fillStyle = '#6b4a2c'; x.fillRect(X, Y, w, h); x.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < h; k += 7) x.fillRect(X, Y + k, w, 1.5); x.fillRect(X, Y + h * .3, w, 2); } // planches
+      else { const gr = x.createLinearGradient(X, Y, X + w, Y + h); gr.addColorStop(0, 'rgba(70,90,110,1)'); gr.addColorStop(.5, 'rgba(18,22,30,1)'); gr.addColorStop(1, 'rgba(40,52,66,1)'); x.fillStyle = gr; x.fillRect(X, Y, w, h);
+        x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(X + w / 2 - 1, Y, 2, h); x.fillRect(X, Y + h * .4, w, 2);
+        if (r() < .45) { x.fillStyle = '#050608'; x.beginPath(); x.moveTo(X, Y); for (let k = 0; k < 6; k++) x.lineTo(X + r() * w, Y + r() * h); x.closePath(); x.fill(); } }
+      if (burnt > .3 && r() < burnt * .5) { const g = x.createLinearGradient(0, Y + h, 0, Y - ch * .9); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X - 6, Y - ch * .9, w + 12, h + ch * .9); }
+    }
+  }
+  for (let i = 0; i < 18; i++) { x.fillStyle = `rgba(30,20,10,${.08 + r() * .15})`; x.fillRect(r() * W, r() * H * .2 + H * .02, 2 + r() * 3, 40 + r() * 140); } // coulures
+  for (let i = 0; i < burnt * 8; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 50); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.save(); x.translate(r() * W, r() * H); x.scale(1, 2.4); x.fillStyle = g; x.fillRect(-50, -50, 100, 100); x.restore(); }
+  const t = tex(c, true), e = new THREE.CanvasTexture(ec); e.colorSpace = THREE.SRGBColorSpace; e.wrapS = e.wrapT = THREE.RepeatWrapping; EMI.set(t, e); return t;
 }
 export function metalTex(seed, col) {
   const r = rng(seed), W = 128, H = 128, [c, x] = cv(W, H), b = hex(col);

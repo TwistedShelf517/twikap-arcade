@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WEAPONS, LAPS } from './data.js';
 import { makeAudio } from './audio.js';
+import { blobTex } from './fx.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const CAR_R = 2.1;
@@ -37,15 +38,16 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   const mineG = new THREE.CylinderGeometry(.6, .7, .25, 14), mineM = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: .5, metalness: .6 }), mineL = new THREE.MeshBasicMaterial({ color: 0xff2222 });
 
   const shiny = new Map();
+  const blobMat = new THREE.MeshBasicMaterial({ map: blobTex(), color: 0, transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   const glowMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(.25, 'rgba(255,240,190,.6)'); gr.addColorStop(1, 'rgba(255,230,160,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: world.night ? .9 : .35, fog: false }); })();
   roster.forEach((p, k) => {
     const src = models[p.stats.model] || models.sedan;
     const g = new THREE.Group(), m = src.clone(true); m.scale.setScalar(1.8); g.add(m);
-    m.traverse(o => { if (o.isMesh) { if (!shiny.has(o.material)) { const sm = o.material.clone(); sm.metalness = .35; sm.roughness = .38; sm.envMapIntensity = 1.1; shiny.set(o.material, sm); } o.material = shiny.get(o.material); } });
-    for (const sx of [-.7, .7]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(world.night ? 3.2 : 1.4); gl.position.set(sx, .9, 2.45); g.add(gl); }
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (!shiny.has(o.material)) { const s0 = o.material, sm = new THREE.MeshPhysicalMaterial({ map: s0.map, color: s0.color, metalness: .3, roughness: .32, clearcoat: .9, clearcoatRoughness: .12, envMapIntensity: 1.25 }); shiny.set(s0, sm); } o.material = shiny.get(o.material); } });
+    for (const sx of [-.7, .7]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(p.local ? .9 : world.night ? 2.6 : 1.2); gl.position.set(sx, .9, 2.45); g.add(gl); }
     const wheels = {}; m.traverse(o => { if (o.name && o.name.startsWith('wheel')) wheels[o.name.replace('wheel-', '')] = o; if (o.name === 'body') g.userData.body = o; });
     // ombre douce sous la voiture
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.4), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false }));
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.2), blobMat);
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = .03; g.add(shadow);
     // phares
     if (world.night && p.local) { const sl = new THREE.SpotLight(0xfff2cc, 60, 70, .55, .6, 1.2); sl.position.set(0, 1.4, 1.5); sl.target.position.set(0, 0, 25); g.add(sl, sl.target); }
@@ -335,7 +337,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const fov = 62 + clamp(sp / c.stats.top, 0, 1.4) * 14 + (c.boosting ? 7 : 0);
     cam.fov += (fov - cam.fov) * clamp(dt * 3, 0, 1); camera.fov = cam.fov; camera.updateProjectionMatrix();
     // l'ombre suit la voiture
-    world.sun.position.set(c.x + world.sunDir.x * 150, world.sunDir.y * 150, c.z + world.sunDir.z * 150); world.sun.target.position.set(c.x, 0, c.z);
+    { const ox = c.x + fx_ * 28, oz = c.z + fz_ * 28; world.sun.position.set(ox + world.sunDir.x * 200, world.sunDir.y * 200, oz + world.sunDir.z * 200); world.sun.target.position.set(ox, 0, oz); }
   }
 
   // ---------- feux de décor ----------

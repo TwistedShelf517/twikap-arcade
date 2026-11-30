@@ -20,9 +20,9 @@ const fmt = n => Math.round(n).toLocaleString('fr-FR');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, t: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, t: { value: 0 }, sp: { value: 0 }, hit: { value: 0 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform sampler2D tDiffuse;uniform float t;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,1.12);col=(col-.5)*1.06+.5;col*=vec3(1.03,1.,.96);vec2 d=vUv-.5;col*=1.-dot(d,d)*.9;col+=(h(vUv*vec2(1920.,1080.)+t)-.5)*.025;gl_FragColor=vec4(col,c.a);}',
+  fragmentShader: 'uniform sampler2D tDiffuse;uniform float t,sp,hit;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec2 d0=vUv-vec2(.5,.55);float rr=length(d0);vec4 c=texture2D(tDiffuse,vUv);if(sp>.01){float k=sp*smoothstep(.12,.7,rr)*.045;vec3 acc=c.rgb;for(int i=1;i<6;i++){acc+=texture2D(tDiffuse,vUv-d0*k*float(i)/5.).rgb;}c.rgb=acc/6.;float ca=sp*rr*.006;c.r=mix(c.r,texture2D(tDiffuse,vUv+d0*ca).r,.7);c.b=mix(c.b,texture2D(tDiffuse,vUv-d0*ca).b,.7);}vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,1.12);col=(col-.5)*1.06+.5;col*=vec3(1.03,1.,.96);vec2 d=vUv-.5;col*=1.-dot(d,d)*.9;col=mix(col,vec3(.9,.05,.02),hit*smoothstep(.25,.75,rr)*.6);col+=(h(vUv*vec2(1920.,1080.)+t)-.5)*.025;gl_FragColor=vec4(col,c.a);}',
 };
 function flareTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.2, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 export function launch(ctx = {}) {
@@ -43,7 +43,7 @@ export function launch(ctx = {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
   const camera = new THREE.PerspectiveCamera(62, 16 / 9, .3, 1500);
-  let VW = 800, VH = 400, rotated = false, composer = null;
+  let VW = 800, VH = 400, rotated = false, composer = null, gradePass = null;
   function resize() {
     rotated = innerHeight > innerWidth; rot.classList.toggle('rot', rotated);
     VW = Math.max(innerWidth, innerHeight); VH = Math.min(innerWidth, innerHeight);
@@ -82,6 +82,7 @@ export function launch(ctx = {}) {
     if (mode === 'race' && race) {
       if (net) netTick(dt);
       if (!paused || net) { const ts = window.__c3dTS || 1, s = Math.ceil(dt * ts / (1 / 60)); for (let k = 0; k < s; k++) race.step(dt * ts / s); }
+      if (gradePass) { const m = race.me(), u = gradePass.uniforms, r = m ? Math.abs(m.vF) / m.stats.top : 0, tg = m && !(m.dead > 0) ? Math.max(0, r - .7) * 1.5 + (m.boosting ? .8 : 0) : 0; u.sp.value += (tg - u.sp.value) * Math.min(1, dt * 4); u.hit.value = Math.max(0, u.hit.value - dt * 2.2); u.t.value = (now * .001) % 100; }
       if (composer) composer.render(); else renderer.render(scene, camera);
       hudT -= dt; if (hudT <= 0) { hudT = .08; hud(); }
       drawMini();
@@ -204,13 +205,13 @@ export function launch(ctx = {}) {
       onKill: v => { flash('💥 ' + esc(v.name) + ' détruit · +80 $', 'c3kill', 1600); buzz(60); },
       onDead: () => { flash('DÉTRUIT', 'c3dead', 1800); buzz(200); },
       onZombie: () => { zKills++; flash('🧟 +25 $', 'c3kill', 900); },
-      onHit: d => { const e = $('.c3hit'); if (e) { e.style.opacity = Math.min(.7, d / 25); setTimeout(() => e.style.opacity = 0, 120); } },
+      onHit: d => { if (gradePass) gradePass.uniforms.hit.value = Math.min(1, gradePass.uniforms.hit.value + d / 30); const e = $('.c3hit'); if (e) { e.style.opacity = Math.min(.7, d / 25); setTimeout(() => e.style.opacity = 0, 120); } },
       onFinish: () => {},
     } });
     // post-traitement : halo lumineux sur les feux et explosions
     if (composer) composer.dispose();
     composer = null;
-    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); }
+    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(VW, VH, { type: THREE.HalfFloatType, samples: 4 })); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GRADE); composer.addPass(gradePass); }
     // pré-compile les shaders pendant le chargement
     renderer.compile(scene, camera);
     raceUI(); mode = 'race';
