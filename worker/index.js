@@ -123,6 +123,8 @@ async function deliver(env, ctx, uid, to, type, b) {
 }
 
 export default {
+  // chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
+  async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     // Salons temps réel de Carnage (WebSocket → Durable Object)
