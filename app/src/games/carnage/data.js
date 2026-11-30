@@ -1,0 +1,90 @@
+// CARNAGE — données : voitures, armes, améliorations, cartes
+export const CARS = [
+  { id: 'sedan', name: 'Berline', model: 'sedan', price: 0, top: 44, acc: 17, grip: 1.0, hp: 100, mass: 1.0 },
+  { id: 'hatch', name: 'Hot Hatch', model: 'hatchback-sports', price: 1500, top: 47, acc: 20, grip: 1.06, hp: 90, mass: .9 },
+  { id: 'suv', name: 'Tout-terrain', model: 'suv', price: 2500, top: 42, acc: 16, grip: .96, hp: 150, mass: 1.3 },
+  { id: 'police', name: 'Interceptor', model: 'police', price: 4000, top: 49, acc: 20, grip: 1.06, hp: 120, mass: 1.1 },
+  { id: 'truck', name: 'Bélier', model: 'truck', price: 5000, top: 40, acc: 14, grip: .92, hp: 230, mass: 1.7 },
+  { id: 'gt', name: 'Bolide GT', model: 'race', price: 8000, top: 55, acc: 23, grip: 1.15, hp: 95, mass: .9 },
+  { id: 'proto', name: 'Prototype X', model: 'race-future', price: 14000, top: 59, acc: 25, grip: 1.2, hp: 115, mass: .95 },
+];
+export const AI_MODELS = ['sedan-sports', 'taxi', 'van', 'suv-luxury', 'police', 'hatchback-sports', 'race', 'truck', 'ambulance', 'delivery'];
+export const AI_NAMES = ['Rouille', 'Crâne', 'Vipère', 'Mad Dog', 'Cendre', 'Ferraille', 'Zombie', 'Kraken', 'Nitro', 'Brutus', 'Scorpion', 'Fantôme'];
+
+// Améliorations par voiture (niveaux 0 → 5)
+export const UPG = [
+  { id: 'engine', name: 'Moteur', desc: 'Vitesse max et accélération', cost: [400, 900, 1700, 2800, 4500] },
+  { id: 'turbo', name: 'Turbo', desc: 'Puissance et réserve du boost', cost: [350, 800, 1500, 2600, 4000] },
+  { id: 'brakes', name: 'Freins', desc: 'Freinage et adhérence', cost: [300, 650, 1200, 2000, 3200] },
+  { id: 'armor', name: 'Blindage', desc: 'Points de vie', cost: [350, 750, 1400, 2400, 3800] },
+];
+
+// Armes : achat une fois, puis niveaux 1 → 3
+export const WEAPONS = [
+  { id: 'mg', name: 'Mitrailleuse', price: 0, icon: '⁘', dmg: 2.4, cd: .09, desc: 'Tir rapide en continu' },
+  { id: 'shotgun', name: 'Fusil à pompe', price: 1400, icon: '✸', dmg: 5, cd: .9, desc: 'Gerbe de plombs à courte portée' },
+  { id: 'rocket', name: 'Roquettes', price: 1800, icon: '➤', dmg: 34, cd: 1.3, desc: 'Explose à l’impact' },
+  { id: 'mine', name: 'Mines', price: 1100, icon: '◉', dmg: 42, cd: 2.2, desc: 'Posées derrière toi' },
+  { id: 'flame', name: 'Lance-flammes', price: 2800, icon: '♨', dmg: 34, cd: .05, desc: 'Brûle tout devant toi' },
+  { id: 'homing', name: 'Missile guidé', price: 4200, icon: '⌖', dmg: 46, cd: 3.2, desc: 'Suit la voiture devant toi' },
+];
+export const wUpCost = (w, lvl) => Math.round((w.price || 900) * (lvl === 1 ? .7 : 1.3));
+
+export const REWARD = [700, 520, 400, 300, 220, 150, 100];
+export const KILL_BONUS = 80;
+export const LAPS = 3;
+
+// Cartes : points du tracé (x, z), largeur, ambiance
+export const MAPS = [
+  {
+    id: 'ruines', name: 'Ville en ruines', desc: 'Avenues effondrées sous un ciel de poussière', mult: 1,
+    pts: [[0, 0], [120, -10], [210, 30], [240, 120], [180, 190], [90, 170], [40, 230], [-60, 240], [-150, 190], [-170, 90], [-110, 40]],
+    w: 17, sky: ['#f1a95f', '#7a4a32'], fog: '#c98a5b', fogD: .0042, sun: '#ffd2a1', sunI: 2.4, hemi: ['#ffd9b0', '#4a3426'], ground: '#7b6248',
+    style: 'city', fires: 12, ruin: .6, towers: 18, zombies: 6, ash: true,
+  },
+  {
+    id: 'fantome', name: 'Ville fantôme', desc: 'Désert brûlant et maisons abandonnées', mult: 1.15,
+    pts: [[0, 0], [150, 0], [230, -60], [300, 10], [270, 120], [160, 140], [110, 230], [0, 250], [-90, 170], [-40, 90], [-110, 40], [-80, -30]],
+    w: 18, sky: ['#9fd3ff', '#f4d9a8'], fog: '#e8cf9f', fogD: .0035, sun: '#fff1d6', sunI: 2.8, hemi: ['#fff3dc', '#8a6a40'], ground: '#c9a46b',
+    style: 'town', fires: 4, ruin: .5, towers: 0, zombies: 4, dust: true,
+  },
+  {
+    id: 'flammes', name: 'Centre en flammes', desc: 'Le centre-ville brûle, attention aux tours', mult: 1.3,
+    pts: [[0, 0], [100, 0], [140, 60], [100, 120], [150, 180], [250, 170], [260, 260], [140, 300], [20, 260], [-40, 180], [-120, 150], [-130, 60], [-60, 40]],
+    w: 16, sky: ['#ff6a3d', '#2a0d0a'], fog: '#5a1d12', fogD: .0058, sun: '#ff9a5c', sunI: 1.9, hemi: ['#ff9566', '#1b0b08'], ground: '#3b2a24',
+    style: 'city', fires: 30, ruin: .8, towers: 30, zombies: 3, embers: true,
+  },
+  {
+    id: 'banlieue', name: 'Banlieue zombie', desc: 'Pavillons envahis, les zombies traversent', mult: 1.45,
+    pts: [[0, 0], [90, -40], [190, -20], [230, 70], [170, 120], [220, 200], [130, 260], [30, 210], [-30, 270], [-130, 230], [-120, 130], [-170, 60], [-90, -20]],
+    w: 16, sky: ['#9fb39a', '#3c4a3e'], fog: '#7f9480', fogD: .0062, sun: '#e3f0d6', sunI: 1.5, hemi: ['#dcead0', '#2c3a2c'], ground: '#4d5a3a',
+    style: 'suburb', fires: 8, ruin: .45, towers: 0, zombies: 26, mist: true,
+  },
+  {
+    id: 'usine', name: 'Zone industrielle', desc: 'Course de nuit entre containers et hangars', mult: 1.6,
+    pts: [[0, 0], [140, 0], [180, 70], [120, 110], [170, 170], [260, 150], [300, 240], [200, 300], [80, 260], [10, 300], [-90, 250], [-60, 160], [-140, 110], [-110, 30]],
+    w: 15, sky: ['#0b1730', '#02040a'], fog: '#0b1426', fogD: .0072, sun: '#9bb7ff', sunI: .7, hemi: ['#5a6f9e', '#05070d'], ground: '#1d2128',
+    style: 'industry', fires: 10, ruin: .5, towers: 10, zombies: 4, night: true,
+  },
+];
+
+// Sauvegarde locale
+const KEY = 'arc_c3d';
+export function loadSave() {
+  let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  s = s || {};
+  return Object.assign({ money: 600, car: 'sedan', cars: { sedan: { engine: 0, turbo: 0, brakes: 0, armor: 0 } }, weapons: { mg: 1 }, wpn: ['mg'], skill: .35, races: 0, wins: 0, best: {} }, s);
+}
+export function writeSave(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+
+// Statistiques finales d'une voiture avec ses améliorations
+export function carStats(id, up) {
+  const c = CARS.find(x => x.id === id) || CARS[0], u = up || {};
+  const e = u.engine || 0, t = u.turbo || 0, b = u.brakes || 0, a = u.armor || 0;
+  return {
+    id: c.id, model: c.model, name: c.name, mass: c.mass,
+    top: c.top * (1 + e * .055), acc: c.acc * (1 + e * .08), grip: c.grip * (1 + b * .035),
+    brake: 34 * (1 + b * .15), hp: Math.round(c.hp * (1 + a * .13)),
+    boostF: 16 * (1 + t * .12), boostCap: 3 * (1 + t * .12),
+  };
+}

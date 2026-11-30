@@ -1,0 +1,318 @@
+// CARNAGE — course de combat 3D (plein écran paysage)
+import * as THREE from 'three';
+import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
+import { buildWorld, loadModels, loadModel } from './world.js';
+import { createRace } from './race.js';
+import { makeFX } from './fx.js';
+import { CSS } from './style.js';
+
+const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function launch(ctx = {}) {
+  const save = loadSave();
+  const sound = ctx.sound !== false;
+  // ---------- DOM ----------
+  if (!document.getElementById('c3d-css')) { const s = document.createElement('style'); s.id = 'c3d-css'; s.textContent = CSS; document.head.appendChild(s); }
+  const root = document.createElement('div'); root.className = 'c3d'; root.innerHTML = '<div class="c3r"><canvas class="c3cv"></canvas><div class="c3ui"></div></div>';
+  document.body.appendChild(root);
+  const rot = root.firstChild, cv = rot.querySelector('canvas'), ui = rot.querySelector('.c3ui');
+  const $ = s => ui.querySelector(s);
+  let alive = true;
+
+  // ---------- rendu ----------
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const camera = new THREE.PerspectiveCamera(62, 16 / 9, .3, 1500);
+  let VW = 800, VH = 400, rotated = false;
+  function resize() {
+    rotated = innerHeight > innerWidth; rot.classList.toggle('rot', rotated);
+    VW = Math.max(innerWidth, innerHeight); VH = Math.min(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, save.hq ? 2 : 1.4)); renderer.setSize(VW, VH, false);
+    cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; camera.aspect = VW / VH; camera.updateProjectionMatrix();
+  }
+  resize(); addEventListener('resize', resize);
+
+  // ---------- scène garage (menus) ----------
+  let scene = null, race = null, fx = null, world = null, mode = 'menu', models = {}, paused = false;
+  const gScene = new THREE.Scene(); gScene.background = new THREE.Color('#0d0b10'); gScene.fog = new THREE.Fog('#0d0b10', 18, 45);
+  {
+    gScene.add(new THREE.HemisphereLight('#b9a4ff', '#1a120c', .7));
+    const key = new THREE.SpotLight('#ffd9a8', 260, 40, .5, .5, 1.4); key.position.set(6, 11, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); gScene.add(key);
+    const rim = new THREE.SpotLight('#ff3d5a', 160, 40, .6, .6, 1.4); rim.position.set(-8, 6, -6); gScene.add(rim);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#1b1820', roughness: .35, metalness: .4 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; gScene.add(fl);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 64), new THREE.MeshBasicMaterial({ color: '#facc15' })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; gScene.add(ring);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.3, .2, 48), new THREE.MeshStandardMaterial({ color: '#2a2630', roughness: .4, metalness: .6 })); plate.position.y = .1; plate.receiveShadow = true; gScene.add(plate);
+  }
+  const turn = new THREE.Group(); turn.position.y = .2; gScene.add(turn);
+  let showCar = null;
+  async function showModel(model) {
+    const m = await loadModel(model); if (!alive) return;
+    if (showCar) turn.remove(showCar); showCar = m.clone(true); showCar.scale.setScalar(1.8); turn.add(showCar);
+  }
+
+  // ---------- boucle ----------
+  let last = performance.now(), raf = 0, hudT = 0;
+  function frame(now) {
+    if (!alive) return; raf = requestAnimationFrame(frame);
+    let dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (mode === 'race' && race) {
+      if (!paused) { const ts = window.__c3dTS || 1, s = Math.ceil(dt * ts / (1 / 60)); for (let k = 0; k < s; k++) race.step(dt * ts / s); }
+      renderer.render(scene, camera);
+      hudT -= dt; if (hudT <= 0) { hudT = .08; hud(); }
+      drawMini();
+      if (race.state === 'done' && race.finishOrder.length && !resultsShown && endWait(dt)) showResults();
+    } else {
+      turn.rotation.y += dt * .45;
+      camera.position.set(4.2, 3.4, 9.5); camera.lookAt(-2.6, 1, 0); camera.fov = 42; camera.updateProjectionMatrix();
+      renderer.render(gScene, camera);
+    }
+  }
+  let ew = 0; const endWait = dt => (ew += dt) > 1.6;
+  raf = requestAnimationFrame(frame);
+
+  // ---------- menus ----------
+  const money = () => '<div class="c3money">' + fmt(save.money) + ' $</div>';
+  const top = (title, back) => '<div class="c3top">' + (back ? '<button class="c3b c3back" data-a="' + back + '">◀</button>' : '') + '<h2>' + title + '</h2>' + money() + '</div>';
+  function menu() {
+    mode = 'menu'; showModel(carStats(save.car, save.cars[save.car]).model);
+    ui.innerHTML = '<div class="c3menu"><div class="c3logo">CARNAGE<small>combat · course · apocalypse</small></div>' + money() +
+      '<div class="c3list"><button class="c3big" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="quit">✕ Quitter</button></div>' +
+      '<div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + ' victoires</div></div>';
+  }
+  function maps() {
+    ui.innerHTML = top('Choisis la carte', 'menu') + '<div class="c3maps">' + MAPS.map((m, k) => '<button class="c3map" data-a="go" data-v="' + k + '" style="--a:' + m.sky[0] + ';--b:' + m.sky[1] + '"><b>' + m.name + '</b><span>' + m.desc + '</span><i>Gains ×' + m.mult + (save.best[m.id] ? ' · record : ' + save.best[m.id] + 'e' : '') + '</i></button>').join('') + '</div>';
+  }
+  let gTab = 'cars';
+  function garage() {
+    mode = 'menu';
+    const cur = save.car, up = save.cars[cur] || {};
+    let body = '';
+    if (gTab === 'cars') {
+      body = '<div class="c3cars">' + CARS.map(c => {
+        const own = !!save.cars[c.id], st = carStats(c.id, save.cars[c.id]);
+        return '<div class="c3card' + (c.id === cur ? ' on' : '') + '" data-a="peek" data-v="' + c.id + '"><b>' + c.name + '</b>' + bars(st) +
+          (c.id === cur ? '<span class="c3tag">Équipée</span>' : own ? '<button class="c3b" data-a="pick" data-v="' + c.id + '">Choisir</button>' : '<button class="c3b c3buy" data-a="buycar" data-v="' + c.id + '"' + (save.money < c.price ? ' disabled' : '') + '>' + fmt(c.price) + ' $</button>') + '</div>';
+      }).join('') + '</div>';
+    } else if (gTab === 'up') {
+      body = '<div class="c3ups"><p class="c3sub">' + esc(CARS.find(c => c.id === cur).name) + ' : les améliorations restent sur cette voiture.</p>' + UPG.map(u => {
+        const l = up[u.id] || 0, cost = u.cost[l];
+        return '<div class="c3row"><div><b>' + u.name + '</b><small>' + u.desc + '</small></div><div class="c3pips">' + [0, 1, 2, 3, 4].map(k => '<i class="' + (k < l ? 'on' : '') + '"></i>').join('') + '</div>' +
+          (l >= 5 ? '<span class="c3tag">MAX</span>' : '<button class="c3b c3buy" data-a="up" data-v="' + u.id + '"' + (save.money < cost ? ' disabled' : '') + '>' + fmt(cost) + ' $</button>') + '</div>';
+      }).join('') + '</div>';
+    } else {
+      body = '<div class="c3ups"><p class="c3sub">Équipe 2 armes maximum. Le bouton ⇄ change d’arme en course.</p>' + WEAPONS.map(w => {
+        const l = save.weapons[w.id] || 0, eq = save.wpn.includes(w.id);
+        let act;
+        if (!l) act = '<button class="c3b c3buy" data-a="buyw" data-v="' + w.id + '"' + (save.money < w.price ? ' disabled' : '') + '>' + fmt(w.price) + ' $</button>';
+        else act = (l < 3 ? '<button class="c3b c3buy" data-a="upw" data-v="' + w.id + '"' + (save.money < wUpCost(w, l) ? ' disabled' : '') + '>Niv ' + (l + 1) + ' · ' + fmt(wUpCost(w, l)) + ' $</button>' : '<span class="c3tag">MAX</span>') +
+          '<button class="c3b' + (eq ? ' c3eq' : '') + '" data-a="eq" data-v="' + w.id + '">' + (eq ? '✓ Équipée' : 'Équiper') + '</button>';
+        return '<div class="c3row"><div class="c3wi">' + w.icon + '</div><div><b>' + w.name + (l ? ' <em>niv ' + l + '</em>' : '') + '</b><small>' + w.desc + '</small></div><div class="c3acts">' + act + '</div></div>';
+      }).join('') + '</div>';
+    }
+    ui.innerHTML = top('Garage', 'menu') + '<div class="c3tabs">' + [['cars', 'Voitures'], ['up', 'Améliorations'], ['w', 'Armes']].map(([k, l]) => '<button class="' + (gTab === k ? 'on' : '') + '" data-a="gtab" data-v="' + k + '">' + l + '</button>').join('') + '</div><div class="c3pane">' + body + '</div>';
+  }
+  function bars(st) {
+    const b = (l, v, mx) => '<div class="c3bar"><span>' + l + '</span><i><s style="width:' + Math.min(100, v / mx * 100) + '%"></s></i></div>';
+    return b('Vitesse', st.top, 75) + b('Accél.', st.acc, 36) + b('Adhérence', st.grip, 1.5) + b('Vie', st.hp, 330);
+  }
+
+  // ---------- course ----------
+  let resultsShown = false, curMap = 0, msgT = null, zKills = 0;
+  async function startRace(mi) {
+    curMap = mi; const map = MAPS[mi];
+    ui.innerHTML = '<div class="c3load"><b>' + map.name + '</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>';
+    const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', 'tree-large', 'tree-small', ...AI_MODELS, ...CARS.map(c => c.model)]);
+    for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
+    models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
+    if (!alive) return;
+    await new Promise(r => setTimeout(r, 30));
+    disposeScene();
+    scene = new THREE.Scene(); fx = makeFX(scene);
+    world = buildWorld(scene, map, models, mi + 1);
+    { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
+    // participants : moi + 6 IA
+    const me = { id: 'me', name: ctx.name || 'Moi', local: true, ai: !!window.__c3dAuto, skill: .8, stats: carStats(save.car, save.cars[save.car]), weapons: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) };
+    const roster = [];
+    const names = AI_NAMES.slice().sort(() => Math.random() - .5);
+    const slot = Math.floor(Math.random() * 3) + 4; // le joueur part dans le peloton
+    for (let k = 0; k < 7; k++) {
+      if (k === slot) { roster.push(me); continue; }
+      const sk = Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * 5 + Math.random() * 2.5))];
+      const up = { engine: Math.round(sk * 4), turbo: Math.round(sk * 4), brakes: Math.round(sk * 3), armor: Math.round(sk * 3) };
+      const st = carStats(base.id, up); st.model = Math.random() < .5 ? base.model : AI_MODELS[Math.random() * AI_MODELS.length | 0];
+      const extra = ['rocket', 'mine', 'shotgun', 'homing', 'flame'][Math.random() * 5 | 0], lv = 1 + Math.round(sk * 2);
+      roster.push({ id: 'ai' + k, name: names[k % names.length], ai: true, skill: sk, stats: st, weapons: [{ id: 'mg', lvl: lv }, { id: extra, lvl: lv }] });
+    }
+    resultsShown = false; ew = 0; zKills = 0; paused = false;
+    race = createRace({ scene, camera, world, models, fx, roster, opts: {
+      sound,
+      onCount: s => flash(s > 0 ? String(s) : 'GO !', s > 0 ? 'c3cnt' : 'c3go', 800),
+      onLap: l => flash(l > LAPS ? '' : l === LAPS ? 'DERNIER TOUR' : 'TOUR ' + l + '/' + LAPS, 'c3lapm', 1600),
+      onKill: v => { flash('💥 ' + esc(v.name) + ' détruit · +80 $', 'c3kill', 1600); buzz(60); },
+      onDead: () => { flash('DÉTRUIT', 'c3dead', 1800); buzz(200); },
+      onZombie: () => { zKills++; flash('🧟 +25 $', 'c3kill', 900); },
+      onHit: d => { const e = $('.c3hit'); if (e) { e.style.opacity = Math.min(.7, d / 25); setTimeout(() => e.style.opacity = 0, 120); } },
+      onFinish: () => {},
+    } });
+    // pré-compile les shaders pendant le chargement
+    renderer.compile(scene, camera);
+    raceUI(); mode = 'race';
+    miniBuild();
+  }
+  function disposeScene() {
+    if (race) { race.dispose(); race = null; }
+    if (scene) { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene = null; }
+  }
+  function flash(text, cls, ms) {
+    const e = $('.c3msg'); if (!e) return; if (!text) return;
+    e.className = 'c3msg ' + cls; e.innerHTML = text; e.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => { e.style.opacity = 0; }, ms);
+  }
+  const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+  function raceUI() {
+    ui.innerHTML = '<div class="c3hit"></div>' +
+      '<div class="c3hud"><div class="c3pos"><b>-</b><span>/7</span></div><div class="c3lap">TOUR 1/' + LAPS + '</div><div class="c3time">0:00.0</div></div>' +
+      '<div class="c3tr"><canvas class="c3mini" width="150" height="150"></canvas><div class="c3trb"><button class="c3sm" data-a="pause">❚❚</button><button class="c3sm" data-a="reset">↺</button></div></div>' +
+      '<div class="c3msg"></div><div class="c3wrong">MAUVAIS SENS</div>' +
+      '<div class="c3meters"><div class="c3m"><span>VIE</span><i class="hp"><s></s></i></div><div class="c3m"><span>BOOST</span><i class="bo"><s></s></i></div></div>' +
+      '<div class="c3speed"><b>0</b><span>km/h</span></div>' +
+      '<div class="c3steer"><div class="c3knob"></div><span>◀ DIRECTION ▶</span></div>' +
+      '<div class="c3pad">' +
+      '<button class="c3c c3gas" data-k="gas">GAZ</button>' +
+      '<button class="c3c c3brk" data-k="brake">FREIN</button>' +
+      '<button class="c3c c3hb" data-k="hand">FREIN<br>À MAIN</button>' +
+      '<button class="c3c c3fire" data-k="fire"><b class="c3wic">⁘</b>TIR</button>' +
+      '<button class="c3c c3boost" data-k="boost">🔥<br>BOOST</button>' +
+      '<button class="c3c c3sw" data-a="sw">⇄</button>' +
+      '<button class="c3lever" data-a="gear"><i></i><b>D</b><b>R</b></button>' +
+      '</div>';
+    bindControls(); setWIcon();
+  }
+  function setWIcon() { const c = race && race.me(); if (!c) return; const w = c.weapons[c.wi]; const e = $('.c3wic'); if (e && w) e.textContent = WP[w.id].icon; }
+
+  // ---------- contrôles tactiles ----------
+  function bindControls() {
+    const I = race.input;
+    ui.querySelectorAll('.c3c[data-k]').forEach(b => {
+      const k = b.dataset.k;
+      const down = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('on'); I[k] = 1; };
+      const up = e => { b.classList.remove('on'); I[k] = 0; };
+      b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); b.addEventListener('contextmenu', e => e.preventDefault());
+    });
+    const sz = $('.c3steer'), knob = $('.c3knob'); let sid = null, s0 = 0;
+    const pos = e => rotated ? e.clientY : e.clientX;
+    sz.addEventListener('pointerdown', e => { e.preventDefault(); sid = e.pointerId; s0 = pos(e); try { sz.setPointerCapture(sid); } catch (_) {} sz.classList.add('on'); });
+    sz.addEventListener('pointermove', e => { if (e.pointerId !== sid) return; const d = Math.max(-1, Math.min(1, (pos(e) - s0) / 55)); I.steer = d; knob.style.transform = 'translateX(' + d * 60 + 'px)'; });
+    const end = e => { if (e.pointerId !== sid) return; sid = null; I.steer = 0; knob.style.transform = ''; sz.classList.remove('on'); };
+    sz.addEventListener('pointerup', end); sz.addEventListener('pointercancel', end);
+  }
+  // clavier (tests / PC)
+  const keys = {};
+  const kd = e => {
+    if (mode !== 'race' || !race) return; const k = e.key.toLowerCase(); if (keys[k]) return; keys[k] = 1; const I = race.input;
+    if (k === 'arrowup' || k === 'z' || k === 'w') I.gas = 1; if (k === 'arrowdown' || k === 's') I.brake = 1; if (k === ' ') I.hand = 1; if (k === 'shift') I.boost = 1; if (k === 'f' || k === 'control') I.fire = 1;
+    if (k === 'r') ui.querySelector('[data-a="gear"]').click(); if (k === 'e') { race.switchWeapon(); setWIcon(); }
+    updSteerKeys(); e.preventDefault();
+  };
+  const ku = e => {
+    if (!race) return; const k = e.key.toLowerCase(); keys[k] = 0; const I = race.input;
+    if (k === 'arrowup' || k === 'z' || k === 'w') I.gas = 0; if (k === 'arrowdown' || k === 's') I.brake = 0; if (k === ' ') I.hand = 0; if (k === 'shift') I.boost = 0; if (k === 'f' || k === 'control') I.fire = 0; updSteerKeys();
+  };
+  const updSteerKeys = () => { const I = race.input; I.steer = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.q || keys.a ? 1 : 0); };
+  addEventListener('keydown', kd); addEventListener('keyup', ku);
+
+  // ---------- HUD ----------
+  function hud() {
+    const c = race.me(); if (!c) return;
+    const p = $('.c3pos b'); if (!p) return;
+    p.textContent = c.place + (c.place === 1 ? 'er' : 'e');
+    $('.c3lap').textContent = 'TOUR ' + Math.max(1, Math.min(LAPS, c.lap)) + '/' + LAPS;
+    const t = race.state === 'count' ? 0 : race.time - 3.2; $('.c3time').textContent = Math.floor(Math.max(0, t) / 60) + ':' + (Math.max(0, t) % 60).toFixed(1).padStart(4, '0');
+    $('.hp s').style.width = Math.max(0, c.hp / c.stats.hp * 100) + '%'; $('.hp').classList.toggle('low', c.hp < c.stats.hp * .3);
+    $('.bo s').style.width = (c.boost / c.stats.boostCap * 100) + '%';
+    $('.c3speed b').textContent = Math.round(Math.abs(c.vF) * 3.6);
+    $('.c3wrong').style.opacity = c.wrong > 1.2 ? 1 : 0;
+    const lv = $('.c3lever'); if (lv) lv.classList.toggle('rev', c.gear < 0);
+    const f = $('.c3fire'); if (f) f.classList.toggle('cd', c.cd > .25);
+  }
+  let miniBG = null, mm = null;
+  function miniBuild() {
+    const T = world.T; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < T.n; i++) { x0 = Math.min(x0, T.px[i]); x1 = Math.max(x1, T.px[i]); z0 = Math.min(z0, T.pz[i]); z1 = Math.max(z1, T.pz[i]); }
+    const s = 130 / Math.max(x1 - x0, z1 - z0); mm = { s, ox: 75 - (x0 + x1) / 2 * s, oz: 75 - (z0 + z1) / 2 * s };
+    miniBG = document.createElement('canvas'); miniBG.width = miniBG.height = 150; const x = miniBG.getContext('2d');
+    x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i <= T.n; i++) { const k = i % T.n; x[i ? 'lineTo' : 'moveTo'](T.px[k] * s + mm.ox, T.pz[k] * s + mm.oz); }
+    x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 9; x.stroke(); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 4; x.stroke();
+  }
+  function drawMini() {
+    const c = $('.c3mini'); if (!c || !miniBG) return; const x = c.getContext('2d'); x.clearRect(0, 0, 150, 150); x.drawImage(miniBG, 0, 0);
+    for (const car of race.cars) { if (car.dead > 0) continue; x.fillStyle = car.local ? '#facc15' : car.remote ? '#22d3ee' : '#ef4444'; x.beginPath(); x.arc(car.x * mm.s + mm.ox, car.z * mm.s + mm.oz, car.local ? 5 : 3.6, 0, 7); x.fill(); if (car.local) { x.strokeStyle = '#000'; x.lineWidth = 1.5; x.stroke(); } }
+  }
+
+  // ---------- résultats ----------
+  function showResults() {
+    resultsShown = true;
+    const res = race.results(), map = MAPS[curMap], meC = race.me(), place = res.indexOf(meC) + 1;
+    const gain = Math.round((REWARD[place - 1] + meC.kills * 80 + zKills * 25) * map.mult);
+    save.money += gain; save.races++; if (place === 1) save.wins++;
+    if (!save.best[map.id] || place < save.best[map.id]) save.best[map.id] = place;
+    // l'IA s'adapte au niveau du joueur
+    const d = place === 1 ? .07 : place === 2 ? .035 : place === 3 ? .01 : place <= 5 ? -.03 : -.06;
+    save.skill = Math.max(0, Math.min(1, save.skill + d)); writeSave(save);
+    ctx.onScore && ctx.onScore(save.wins, save.money);
+    ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 VICTOIRE !' : place + 'e place') + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
+      '<div class="c3gain">+ ' + fmt(gain) + ' $<small>' + fmt(REWARD[place - 1]) + ' place · ' + meC.kills + ' destructions · ' + zKills + ' zombies · ×' + map.mult + '</small></div>' +
+      '<div class="c3row2"><button class="c3big" data-a="again">↻ Rejouer</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>');
+  }
+  function pauseUI() {
+    paused = true; race.input.gas = race.input.brake = race.input.fire = race.input.boost = race.input.hand = 0;
+    ui.insertAdjacentHTML('beforeend', '<div class="c3res c3pause"><h2>Pause</h2><div class="c3row2"><button class="c3big" data-a="resume">▶ Reprendre</button><button class="c3big" data-a="again">↻ Recommencer</button><button class="c3big c3dim" data-a="menu">Abandonner</button></div></div>');
+  }
+
+  // ---------- actions ----------
+  ui.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, v = b.dataset.v;
+    if (a === 'menu') { disposeScene(); menu(); }
+    else if (a === 'solo') maps();
+    else if (a === 'online') online();
+    else if (a === 'garage') { disposeScene(); gTab = 'cars'; garage(); }
+    else if (a === 'quit') close();
+    else if (a === 'go') startRace(+v);
+    else if (a === 'again') startRace(curMap);
+    else if (a === 'gtab') { gTab = v; garage(); }
+    else if (a === 'peek') { const c = CARS.find(x => x.id === v); if (c) showModel(c.model); }
+    else if (a === 'pick') { save.car = v; writeSave(save); showModel(carStats(v).model); garage(); }
+    else if (a === 'buycar') { const c = CARS.find(x => x.id === v); if (save.money >= c.price) { save.money -= c.price; save.cars[v] = { engine: 0, turbo: 0, brakes: 0, armor: 0 }; save.car = v; writeSave(save); showModel(c.model); garage(); } }
+    else if (a === 'up') { const u = UPG.find(x => x.id === v), up = save.cars[save.car], l = up[v] || 0; if (l < 5 && save.money >= u.cost[l]) { save.money -= u.cost[l]; up[v] = l + 1; writeSave(save); garage(); } }
+    else if (a === 'buyw') { const w = WP[v]; if (save.money >= w.price) { save.money -= w.price; save.weapons[v] = 1; if (save.wpn.length < 2) save.wpn.push(v); writeSave(save); garage(); } }
+    else if (a === 'upw') { const w = WP[v], l = save.weapons[v]; const c = wUpCost(w, l); if (l < 3 && save.money >= c) { save.money -= c; save.weapons[v] = l + 1; writeSave(save); garage(); } }
+    else if (a === 'eq') { const i = save.wpn.indexOf(v); if (i >= 0) { if (save.wpn.length > 1) save.wpn.splice(i, 1); } else { save.wpn.push(v); if (save.wpn.length > 2) save.wpn.shift(); } writeSave(save); garage(); }
+    else if (a === 'pause') pauseUI();
+    else if (a === 'resume') { paused = false; const p = $('.c3pause'); if (p) p.remove(); }
+    else if (a === 'reset') race.respawnMe();
+    else if (a === 'sw') { race.switchWeapon(); setWIcon(); }
+    else if (a === 'gear') race.toggleGear();
+  });
+  function online() {
+    ui.innerHTML = top('En ligne', 'menu') + '<div class="c3pane c3center"><p>Le mode en ligne arrive dans la prochaine mise à jour.</p></div>';
+  }
+
+  // ---------- fermeture / retour ----------
+  function back() {
+    if (mode === 'race') { if (resultsShown) { disposeScene(); menu(); } else if (paused) { paused = false; const p = $('.c3pause'); if (p) p.remove(); } else pauseUI(); return true; }
+    if (!ui.querySelector('.c3menu')) { menu(); return true; }
+    close(); return true;
+  }
+  function close() {
+    alive = false; cancelAnimationFrame(raf); disposeScene();
+    removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
+    renderer.dispose(); root.remove(); window.__c3dBack = null; ctx.onExit && ctx.onExit();
+  }
+  window.__c3dBack = back; window.__c3d = { race: () => race, save };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race' && race && !paused && !resultsShown) pauseUI(); });
+  menu();
+  return { close, back };
+}
