@@ -73,7 +73,11 @@ service cloud.firestore {
       }
       allow read: if member();
       allow create: if member() && okMsg(request.resource.data);
-      allow update, delete: if false;
+      // « Supprimer pour tout le monde » : seul l'auteur peut vider son message (texte et photo effacés, la date reste)
+      allow update: if member() && resource.data.from == request.auth.uid && !('k' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del'])
+        && request.resource.data.del == true && request.resource.data.x == '' && !('img' in request.resource.data);
+      allow delete: if false;
     }
 
     // --- Accusés de réception (reçu / lu) ---

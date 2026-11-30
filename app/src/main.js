@@ -718,6 +718,7 @@ const STEP={arrows:3,potions:3,lizard:3};
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null;
+const hidMsgs=new Set((()=>{try{return JSON.parse(localStorage.getItem('arc_hidmsg')||'[]')}catch(_){return[]}})());
 let fAdd=false,fMenu=null,fConf=null;const chats={},subs={},rsubs={},reads={},lastD={},lastR={};let seen={};let calls=null;
 let natQ=null;const seenAct=new Set();
 function natAction(o){if(!o||!o.action)return;const k=o.action+'|'+(o.callId||o.from)+'|'+(o.t||'');if(seenAct.has(k))return;seenAct.add(k);if(!me||!calls){natQ=o;return}if(o.action==='chat')openFromNotif({type:'msg',from:o.from});else if(o.action==='answer'||o.action==='incoming'){openApp('social');calls.answerById(o.callId,o.action==='answer')}}
@@ -795,7 +796,7 @@ function pane(){
  if(tab==='friends'){const qq=q.trim().toLowerCase(),inc=incoming(),og=outgoing(),fr=friends();
   const res=qq?Object.keys(profs).filter(id=>id!==me&&(name(id).toLowerCase().includes(qq)||('#'+(P(id).code||'')).toLowerCase()===('#'+qq.replace('#','')))).slice(0,20):[];
   const st_=id=>fr.includes(id)?'<span class="tag">Ami</span>':og.includes(id)?'<span class="tag">Envoyée</span>':inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button>':'<button class="sb ok" data-act="add" data-v="'+id+'">Ajouter</button>';
-  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
+  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.del?'🚫 Message supprimé':m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
   let h='<div class="fhead"><h3>Mes amis <span>'+fr.length+'</span></h3><button class="fplus'+(fAdd?' on':'')+'" data-act="faddt">'+(fAdd?'✕ Fermer':'+ Ajouter')+'</button></div>';
   if(fAdd)h+='<div class="fadd"><button class="sbig" data-act="invite">📨 Inviter par message</button>'+
    '<label class="lab">Ajouter avec un code ami<input id="s-q" placeholder="Ex : #RJ7YNC ou pseudo" value="'+esc(q)+'" autocomplete="off"></label>'+
@@ -811,9 +812,9 @@ function pane(){
   return h}
  if(tab==='chat'){if(chatWith){const f=chatWith;
    return '<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="card" data-v="'+f+'">'+av(f,38)+'<span><b>'+esc(name(f))+'</b><small>Discussion privée</small></span></span><button class="cic" data-act="call" data-v="a" aria-label="Appel audio"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.56 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11 11 0 00.56 3.5 1 1 0 01-.25 1z"/></svg></button><button class="cic" data-act="call" data-v="v" aria-label="Appel vidéo"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button></div><div class="msgs" id="s-msgs">'+msgsHtml(f)+'</div>'+
-   '<form class="send" data-act="send"><label class="cam" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 4h6l1.5 2H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3.5z"/><circle cx="12" cy="13" r="4" fill="#0b2120"/><circle cx="12" cy="13" r="2.4"/></svg><input id="s-cimg" type="file" accept="image/*" hidden></label><input id="s-msg" maxlength="300" placeholder="Message…" autocomplete="off" enterkeyhint="send"><button class="sendb" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5V14l9-2-9-2V3.5L22 12z"/></svg></button></form>'}
+   '<form class="send" data-act="send"><button type="button" class="cam" data-act="cammenu" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 4h6l1.5 2H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3.5z"/><circle cx="12" cy="13" r="4" fill="#0b2120"/><circle cx="12" cy="13" r="2.4"/></svg></button><input id="s-msg" maxlength="300" placeholder="Message…" autocomplete="off" enterkeyhint="send"><button class="sendb" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5V14l9-2-9-2V3.5L22 12z"/></svg></button></form>'}
   const fr=friends().map(f=>{const l=chats[f]||[];return{f,last:l[l.length-1]}}).sort((a,b)=>((b.last&&b.last.t)||0)-((a.last&&a.last.t)||0));
-  return '<h4>Discussions</h4>'+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'">'+av(f)+'<span class="nm">'+esc(name(f))+'<small>'+(last?(last.k==='call'?(last.cv?'🎥':'📞')+' Appel':last.img&&!last.x?'📷 Photo':esc(last.x.slice(0,40))):'Aucun message')+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):'<p class="mut">Ajoute des amis pour discuter avec eux.</p>')}
+  return '<h4>Discussions</h4>'+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'">'+av(f)+'<span class="nm">'+esc(name(f))+'<small>'+(last?(last.del?'🚫 Message supprimé':last.k==='call'?(last.cv?'🎥':'📞')+' Appel':last.img&&!last.x?'📷 Photo':esc(last.x.slice(0,40))):'Aucun message')+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):'<p class="mut">Ajoute des amis pour discuter avec eux.</p>')}
  if(tab==='me'){const p=myP;return '<div class="pcard">'+av(me,72)+'<div><h3>'+esc(p.pseudo)+'</h3><p class="mut">Code ami : <b class="code">#'+esc(p.code)+'</b></p></div></div>'+
   '<div class="phrow"><label>Changer la photo<input id="s-photo" type="file" accept="image/*" hidden></label>'+(p.ph?'<button data-act="delph">Retirer la photo</button>':'')+'</div><p class="mut tiny">Ta photo n’est visible que par tes amis.</p>'+'<label class="lab">Pseudo<input id="s-ps2" maxlength="16" value="'+esc(p.pseudo)+'" autocomplete="off"></label><label class="lab">Bio (visible par tous)<textarea id="s-bio" class="bio-in" maxlength="150" placeholder="Parle un peu de toi, tes jeux préférés…">'+esc(p.bio||'')+'</textarea></label>'+'<div class="avs">'+AVC.map((c,i)=>'<button data-act="setav" data-v="'+i+'" class="'+(i===(p.av|0)?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><button class="sbig" data-act="rename">Enregistrer</button>'+errBox()+'<button class="sbig" data-act="card" data-v="'+me+'" style="background:#1f4d4a;color:#fff">Voir ma carte de profil</button>'+
   '<h4>Mes records en ligne</h4><div class="stats">'+GAMES.map(([k,l,u])=>'<div><span>'+l+'</span><b>'+(k==='g2048inf'&&sc(me,k)>=1e5?fmtN(sc(me,k)):sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
@@ -826,9 +827,11 @@ function msgsHtml(f){const all=chats[f]||[];if(!all.length)return '<p class="mut
   if(m.k==='call'){const mine=m.from===me,ic=m.cv?'🎥':'📞',mn=Math.floor(m.cd/60),sc=m.cd%60,dur=m.cd?(mn?mn+' min'+(sc?' '+sc+' s':''):sc+' s'):'';
    const lbl=m.cs==='done'?(mine?'Appel sortant':'Appel reçu')+(dur?' · '+dur:''):m.cs==='declined'?(mine?'Appel refusé':'Tu as refusé l’appel'):mine?(m.cs==='missed'?'Appel sans réponse':'Appel annulé'):'Appel manqué',miss=!mine&&m.cs!=='done'&&m.cs!=='declined';
    o+='<div class="clog'+(miss?' miss':'')+'"><span>'+ic+' '+lbl+' · '+hm(m.t)+'</span><button data-act="call" data-v="'+(m.cv?'v':'a')+'">Rappeler</button></div>';return}
+  if(hidMsgs.has(m.id))return;
+  if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?'Tu as supprimé ce message':'Message supprimé')+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
   const img=m.img&&IMGRE.test(m.img)?'<img class="bimg" data-act="viewimg" data-v="'+i+'" alt="Photo" src="'+m.img+'">':'';
   const rd=reads[f]||{},tk=m.from!==me?'':m.p?'<i class="tick">🕓</i>':rd.r>=m.t?'<i class="tick seen">✓✓</i>':rd.d>=m.t?'<i class="tick">✓✓</i>':'<i class="tick">✓</i>';
-  o+='<div class="bub'+(m.from===me?' mine':'')+(img?' hasimg':'')+(grp?' grp':'')+'">'+img+(m.x?'<span class="tx">'+esc(m.x)+'</span>':'')+(grp?'':'<small>'+hm(m.t)+tk+'</small>')+'</div>'});
+  o+='<div class="bub'+(m.from===me?' mine':'')+(img?' hasimg':'')+(grp?' grp':'')+'" data-mi="'+i+'">'+img+(m.x?'<span class="tx">'+esc(m.x)+'</span>':'')+(grp?'':'<small>'+hm(m.t)+tk+'</small>')+'</div>'});
  const lm=all[all.length-1],rd=reads[f]||{};if(lm&&lm.from===me&&lm.k!=='call'&&!lm.p)o+='<div class="seenl">'+(rd.r>=lm.t?'Vu'+(rd.r?' à '+hm(rd.r):''):rd.d>=lm.t?'Reçu':'Envoyé')+'</div>';return o}
 function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();if(document.visibilityState==='visible'&&on&&on.markChat){let nt=0;for(const m of chats[chatWith]||[])if(m.from===chatWith&&m.t>nt)nt=m.t;if(nt>(lastR[chatWith]||0)){lastR[chatWith]=nt;on.markChat(me,chatWith,'r')}}try{localStorage.setItem('arc_seen',JSON.stringify(seen))}catch(e){}badge()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur==='social'&&chatWith)markSeen()});
@@ -871,6 +874,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='closechat'){chatWith=null;render()}
  else if(a==='bug'){openBugReport()}
  else if(a==='call'){if(calls&&chatWith)calls.start(chatWith,v==='v')}
+ else if(a==='cammenu'){camMenu()}
  else if(a==='viewimg'){const mm=(chats[chatWith]||[])[+v];if(mm&&IMGRE.test(mm.img))showImg(mm.img)}
  else if(a==='setav'){save({av:+v})}
  else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if(ps.length<2){err='Ton pseudo doit faire au moins 2 caractères.';render();return}err='';await save({pseudo:ps.slice(0,16),bio});notify('Profil enregistré','Ta carte de profil est à jour.')}
@@ -888,8 +892,23 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='block'){if(!confirmBlock){confirmBlock=v;render();return}confirmBlock=null;save({out:(myP.out||[]).filter(x=>x!==v),dec:[...new Set([...(myP.dec||[]),v])].slice(-500)});cardId=null;notify('Joueur bloqué','Il ne peut plus t’envoyer de demande.');setTimeout(subFriends,300)}
  else if(a==='delph'){try{await on.delPhoto(me);await save({ph:false});delete photos[me]}catch(x){err=errMsg(x);render()}}});
 let confirmBlock=null;
-root.addEventListener('change',async e=>{if(e.target.id!=='s-cimg'||!e.target.files||!e.target.files[0]||!chatWith)return;const to=chatWith,file=e.target.files[0];e.target.value='';
- try{const d=await shrinkChat(file);snd(880,.05,'triangle',.03);await on.sendMsg(me,to,'',d);on.push('msg',to,{text:'📷 Photo'})}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x))}});
+async function sendPhoto(file){if(!file||!chatWith)return;const to=chatWith;
+ try{const d=await shrinkChat(file);snd(880,.05,'triangle',.03);await on.sendMsg(me,to,'',d);on.push('msg',to,{text:'📷 Photo'})}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x))}}
+// Menu photo : appareil photo directement ou galerie
+function camMenu(){chooser('<h3>📷 Envoyer une photo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir dans la galerie<input type="file" accept="image/*" hidden></label></div>',()=>{},(e,d)=>{const f=e.target.files&&e.target.files[0];d.remove();sendPhoto(f)})}
+// Appui long sur un message : supprimer pour tout le monde / masquer pour moi / copier
+function hideMsg(id){hidMsgs.add(id);try{localStorage.setItem('arc_hidmsg',JSON.stringify([...hidMsgs].slice(-500)))}catch(_){}}
+function msgMenu(m){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=chatWith;
+ chooser('<h3>Message</h3><div class="pickc">'+(m.x?'<button class="sbig" data-c="copy">📋 Copier le texte</button>':'')+(mine&&!m.del?'<button class="sbig danger" data-c="delall">🗑️ Supprimer pour tout le monde</button>':'')+'<button class="sbig" data-c="hide">🙈 Supprimer pour moi</button></div>',async(c,d)=>{d.remove();
+  if(c==='copy'){try{await navigator.clipboard.writeText(m.x);notify('Copié','Le texte est dans le presse-papiers.',1800)}catch(_){}}
+  else if(c==='hide'){hideMsg(m.id);render()}
+  else if(c==='delall'){try{await on.delMsg(me,f,m.id);snd(300,.08,'triangle',.04,-120)}catch(x){notify('Suppression impossible',errMsg(x))}}})}
+{let lpT=0,lpX=0,lpY=0,lpDone=false;const at=e=>{const el=e.target.closest('.bub[data-mi]');return el&&chatWith?(chats[chatWith]||[])[+el.dataset.mi]:null};
+ root.addEventListener('pointerdown',e=>{const m=at(e);lpDone=false;clearTimeout(lpT);if(!m)return;lpX=e.clientX;lpY=e.clientY;lpT=setTimeout(()=>{lpDone=true;msgMenu(m)},480)});
+ root.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)clearTimeout(lpT)});
+ root.addEventListener('pointerup',()=>clearTimeout(lpT));root.addEventListener('pointercancel',()=>clearTimeout(lpT));
+ root.addEventListener('contextmenu',e=>{const m=at(e);if(!m)return;e.preventDefault();clearTimeout(lpT);if(!lpDone){lpDone=true;msgMenu(m)}});
+ root.addEventListener('click',e=>{if(lpDone&&e.target.closest('.bub')){e.stopPropagation();e.preventDefault();lpDone=false}},true)}
 function shrinkChat(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
  img.onload=()=>{URL.revokeObjectURL(u);let s=Math.min(1,900/Math.max(img.width,img.height)),q=.72,d='';
   for(let t=0;t<6;t++){const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);if(d.length<280000)break;s*=.8;q=Math.max(.5,q-.06)}

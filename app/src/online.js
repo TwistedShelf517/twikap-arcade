@@ -6,7 +6,7 @@ import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut
 } from 'firebase/auth';
 import {
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { firebaseConfig, vapidKey } from './firebase-config.js';
@@ -55,10 +55,12 @@ export function saveProfile(uid, data) {
 const chatId = (a, b) => [a, b].sort().join('_');
 export function watchChat(a, b, cb, onErr) {
   return onSnapshot(query(collection(db, 'chats', chatId(a, b), 'messages'), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
-    cb(s.docs.map(d => { const m = d.data(); return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, x: String(m.x || ''), img: typeof m.img === 'string' ? m.img : '', k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
 export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });
+// « Supprimer pour tout le monde » : le message reste à sa place mais vidé (texte et photo effacés)
+export const delMsg = (a, b, id) => updateDoc(doc(db, 'chats', chatId(a, b), 'messages', id), { x: '', del: true, img: deleteField() });
 export const sendMsg = (a, b, x, img) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), img ? { from: a, x, img, t: serverTimestamp() } : { from: a, x, t: serverTimestamp() });
 // Accusés de réception : d = reçu sur le téléphone, r = lu
 export const markChat = (a, b, k) => setDoc(doc(db, 'chats', chatId(a, b), 'reads', a), { [k]: serverTimestamp() }, { merge: true }).catch(() => {});
