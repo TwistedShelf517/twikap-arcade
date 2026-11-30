@@ -10,12 +10,13 @@ service cloud.firestore {
     function capOk(s, k, cap) { return !(k in s) || (s[k] is number && s[k] >= 0 && s[k] <= cap); }
     function stepOk(s, o, k) { return !(k in s) || (s[k] is int && s[k] >= 0 && s[k] <= 10000 && s[k] <= o.get(k, 0) + 3); }
     function okScores(s, o) {
-      return s.keys().hasOnly(['snake','blocs','space','g2048inf','g2048goal','arrows','potions','race0','race1','race2','race3','bblast','lizard','plat'])
+      return s.keys().hasOnly(['snake','blocs','space','g2048inf','g2048goal','arrows','potions','race0','race1','race2','race3','bblast','lizard','plat','tong','carnage'])
         && capOk(s, 'snake', 4000) && capOk(s, 'blocs', 2000000) && capOk(s, 'space', 5000000)
         && capOk(s, 'g2048inf', 1000000000000000) && capOk(s, 'g2048goal', 10000000)
         && stepOk(s, o, 'arrows') && stepOk(s, o, 'potions')
         && capOk(s, 'race0', 200000) && capOk(s, 'race1', 200000) && capOk(s, 'race2', 200000) && capOk(s, 'race3', 200000)
-        && capOk(s, 'bblast', 5000000) && stepOk(s, o, 'lizard') && capOk(s, 'plat', 1000000);
+        && capOk(s, 'bblast', 5000000) && stepOk(s, o, 'lizard') && capOk(s, 'plat', 1000000)
+        && capOk(s, 'tong', 20000000) && capOk(s, 'carnage', 100000);
     }
 
     // --- Profil ---
