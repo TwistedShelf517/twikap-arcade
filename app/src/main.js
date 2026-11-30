@@ -691,7 +691,7 @@ const STEP={arrows:3,potions:3,lizard:3};
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null;
-const chats={},subs={};let seen={};let calls=null;
+let fAdd=false,fMenu=null,fConf=null;const chats={},subs={},rsubs={},reads={},lastD={},lastR={};let seen={};let calls=null;
 let natQ=null;const seenAct=new Set();
 function natAction(o){if(!o||!o.action)return;const k=o.action+'|'+(o.callId||o.from)+'|'+(o.t||'');if(seenAct.has(k))return;seenAct.add(k);if(!me||!calls){natQ=o;return}if(o.action==='chat')openFromNotif({type:'msg',from:o.from});else if(o.action==='answer'||o.action==='incoming'){openApp('social');calls.answerById(o.callId,o.action==='answer')}}
 function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}}
@@ -721,7 +721,8 @@ syncHook=()=>{clearTimeout(syncT);syncT=setTimeout(pushBests,1500)};
 function rankPts(ids){const pts={};for(const id of ids)pts[id]=0;for(const [k] of GAMES){const l=ids.filter(id=>sc(id,k)>0).sort((a,b)=>sc(b,k)-sc(a,k));l.forEach((id,i)=>{pts[id]+=Math.max(10,100-10*i)})}return pts}
 function badge(){const n=incoming().length+friends().reduce((a,f)=>a+unread(f),0);const b=$('sbadge');if(b){b.textContent=n;b.style.display=n?'grid':'none'}}
 function subFriends(){if(!on)return;const fs=friends().slice(0,30);
- for(const f of fs)if(!subs[f])subs[f]=on.watchChat(me,f,list=>{const prev=unread(f);chats[f]=list;if(chatWith!==f&&unread(f)>prev&&st.get('msgsnd')!==2)msgSound();render();badge()},()=>{const u=subs[f];delete subs[f];try{u&&u()}catch(_){}setTimeout(subFriends,4000)});
+ for(const f of fs)if(!rsubs[f]&&on.watchReads)rsubs[f]=on.watchReads(me,f,o=>{reads[f]=o;if(chatWith===f)updMsgs()});
+ for(const f of fs)if(!subs[f])subs[f]=on.watchChat(me,f,list=>{const prev=unread(f);chats[f]=list;{let nt=0;for(const m of list)if(m.from===f&&m.t>nt)nt=m.t;if(nt>(lastD[f]||0)){lastD[f]=nt;on.markChat(me,f,'d')}}if(chatWith!==f&&unread(f)>prev&&st.get('msgsnd')!==2)msgSound();render();badge()},()=>{const u=subs[f];delete subs[f];try{u&&u()}catch(_){}setTimeout(subFriends,4000)});
  for(const f in subs)if(!fs.includes(f)){subs[f]();delete subs[f];delete chats[f]}}
 function subPhotos(){if(!on||!me)return;const want=[me,...friends()].filter(id=>P(id).ph).slice(0,40);
  for(const id of want)if(!phSubs[id])phSubs[id]=on.watchPhoto(id,d=>{photos[id]=d;render()});
@@ -766,11 +767,21 @@ function pane(){
   (ids.length?'<ol class="rlist">'+ids.slice(0,100).map((id,i)=>'<li data-act="card" data-v="'+id+'" class="'+(id===me?'me':'')+'"><span class="rk r'+i+'">'+(i+1)+'</span>'+av(id,34)+'<span class="nm">'+esc(name(id))+(id===me?' (toi)':'')+'</span><span class="pt">'+val(id)+'</span></li>').join('')+'</ol>':'<p class="mut center">Personne n’a encore de score ici. Joue une partie pour être le premier !</p>')}
  if(tab==='friends'){const qq=q.trim().toLowerCase(),inc=incoming(),og=outgoing(),fr=friends();
   const res=qq?Object.keys(profs).filter(id=>id!==me&&(name(id).toLowerCase().includes(qq)||('#'+(P(id).code||'')).toLowerCase()===('#'+qq.replace('#','')))).slice(0,20):[];
-  const st_=id=>fr.includes(id)?'<span class="tag">Ami</span>':og.includes(id)?'<span class="tag">Envoyée</span>':inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button>':'<button class="sb" data-act="add" data-v="'+id+'">Ajouter</button>';
-  return '<button class="sbig" data-act="invite">Inviter un ami</button><p class="mut tiny center">Envoie le lien de l’appli avec ton code ami par SMS, WhatsApp, Snap…</p><label class="lab">Ajouter un ami<input id="s-q" placeholder="Pseudo ou code ami" value="'+esc(q)+'" autocomplete="off"></label><div>'+(qq?(res.length?res.map(id=>'<div class="row"><span data-act="card" data-v="'+id+'" style="display:contents">'+av(id)+'<span class="nm">'+esc(name(id))+'<small>#'+esc(P(id).code)+'</small></span></span>'+st_(id)+'</div>').join(''):'<p class="mut">Aucun joueur trouvé.</p>'):'')+'</div>'+
-  '<h4>Demandes reçues'+(inc.length?' ('+inc.length+')':'')+'</h4>'+(inc.length?inc.map(id=>'<div class="row"><span data-act="card" data-v="'+id+'" style="display:contents">'+av(id)+'<span class="nm">'+esc(name(id))+'<small>#'+esc(P(id).code)+'</small></span></span><button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button><button class="sb no" data-act="dec" data-v="'+id+'">Refuser</button></div>').join(''):'<p class="mut">Aucune demande.</p>')+
-  '<h4>Demandes en attente'+(og.length?' ('+og.length+')':'')+'</h4>'+(og.length?og.map(id=>'<div class="row"><span data-act="card" data-v="'+id+'" style="display:contents">'+av(id)+'<span class="nm">'+esc(name(id))+'<small>en attente de réponse</small></span></span><button class="sb no" data-act="cancel" data-v="'+id+'">Annuler</button></div>').join(''):'<p class="mut">Aucune demande envoyée.</p>')+
-  '<h4>Mes amis'+(fr.length?' ('+fr.length+')':'')+'</h4>'+(fr.length?fr.map(id=>'<div class="row"><span data-act="card" data-v="'+id+'" style="display:contents">'+av(id)+'<span class="nm">'+esc(name(id))+'<small>#'+esc(P(id).code)+'</small></span></span><button class="sb ok" data-act="open" data-v="'+id+'">Message</button><button class="sb no" data-act="rem" data-v="'+id+'">Retirer</button></div>').join(''):'<p class="mut">Pas encore d’amis. Cherche un pseudo ou un code ami au-dessus.</p>')}
+  const st_=id=>fr.includes(id)?'<span class="tag">Ami</span>':og.includes(id)?'<span class="tag">Envoyée</span>':inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button>':'<button class="sb ok" data-act="add" data-v="'+id+'">Ajouter</button>';
+  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
+  let h='<div class="fhead"><h3>Mes amis <span>'+fr.length+'</span></h3><button class="fplus'+(fAdd?' on':'')+'" data-act="faddt">'+(fAdd?'✕ Fermer':'+ Ajouter')+'</button></div>';
+  if(fAdd)h+='<div class="fadd"><button class="sbig" data-act="invite">📨 Inviter par message</button>'+
+   '<label class="lab">Ajouter avec un code ami<input id="s-q" placeholder="Ex : #RJ7YNC ou pseudo" value="'+esc(q)+'" autocomplete="off"></label>'+
+   (qq?(res.length?res.map(id=>'<div class="row">'+av(id)+'<span class="nm">'+esc(name(id))+'</span>'+st_(id)+'</div>').join(''):'<p class="mut">Aucun joueur trouvé.</p>'):'')+
+   '<p class="mut tiny">Ton code ami : <b class="code">#'+esc(myP&&myP.code||'')+'</b></p>'+
+   (og.length?'<h4>Demandes envoyées</h4>'+og.map(id=>'<div class="row">'+av(id,32)+'<span class="nm">'+esc(name(id))+'<small>en attente</small></span><button class="sb no" data-act="cancel" data-v="'+id+'">Annuler</button></div>').join(''):'')+'</div>';
+  if(inc.length)h+='<div class="freq"><b>'+(inc.length>1?inc.length+' demandes d’ami':'1 demande d’ami')+'</b>'+inc.map(id=>'<div class="row">'+av(id,36)+'<span class="nm">'+esc(name(id))+'</span><button class="sb ok" data-act="acc" data-v="'+id+'">✓</button><button class="sb no" data-act="dec" data-v="'+id+'">✕</button></div>').join('')+'</div>';
+  h+=fr.length?fr.map(id=>'<div class="row frow" data-act="open" data-v="'+id+'">'+av(id)+'<span class="nm">'+esc(name(id))+'<small>'+pv(id)+'</small></span>'+(unread(id)?'<b class="dot">'+unread(id)+'</b>':'')+'<button class="fdots" data-act="fmenu" data-v="'+id+'" aria-label="Options">⋯</button></div>').join(''):(fAdd?'':'<div class="fempty"><p class="mut">Pas encore d’amis.</p><button class="sbig" data-act="faddt">+ Ajouter un ami</button></div>');
+  if(fMenu&&fr.includes(fMenu)){const id=fMenu;h+='<div class="fsheet" data-act="fmclose"><div class="fsh" data-act="noop">'+av(id,56)+'<h3>'+esc(name(id))+'</h3>'+
+   '<button class="fsb" data-act="open" data-v="'+id+'">💬 Envoyer un message</button><button class="fsb" data-act="card" data-v="'+id+'">👤 Voir le profil</button>'+
+   (fConf===id?'<button class="fsb red" data-act="rem" data-v="'+id+'">Confirmer : retirer '+esc(name(id))+'</button>':'<button class="fsb red" data-act="fremask" data-v="'+id+'">🗑 Retirer de mes amis</button>')+
+   '<button class="fsb dim" data-act="fmclose">Annuler</button></div></div>'}
+  return h}
  if(tab==='chat'){if(chatWith){const f=chatWith;
    return '<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="card" data-v="'+f+'">'+av(f,38)+'<span><b>'+esc(name(f))+'</b><small>Discussion privée</small></span></span><button class="cic" data-act="call" data-v="a" aria-label="Appel audio"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.56 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11 11 0 00.56 3.5 1 1 0 01-.25 1z"/></svg></button><button class="cic" data-act="call" data-v="v" aria-label="Appel vidéo"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button></div><div class="msgs" id="s-msgs">'+msgsHtml(f)+'</div>'+
    '<form class="send" data-act="send"><label class="cam" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 4h6l1.5 2H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3.5z"/><circle cx="12" cy="13" r="4" fill="#0b2120"/><circle cx="12" cy="13" r="2.4"/></svg><input id="s-cimg" type="file" accept="image/*" hidden></label><input id="s-msg" maxlength="300" placeholder="Message…" autocomplete="off" enterkeyhint="send"><button class="sendb" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5V14l9-2-9-2V3.5L22 12z"/></svg></button></form>'}
@@ -789,8 +800,11 @@ function msgsHtml(f){const all=chats[f]||[];if(!all.length)return '<p class="mut
    const lbl=m.cs==='done'?(mine?'Appel sortant':'Appel reçu')+(dur?' · '+dur:''):m.cs==='declined'?(mine?'Appel refusé':'Tu as refusé l’appel'):mine?(m.cs==='missed'?'Appel sans réponse':'Appel annulé'):'Appel manqué',miss=!mine&&m.cs!=='done'&&m.cs!=='declined';
    o+='<div class="clog'+(miss?' miss':'')+'"><span>'+ic+' '+lbl+' · '+hm(m.t)+'</span><button data-act="call" data-v="'+(m.cv?'v':'a')+'">Rappeler</button></div>';return}
   const img=m.img&&IMGRE.test(m.img)?'<img class="bimg" data-act="viewimg" data-v="'+i+'" alt="Photo" src="'+m.img+'">':'';
-  o+='<div class="bub'+(m.from===me?' mine':'')+(img?' hasimg':'')+(grp?' grp':'')+'">'+img+(m.x?'<span class="tx">'+esc(m.x)+'</span>':'')+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>'});return o}
-function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();try{localStorage.setItem('arc_seen',JSON.stringify(seen))}catch(e){}badge()}
+  const rd=reads[f]||{},tk=m.from!==me?'':m.p?'<i class="tick">🕓</i>':rd.r>=m.t?'<i class="tick seen">✓✓</i>':rd.d>=m.t?'<i class="tick">✓✓</i>':'<i class="tick">✓</i>';
+  o+='<div class="bub'+(m.from===me?' mine':'')+(img?' hasimg':'')+(grp?' grp':'')+'">'+img+(m.x?'<span class="tx">'+esc(m.x)+'</span>':'')+(grp?'':'<small>'+hm(m.t)+tk+'</small>')+'</div>'});
+ const lm=all[all.length-1],rd=reads[f]||{};if(lm&&lm.from===me&&lm.k!=='call'&&!lm.p)o+='<div class="seenl">'+(rd.r>=lm.t?'Vu'+(rd.r?' à '+hm(rd.r):''):rd.d>=lm.t?'Reçu':'Envoyé')+'</div>';return o}
+function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();if(document.visibilityState==='visible'&&on&&on.markChat){let nt=0;for(const m of chats[chatWith]||[])if(m.from===chatWith&&m.t>nt)nt=m.t;if(nt>(lastR[chatWith]||0)){lastR[chatWith]=nt;on.markChat(me,chatWith,'r')}}try{localStorage.setItem('arc_seen',JSON.stringify(seen))}catch(e){}badge()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur==='social'&&chatWith)markSeen()});
 function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith);if(m._h!==html){const stick=m._stick!==false;m.innerHTML=html;m._h=html;const l=(chats[chatWith]||[]).slice(-1)[0];if(stick||(l&&l.from===me)){m.scrollTop=m.scrollHeight;m._stick=true}}markSeen()}
 function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML='<img alt="Photo" src="'+src+'"><button aria-label="Fermer">×</button>';d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
 function fmtN(v){const u=['K','M','B','T','Q'];let i=-1;while(v>=1000&&i<4){v/=1000;i++}return Math.floor(v)+u[i]}
@@ -825,8 +839,8 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='add'||a==='acc'){const pr=save({out:[...new Set([...(myP.out||[]),v])].slice(-200),dec:(myP.dec||[]).filter(x=>x!==v)});if(a==='add')pr.then(()=>on.push('friend',v));a==='acc'?chord([659,880],60,.08):snd(660,.06,'triangle',.04);setTimeout(subFriends,300)}
  else if(a==='dec'){save({dec:[...new Set([...(myP.dec||[]),v])].slice(-500)})}
  else if(a==='cancel'){save({out:(myP.out||[]).filter(x=>x!==v)})}
- else if(a==='rem'){save({out:(myP.out||[]).filter(x=>x!==v),dec:[...new Set([...(myP.dec||[]),v])].slice(-500)});setTimeout(subFriends,300)}
- else if(a==='open'){cardId=null;tab='chat';chatWith=v;render();const i=$('s-msg');if(i)i.focus()}
+ else if(a==='rem'){fMenu=null;fConf=null;save({out:(myP.out||[]).filter(x=>x!==v),dec:[...new Set([...(myP.dec||[]),v])].slice(-500)});setTimeout(subFriends,300)}
+ else if(a==='open'){fMenu=null;cardId=null;tab='chat';chatWith=v;render();const i=$('s-msg');if(i)i.focus()}
  else if(a==='closechat'){chatWith=null;render()}
  else if(a==='bug'){openBugReport()}
  else if(a==='call'){if(calls&&chatWith)calls.start(chatWith,v==='v')}
@@ -837,7 +851,11 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
   const text='Viens jouer avec moi sur TWIKAP Arcade ! Snake, 2048, Bolide, Astro… et on peut se défier dans les classements. Mon code ami : #'+code+'. Télécharge l’appli ici :';
   try{const {Share}=await import('@capacitor/share');await Share.share({title:'TWIKAP Arcade',text,url,dialogTitle:'Inviter un ami'})}
   catch(x){if(x&&/cancel|abort/i.test(String(x.message||x.name)))return;try{await navigator.clipboard.writeText(text+' '+url);notify('Invitation copiée','Colle-la dans un message à ton ami.')}catch(_){notify('Ton lien d’invitation',url)}}}
- else if(a==='card'){cardId=v;render()}
+ else if(a==='card'){fMenu=null;cardId=v;render()}
+ else if(a==='faddt'){fAdd=!fAdd;q='';render();if(fAdd){const i=$('s-q');if(i)i.focus()}}
+ else if(a==='fmenu'){fMenu=v;fConf=null;render()}
+ else if(a==='fmclose'){fMenu=null;fConf=null;render()}
+ else if(a==='fremask'){fConf=v;render()}
  else if(a==='closecard'){cardId=null;render()}
  else if(a==='noop'){}
  else if(a==='block'){if(!confirmBlock){confirmBlock=v;render();return}confirmBlock=null;save({out:(myP.out||[]).filter(x=>x!==v),dec:[...new Set([...(myP.dec||[]),v])].slice(-500)});cardId=null;notify('Joueur bloqué','Il ne peut plus t’envoyer de demande.');setTimeout(subFriends,300)}

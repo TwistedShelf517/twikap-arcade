@@ -54,12 +54,18 @@ export function saveProfile(uid, data) {
 }
 const chatId = (a, b) => [a, b].sort().join('_');
 export function watchChat(a, b, cb, onErr) {
-  return onSnapshot(query(collection(db, 'chats', chatId(a, b), 'messages'), orderBy('t', 'desc'), limit(60)), s => {
-    cb(s.docs.map(d => { const m = d.data(); return { id: d.id, from: m.from, x: String(m.x || ''), img: typeof m.img === 'string' ? m.img : '', k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+  return onSnapshot(query(collection(db, 'chats', chatId(a, b), 'messages'), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
+    cb(s.docs.map(d => { const m = d.data(); return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, x: String(m.x || ''), img: typeof m.img === 'string' ? m.img : '', k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
 export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });
 export const sendMsg = (a, b, x, img) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), img ? { from: a, x, img, t: serverTimestamp() } : { from: a, x, t: serverTimestamp() });
+// Accusés de réception : d = reçu sur le téléphone, r = lu
+export const markChat = (a, b, k) => setDoc(doc(db, 'chats', chatId(a, b), 'reads', a), { [k]: serverTimestamp() }, { merge: true }).catch(() => {});
+export function watchReads(a, b, cb) {
+  const ms = v => v && v.toMillis ? v.toMillis() : 0;
+  return onSnapshot(doc(db, 'chats', chatId(a, b), 'reads', b), s => { const d = s.exists() ? s.data() : {}; cb({ r: ms(d.r), d: ms(d.d) }); }, () => {});
+}
 export const savePhoto = (uid, d) => setDoc(doc(db, 'photos', uid), { d });
 export const delPhoto = uid => deleteDoc(doc(db, 'photos', uid));
 export function watchPhoto(uid, cb) { return onSnapshot(doc(db, 'photos', uid), s => cb(s.exists() ? String(s.data().d || '') : ''), () => cb('')); }

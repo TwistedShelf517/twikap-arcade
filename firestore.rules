@@ -75,6 +75,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // --- Accusés de réception (reçu / lu) ---
+    match /chats/{chatId}/reads/{uid} {
+      allow read: if signedIn() && request.auth.uid in chatId.split('_');
+      allow write: if signedIn() && request.auth.uid == uid && uid in chatId.split('_')
+        && request.resource.data.keys().hasOnly(['r','d'])
+        && (!('r' in request.resource.data) || (request.resource.data.r is timestamp && request.resource.data.r <= request.time))
+        && (!('d' in request.resource.data) || (request.resource.data.d is timestamp && request.resource.data.d <= request.time));
+    }
+
     // --- Jetons de notification (lus seulement par le serveur de notifs) ---
     match /tokens/{uid} {
       allow read: if isMe(uid);

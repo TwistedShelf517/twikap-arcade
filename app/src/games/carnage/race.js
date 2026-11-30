@@ -73,7 +73,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (!p.local) {
       const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
       x.font = '800 34px Rubik, Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(p.name, 128, 44); x.fillStyle = p.remote ? '#67e8f9' : '#fde68a'; x.fillText(p.name, 128, 44);
-      tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false, transparent: true, fog: false })); tag.scale.set(6, 1.5, 1); tag.position.y = 4.2; g.add(tag);
+      tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false, transparent: true, fog: false, color: 0xb0b0b0 })); tag.scale.set(6, 1.5, 1); tag.position.y = 4.2; g.add(tag);
     }
     scene.add(g);
     const s0 = world.grid7[k];
@@ -335,7 +335,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (m.ash) fx.smoke.add(x, 14 + R() * 10, z, (R() - .5) * 2, -1.5, (R() - .5) * 2, 6, .35, .35, .75, .72, .7, .7);
       if (m.embers) fx.spark.add(x, R() * 6, z, (R() - .5) * 2, 2 + R() * 3, (R() - .5) * 2, 3, .3, .1, 1, .5, .15, 1, -.2, .2);
       if (m.dust) fx.smoke.add(x, .5, z, 3 + R() * 3, .3, (R() - .5), 4, 3, 9, .85, .72, .52, .18);
-      if (m.mist) fx.smoke.add(x, 1 + R() * 2, z, (R() - .5), 0, (R() - .5), 8, 10, 22, .75, .82, .75, .12);
+      if (m.mist) fx.smoke.add(x, 1 + R() * 2, z, (R() - .5), 0, (R() - .5), 8, 10, 22, .7, .78, .7, .06);
     }
   }
 

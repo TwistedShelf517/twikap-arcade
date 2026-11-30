@@ -5,6 +5,10 @@ import { buildWorld, loadModels, loadModel } from './world.js';
 import { createRace } from './race.js';
 import { makeFX } from './fx.js';
 import { CSS } from './style.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const fmt = n => Math.round(n).toLocaleString('fr-FR');
@@ -26,12 +30,13 @@ export function launch(ctx = {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
   const camera = new THREE.PerspectiveCamera(62, 16 / 9, .3, 1500);
-  let VW = 800, VH = 400, rotated = false;
+  let VW = 800, VH = 400, rotated = false, composer = null;
   function resize() {
     rotated = innerHeight > innerWidth; rot.classList.toggle('rot', rotated);
     VW = Math.max(innerWidth, innerHeight); VH = Math.min(innerWidth, innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, save.hq ? 2 : 1.4)); renderer.setSize(VW, VH, false);
     cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; camera.aspect = VW / VH; camera.updateProjectionMatrix();
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); }
   }
   resize(); addEventListener('resize', resize);
 
@@ -60,7 +65,7 @@ export function launch(ctx = {}) {
     let dt = Math.min(.05, (now - last) / 1000); last = now;
     if (mode === 'race' && race) {
       if (!paused) { const ts = window.__c3dTS || 1, s = Math.ceil(dt * ts / (1 / 60)); for (let k = 0; k < s; k++) race.step(dt * ts / s); }
-      renderer.render(scene, camera);
+      if (composer) composer.render(); else renderer.render(scene, camera);
       hudT -= dt; if (hudT <= 0) { hudT = .08; hud(); }
       drawMini();
       if (race.state === 'done' && race.finishOrder.length && !resultsShown && endWait(dt)) showResults();
@@ -157,6 +162,10 @@ export function launch(ctx = {}) {
       onHit: d => { const e = $('.c3hit'); if (e) { e.style.opacity = Math.min(.7, d / 25); setTimeout(() => e.style.opacity = 0, 120); } },
       onFinish: () => {},
     } });
+    // post-traitement : halo lumineux sur les feux et explosions
+    if (composer) composer.dispose();
+    composer = null;
+    if (save.fx !== 0) { composer = new EffectComposer(renderer); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); }
     // pré-compile les shaders pendant le chargement
     renderer.compile(scene, camera);
     raceUI(); mode = 'race';
