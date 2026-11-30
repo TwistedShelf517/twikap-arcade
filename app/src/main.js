@@ -727,7 +727,8 @@ function subPhotos(){if(!on||!me)return;const want=[me,...friends()].filter(id=>
  for(const id of want)if(!phSubs[id])phSubs[id]=on.watchPhoto(id,d=>{photos[id]=d;render()});
  for(const id in phSubs)if(!want.includes(id)){phSubs[id]();delete phSubs[id];delete photos[id]}}
 function clearSubs(){for(const id in phSubs){phSubs[id]();delete phSubs[id]}photos={};cardId=null;if(unsubUsers){unsubUsers();unsubUsers=null}for(const f in subs){subs[f]();delete subs[f]}for(const f in chats)delete chats[f];profs={};myP=null}
-(async()=>{const tm=setTimeout(()=>{if(status==='load'){status='off';render()}},12000);
+addEventListener('offline',()=>{if(cur==='social')render()});addEventListener('online',()=>{if(status==='off'&&!me)status='auth';if(cur==='social')render()});
+(async()=>{const tm=setTimeout(()=>{if(status==='load'){status='off';render()}},navigator.onLine?12000:2500);
  try{on=await import('./online.js')}catch(e){clearTimeout(tm);status='off';render();return}
 calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone()},nameOf:id=>name(id),avOf:(id,sz)=>av(id,sz),nat:TN?{cancel:id=>TN.cancelCall({callId:id}).catch(()=>{}),unlock:()=>TN.clearLock().catch(()=>{})}:null});
  if(TN){TN.addListener('action',natAction).catch(()=>{});TN.getPendingAction().then(natAction).catch(()=>{})}
@@ -736,9 +737,9 @@ calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone
   if(TN){if(u)on.push('replykey',u.uid).then(r=>{if(r&&r.key)TN.setReplyKey({key:r.key,url:on.getPushUrl()}).catch(()=>{})});else TN.setReplyKey({key:'',url:''}).catch(()=>{})}
   if(u&&natQ){const o=natQ;natQ=null;setTimeout(()=>{seenAct.clear();natAction(o)},400)}
   if(u){on.enablePush(u.uid,openFromNotif,n=>{const d=n.data||{},snd_=d.sender||d.from;if(d.type==='call'||d.type==='callend')return;if(d.type==='msg'&&cur==='social'&&chatWith===snd_)return;notify(n.title||d.name||'TWIKAP Arcade',n.body||d.text||'')});on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
-  if(!u){status='auth';render();badge();return}
-  status='load';render();
-  unsubUsers=on.watchUsers(o=>{profs=o;myP=o[me]?Object.assign({},o[me]):null;status=myP?'ok':'setup';subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){tab='rank';render();notify('C’est parti, '+myP.pseudo+' !','Ton compte est prêt. Touche « Jouer » en bas pour lancer un jeu.')}}},
+  if(!u){status=navigator.onLine?'auth':'off';render();badge();return}
+  status='load';render();setTimeout(()=>{if(status==='load'&&!navigator.onLine){status='off';render()}},3000);
+  unsubUsers=on.watchUsers((o,fc)=>{if(fc&&!o[me]){if(!navigator.onLine){status='off';render()}return}profs=o;myP=o[me]?Object.assign({},o[me]):null;status=myP?'ok':'setup';subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){tab='rank';render();notify('C’est parti, '+myP.pseudo+' !','Ton compte est prêt. Touche « Jouer » en bas pour lancer un jeu.')}}},
    e=>{err=errMsg(e);status='off';render()})})})();
 const ICO={rank:'<path d="M5 20V10h4v10zM10 20V4h4v16zM15 20v-7h4v7z"/>',friends:'<circle cx="9" cy="8" r="4"/><path d="M1 20c0-4 4-6 8-6s8 2 8 6z"/><path d="M17 4a4 4 0 010 8M19 14c2 .6 4 2.4 4 6h-3"/>',chat:'<path d="M3 5h18v11H8l-5 4z"/>',me:'<circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-5 4-7 9-7s9 2 9 7z"/>',play:'<path d="M7 6h10a5 5 0 015 5v2a5 5 0 01-9 3h-2a5 5 0 01-9-3v-2a5 5 0 015-5z"/><rect x="6" y="10.2" width="5" height="1.6" rx=".8" fill="#0b1d1c"/><rect x="7.7" y="8.5" width="1.6" height="5" rx=".8" fill="#0b1d1c"/><circle cx="16" cy="9.8" r="1.2" fill="#0b1d1c"/><circle cx="18" cy="12.4" r="1.2" fill="#0b1d1c"/>'};
 function tabs(){const n1=incoming().length,n2=friends().reduce((a,f)=>a+unread(f),0);
@@ -746,7 +747,7 @@ function tabs(){const n1=incoming().length,n2=friends().reduce((a,f)=>a+unread(f
 const errBox=()=>err?'<p class="warn">'+err+'</p>':'';
 function pane(){
  if(status==='load')return '<div class="sbox center">Connexion…</div>';
- if(status==='off')return '<div class="sbox center"><h3>Hors ligne</h3><p class="mut">Impossible de joindre le serveur. Vérifie ta connexion internet, puis reviens ici. Les jeux marchent quand même hors ligne.</p>'+errBox()+'</div>';
+ if(status==='off')return '<div class="sbox center"><h3>Hors ligne</h3><p class="mut">Pas de connexion pour l’instant. Tout le reste de l’appli marche : jeux, sauvegardes, paramètres. Les messages et les appels reviennent tout seuls dès que le réseau revient.</p>'+errBox()+'<button class="sbig" data-act="tab" data-v="play">▶ Jouer</button></div>';
  if(status==='auth')return '<div class="sbox"><h3>'+(G.social&&G.social.onb?'Bienvenue !':(mode==='up'?'Créer un compte':'Connexion'))+'</h3><p class="mut">'+(G.social&&G.social.onb?'Crée ton compte en 10 secondes pour jouer avec tes amis, discuter et grimper dans les classements.':'Connecte-toi pour avoir tes amis, la discussion et les classements en ligne.')+'</p>'+
   '<button class="sbig gbtn" data-act="google"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 01-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0012 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 010-4.4v-3H1.8a11.5 11.5 0 000 10.4z"/><path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 001.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z"/></svg>Continuer avec Google</button>'+
   '<div class="or"><span>ou</span></div>'+
@@ -798,7 +799,7 @@ function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  root.dataset.cw=inChat?chatWith:'';$('appv').classList.toggle('chatfull',!!inChat);const a=document.activeElement,keep=a&&root.contains(a)&&a.id?{id:a.id,v:a.value,s:a.selectionStart}:null;
  const keepVals={};root.querySelectorAll('input[id]').forEach(i=>{keepVals[i.id]=i.value});
  const sp=root.querySelector('.spane'),top=sp?sp.scrollTop:0;
- root.innerHTML='<div class="soc'+(inChat?' chat':'')+'"><div class="spane">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
+ root.innerHTML='<div class="soc'+(inChat?' chat':'')+'">'+(status==='ok'&&!navigator.onLine?'<div class="offb">Hors ligne · messages et appels en pause</div>':'')+'<div class="spane">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
  root.querySelector('.spane').scrollTop=top;
  for(const id in keepVals){const e=$(id);if(e&&id!=='s-q'&&id!=='s-ps2')e.value=keepVals[id]}
  if(keep){const e=$(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}

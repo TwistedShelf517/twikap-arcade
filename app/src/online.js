@@ -6,7 +6,7 @@ import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut
 } from 'firebase/auth';
 import {
-  getFirestore, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { firebaseConfig, vapidKey } from './firebase-config.js';
@@ -14,7 +14,8 @@ import { firebaseConfig, vapidKey } from './firebase-config.js';
 const app = initializeApp(firebaseConfig);
 const native = Capacitor.isNativePlatform();
 const auth = native ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
-const db = getFirestore(app);
+// Cache local : profils, amis et discussions restent visibles sans connexion ; les envois partent au retour du réseau
+let db; try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { db = getFirestore(app); }
 const NativeAuth = native ? registerPlugin('FirebaseAuthentication') : null;
 if (!native) getRedirectResult(auth).catch(() => {});
 
@@ -43,7 +44,7 @@ export async function logout() { try { if (native) await NativeAuth.signOut(); }
 
 export function watchUsers(cb, err) {
   return onSnapshot(query(collection(db, 'users'), limit(500)), s => {
-    const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); cb(o);
+    const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); cb(o, s.metadata.fromCache);
   }, err);
 }
 export function saveProfile(uid, data) {
