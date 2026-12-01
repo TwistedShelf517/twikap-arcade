@@ -24,4 +24,4 @@ new_sqlite_classes = ["Presence"]
 
 [vars]
 # 1 = un tour « pub » n’est accordé que si Google confirme la pub (à activer avec les vrais identifiants AdMob)
-SSV = "0"
+SSV = "1"

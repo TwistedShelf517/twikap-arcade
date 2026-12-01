@@ -216,8 +216,9 @@ async function wheel(env, uid, b) {
   }
   if (act === 'delwallet') { await commit(env, [{ delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }]); return { ok: true }; }
   if (act === 'spin') {
-    const mode = String(b.mode || '');
+    let mode = String(b.mode || '');
     if (!/^(ad|free|super)$/.test(mode)) return { error: 'mode', status: 400 };
+    let unverified = false;
     if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement, la roue tourne encore !', status: 429 };
     for (let tries = 0; tries < 4; tries++) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t);
@@ -227,9 +228,10 @@ async function wheel(env, uid, b) {
       else {
         if (hn >= W.perHalf) return { error: 'Plus de tours pour l’instant', status: 400, w: walletView(env, f, null, t) };
         if (mode === 'ad') {
-          // avec la vérification Google activée (SSV=1), le tour n'est accordé que si Google a confirmé la pub regardée
-          if (env.SSV === '1') { if (cr < 1) return { ok: false, wait: 1 }; cr--; }
-          da++;
+          // vérification Google activée (SSV=1) : gains pleins seulement si Google a confirmé la pub regardée ;
+          // sinon l'appli redemande quelques secondes, puis le tour passe en gains ÷3 (et ne compte pas pour le Super Twist)
+          if (env.SSV === '1' && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; mode = 'free'; unverified = true; }
+          else { if (env.SSV === '1') cr--; da++; }
         }
         hn++;
       }
@@ -237,7 +239,7 @@ async function wheel(env, uid, b) {
       const fields = { e: iv(e), tot: iv(ival(f, 'tot') + win), hk: sv(c.half), hn: iv(hn), dk: sv(c.day), da: iv(da), sd: bv(sd), cr: iv(cr), last: iv(idx),
         own: { arrayValue: { values: arr(f, 'own').map(sv) } } };
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
-      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, w: walletView(env, { ...fields }, cos, t) }; }
+      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, unverified, w: walletView(env, { ...fields }, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
     }
     return { error: 'Réessaie', status: 503 };

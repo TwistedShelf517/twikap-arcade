@@ -1093,9 +1093,9 @@ async function wSpin(sup){if(wBusy||!wal)return;wBusy=true;wUpd();let mode=sup?'
   if(!sup&&wAds){$('w-go').textContent='Chargement de la pub…';const r=await (await ads()).showRewarded(me);
    if(r==='cancel'){toast('Pub fermée avant la fin : pas de tour cette fois.');return}
    if(r==='ok')mode='ad';else note='Pas de pub disponible : tour offert, gains ÷3.'}
-  let res=null;for(let k=0;k<8;k++){res=await on.api('spin',{mode});if(!(res&&res.wait))break;await new Promise(r=>setTimeout(r,1500))}
+  let res=null;for(let k=0;k<7;k++){res=await on.api('spin',{mode,last:k===6});if(!(res&&res.wait))break;if(k===1&&$('w-go'))$('w-go').textContent='Vérification de la pub…';await new Promise(r=>setTimeout(r,1500))}
   if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.wait)?'Google n’a pas encore confirmé la pub, réessaie dans un instant.':(res&&res.error)||'Erreur, réessaie.');return}
-  if(!wOv)return;wLabels(mode);const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
+  if(!wOv)return;if(res.unverified)note='Google n’a pas confirmé la pub à temps : gains ÷3.';mode=res.mode||mode;wLabels(mode);const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
   wRot=wRot+1800+(((target-wRot)%360)+360)%360;g.style.transition='transform 4.6s cubic-bezier(.12,.72,.08,1)';g.style.transform='rotate('+wRot+'deg)';
   [0,90,180,270,360,460,570,690,820,960,1110,1280,1470,1690,1940,2230,2570,2960,3420,3950].forEach(t=>setTimeout(()=>snd(900,.02,'square',.025),t));
   await new Promise(r=>setTimeout(r,4700));
