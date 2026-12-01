@@ -1,34 +1,34 @@
 {
-  "id": "n4",
-  "title": "La roue TWIKAP est là 🎡",
+  "id": "n5",
+  "title": "La boutique fait peau neuve 🛍️",
   "push": {
-    "title": "🎡 Nouveau : la roue TWIKAP !",
-    "body": "Fais tourner la roue, gagne des Éclats et débloque des bannières et des effets pour ton profil. Le Super Twist t’attend !"
+    "title": "🛍️ Nouvelle boutique TWIKAP !",
+    "body": "Bannières animées, effets de photo de malade, pseudo en couleur, titres et une offre du jour à -40 %. Viens voir !"
   },
   "items": [
     [
-      "🎡",
-      "Roue de la fortune : 5 tours le matin, 5 l’après-midi (menu Jeux › Bonus, ou Profil)"
+      "🖼️",
+      "11 bannières animées : Synthwave, Matrix, Orage, Aurore boréale, Or…"
     ],
     [
-      "💎",
-      "Gagne des Éclats : 20, 50, 100, 200… ou 500 si tu as de la chance"
+      "✨",
+      "9 effets photo : Flammes, Électrique, Couronne 👑, Cœurs, Cosmos…"
     ],
     [
-      "⚡",
-      "Super Twist : regarde 10 pubs dans la journée et gagne un tour bonus sans pub, gains ×2"
+      "🎨",
+      "Nouveau : la couleur de ton pseudo, visible partout dans l’appli"
     ],
     [
-      "🛍️",
-      "Boutique : 8 bannières de profil et 6 effets animés autour de ta photo"
+      "🏷️",
+      "Nouveau : les titres, de « Gamer » à « Légende TWIKAP »"
+    ],
+    [
+      "⭐",
+      "Offre du jour : un objet à -40 %, qui change chaque nuit à minuit"
     ],
     [
       "👀",
-      "Tes amis voient ta bannière et ton effet partout dans l’appli"
-    ],
-    [
-      "📲",
-      "Les pubs de la roue marchent avec la nouvelle appli Android 2.0 : mets-la à jour"
+      "Essaie tout sur l’aperçu de ton profil avant d’acheter"
     ]
   ]
 }

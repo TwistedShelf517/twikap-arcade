@@ -197,11 +197,14 @@ async function getRaw(env, path) {
 async function commitRaw(env, writes) {
   return fetch(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ writes }) });
 }
+// Offre du jour : un objet à -40 % qui change chaque jour à minuit (heure de Paris)
+function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0; const it = SHOP.items[h % SHOP.items.length]; return { id: it.id, p: Math.max(10, Math.round(it.price * (100 - (SHOP.deal || 40)) / 1000) * 10) }; }
+const priceOf = (it, t) => { const d = dealOf(clockNow(t).day); return d.id === it.id ? d.p : it.price; };
 function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), cr: ival(f, 'cr'), ssv: env.SSV === '1' };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1' };
 }
 function pick(odds) {
   const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
@@ -247,7 +250,7 @@ async function wheel(env, uid, b) {
   if (act === 'shop') {
     const op = String(b.op || ''), id = String(b.item || '');
     if (op === 'equip') {
-      const slot = String(b.slot || ''); if (!/^(b|f)$/.test(slot)) return { error: 'emplacement', status: 400 };
+      const slot = String(b.slot || ''); if (!/^(b|f|n|t)$/.test(slot)) return { error: 'emplacement', status: 400 };
       const w = await getRaw(env, 'wallet/' + uid);
       if (id && (!ITEMS[id] || ITEMS[id].slot !== slot || !arr(w.fields, 'own').includes(id))) return { error: 'Objet pas acheté', status: 400 };
       await commit(env, [{ update: { name: DOCS + '/cos/' + uid, fields: { [slot]: sv(id) } }, updateMask: { fieldPaths: [slot] } }]);
@@ -258,9 +261,9 @@ async function wheel(env, uid, b) {
     for (let tries = 0; tries < 4; tries++) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, own = arr(f, 'own'), e = ival(f, 'e');
       if (own.includes(id)) return { error: 'Déjà acheté', status: 400 };
-      if (e < it.price) return { error: 'Pas assez d’Éclats', status: 400 };
+      const price = priceOf(it, t); if (e < price) return { error: 'Pas assez d’Éclats', status: 400 };
       const r = await commitRaw(env, [
-        { update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(e - it.price), own: { arrayValue: { values: [...own, id].map(sv) } } } }, updateMask: { fieldPaths: ['e', 'own'] }, currentDocument: { updateTime: w.updateTime } },
+        { update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(e - price), own: { arrayValue: { values: [...own, id].map(sv) } } } }, updateMask: { fieldPaths: ['e', 'own'] }, currentDocument: { updateTime: w.updateTime } },
         { update: { name: DOCS + '/cos/' + uid, fields: { [it.slot]: sv(id) } }, updateMask: { fieldPaths: [it.slot] } }]);
       if (r.ok) { const [w2, cos] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]); return { ok: true, w: walletView(env, w2.fields, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
