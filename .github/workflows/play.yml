@@ -1,9 +1,14 @@
-name: Version Google Play (AAB)
+name: Version store (Amazon / Google Play)
 
-# À lancer à la main : Actions › « Version Google Play (AAB) » › Run workflow.
-# Produit le fichier .aab à envoyer dans la Google Play Console (téléchargeable dans les « Artifacts » de l'exécution).
+# À lancer à la main : Actions › « Version store » › Run workflow.
+# Produit la version sans mise à jour d'APK intégrée (exigée par les stores) :
+# - .apk et .aab publiés dans la release « store » (lien direct, sans connexion)
+# - .aab aussi dans les « Artifacts » de l'exécution
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   aab:
@@ -33,11 +38,19 @@ jobs:
           npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b0b14' --splashBackgroundColor '#0b0b14' || true
           npx cap sync android
           node scripts/patch-android.mjs
-      - name: Construire l'AAB signé
+      - name: Construire l'AAB et l'APK signés
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew bundleRelease --no-daemon
+          ./gradlew bundleRelease assembleRelease --no-daemon
+      - name: Publier dans la release « store »
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab twikap-arcade-store.aab
+          cp android/app/build/outputs/apk/release/app-release.apk twikap-arcade-store.apk
+          gh release view store >/dev/null 2>&1 || gh release create store --title "Version store" --notes "Version pour l'Amazon Appstore et Google Play (sans mise à jour d'APK intégrée)."
+          gh release upload store twikap-arcade-store.apk twikap-arcade-store.aab --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: twikap-arcade-play
