@@ -55,5 +55,10 @@ if (!m.includes('TwikapMessagingService')) m = m.replace('</application>', `    
         </service>
         <receiver android:name=".NotifActionReceiver" android:exported="false" />
     </application>`);
+// Pubs récompensées (AdMob) : identifiant de l'appli obligatoire, sinon l'appli se ferme au démarrage
+const admob = JSON.parse(fs.readFileSync('app/src/admob.json', 'utf8'));
+if (!m.includes('com.google.android.gms.ads.APPLICATION_ID')) m = m.replace('</application>', `    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admob.appId}" />
+    </application>`);
 fs.writeFileSync(mf, m);
+console.log('AdMob :', admob.test ? 'identifiants de test' : admob.appId);
 console.log('Version Android', nv.name, '(code ' + nv.code + ')');

@@ -42,6 +42,7 @@ export const emailUp = (e, p) => createUserWithEmailAndPassword(auth, e, p);
 export const resetPwd = e => sendPasswordResetEmail(auth, e);
 // Suppression du compte (exigée par le Play Store) : profil, photo, statistiques, jeton de notif puis le compte lui-même
 export async function deleteAccount(uid) {
+  try { await api('delwallet'); } catch (e) {}
   for (const c of ['photos', 'tokens', 'stats', 'users']) { try { await deleteDoc(doc(db, c, uid)); } catch (e) {} }
   const u = auth.currentUser; if (u) await deleteUser(u);
   try { if (native) await NativeAuth.signOut(); } catch (e) {}
@@ -138,6 +139,20 @@ export async function push(type, to, extra = {}) {
     const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type, to }, extra)) });
     return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
   } catch (e) { return { error: 'réseau' }; }
+}
+// Roue de la fortune et boutique (tout est calculé par le serveur)
+export async function api(type, extra = {}) {
+  try {
+    if (!(await pushBase())) return { error: 'serveur introuvable' };
+    if (!auth.currentUser) return { error: 'pas connecté' };
+    const tok = await auth.currentUser.getIdToken();
+    const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type }, extra)) });
+    return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
+  } catch (e) { return { error: 'pas de connexion internet' }; }
+}
+// Bannières et effets équipés par tous les joueurs (écrits seulement par le serveur)
+export function watchCos(cb) {
+  return onSnapshot(query(collection(db, 'cos'), limit(500)), s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); cb(o); }, () => {});
 }
 export async function enablePush(uid, onTap, onFg) {
   if (!native) return;

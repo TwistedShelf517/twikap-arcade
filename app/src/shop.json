@@ -1,0 +1,26 @@
+{
+  "wheel": {
+    "ad":    [20, 50, 100, 200, 500],
+    "free":  [5, 15, 30, 60, 150],
+    "super": [40, 100, 200, 400, 1000],
+    "odds":  [40, 30, 18, 10, 2],
+    "perHalf": 5,
+    "superAds": 10
+  },
+  "items": [
+    { "id": "b_neon",    "slot": "b", "name": "Néon",            "price": 300 },
+    { "id": "b_sunset",  "slot": "b", "name": "Coucher de soleil", "price": 500 },
+    { "id": "b_ocean",   "slot": "b", "name": "Océan",           "price": 800 },
+    { "id": "b_matrix",  "slot": "b", "name": "Code",            "price": 1200 },
+    { "id": "b_galaxy",  "slot": "b", "name": "Galaxie",         "price": 1800 },
+    { "id": "b_lava",    "slot": "b", "name": "Lave",            "price": 2500 },
+    { "id": "b_gold",    "slot": "b", "name": "Or",              "price": 4000 },
+    { "id": "b_rainbow", "slot": "b", "name": "Arc-en-ciel",     "price": 6000 },
+    { "id": "f_halo",    "slot": "f", "name": "Halo doré",       "price": 400 },
+    { "id": "f_frost",   "slot": "f", "name": "Givre",           "price": 700 },
+    { "id": "f_neon",    "slot": "f", "name": "Néon pulsé",      "price": 1000 },
+    { "id": "f_fire",    "slot": "f", "name": "Feu",             "price": 1600 },
+    { "id": "f_rainbow", "slot": "f", "name": "Arc-en-ciel",     "price": 3000 },
+    { "id": "f_cosmos",  "slot": "f", "name": "Cosmos",          "price": 5000 }
+  ]
+}

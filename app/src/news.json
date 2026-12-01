@@ -1,17 +1,34 @@
 {
-  "id": "n3",
-  "title": "Grosse mise à jour 🔥",
+  "id": "n4",
+  "title": "La roue TWIKAP est là 🎡",
   "push": {
-    "title": "🔥 Grosse mise à jour TWIKAP Arcade !",
-    "body": "Puissance 4 en ligne, Bolide en 3D, groupes, vocaux, défis entre amis, niveaux et cadeau du jour. Viens voir !"
+    "title": "🎡 Nouveau : la roue TWIKAP !",
+    "body": "Fais tourner la roue, gagne des Éclats et débloque des bannières et des effets pour ton profil. Le Super Twist t’attend !"
   },
   "items": [
-    ["🏆", "Défis : si tu bats le record d’un ami, il reçoit une notif pour se venger"],
-    ["🔴", "Nouveau jeu : Puissance 4 contre l’ordi ou contre tes amis en ligne"],
-    ["🏔️", "Bolide entièrement refait en 3D"],
-    ["👥", "Groupes de discussion, messages vocaux (micro) et réactions (appui long)"],
-    ["⭐", "Niveau de joueur, 17 succès et récompense du jour avec série"],
-    ["🏎️", "Carnage : 4 voitures, huile et laser, course du jour avec classement"],
-    ["🩴", "Tongkitong : nouveaux boss, ambiances et mode infini"]
+    [
+      "🎡",
+      "Roue de la fortune : 5 tours le matin, 5 l’après-midi (menu Jeux › Bonus, ou Profil)"
+    ],
+    [
+      "💎",
+      "Gagne des Éclats : 20, 50, 100, 200… ou 500 si tu as de la chance"
+    ],
+    [
+      "⚡",
+      "Super Twist : regarde 10 pubs dans la journée et gagne un tour bonus sans pub, gains ×2"
+    ],
+    [
+      "🛍️",
+      "Boutique : 8 bannières de profil et 6 effets animés autour de ta photo"
+    ],
+    [
+      "👀",
+      "Tes amis voient ta bannière et ton effet partout dans l’appli"
+    ],
+    [
+      "📲",
+      "Les pubs de la roue marchent avec la nouvelle appli Android 2.0 : mets-la à jour"
+    ]
   ]
 }

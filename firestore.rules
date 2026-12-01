@@ -167,6 +167,19 @@ service cloud.firestore {
       }
     }
 
+    // --- Roue de la fortune : solde et objets (écrits seulement par le serveur), cosmétiques équipés (visibles par tous) ---
+    match /wallet/{uid} {
+      allow read: if isMe(uid);
+      allow write: if false;
+    }
+    match /cos/{uid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /adtx/{id} {
+      allow read, write: if false;
+    }
+
     // --- Jetons de notification (lus seulement par le serveur de notifs) ---
     match /tokens/{uid} {
       allow read: if isMe(uid);

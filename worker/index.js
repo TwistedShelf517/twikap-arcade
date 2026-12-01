@@ -1,6 +1,8 @@
 // Serveur de notifications TWIKAP Arcade (Cloudflare Worker, gratuit)
 // Reçoit une demande d'un joueur connecté, vérifie qu'il a le droit, puis envoie la notif via Firebase Cloud Messaging.
 // Gère aussi « Répondre » et « Refuser » depuis les notifications Android (sans ouvrir l'appli).
+import SHOP from '../app/src/shop.json';
+import ADMOB from '../app/src/admob.json';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -170,6 +172,129 @@ async function broadcast(env, b) {
   return { ok: true, sent, failed, removed: dead.length, next: d.nextPageToken || null };
 }
 
+// ---------- Roue de la fortune : tours (pub récompensée), Éclats, Super Twist, boutique de cosmétiques ----------
+// Tout est décidé ici (tirage, compteurs, solde) : l'appli ne peut pas tricher. Documents écrits seulement par le serveur :
+// wallet/{uid} (solde, compteurs, objets achetés) et cos/{uid} (bannière + effet équipés, visibles par tous).
+const W = SHOP.wheel, ITEMS = Object.fromEntries(SHOP.items.map(i => [i.id, i]));
+const FS = 'https://firestore.googleapis.com/v1/' + DOCS;
+const iv = n => ({ integerValue: String(n | 0) }), sv = s => ({ stringValue: String(s) }), bv = b => ({ booleanValue: !!b });
+const ival = (f, k) => (f && f[k] && +f[k].integerValue) || 0;
+const bval = (f, k) => !!(f && f[k] && f[k].booleanValue);
+function paris(t) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    return { d: p.year + '-' + p.month + '-' + p.day, h: +p.hour, m: +p.minute, s: +p.second };
+  } catch (e) { const d = new Date(t + 3600e3); return { d: d.toISOString().slice(0, 10), h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds() }; }
+}
+// 5 tours de 0 h à 12 h, 5 tours de 12 h à minuit (heure de Paris) ; le compteur du Super Twist repart à zéro à minuit
+function clockNow(t) { const p = paris(t); return { day: p.d, half: p.d + (p.h < 12 ? 'a' : 'b'), next: t + ((p.h < 12 ? 12 : 24) - p.h) * 3600e3 - p.m * 60e3 - p.s * 1e3 }; }
+async function getRaw(env, path) {
+  const r = await fetch(FS + '/' + path, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
+  if (r.status === 404) return { fields: null, updateTime: null };
+  if (!r.ok) throw new Error('lecture ' + r.status);
+  const d = await r.json(); return { fields: d.fields || {}, updateTime: d.updateTime };
+}
+async function commitRaw(env, writes) {
+  return fetch(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ writes }) });
+}
+function walletView(env, f, cos, t) {
+  const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
+  const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
+  return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
+    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), cr: ival(f, 'cr'), ssv: env.SSV === '1' };
+}
+function pick(odds) {
+  const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
+  let acc = 0; for (let i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return i; } return odds.length - 1;
+}
+const spinLast = new Map();
+async function wheel(env, uid, b) {
+  const act = String(b.type), t = Date.now();
+  if (act === 'wheel') {
+    const [w, cos] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]);
+    return { ok: true, w: walletView(env, w.fields, cos, t) };
+  }
+  if (act === 'delwallet') { await commit(env, [{ delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }]); return { ok: true }; }
+  if (act === 'spin') {
+    const mode = String(b.mode || '');
+    if (!/^(ad|free|super)$/.test(mode)) return { error: 'mode', status: 400 };
+    if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement, la roue tourne encore !', status: 429 };
+    for (let tries = 0; tries < 4; tries++) {
+      const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t);
+      const sameHalf = str(f, 'hk') === c.half, sameDay = str(f, 'dk') === c.day;
+      let hn = sameHalf ? ival(f, 'hn') : 0, da = sameDay ? ival(f, 'da') : 0, sd = sameDay && bval(f, 'sd'), cr = ival(f, 'cr');
+      if (mode === 'super') { if (da < W.superAds || sd) return { error: 'Super Twist pas encore débloqué', status: 400 }; sd = true; }
+      else {
+        if (hn >= W.perHalf) return { error: 'Plus de tours pour l’instant', status: 400, w: walletView(env, f, null, t) };
+        if (mode === 'ad') {
+          // avec la vérification Google activée (SSV=1), le tour n'est accordé que si Google a confirmé la pub regardée
+          if (env.SSV === '1') { if (cr < 1) return { ok: false, wait: 1 }; cr--; }
+          da++;
+        }
+        hn++;
+      }
+      const idx = pick(W.odds), win = W[mode][idx], e = ival(f, 'e') + win;
+      const fields = { e: iv(e), tot: iv(ival(f, 'tot') + win), hk: sv(c.half), hn: iv(hn), dk: sv(c.day), da: iv(da), sd: bv(sd), cr: iv(cr), last: iv(idx),
+        own: { arrayValue: { values: arr(f, 'own').map(sv) } } };
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, w: walletView(env, { ...fields }, cos, t) }; }
+      if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+    }
+    return { error: 'Réessaie', status: 503 };
+  }
+  if (act === 'shop') {
+    const op = String(b.op || ''), id = String(b.item || '');
+    if (op === 'equip') {
+      const slot = String(b.slot || ''); if (!/^(b|f)$/.test(slot)) return { error: 'emplacement', status: 400 };
+      const w = await getRaw(env, 'wallet/' + uid);
+      if (id && (!ITEMS[id] || ITEMS[id].slot !== slot || !arr(w.fields, 'own').includes(id))) return { error: 'Objet pas acheté', status: 400 };
+      await commit(env, [{ update: { name: DOCS + '/cos/' + uid, fields: { [slot]: sv(id) } }, updateMask: { fieldPaths: [slot] } }]);
+      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, w: walletView(env, w.fields, cos, t) };
+    }
+    if (op !== 'buy' || !ITEMS[id]) return { error: 'objet', status: 400 };
+    const it = ITEMS[id];
+    for (let tries = 0; tries < 4; tries++) {
+      const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, own = arr(f, 'own'), e = ival(f, 'e');
+      if (own.includes(id)) return { error: 'Déjà acheté', status: 400 };
+      if (e < it.price) return { error: 'Pas assez d’Éclats', status: 400 };
+      const r = await commitRaw(env, [
+        { update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(e - it.price), own: { arrayValue: { values: [...own, id].map(sv) } } } }, updateMask: { fieldPaths: ['e', 'own'] }, currentDocument: { updateTime: w.updateTime } },
+        { update: { name: DOCS + '/cos/' + uid, fields: { [it.slot]: sv(id) } }, updateMask: { fieldPaths: [it.slot] } }]);
+      if (r.ok) { const [w2, cos] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]); return { ok: true, w: walletView(env, w2.fields, cos, t) }; }
+      if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+    }
+    return { error: 'Réessaie', status: 503 };
+  }
+  return { error: 'requête', status: 400 };
+}
+// Vérification côté serveur de Google (SSV) : Google appelle cette adresse quand une pub récompensée a été regardée en entier.
+let ssvKeys = null, ssvAt = 0;
+function derToRaw(der) {
+  let i = 2; if (der[1] & 0x80) i = 2 + (der[1] & 0x7f);
+  const rl = der[i + 1], r = der.slice(i + 2, i + 2 + rl); i = i + 2 + rl;
+  const sl = der[i + 1], s = der.slice(i + 2, i + 2 + sl);
+  const fix = x => { while (x.length > 32 && x[0] === 0) x = x.slice(1); const o = new Uint8Array(32); o.set(x, 32 - x.length); return o; };
+  const out = new Uint8Array(64); out.set(fix(r), 0); out.set(fix(s), 32); return out;
+}
+async function ssvCallback(env, url) {
+  const q = url.search.slice(1), cut = q.indexOf('&signature=');
+  if (cut < 0) return new Response('ok'); // test de l'adresse depuis AdMob
+  const p = url.searchParams, kid = String(p.get('key_id') || ''), sig = p.get('signature') || '';
+  if (!ssvKeys || Date.now() - ssvAt > 6 * 3600e3) { ssvKeys = (await (await fetch('https://www.gstatic.com/admob/reward/verifier-keys.json')).json()).keys || []; ssvAt = Date.now(); }
+  const k = ssvKeys.find(x => String(x.keyId) === kid); if (!k) return new Response('clé', { status: 400 });
+  const key = await crypto.subtle.importKey('spki', Uint8Array.from(atob(k.base64), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, derToRaw(ub64u(sig)), enc.encode(q.slice(0, cut)));
+  if (!ok) return new Response('signature', { status: 403 });
+  const uid = String(p.get('user_id') || ''), tx = String(p.get('transaction_id') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120);
+  if (!ADMOB.test && String(p.get('ad_unit') || '') !== String(ADMOB.reward).split('/')[1]) return new Response('bloc', { status: 400 });
+  if (!/^[A-Za-z0-9]{10,64}$/.test(uid) || !tx) return new Response('ok');
+  // une transaction = un seul crédit, même si Google rappelle plusieurs fois
+  await commitRaw(env, [
+    { update: { name: DOCS + '/adtx/' + tx, fields: { u: sv(uid), t: iv(Date.now()) } }, currentDocument: { exists: false } },
+    { update: { name: DOCS + '/wallet/' + uid, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'cr', increment: iv(1) }] }]);
+  return new Response('ok');
+}
+
 export default {
   // chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
@@ -192,6 +317,7 @@ export default {
       const h = new Headers(req.headers); h.set('X-Uid', uid);
       return env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request(req.url, { headers: h }));
     }
+    if (url.pathname === '/ssv') { try { return await ssvCallback(env, url); } catch (e) { return new Response('erreur', { status: 500 }); } }
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
       const b = await req.json(), type = String(b.type || '');
@@ -217,6 +343,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
+      if (/^(wheel|spin|shop|delwallet)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
