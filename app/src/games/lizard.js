@@ -111,7 +111,7 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
   }
   const g = G.lizard = {
     score: 0, key: 'lizard', app: true, title: 'Lézard', labels: ['', ''], ctrl: 'bar',
-    bar: [['map', '🗺'], ['undo', '↶ Annuler'], ['new', 'Recommencer']], cv: c,
+    bar: [['map', '🗺'], ['undo', '↶ Annuler'], ['new', '↺ Rejouer']], cv: c,
     hudText: () => 'Niveau ' + lvl,
     help: 'Pose le doigt sur l’écran : le lézard le suit tant que rien ne le bloque. Mange toutes les mouches puis entre dans le terrier. Attention : le lézard grandit à chaque mouche et ne peut pas se traverser !',
     reset() { gen(); g.score = lvl; hide('lizard'); hud(); },

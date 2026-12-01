@@ -1,34 +1,34 @@
 {
-  "id": "n5",
-  "title": "La boutique fait peau neuve 🛍️",
+  "id": "n6",
+  "title": "Cadeau du jour en Éclats 🎁",
   "push": {
-    "title": "🛍️ Nouvelle boutique TWIKAP !",
-    "body": "Bulles de message stylées, effets d’envoi, sons perso, badges, bannières animées, pseudo en couleur et une offre du jour à -40 %. Viens voir !"
+    "title": "🎁 Ton cadeau du jour t’attend !",
+    "body": "Nouveau : des Éclats offerts chaque jour, et un gros cadeau tous les 7 jours d’affilée. Ouvre la Roue pour le récupérer !"
   },
   "items": [
     [
-      "💬",
-      "Bulles de message : Néon, Galaxie, Or, Matrix… tes potes les voient"
+      "🎁",
+      "Cadeau du jour : des Éclats offerts chaque jour, de plus en plus si tu reviens tous les jours"
     ],
     [
-      "🚀",
-      "Effets d’envoi : feu d’artifice, confettis, fusée… quand tu envoies un message"
+      "🗓️",
+      "7 jours d’affilée : gros cadeau de 200 Éclats"
     ],
     [
-      "🔊",
-      "Ton son de message : tes potes l’entendent quand tu leur écris"
+      "🎉",
+      "Confettis sur la roue pour les gros gains"
     ],
     [
-      "😎",
-      "Badges : un emoji après ton pseudo, même dans leurs notifs"
+      "🏆",
+      "« Nouveau record ! » quand tu bats ton meilleur score"
     ],
     [
-      "🖼️",
-      "Bannières animées, effets photo, pseudo en couleur et titres"
+      "⏸️",
+      "Les jeux se mettent en pause tout seuls quand tu quittes l’appli"
     ],
     [
-      "⭐",
-      "Offre du jour : un objet à -40 %, qui change chaque nuit"
+      "🛍️",
+      "Boutique : ta collection et le temps restant pour l’offre du jour"
     ]
   ]
 }

@@ -199,12 +199,20 @@ async function commitRaw(env, writes) {
 }
 // Offre du jour : un objet à -40 % qui change chaque jour à minuit (heure de Paris)
 function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0; const it = SHOP.items[h % SHOP.items.length]; return { id: it.id, p: Math.max(10, Math.round(it.price * (100 - (SHOP.deal || 40)) / 1000) * 10) }; }
+// Cadeau du jour : des Éclats une fois par jour (heure de Paris), de plus en plus si on revient chaque jour (gros cadeau tous les 7 jours)
+const GIFT = [30, 40, 50, 60, 75, 90, 200];
+const giftOf = s => GIFT[(Math.max(1, s) - 1) % 7] + 10 * Math.min(5, Math.floor((Math.max(1, s) - 1) / 7));
+function prevDay(day) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
+function giftView(f, c) {
+  const gk = str(f, 'gk'), gs = ival(f, 'gs'), done = gk === c.day, streak = done ? gs : gk === prevDay(c.day) ? gs + 1 : 1;
+  return { gd: done, gs: Math.max(1, streak), gn: giftOf(done ? streak + 1 : streak) };
+}
 const priceOf = (it, t) => { const d = dealOf(clockNow(t).day); return d.id === it.id ? d.p : it.price; };
 function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1' };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', ...giftView(f, c) };
 }
 function pick(odds) {
   const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
@@ -216,6 +224,18 @@ async function wheel(env, uid, b) {
   if (act === 'wheel') {
     const [w, cos] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]);
     return { ok: true, w: walletView(env, w.fields, cos, t) };
+  }
+  if (act === 'gift') {
+    for (let tries = 0; tries < 4; tries++) {
+      const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t);
+      if (str(f, 'gk') === c.day) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, w: walletView(env, f, cos, t) }; }
+      const s = str(f, 'gk') === prevDay(c.day) ? ival(f, 'gs') + 1 : 1, win = giftOf(s);
+      const up = { e: iv(ival(f, 'e') + win), tot: iv(ival(f, 'tot') + win), gk: sv(c.day), gs: iv(s) };
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['e', 'tot', 'gk', 'gs'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+      if (r.ok) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, win, streak: s, w: walletView(env, { ...f, ...up }, cos, t) }; }
+      if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+    }
+    return { error: 'Réessaie', status: 503 };
   }
   if (act === 'delwallet') { await commit(env, [{ delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }]); return { ok: true }; }
   if (act === 'spin') {
@@ -239,7 +259,7 @@ async function wheel(env, uid, b) {
         hn++;
       }
       const idx = pick(W.odds), win = W[mode][idx], e = ival(f, 'e') + win;
-      const fields = { e: iv(e), tot: iv(ival(f, 'tot') + win), hk: sv(c.half), hn: iv(hn), dk: sv(c.day), da: iv(da), sd: bv(sd), cr: iv(cr), last: iv(idx),
+      const fields = { ...f, e: iv(e), tot: iv(ival(f, 'tot') + win), hk: sv(c.half), hn: iv(hn), dk: sv(c.day), da: iv(da), sd: bv(sd), cr: iv(cr), last: iv(idx),
         own: { arrayValue: { values: arr(f, 'own').map(sv) } } };
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, unverified, w: walletView(env, { ...fields }, cos, t) }; }
@@ -348,7 +368,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
-      if (/^(wheel|spin|shop|delwallet)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|shop|gift|delwallet)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

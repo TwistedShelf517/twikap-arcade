@@ -134,6 +134,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     bar: [['map', '🗺 Niveaux'], ['rot', '⤢ Plein écran']], cv: c,
     hudText: () => 'Niveau ' + lvl,
     leave() { if (land) setLand(false); keys = { l: false, r: false, j: false }; },
+    bg() { keys = { l: false, r: false, j: false }; },
     help: 'Aide Kap à retrouver la princesse Lumi ! Touches ◀ ▶ et ⤒ sur l’écran (reste appuyé pour sauter plus haut). « Plein écran » pour jouer en paysage. Saute sur les gluants pour les écraser, évite les piques et les trous. Ramasse les pièces et atteins le drapeau.',
     reset() { lives = 3; g.score = 0; runCoins = 0; start(); },
     input(k) {

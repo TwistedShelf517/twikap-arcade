@@ -161,7 +161,9 @@ export async function enablePush(uid, onTap, onFg) {
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     await PushNotifications.removeAllListeners();
-    PushNotifications.addListener('registration', t => saveToken(uid, t.value, nativeV2 ? 'android3' : 'legacy3').catch(() => {}));
+    PushNotifications.addListener('registration', t => { pushState = 'granted'; saveToken(uid, t.value, nativeV2 ? 'android3' : 'legacy3').catch(() => {}); });
+    // pas de services Google (tablettes Amazon Fire…) : l'inscription aux notifications échoue
+    PushNotifications.addListener('registrationError', e => { pushState = /SERVICE_NOT_AVAILABLE|MISSING_INSTANCEID|Google Play|GMS|AUTHENTICATION_FAILED/i.test(String((e && e.error) || e)) || /\bKF[A-Z]{2,6}\b/.test(navigator.userAgent) ? 'nogms' : 'regerr'; });
     PushNotifications.addListener('pushNotificationReceived', n => { try { onFg && onFg(n); } catch (e) {} });
     PushNotifications.addListener('pushNotificationActionPerformed', a => { try { onTap(a.notification.data || {}); } catch (e) {} });
     for (const ch of [
