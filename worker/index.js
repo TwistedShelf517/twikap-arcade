@@ -89,11 +89,11 @@ const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'A
 
 // Construit et envoie la notif. Android : messages et appels en « data » (l'appli affiche sa notif native avec boutons).
 async function deliver(env, ctx, uid, to, type, b) {
-  const [me, them, tok] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to)]);
+  const [me, them, tok, mc] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null)]);
   if (!me || !them) return { error: 'profil introuvable', status: 404 };
   const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
   if (arr(them, 'dec').includes(uid) && type !== 'test') return { ok: true, blocked: 1 };
-  const name = str(me, 'pseudo') || 'Un joueur', token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
+  const bdg = ITEMS[str(mc, 'g')], name = (str(me, 'pseudo') || 'Un joueur') + (bdg && bdg.slot === 'g' && bdg.x ? ' ' + bdg.x : ''), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
   const v2 = /^android[23]$/.test(plat), soc = /3$/.test(plat) ? 'social3' : v2 ? 'social2' : 'social';
   if (!token) return { ok: true, notoken: 1 };
   let title, body, channel, data = { type, sender: uid, name };
@@ -204,7 +204,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1' };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1' };
 }
 function pick(odds) {
   const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
@@ -250,7 +250,7 @@ async function wheel(env, uid, b) {
   if (act === 'shop') {
     const op = String(b.op || ''), id = String(b.item || '');
     if (op === 'equip') {
-      const slot = String(b.slot || ''); if (!/^(b|f|n|t)$/.test(slot)) return { error: 'emplacement', status: 400 };
+      const slot = String(b.slot || ''); if (!/^(b|f|n|t|m|s|o|g)$/.test(slot)) return { error: 'emplacement', status: 400 };
       const w = await getRaw(env, 'wallet/' + uid);
       if (id && (!ITEMS[id] || ITEMS[id].slot !== slot || !arr(w.fields, 'own').includes(id))) return { error: 'Objet pas acheté', status: 400 };
       await commit(env, [{ update: { name: DOCS + '/cos/' + uid, fields: { [slot]: sv(id) } }, updateMask: { fieldPaths: [slot] } }]);

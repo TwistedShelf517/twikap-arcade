@@ -3,32 +3,32 @@
   "title": "La boutique fait peau neuve 🛍️",
   "push": {
     "title": "🛍️ Nouvelle boutique TWIKAP !",
-    "body": "Bannières animées, effets de photo de malade, pseudo en couleur, titres et une offre du jour à -40 %. Viens voir !"
+    "body": "Bulles de message stylées, effets d’envoi, sons perso, badges, bannières animées, pseudo en couleur et une offre du jour à -40 %. Viens voir !"
   },
   "items": [
     [
+      "💬",
+      "Bulles de message : Néon, Galaxie, Or, Matrix… tes potes les voient"
+    ],
+    [
+      "🚀",
+      "Effets d’envoi : feu d’artifice, confettis, fusée… quand tu envoies un message"
+    ],
+    [
+      "🔊",
+      "Ton son de message : tes potes l’entendent quand tu leur écris"
+    ],
+    [
+      "😎",
+      "Badges : un emoji après ton pseudo, même dans leurs notifs"
+    ],
+    [
       "🖼️",
-      "11 bannières animées : Synthwave, Matrix, Orage, Aurore boréale, Or…"
-    ],
-    [
-      "✨",
-      "9 effets photo : Flammes, Électrique, Couronne 👑, Cœurs, Cosmos…"
-    ],
-    [
-      "🎨",
-      "Nouveau : la couleur de ton pseudo, visible partout dans l’appli"
-    ],
-    [
-      "🏷️",
-      "Nouveau : les titres, de « Gamer » à « Légende TWIKAP »"
+      "Bannières animées, effets photo, pseudo en couleur et titres"
     ],
     [
       "⭐",
-      "Offre du jour : un objet à -40 %, qui change chaque nuit à minuit"
-    ],
-    [
-      "👀",
-      "Essaie tout sur l’aperçu de ton profil avant d’acheter"
+      "Offre du jour : un objet à -40 %, qui change chaque nuit"
     ]
   ]
 }

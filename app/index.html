@@ -430,6 +430,37 @@ html.th-light .warn{background:#ffedd5;color:#7c2d12}
 .sdeal .spv{flex:1;min-width:0}.sdeal .spv.ban{height:34px}.sdeal .spv.fxp,.sdeal .spv.ncp,.sdeal .spv.ttp{height:44px}
 .sdeal .sdp{display:flex;flex-direction:column;align-items:flex-end;flex:none}.sdeal s{font:600 11px Rubik,sans-serif;color:#94a3b8}.sdeal .sdp b{font:900 14px Rubik,sans-serif;color:#fde047}
 .spc>div:not(.spb):not(.spa){margin-top:4px}
+
+/* bulles de message (vues par tout le monde) */
+html .bub.bs{color:#fff;border:0}html .bub.bs small{color:inherit;opacity:.8}html .bub.bs .tick.seen{color:#fde047}
+html .bub.bs.m_candy{background:linear-gradient(135deg,#f472b6,#c084fc);text-shadow:0 1px 2px #0003}
+html .bub.bs.m_ocean{background:linear-gradient(135deg,#0369a1,#06b6d4)}
+html .bub.bs.m_neon{background:#0b0b14;box-shadow:0 0 0 1.5px #ff2e88,0 0 12px #ff2e88aa;text-shadow:0 0 6px #ff2e88}
+html .bub.bs.m_matrix{background:#03140d;color:#4ade80;box-shadow:0 0 0 1px #16a34a;font-family:ui-monospace,Menlo,monospace;text-shadow:0 0 5px #22c55e}
+html .bub.bs.m_fire{background:linear-gradient(120deg,#7f1d1d,#ea580c,#f59e0b,#ea580c,#7f1d1d) 0 0/300% 100%;animation:bnmove 5s linear infinite;text-shadow:0 1px 2px #0006}
+html .bub.bs.m_galaxy{background:radial-gradient(1.2px 1.2px at 15% 30%,#fff 99%,#0000),radial-gradient(1px 1px at 70% 70%,#fff 99%,#0000),radial-gradient(1.2px 1.2px at 85% 20%,#f5d0fe 99%,#0000),linear-gradient(135deg,#1e1b4b,#6d28d9 60%,#be185d)}
+html .bub.bs.m_gold{background:linear-gradient(100deg,#0000 30%,#fffbebcc 50%,#0000 70%) -150% 0/50% 100% no-repeat,linear-gradient(115deg,#92400e,#f59e0b 35%,#fde68a 55%,#d97706);color:#3b1d02;font-weight:700;animation:bngold 3.2s ease-in-out infinite}
+html .bub.bs.m_gold small{color:#3b1d02}
+html .bub.bs.m_rainbow{background:linear-gradient(90deg,#ff2e88,#facc15,#22c55e,#22d3ee,#a855f7,#ff2e88) 0 0/300% 100%;animation:bnmove 4s linear infinite;text-shadow:0 1px 3px #0008}
+/* effets d'envoi */
+.sfx{position:fixed;inset:0;pointer-events:none;z-index:99990;overflow:hidden}
+.sfx .sp{position:absolute;font-style:normal;line-height:1;opacity:0;animation:spb 1.4s cubic-bezier(.2,.7,.3,1) forwards;will-change:transform,opacity}
+.sfx .sp.rise{animation:spr 1.9s ease-out forwards}.sfx .sp.rain{animation:spn 1.7s ease-in forwards}.sfx .sp.rocket{animation:spk 1s ease-out forwards}
+@keyframes spb{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}70%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--r)) scale(1)}}
+@keyframes spr{0%{opacity:0;transform:translate(-50%,0) scale(.4)}15%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),var(--dy)) rotate(var(--r)) scale(1.15)}}
+@keyframes spn{0%{opacity:1;transform:translate(-50%,0) rotate(0)}85%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),var(--dy)) rotate(var(--r))}}
+@keyframes spk{0%{opacity:0;transform:scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.2)}}
+.sfx .srk{position:absolute;left:4%;bottom:6%;font-size:46px;font-style:normal;animation:srk 1.3s cubic-bezier(.5,0,.8,.6) forwards}
+@keyframes srk{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(100vw,-100vh) rotate(0)}}
+.sfx .sfl{position:absolute;inset:0;opacity:0;animation:sfl .7s ease-out}
+@keyframes sfl{0%{opacity:.75}100%{opacity:0}}
+/* badge emoji après le pseudo */
+.bdg1{font-style:normal;-webkit-text-fill-color:initial;color:initial}
+/* boutique : 8 onglets et aperçus messages */
+.stabs2.s4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.spv.mbp{height:46px;display:grid;place-items:center}.spv.mbp .bub{margin:0;max-width:100%;font-size:12px;padding:6px 9px;white-space:nowrap;align-self:auto}
+.spv.emp{height:46px;display:grid;place-items:center;font-size:30px;line-height:1}.spv.emp.snd::after{content:'▶';font-size:10px;color:#94a3b8;margin-top:-4px}
+.spm{display:flex;justify-content:center;margin:6px 0 2px}.spm .bub{margin:0;font-size:14px}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">

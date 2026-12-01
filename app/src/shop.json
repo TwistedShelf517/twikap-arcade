@@ -241,6 +241,222 @@
       "slot": "t",
       "name": "Légende TWIKAP 🌟",
       "price": 7000
+    },
+    {
+      "id": "m_candy",
+      "slot": "m",
+      "name": "Bonbon",
+      "price": 300
+    },
+    {
+      "id": "m_ocean",
+      "slot": "m",
+      "name": "Océan",
+      "price": 500
+    },
+    {
+      "id": "m_neon",
+      "slot": "m",
+      "name": "Néon",
+      "price": 800
+    },
+    {
+      "id": "m_matrix",
+      "slot": "m",
+      "name": "Matrix",
+      "price": 1000
+    },
+    {
+      "id": "m_fire",
+      "slot": "m",
+      "name": "Feu",
+      "price": 1500
+    },
+    {
+      "id": "m_galaxy",
+      "slot": "m",
+      "name": "Galaxie",
+      "price": 2000
+    },
+    {
+      "id": "m_gold",
+      "slot": "m",
+      "name": "Or",
+      "price": 3000
+    },
+    {
+      "id": "m_rainbow",
+      "slot": "m",
+      "name": "Arc-en-ciel",
+      "price": 4500
+    },
+    {
+      "id": "s_hearts",
+      "slot": "s",
+      "name": "Cœurs",
+      "price": 500,
+      "x": "💖"
+    },
+    {
+      "id": "s_confetti",
+      "slot": "s",
+      "name": "Confettis",
+      "price": 800,
+      "x": "🎉"
+    },
+    {
+      "id": "s_stars",
+      "slot": "s",
+      "name": "Étoiles",
+      "price": 1000,
+      "x": "⭐"
+    },
+    {
+      "id": "s_fire",
+      "slot": "s",
+      "name": "Flammes",
+      "price": 1500,
+      "x": "🔥"
+    },
+    {
+      "id": "s_money",
+      "slot": "s",
+      "name": "Pluie de diamants",
+      "price": 2000,
+      "x": "💎"
+    },
+    {
+      "id": "s_bolt",
+      "slot": "s",
+      "name": "Foudre",
+      "price": 2500,
+      "x": "⚡"
+    },
+    {
+      "id": "s_firework",
+      "slot": "s",
+      "name": "Feu d’artifice",
+      "price": 3500,
+      "x": "🎆"
+    },
+    {
+      "id": "s_rocket",
+      "slot": "s",
+      "name": "Fusée",
+      "price": 5000,
+      "x": "🚀"
+    },
+    {
+      "id": "o_coin",
+      "slot": "o",
+      "name": "Pièce",
+      "price": 300,
+      "x": "🪙"
+    },
+    {
+      "id": "o_bubble",
+      "slot": "o",
+      "name": "Bulle",
+      "price": 400,
+      "x": "🫧"
+    },
+    {
+      "id": "o_laser",
+      "slot": "o",
+      "name": "Laser",
+      "price": 600,
+      "x": "🔫"
+    },
+    {
+      "id": "o_arcade",
+      "slot": "o",
+      "name": "Arcade 8-bit",
+      "price": 900,
+      "x": "👾"
+    },
+    {
+      "id": "o_bell",
+      "slot": "o",
+      "name": "Clochette",
+      "price": 1200,
+      "x": "🔔"
+    },
+    {
+      "id": "o_power",
+      "slot": "o",
+      "name": "Power-up",
+      "price": 1800,
+      "x": "🍄"
+    },
+    {
+      "id": "o_fanfare",
+      "slot": "o",
+      "name": "Fanfare",
+      "price": 2500,
+      "x": "🎺"
+    },
+    {
+      "id": "g_star",
+      "slot": "g",
+      "name": "Étoile",
+      "price": 300,
+      "x": "⭐"
+    },
+    {
+      "id": "g_fire",
+      "slot": "g",
+      "name": "Flamme",
+      "price": 400,
+      "x": "🔥"
+    },
+    {
+      "id": "g_heart",
+      "slot": "g",
+      "name": "Cœur",
+      "price": 400,
+      "x": "💖"
+    },
+    {
+      "id": "g_ghost",
+      "slot": "g",
+      "name": "Fantôme",
+      "price": 600,
+      "x": "👻"
+    },
+    {
+      "id": "g_alien",
+      "slot": "g",
+      "name": "Alien",
+      "price": 700,
+      "x": "👽"
+    },
+    {
+      "id": "g_skull",
+      "slot": "g",
+      "name": "Crâne",
+      "price": 800,
+      "x": "💀"
+    },
+    {
+      "id": "g_diamond",
+      "slot": "g",
+      "name": "Diamant",
+      "price": 1500,
+      "x": "💎"
+    },
+    {
+      "id": "g_dragon",
+      "slot": "g",
+      "name": "Dragon",
+      "price": 2500,
+      "x": "🐉"
+    },
+    {
+      "id": "g_crown",
+      "slot": "g",
+      "name": "Couronne",
+      "price": 4000,
+      "x": "👑"
     }
   ],
   "deal": 40
