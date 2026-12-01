@@ -38,6 +38,7 @@ export function preloadAd(uid) {
       return true;
     } catch (e) { return false; }
   })();
+  prepared.then(ok => { if (!ok) prepared = null; });
   return prepared;
 }
 

@@ -1060,7 +1060,7 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
  return '<div class="pc-ov" data-act="closecard"><div class="pc'+(banOf(id)?' hasban':'')+'" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>'+(banOf(id)?'<div class="pban '+banOf(id)+'"></div>':'')+av(id,96)+'<h3>'+esc(name(id))+' '+lvlChip(id)+'</h3><p class="mut">#'+esc(p.code||'')+'</p>'+(bdg.length?'<div class="bdgs">'+bdg.map(bd=>'<i title="'+esc(bd[1]+' : '+bd[2])+'">'+bd[0]+'</i>').join('')+'</div>':'')+'<p class="bio">'+(p.bio?esc(p.bio):'<span class="mut">Pas encore de bio.</span>')+'</p>'+(recs?'<h4>Records</h4><div class="stats">'+recs+'</div>':'<p class="mut">Pas encore de record.</p>')+'<div class="acts">'+acts+'</div></div></div>'}
 /* ---------- ROUE DE LA FORTUNE + BOUTIQUE DE COSMÉTIQUES ---------- */
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
-let adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
+let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
 const ads=async()=>adsMod||(adsMod=await import('./ads.js'));
 function wheelBadge(){const b=$('wbadge');if(!b)return;const n=wal?wal.left+(wal.superReady?1:0):0;b.textContent=n;b.style.display=n?'grid':'none'}
 async function walletGet(quiet){if(!on||!me||walPend)return wal;walPend=true;walAt=Date.now();try{const r=await on.api('wheel');if(r&&r.w){wal=r.w;wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}finally{walPend=false}return wal}
@@ -1074,51 +1074,66 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  if(!w){L.textContent='Chargement…';GO.disabled=true;GO.textContent='🎡 Tourner';return}
  L.innerHTML='Tours : <b>'+w.left+'/'+w.per+'</b>'+(w.left<w.per?' · +'+w.per+' tours dans '+fmtLeft(w.next-Date.now()):'');
  S.innerHTML='<span>⚡ Super Twist</span><div class="wbar"><i style="width:'+Math.min(100,w.ads/w.need*100)+'%"></i></div><small>'+(w.superUsed?'utilisé, reviens demain':Math.min(w.ads,w.need)+'/'+w.need+' pubs')+'</small>';
- SP.hidden=!w.superReady||wBusy;GO.disabled=wBusy||!w.left;
- GO.textContent=!w.left?'Plus de tours · reviens dans '+fmtLeft(w.next-Date.now()):wAds?'🎬 Regarder une pub et tourner':'🎡 Tourner (sans pub : gains ÷3)';
+ SP.hidden=!w.superReady||wBusy;const need=wAds&&wReady!==true;GO.disabled=wBusy||!w.left||need;const FR=$('w-free');if(FR)FR.hidden=!(wAds&&wReady===false&&w.left&&!wBusy);
+ GO.textContent=!w.left?'Plus de tours · reviens dans '+fmtLeft(w.next-Date.now()):wAds?(wReady===true?'🎬 Regarder une pub et tourner':wReady===false?'Aucune pub dispo · nouvel essai…':'Chargement de la pub…'):'🎡 Tourner (sans pub : gains ÷3)';
  O.textContent='Chances : '+wVals().map((v,i)=>v+' ('+WH.odds[i]+' %)').join(' · ')+(wAds?'':' — Avec l’appli Android à jour, une pub regardée = gains ×3.');
  PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
 function wheelOpen(){if(wOv)return;if(!me||!myP){notify('Roue TWIKAP','Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.');openApp('social');return}
  wOv=document.createElement('div');wOv.className='whl-ov';
- wOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wwrap"><i class="wptr"></i><svg viewBox="-104 -104 208 208"><circle r="103" fill="#0b0b14"/><g id="w-g" style="transform:rotate('+wRot+'deg)">'+wSegs()+'</g><circle r="21" fill="#0b0b14" stroke="#fff" stroke-width="3"/></svg><b class="wlogo">T</b></div><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div><button class="wbig" id="w-go"></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><p class="wodds" id="w-odds"></p><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>';
+ wOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wwrap"><i class="wptr"></i><svg viewBox="-104 -104 208 208"><circle r="103" fill="#0b0b14"/><g id="w-g" style="transform:rotate('+wRot+'deg)">'+wSegs()+'</g><circle r="21" fill="#0b0b14" stroke="#fff" stroke-width="3"/></svg><b class="wlogo">T</b></div><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div><button class="wbig" id="w-go"></button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><p class="wodds" id="w-odds"></p><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>';
  document.body.appendChild(wOv);
- const close=()=>{if(wBusy)return;clearInterval(wTimer);wOv.remove();wOv=null};
+ const close=()=>{if(wBusy)return;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null};
  wOv.addEventListener('click',e=>{if(e.target===wOv)close()});wOv.querySelector('.wx').onclick=close;
- $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());
+ $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());
  wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);
- ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();if(wAds)m.preloadAd(me).then(()=>wUpd())}).catch(()=>{});
+ wReady=null;ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();wLoad()}).catch(()=>{});
  snd(660,.06,'triangle',.04,200)}
-async function wSpin(sup){if(wBusy||!wal)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='';
+let wRetry=null;
+function wLoad(){clearTimeout(wRetry);if(!wAds||!wOv||!adsMod)return;wReady=null;wUpd();adsMod.preloadAd(me).then(ok=>{if(!wOv)return;wReady=!!ok;wUpd();if(!ok)wRetry=setTimeout(wLoad,6000)})}
+async function wSpin(sup,free){if(wBusy||!wal)return;if(!sup&&wAds&&!free&&wReady!==true)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='';
  try{
-  if(!sup&&wAds){$('w-go').textContent='Chargement de la pub…';const r=await (await ads()).showRewarded(me);
+  if(!sup&&wAds&&!free){const r=await (await ads()).showRewarded(me);
    if(r==='cancel'){toast('Pub fermée avant la fin : pas de tour cette fois.');return}
-   if(r==='ok')mode='ad';else note='Pas de pub disponible : tour offert, gains ÷3.'}
+   if(r!=='ok'){toast('La pub n’a pas pu se lancer, réessaie.');return}mode='ad'}
+  else if(!sup)note='Tour sans pub : gains ÷3.'
   let res=null;for(let k=0;k<7;k++){res=await on.api('spin',{mode,last:k===6});if(!(res&&res.wait))break;if(k===1&&$('w-go'))$('w-go').textContent='Vérification de la pub…';await new Promise(r=>setTimeout(r,1500))}
   if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.wait)?'Google n’a pas encore confirmé la pub, réessaie dans un instant.':(res&&res.error)||'Erreur, réessaie.');return}
-  if(!wOv)return;if(res.unverified)note='Google n’a pas confirmé la pub à temps : gains ÷3.';mode=res.mode||mode;wLabels(mode);const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
+  if(!wOv)return;if(res.unverified)note='Google n’a pas confirmé la pub à temps : gains ÷3.';mode=res.mode||mode;wLabels(mode);if($('w-go'))$('w-go').textContent='La roue tourne…';$('w-super').hidden=true;const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
   wRot=wRot+1800+(((target-wRot)%360)+360)%360;g.style.transition='transform 4.6s cubic-bezier(.12,.72,.08,1)';g.style.transform='rotate('+wRot+'deg)';
   [0,90,180,270,360,460,570,690,820,960,1110,1280,1470,1690,1940,2230,2570,2960,3420,3950].forEach(t=>setTimeout(()=>snd(900,.02,'square',.025),t));
   await new Promise(r=>setTimeout(r,4700));
   wal=res.w;walAt=Date.now();wheelBadge();chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
   if(wOv){const d=document.createElement('div');d.className='wwin';d.innerHTML=(mode==='super'?'<em>⚡ SUPER TWIST ⚡</em>':'')+'<b>+'+res.win+'</b><span>Éclats 💎</span>'+(note?'<small>'+note+'</small>':'')+'<small>Touche pour continuer</small>';d.onclick=()=>d.remove();wOv.querySelector('.whl').appendChild(d);setTimeout(()=>d.remove(),3500)}
   if(cur==='social'&&tab==='me')render()
- }finally{wBusy=false;wLabels();wUpd();if(wAds&&adsMod)adsMod.preloadAd(me)}}
+ }finally{wBusy=false;wLabels();wUpd();wLoad()}}
 /* boutique */
-function shopOpen(){if(!me||!myP){notify('Boutique','Connecte-toi d’abord.');openApp('social');return}if(shOv)return;
- shOv=document.createElement('div');shOv.className='whl-ov shp';shOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🛍️ Boutique</h3><div class="wbal">💎 <b id="sh-e">…</b> Éclats</div><div class="stabs2"><button data-t="b">🖼️ Bannières</button><button data-t="f">✨ Effets photo</button></div><div class="sgrid" id="sh-g"></div><p class="wodds">Les bannières s’affichent sur ta carte de profil, les effets autour de ta photo partout dans l’appli. Gagne des Éclats avec la roue 🎡</p></div>';
+let shPv={b:null,f:null};
+const rar=p=>p>=4000?['Légendaire','#f97316']:p>=1500?['Épique','#a855f7']:p>=600?['Rare','#22d3ee']:['Commun','#94a3b8'];
+function shopOpen(){if(!me||!myP){notify('Boutique','Connecte-toi d’abord.');openApp('social');return}if(shOv)return;shPv={b:null,f:null};shConf='';
+ shOv=document.createElement('div');shOv.className='whl-ov shp';shOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🛍️ Boutique</h3><div class="wbal">💎 <b id="sh-e">…</b> Éclats</div><div id="sh-pc"></div><div class="stabs2"><button data-t="b">🖼️ Bannières</button><button data-t="f">✨ Effets photo</button></div><div class="sgrid" id="sh-g"></div><div class="sbar" id="sh-bar"></div></div>';
  document.body.appendChild(shOv);const close=()=>{shOv.remove();shOv=null;shConf=''};
  shOv.addEventListener('click',async e=>{if(e.target===shOv||e.target.classList.contains('wx')){close();return}const t=e.target.closest('[data-t]');if(t){shTab=t.dataset.t;shConf='';shDraw();return}
+  const sl=e.target.closest('[data-sel]');if(sl){shPv[shTab]=sl.dataset.sel;shConf='';snd(700,.04,'triangle',.03);shDraw();return}
+  if(e.target.closest('[data-roue]')){close();wheelOpen();return}
   const b=e.target.closest('[data-buy],[data-eq]');if(!b||shBusy)return;
   if(b.dataset.buy){const id=b.dataset.buy;if(shConf!==id){shConf=id;shDraw();return}shBusy=true;b.textContent='…';const r=await on.api('shop',{op:'buy',item:id});shBusy=false;shConf='';
-   if(r&&r.ok){wal=r.w;cos[me]=Object.assign({},cos[me],{b:r.w.b,f:r.w.f});chord([659,784,988,1319],60,.1);buzz(40);toast((SHOPI[id]||{}).name+' débloqué et équipé !')}else toast((r&&r.error)||'Erreur, réessaie.')}
-  else{const sl=b.dataset.sl,id=b.dataset.eq;shBusy=true;const r=await on.api('shop',{op:'equip',slot:sl,item:id});shBusy=false;if(r&&r.ok){wal=r.w;cos[me]=Object.assign({},cos[me],{b:r.w.b,f:r.w.f});snd(700,.05,'triangle',.04)}else toast((r&&r.error)||'Erreur, réessaie.')}
+   if(r&&r.ok){wal=r.w;cos[me]=Object.assign({},cos[me],{b:r.w.b,f:r.w.f});shPv={b:null,f:null};chord([659,784,988,1319],60,.1);buzz(40);toast((SHOPI[id]||{}).name+' débloqué et équipé !')}else toast((r&&r.error)||'Erreur, réessaie.')}
+  else{const sl2=b.dataset.sl,id=b.dataset.eq;shBusy=true;const r=await on.api('shop',{op:'equip',slot:sl2,item:id});shBusy=false;if(r&&r.ok){wal=r.w;cos[me]=Object.assign({},cos[me],{b:r.w.b,f:r.w.f});shPv[sl2]=null;snd(700,.05,'triangle',.04)}else toast((r&&r.error)||'Erreur, réessaie.')}
   shDraw();wUpd();if(status==='ok'&&cur==='social')render()});
  shDraw();if(!wal||Date.now()-walAt>20000)walletGet(true)}
 function shDraw(){if(!shOv)return;const w=wal,e=$('sh-e');if(e)e.textContent=w?nfr(w.e):'…';shOv.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===shTab));
- const own=w?w.own:[],eq=w?w[shTab]:'',mine=av(me,54).replace(/ fx f_[a-z]+/,'');
- $('sh-g').innerHTML=SHOP.items.filter(i=>i.slot===shTab).map(i=>{const has=own.includes(i.id),on_=eq===i.id,pv=i.slot==='b'?'<div class="spv ban '+i.id+'"></div>':'<div class="spv fxp">'+mine.replace('class="sav','class="sav fx '+i.id)+'</div>';
-  const btn=on_?'<button class="on" data-eq="" data-sl="'+i.slot+'">Équipé ✓ · retirer</button>':has?'<button class="own" data-eq="'+i.id+'" data-sl="'+i.slot+'">Équiper</button>':shConf===i.id?'<button class="cf" data-buy="'+i.id+'">Confirmer ?</button>':'<button class="'+(w&&w.e>=i.price?'':'no')+'" data-buy="'+i.id+'">💎 '+nfr(i.price)+'</button>';
-  return '<div class="sit'+(on_?' eq':'')+'">'+pv+'<b>'+esc(i.name)+'</b>'+btn+'</div>'}).join('')}
+ const own=w?w.own:[],pb=shPv.b===null?(w&&w.b)||'':shPv.b,pf=shPv.f===null?(w&&w.f)||'':shPv.f,strip=h=>h.replace(/ fx f_[a-z]+/,'');
+ const big=strip(av(me,68));
+ $('sh-pc').innerHTML='<div class="spc"><div class="spb '+(pb||'none')+'"></div><div class="spa">'+(pf?big.replace('class="sav','class="sav fx '+pf):big)+'</div><b>'+esc(name(me))+'</b><small>Aperçu de ton profil</small></div>';
+ const eq=w?w[shTab]:'',sel=shPv[shTab]===null?'':shPv[shTab],sm=strip(av(me,40));
+ const items=SHOP.items.filter(i=>i.slot===shTab).sort((x,y)=>x.price-y.price);
+ $('sh-g').innerHTML=items.map(i=>{const has=own.includes(i.id),q=eq===i.id,pv=i.slot==='b'?'<div class="spv ban '+i.id+'"></div>':'<div class="spv fxp">'+sm.replace('class="sav','class="sav fx '+i.id)+'</div>';
+  return '<button class="sit'+(sel===i.id?' sel':'')+(q?' eq':'')+'" data-sel="'+i.id+'" style="--rc:'+rar(i.price)[1]+'">'+pv+'<b>'+esc(i.name)+'</b><small>'+(q?'✓ Équipé':has?'Possédé':'💎 '+nfr(i.price))+'</small></button>'}).join('');
+ const it=sel&&SHOPI[sel],bar=$('sh-bar');
+ if(!it){bar.innerHTML='<p class="wodds">Touche un objet pour l’essayer sur ton profil.</p>';return}
+ const has=own.includes(it.id),q=eq===it.id,r=rar(it.price),can=w&&w.e>=it.price;
+ const act=q?'<button class="wbig alt" data-eq="" data-sl="'+it.slot+'">Retirer</button>':has?'<button class="wbig" data-eq="'+it.id+'" data-sl="'+it.slot+'">Équiper</button>':can?'<button class="wbig '+(shConf===it.id?'cf':'')+'" data-buy="'+it.id+'">'+(shConf===it.id?'Confirmer l’achat ?':'Acheter · 💎 '+nfr(it.price))+'</button>':'<button class="wbig alt" data-roue="1">🎡 Il te manque '+nfr(it.price-(w?w.e:0))+' 💎 · va à la roue</button>';
+ bar.innerHTML='<div class="sinfo"><b>'+esc(it.name)+'</b><span style="color:'+r[1]+'">'+r[0]+'</span></div>'+act}
 window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;
 G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:'Social',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
