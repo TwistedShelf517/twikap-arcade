@@ -212,12 +212,63 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ...giftView(f, c) };
 }
 function pick(odds) {
   const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
   let acc = 0; for (let i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return i; } return odds.length - 1;
 }
+// ---------- Admin (Luca) : offrir des Éclats à un joueur avec son code ami (concours TikTok…) ----------
+// Seule l'empreinte SHA-256 de la clé admin est ici : la clé elle-même n'est que sur le téléphone de l'admin.
+const ADMIN_H = '3f227bb33eaadc324bf669b3d3e47b7480000342e2b1a2847eadeae53efa0688';
+const admFail = new Map();
+async function sha256hex(x) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(x))), v => v.toString(16).padStart(2, '0')).join(''); }
+async function isAdmin(uid, key) {
+  const n = admFail.get(uid) || 0; if (n >= 8) return false;
+  const ok = (await sha256hex(String(key || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))) === ADMIN_H;
+  if (!ok) admFail.set(uid, n + 1);
+  return ok;
+}
+async function usersByCode(env, code) {
+  const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'code' }, op: 'EQUAL', value: { stringValue: code } } }, limit: 2 } }) });
+  if (!r.ok) throw new Error('recherche ' + r.status);
+  return (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
+}
+async function pushOne(env, to, title, body, data) {
+  const tok = await getDoc(env, 'tokens/' + to), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
+  if (!token) return { notoken: 1 };
+  const soc = /3$/.test(plat) ? 'social3' : /^android2$/.test(plat) ? 'social2' : 'social';
+  const message = { token, notification: { title, body }, data: Object.assign({ type: 'eclats' }, data || {}),
+    android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: soc, sound: 'default', tag: 'eclats' } }, webpush: { headers: { TTL: '172800' } } };
+  const r = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ message }) });
+  return { sent: r.ok };
+}
+async function admGift(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), n = Math.floor(+b.n || 0), r = String(b.r || 'Cadeau TWIKAP').trim().slice(0, 60) || 'Cadeau TWIKAP';
+  if (code.length !== 6) return { error: 'Le code ami fait 6 caractères', status: 400 };
+  if (!(n >= 1 && n <= 5000)) return { error: 'Entre 1 et 5000 Éclats', status: 400 };
+  const found = await usersByCode(env, code);
+  if (!found.length) return { error: 'Aucun joueur avec le code #' + code, status: 404 };
+  if (found.length > 1) return { error: 'Plusieurs joueurs ont ce code : demande-lui son pseudo', status: 409 };
+  const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur';
+  if (b.dry) return { ok: true, pseudo, code };
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + to), f = w.fields || {};
+    const up = { e: iv(ival(f, 'e') + n), tot: iv(ival(f, 'tot') + n), gm: iv(ival(f, 'gm') + n), gr: sv(r) };
+    const res = await commitRaw(env, [
+      { update: { name: DOCS + '/wallet/' + to, fields: up }, updateMask: { fieldPaths: ['e', 'tot', 'gm', 'gr'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
+      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(n), r: sv(r), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    if (res.ok) {
+      let push = {}; try { push = await pushOne(env, to, '🎁 Tu as gagné ' + n + ' Éclats !', r + ' · ouvre la roue TWIKAP pour les voir 💎', { n: String(n) }); } catch (e) {}
+      return { ok: true, pseudo, code, n, push };
+    }
+    if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
+
 const spinLast = new Map();
 async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
@@ -234,6 +285,18 @@ async function wheel(env, uid, b) {
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['e', 'tot', 'gk', 'gs'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, win, streak: s, w: walletView(env, { ...f, ...up }, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+    }
+    return { error: 'Réessaie', status: 503 };
+  }
+  if (act === 'admgift') return await admGift(env, uid, b);
+  if (act === 'admcheck') return (await isAdmin(uid, b.admin)) ? { ok: true } : { error: 'Clé admin refusée', status: 403 };
+  if (act === 'gmack') {
+    for (let tries = 0; tries < 4; tries++) {
+      const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, left = Math.max(0, ival(f, 'gm') - Math.max(0, b.n | 0));
+      if (!w.updateTime || ival(f, 'gm') === left) return { ok: true };
+      const res = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: { gm: iv(left) } }, updateMask: { fieldPaths: ['gm'] }, currentDocument: { updateTime: w.updateTime } }]);
+      if (res.ok) return { ok: true };
+      if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
     }
     return { error: 'Réessaie', status: 503 };
   }
@@ -368,7 +431,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
-      if (/^(wheel|spin|shop|gift|delwallet)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|shop|gift|delwallet|admgift|admcheck|gmack)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
