@@ -289,6 +289,19 @@ async function wheel(env, uid, b) {
     return { error: 'Réessaie', status: 503 };
   }
   if (act === 'admgift') return await admGift(env, uid, b);
+  if (act === 'admreset') {
+    if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 6) return { error: 'Le code ami fait 6 caractères', status: 400 };
+    const found = await usersByCode(env, code);
+    if (!found.length) return { error: 'Aucun joueur avec le code #' + code, status: 404 };
+    if (found.length > 1) return { error: 'Plusieurs joueurs ont ce code', status: 409 };
+    const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur';
+    if (b.dry) return { ok: true, pseudo, code };
+    await commit(env, [{ delete: DOCS + '/wallet/' + to }, { delete: DOCS + '/cos/' + to },
+      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(0), r: sv('reset boutique'), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    return { ok: true, pseudo, code };
+  }
   if (act === 'admcheck') return (await isAdmin(uid, b.admin)) ? { ok: true } : { error: 'Clé admin refusée', status: 403 };
   if (act === 'gmack') {
     for (let tries = 0; tries < 4; tries++) {
@@ -431,7 +444,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
-      if (/^(wheel|spin|shop|gift|delwallet|admgift|admcheck|gmack)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admcheck|gmack)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
