@@ -33,6 +33,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Cache Gradle (moins de téléchargements, évite les refus « 429 » du serveur Maven)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
       - run: npm ci
       - run: echo "WEB_VERSION=1.0.${{ github.run_number }}-play" >> $GITHUB_ENV
       - name: Connexion Google native
@@ -49,7 +58,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew bundleRelease assembleRelease --no-daemon
+          ./gradlew bundleRelease assembleRelease --no-daemon || { echo "Nouvel essai dans 60 s (serveur Maven saturé ?)"; sleep 60; ./gradlew bundleRelease assembleRelease --no-daemon; }
       - name: Publier dans la release « store »
         env:
           GH_TOKEN: ${{ github.token }}
