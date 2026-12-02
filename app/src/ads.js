@@ -2,6 +2,8 @@
 // Sans pub disponible (site web, ancienne APK, pas de pub chez Google) : la roue marche quand même, gains ÷3.
 import { Capacitor } from '@capacitor/core';
 import CFG from './admob.json';
+// iPhone : identifiants à part (pubs de test tant que l'appli iOS n'est pas créée dans AdMob)
+const IOS = Capacitor.getPlatform() === 'ios', REWARD = IOS ? CFG.iosReward : CFG.reward, TEST = IOS ? !!CFG.iosTest : !!CFG.test;
 
 let AdMob = null, ready = null, canAds = false, npa = false, privacy = false, prepared = null;
 
@@ -13,7 +15,7 @@ export function initAds() {
   if (ready) return ready;
   ready = (async () => {
     ({ AdMob } = await import('@capacitor-community/admob'));
-    await AdMob.initialize({ initializeForTesting: !!CFG.test });
+    await AdMob.initialize({ initializeForTesting: TEST });
     // Consentement RGPD (message configuré dans AdMob › Confidentialité et messages)
     try {
       let info = await AdMob.requestConsentInfo();
@@ -34,7 +36,7 @@ export function preloadAd(uid) {
   prepared = (async () => {
     if (!(await initAds()) || !canAds) return false;
     try {
-      await AdMob.prepareRewardVideoAd({ adId: CFG.reward, isTesting: !!CFG.test, npa, ssv: { userId: uid, customData: 'w' + Date.now().toString(36) } });
+      await AdMob.prepareRewardVideoAd({ adId: REWARD, isTesting: TEST, npa, ssv: { userId: uid, customData: 'w' + Date.now().toString(36) } });
       return true;
     } catch (e) { return false; }
   })();

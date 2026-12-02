@@ -3,6 +3,8 @@ name: Construire l'appli et le site
 on:
   push:
     branches: [main]
+    # l'appli iPhone a sa propre construction (ios.yml)
+    paths-ignore: ['ios/**', 'scripts/patch-ios.mjs', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 permissions:
@@ -121,6 +123,16 @@ jobs:
           URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "Serveur de notifs : $URL"
           if [ -n "$URL" ]; then echo "{\"url\":\"$URL\"}" > ../public/push.json; echo "Notifications : $URL" >> $GITHUB_STEP_SUMMARY; echo "url=$URL" >> $GITHUB_OUTPUT; fi
+
+      - name: Fichiers à télécharger (release « fichiers »)
+        if: env.KEYSTORE_PASSWORD != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view fichiers >/dev/null 2>&1 || gh release create fichiers --title "Fichiers de TWIKAP Arcade" --notes "Dernières versions à télécharger : Android (APK), iPhone (IPA non signée) et site web (ZIP). Mis à jour automatiquement à chaque construction." || true
+          cp public/twikap-arcade.apk TWIKAP-Arcade-Android.apk
+          (cd public && zip -qr ../TWIKAP-Arcade-site-web.zip . -x 'twikap-arcade.apk' -x 'app-*.zip')
+          gh release upload fichiers TWIKAP-Arcade-Android.apk TWIKAP-Arcade-site-web.zip --clobber
 
       - uses: actions/upload-pages-artifact@v3
         with:

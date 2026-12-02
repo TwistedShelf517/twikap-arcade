@@ -1,0 +1,73 @@
+name: Version iPhone (IPA non signée)
+
+# Fabrique l'appli iPhone sur un Mac de GitHub, sans signature Apple.
+# Le fichier .ipa est publié dans la release « fichiers ». Pour l'installer sur un iPhone :
+# Sideloadly (PC ou Mac) avec un identifiant Apple, ou Xcode. Pour l'App Store : compte Apple Developer.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'scripts/patch-ios.mjs', '.github/workflows/ios.yml', 'capacitor.config.json', 'app/src/admob.json']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Xcode le plus récent
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire la version web
+        # version « 0 » : au premier lancement l'appli prend tout de suite le contenu du site (mises à jour automatiques)
+        env:
+          WEB_VERSION: 1.0.0-ios
+        run: npm run build
+
+      - name: Préparer le projet iPhone
+        run: |
+          npx cap sync ios
+          node scripts/patch-ios.mjs
+
+      - name: Compiler l'appli (sans signature)
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive -quiet
+
+      - name: Fabriquer l'IPA
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" Payload/
+          zip -qry TWIKAP-Arcade-iPhone.ipa Payload
+          ls -la TWIKAP-Arcade-iPhone.ipa
+          echo "## IPA iPhone : $(du -h TWIKAP-Arcade-iPhone.ipa | cut -f1)" >> $GITHUB_STEP_SUMMARY
+
+      - name: Publier dans la release « fichiers »
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view fichiers >/dev/null 2>&1 || gh release create fichiers --title "Fichiers de TWIKAP Arcade" --notes "Dernières versions à télécharger : Android (APK), iPhone (IPA non signée) et site web (ZIP). Mis à jour automatiquement à chaque construction." || true
+          gh release upload fichiers TWIKAP-Arcade-iPhone.ipa --clobber

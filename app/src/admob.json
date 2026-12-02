@@ -2,5 +2,9 @@
   "note": "Identifiants AdMob de TWIKAP Arcade (publics, ils sont dans l'APK). test=true : pubs de test Google, qui ne rapportent rien.",
   "appId": "ca-app-pub-8408151690753308~9835188957",
   "reward": "ca-app-pub-8408151690753308/2284001993",
-  "test": false
+  "test": false,
+  "iosNote": "iPhone : identifiants de TEST de Google. Crée l'appli iOS dans AdMob puis remplace iosAppId et iosReward et mets iosTest à false.",
+  "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+  "iosReward": "ca-app-pub-3940256099942544/1712485313",
+  "iosTest": true
 }

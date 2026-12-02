@@ -20,5 +20,9 @@
   "PushNotifications": {
    "presentationOptions": []
   }
+ },
+ "ios": {
+  "backgroundColor": "#0b0b14",
+  "contentInset": "never"
  }
 }
