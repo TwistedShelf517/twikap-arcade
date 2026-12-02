@@ -269,6 +269,56 @@ async function admGift(env, uid, b) {
   return { error: 'Réessaie', status: 503 };
 }
 
+async function admTarget(env, b) {
+  const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 6) return { error: 'Le code ami fait 6 caractères', status: 400 };
+  const found = await usersByCode(env, code);
+  if (!found.length) return { error: 'Aucun joueur avec le code #' + code, status: 404 };
+  if (found.length > 1) return { error: 'Plusieurs joueurs ont ce code', status: 409 };
+  return { to: found[0].uid, pseudo: str(found[0].f, 'pseudo') || 'Joueur', code };
+}
+const admLog = (to, code, pseudo, r, by) => ({ update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(0), r: sv(r), by: sv(by) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } });
+// Retirer un seul objet de la boutique à un joueur (et le déséquiper s'il le portait)
+async function admItem(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const tg = await admTarget(env, b); if (tg.error) return tg;
+  if (b.dry) {
+    const [w, cos] = await Promise.all([getRaw(env, 'wallet/' + tg.to), getDoc(env, 'cos/' + tg.to)]), eq = {};
+    for (const k of ['b', 'f', 'n', 't', 'm', 's', 'o', 'g']) { const v = str(cos, k); if (v) eq[k] = v; }
+    return { ok: true, pseudo: tg.pseudo, code: tg.code, own: arr(w.fields, 'own'), eq };
+  }
+  const id = String(b.item || ''), it = ITEMS[id]; if (!it) return { error: 'Objet inconnu', status: 400 };
+  for (let tries = 0; tries < 4; tries++) {
+    const [w, cos] = await Promise.all([getRaw(env, 'wallet/' + tg.to), getDoc(env, 'cos/' + tg.to)]), own = arr(w.fields, 'own'), writes = [];
+    if (own.includes(id)) writes.push({ update: { name: DOCS + '/wallet/' + tg.to, fields: { own: { arrayValue: { values: own.filter(x => x !== id).map(sv) } } } }, updateMask: { fieldPaths: ['own'] }, currentDocument: { updateTime: w.updateTime } });
+    if (str(cos, it.slot) === id) writes.push({ update: { name: DOCS + '/cos/' + tg.to, fields: { [it.slot]: sv('') } }, updateMask: { fieldPaths: [it.slot] } });
+    if (!writes.length) return { error: 'Il n’a plus cet objet', status: 400 };
+    writes.push(admLog(tg.to, tg.code, tg.pseudo, 'retrait ' + id, uid));
+    const r = await commitRaw(env, writes);
+    if (r.ok) return { ok: true, pseudo: tg.pseudo, name: it.name };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
+// Statistiques pour l'admin : comptes créés, nouveaux, en ligne, venus aujourd'hui / 7 jours, appareils avec notifs
+async function countQ(env, collectionId, where) {
+  const sq = { from: [{ collectionId }] }; if (where) sq.where = where;
+  const r = await fetch(FS + ':runAggregationQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
+    body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: sq, aggregations: [{ alias: 'n', count: {} }] } }) });
+  if (!r.ok) throw new Error('compte ' + r.status);
+  const d = await r.json(), row = (Array.isArray(d) ? d : [d]).find(x => x && x.result);
+  return row ? +((row.result.aggregateFields.n || {}).integerValue || 0) : 0;
+}
+const since = (f, ms) => ({ fieldFilter: { field: { fieldPath: f }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(Math.floor(ms)) } } });
+async function admStats(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const t = Date.now(), p = paris(t), day0 = t - ((p.h * 60 + p.m) * 60 + p.s) * 1000, wk0 = day0 - 6 * 864e5;
+  const safe = x => x.catch(() => null);
+  const [users, newDay, newWeek, tokens, pres] = await Promise.all([safe(countQ(env, 'users')), safe(countQ(env, 'users', since('created', day0))), safe(countQ(env, 'users', since('created', wk0))), safe(countQ(env, 'tokens')),
+    env.PRESENCE ? safe(env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch('https://presence/stats?d=' + day0 + '&w=' + wk0).then(r => r.json())) : null]);
+  return { ok: true, users, newDay, newWeek, tokens, pres };
+}
+
 const spinLast = new Map();
 async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
@@ -302,6 +352,8 @@ async function wheel(env, uid, b) {
       { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(0), r: sv('reset boutique'), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
     return { ok: true, pseudo, code };
   }
+  if (act === 'admitem') return await admItem(env, uid, b);
+  if (act === 'admstats') return await admStats(env, uid, b);
   if (act === 'admcheck') return (await isAdmin(uid, b.admin)) ? { ok: true } : { error: 'Clé admin refusée', status: 403 };
   if (act === 'gmack') {
     for (let tries = 0; tries < 4; tries++) {
@@ -444,7 +496,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
-      if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admcheck|gmack)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admitem|admstats|admcheck|gmack)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
@@ -513,7 +565,16 @@ export class Presence {
     try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {}
   }
   async fetch(req) {
-    const uid = req.headers.get('X-Uid') || '', hide = new URL(req.url).searchParams.get('h') === '1';
+    const u0 = new URL(req.url);
+    if (u0.pathname === '/stats') {
+      const on = new Map();
+      for (const { a } of this.socks()) if (a.uid) on.set(a.uid, a.act || on.get(a.uid) || '');
+      const acts = {}; for (const g of on.values()) if (g) acts[g] = (acts[g] || 0) + 1;
+      const d0 = +u0.searchParams.get('d') || 0, w0 = +u0.searchParams.get('w') || 0; let today = 0, week = 0;
+      for (const [k, v] of await this.state.storage.list({ prefix: 's:' })) { if (on.has(k.slice(2))) continue; if (v >= d0) today++; if (v >= w0) week++; }
+      return new Response(JSON.stringify({ online: on.size, acts, today: today + on.size, week: week + on.size }), { headers: { 'Content-Type': 'application/json' } });
+    }
+    const uid = req.headers.get('X-Uid') || '', hide = u0.searchParams.get('h') === '1';
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     const was = this.status(uid).on;
     this.state.acceptWebSocket(server);

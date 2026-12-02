@@ -1254,6 +1254,28 @@ function admBox(html){if(document.querySelector('.adm'))return null;const d=docu
 function admLogin(){const d=admBox('<h3>🔐 Accès admin</h3><p>Colle ta clé admin (une seule fois sur ce téléphone).</p><label>Clé admin<input id="adm-k" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-ok">Valider</button></div>');if(!d)return;
  const m=$('adm-m'),ok=$('adm-ok');ok.onclick=async()=>{const k=$('adm-k').value.trim();if(!k)return;ok.disabled=true;m.textContent='Vérification…';const o=G.social.online&&G.social.online();const r=o?await o.api('admcheck',{admin:k}):{error:'Connecte-toi dans Social d’abord.'};ok.disabled=false;
   if(r&&r.ok){try{localStorage.setItem('twk_admin',k)}catch(_){}d.remove();render();notify('Admin activé','« Offrir des Éclats » est dans Paramètres › Admin.')}else m.textContent='❌ '+((r&&r.error)||'Erreur')};setTimeout(()=>{const k=$('adm-k');if(k)k.focus()},100)}
+const SLOTN={b:'Bannière',f:'Effet photo',m:'Bulle',s:'Envoi',o:'Son',g:'Badge',n:'Pseudo',t:'Titre'},ITM=Object.fromEntries(SHOP.items.map(x=>[x.id,x])),nf=n=>n==null?'–':Number(n).toLocaleString('fr-FR');
+function admItem(){const d=admBox('<h3>🗑️ Retirer un objet</h3><p>Tape le code ami du joueur pour voir ses objets.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div id="adm-l" class="aitl"></div><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Voir ses objets</button></div>');if(!d)return;
+ const m=$('adm-m'),go=$('adm-go'),L=$('adm-l');let code='';
+ go.onclick=async()=>{code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}
+  go.disabled=true;m.textContent='Recherche du joueur…';L.innerHTML='';const r=await admApi('admitem',{code,dry:1});go.disabled=false;
+  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');return}
+  const ids=[...new Set([...(r.own||[]),...Object.values(r.eq||{})])].filter(id=>ITM[id]).sort((x,y)=>(ITM[x].slot+ITM[x].name).localeCompare(ITM[y].slot+ITM[y].name));
+  m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') : '+ids.length+' objet'+(ids.length>1?'s':'');
+  L.innerHTML=ids.map(id=>{const it=ITM[id],on=(r.eq||{})[it.slot]===id;return '<div class="ait"><span><small>'+(SLOTN[it.slot]||it.slot)+'</small>'+escA(it.name)+(on?' <em>équipé</em>':'')+'</span><button data-id="'+id+'">Retirer</button></div>'}).join('')||'<p>Aucun objet acheté.</p>'};
+ L.addEventListener('click',async e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;
+  if(!b.dataset.ok){b.dataset.ok='1';b.textContent='Sûr ?';b.classList.add('warn');return}
+  b.disabled=true;b.textContent='…';const r=await admApi('admitem',{code,item:b.dataset.id});
+  if(r&&r.ok){b.closest('.ait').remove();m.innerHTML='✅ <b>'+escA(r.name)+'</b> retiré à <b>'+escA(r.pseudo)+'</b>.'}else{b.disabled=false;b.textContent='Retirer';delete b.dataset.ok;b.classList.remove('warn');m.textContent='❌ '+((r&&r.error)||'Erreur')}});
+ setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
+function admStats(){const d=admBox('<h3>📊 Joueurs TWIKAP</h3><div id="adm-s" class="ast"><p>Chargement…</p></div><p class="mut2" style="font-size:12.5px">Seuls les joueurs avec un compte sont comptés ici. Les visiteurs sans compte sont dans Google Analytics.</p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>');if(!d)return;
+ const S=$('adm-s'),go=$('adm-go');
+ const load=async()=>{go.disabled=true;S.innerHTML='<p>Chargement…</p>';const r=await admApi('admstats');go.disabled=false;
+  if(!r||!r.ok){S.innerHTML='<p>❌ '+escA((r&&r.error)||'Erreur')+'</p>';return}
+  const p=r.pres||{},acts=Object.entries(p.acts||{}).sort((x,y)=>y[1]-x[1]).map(([g,n])=>escA(g)+' '+n).join(', ');
+  const row=(i,l,v,sub)=>'<div class="asr"><i>'+i+'</i><span>'+l+(sub?'<small>'+sub+'</small>':'')+'</span><b>'+v+'</b></div>';
+  S.innerHTML=row('👥','Comptes créés',nf(r.users))+row('🆕','Nouveaux aujourd’hui',nf(r.newDay),nf(r.newWeek)+' sur 7 jours')+row('🟢','En ligne maintenant',nf(p.online),acts?'En jeu : '+acts:'')+row('📅','Venus aujourd’hui',nf(p.today),nf(p.week)+' sur 7 jours')+row('🔔','Appareils avec notifs',nf(r.tokens))};
+ go.onclick=load;load()}
 function admReset(){const d=admBox('<h3>🧹 Réinitialiser un joueur</h3><p>Ses Éclats, ses achats et ses objets équipés repartent à zéro. Il garde son compte, ses amis et ses scores.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>');if(!d)return;
  let step=0;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent='Vérifier'};$('adm-c').addEventListener('input',reset);
  go.onclick=async()=>{const code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}
@@ -1278,7 +1300,7 @@ function render(){root.innerHTML='<div class="setp">'+
  '<h4>Personnalisation</h4>'+link('theme','🌗 Thème',themeName())+link('chatbg','🖼 Fond des discussions',(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['','Ma photo'])[1])+link('ringtone','🔔 Sonnerie d’appel',localStorage.getItem('arc_ringname')||'Son par défaut')+link('msgtone','💬 Son des messages',localStorage.getItem('arc_msgname')||'Son TWIKAP par défaut')+
  '<h4>Compte et amis</h4>'+link('account','Mon compte','Profil, photo, bio, déconnexion')+row('hideon','Statut en ligne','Tes amis voient quand tu es en ligne et à quoi tu joues',st.get('hideon')!==1)+link('invite','Inviter un ami','Partage le lien de l’appli')+(TN?link('fullscreen','Appels en plein écran','Autorise la sonnerie sur l’écran verrouillé, comme un vrai appel'):'')+link('testpush',(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())?'Tester les notifications':'Activer et tester les notifications','T’envoie une notif pour vérifier que tout marche')+
  '<h4>Appli</h4>'+link('update','Rechercher une mise à jour','Version installée : '+WEB_VERSION)+link('tips','Réafficher les astuces','Les petites explications au lancement des jeux')+link('bug','🐞 Signaler un bug','Quelque chose ne marche pas ? Dis-le-nous')+(STORE?'':link('site','Site de TWIKAP Arcade','Télécharger, installer, questions fréquentes'))+row('stats','Statistiques anonymes','Compte les visites et les jeux lancés (Google Analytics)',!!(window.TWKStats&&window.TWKStats.choice()==='oui'))+link('privacy','Confidentialité','Données utilisées et suppression du compte')+(STORE?'':link('kofi','Soutenir le projet','Faire un don sur Ko-fi'))+
- (admKey()?'<h4>Admin</h4>'+link('admgift','🎁 Offrir des Éclats','Concours : envoie des Éclats à un joueur avec son code ami')+link('admreset','🧹 Réinitialiser un joueur','Remet à zéro ses Éclats et ses achats de la boutique')+link('admoff','Retirer l’accès admin','Sur ce téléphone seulement'):'')+'<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>'+(confirmWipe?'Appuie encore pour confirmer':'Effacer mes records sur ce téléphone')+'</b><small>Les scores en ligne restent dans les classements</small></span></button>'+
+ (admKey()?'<h4>Admin</h4>'+link('admgift','🎁 Offrir des Éclats','Concours : envoie des Éclats à un joueur avec son code ami')+link('admstats','📊 Statistiques des joueurs','Comptes créés, nouveaux, en ligne, venus aujourd’hui')+link('admitem','🗑️ Retirer un objet','Enlève un seul objet de la boutique à un joueur')+link('admreset','🧹 Réinitialiser un joueur','Remet à zéro ses Éclats et ses achats de la boutique')+link('admoff','Retirer l’accès admin','Sur ce téléphone seulement'):'')+'<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>'+(confirmWipe?'Appuie encore pour confirmer':'Effacer mes records sur ce téléphone')+'</b><small>Les scores en ligne restent dans les classements</small></span></button>'+
  '<p class="mut tiny center" data-set="ver">TWIKAP Arcade · version '+WEB_VERSION+'</p></div>'}
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b)return;const k=b.dataset.set;snd(500,.03,'triangle',.03);
  if(k!=='wipe')confirmWipe=0;
@@ -1300,6 +1322,8 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='ver'){const t=Date.now();verTaps=t-verT<1500?verTaps+1:1;verT=t;if(verTaps>=7){verTaps=0;admLogin()}return}
  else if(k==='admgift'){admModal();return}
  else if(k==='admreset'){admReset();return}
+ else if(k==='admitem'){admItem();return}
+ else if(k==='admstats'){admStats();return}
  else if(k==='admoff'){try{localStorage.removeItem('twk_admin')}catch(_){}notify('Admin','Accès admin retiré de ce téléphone.')}
  else if(k==='stats'){if(window.TWKStats)window.TWKStats.set(window.TWKStats.choice()==='oui'?'non':'oui')}
  else if(k==='privacy'){openUrl('https://twistedshelf517.github.io/twikap-arcade/confidentialite.html');return}
