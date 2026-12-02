@@ -1,14 +1,21 @@
 name: Version store (Amazon / Google Play)
 
-# À lancer à la main : Actions › « Version store » › Run workflow.
+# Se lance tout seul à chaque mise à jour du contenu de l'appli (ou à la main : Actions › « Version store » › Run workflow).
 # Produit la version sans mise à jour d'APK intégrée (exigée par les stores) :
 # - .apk et .aab publiés dans la release « store » (lien direct, sans connexion)
 # - .aab aussi dans les « Artifacts » de l'exécution
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'native-version.json', 'scripts/patch-android.mjs', '.github/workflows/play.yml']
 
 permissions:
   contents: write
+
+concurrency:
+  group: store
+  cancel-in-progress: true
 
 jobs:
   aab:

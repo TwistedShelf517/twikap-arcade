@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/**', 'scripts/patch-ios.mjs', '.github/workflows/ios.yml', 'capacitor.config.json', 'app/src/admob.json']
+    paths: ['ios/**', 'scripts/patch-ios.mjs', '.github/workflows/ios.yml', 'capacitor.config.json', 'app/**', 'package.json', 'package-lock.json']
 
 permissions:
   contents: write

@@ -81,7 +81,7 @@ footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
  <details><summary>Mes messages sont privés ?</summary><p>Oui : une discussion ne peut être lue que par les deux amis concernés.</p></details>
  <details><summary>Et sur iPhone ?</summary><p>Pas d’appli iPhone pour l’instant, mais tu peux jouer dans le navigateur avec « Jouer dans le navigateur ».</p></details>
 </section>
-<footer>TWIKAP Arcade · un projet TWIKAP · <a href="confidentialite.html" style="color:inherit">Confidentialité</a></footer>
+<footer>TWIKAP Arcade · un projet TWIKAP · <a href="confidentialite.html" style="color:inherit">Confidentialité</a> · <a href="#" id="stats-set" style="color:inherit">Statistiques</a></footer>
 <script>
 {
 const G=[['Snake','Mange les pommes, évite ta queue','#1b4332','<path d="M14 40 q0-10 10-10 h10 q8 0 8-8 t-8-8 h-6" fill="none" stroke="#74c69d" stroke-width="7" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#ff6b6b"/>'],
@@ -105,6 +105,16 @@ fetch('version.json?t='+Date.now()).then(r=>r.json()).then(v=>{
  el.textContent='Version '+v.nativeName+' · contenu '+v.web+' · mis à jour le '+new Date(v.date).toLocaleDateString('fr-FR');
  if(!v.hasApk&&document.getElementById('dl')){const b=document.getElementById('dl');b.removeAttribute('href');b.textContent='APK bientôt disponible';b.style.opacity=.6}
 }).catch(()=>{document.getElementById('ver').textContent=''});
+}
+</script>
+<script src="stats.js"></script>
+<script>
+if(window.TWKStats){
+ setTimeout(()=>TWKStats.banner(),1200);
+ document.getElementById('stats-set').addEventListener('click',e=>{e.preventDefault();TWKStats.banner(true)});
+ document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const h=a.getAttribute('href')||'';
+  if(/\.apk$/.test(h))TWKStats.track('file_download',{file_extension:'apk',file_name:'twikap-arcade.apk',link_url:a.href});
+  else if(h==='play/')TWKStats.track('jouer_navigateur',{bouton:a.id||'jouer'})});
 }
 </script>
 </body></html>

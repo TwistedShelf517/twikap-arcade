@@ -9,9 +9,10 @@ main{max-width:760px;margin:0 auto;padding:32px 20px 60px}
 h1{font-size:30px;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px;color:var(--c)}
 p,li{color:#d8daf0}small,.mut{color:var(--mut)}a{color:var(--c)}
 section{background:var(--card);border-radius:16px;padding:4px 18px 14px;margin-top:14px}
+.stbtn{display:flex;gap:10px;margin:6px 0 4px}.stbtn button{flex:1;max-width:200px;padding:11px;border-radius:12px;border:1px solid #3a3d66;background:#22244a;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer}
 </style></head><body><main>
 <h1>Politique de confidentialité</h1>
-<p class="mut">TWIKAP Arcade · dernière mise à jour : 30 novembre 2026</p>
+<p class="mut">TWIKAP Arcade · dernière mise à jour : 2 décembre 2026</p>
 <p>TWIKAP Arcade est un projet personnel (marque TWIKAP). Cette page explique quelles données l’appli utilise, pourquoi, et comment les supprimer. Aucune publicité n’interrompt les jeux. La seule publicité est facultative : regarder une vidéo pour faire tourner la roue de la fortune (appli Android). TWIKAP ne revend aucune donnée.</p>
 
 <section><h2>Sans compte</h2>
@@ -38,12 +39,24 @@ section{background:var(--card);border-radius:16px;padding:4px 18px 14px;margin-t
 
 <p>Le micro et l’appareil photo ne sont utilisés que lorsque tu le demandes (appel, message vocal, photo).</p></section>
 
+<section id="stats"><h2>Statistiques de visite (facultatif)</h2>
+<ul>
+<li><b>Seulement si tu acceptes</b> : un petit message te le demande au premier lancement de l’appli et sur le site. Si tu refuses, rien n’est envoyé.</li>
+<li><b>Google Analytics</b> (Google) compte les visites, les jeux et écrans ouverts, la durée, le type d’appareil, le navigateur et le pays approximatif. TWIKAP ne voit que des totaux (combien de joueurs, quels jeux), pas qui tu es. Google Signals et la pub personnalisée sont désactivés pour ces statistiques.</li>
+<li><b>Cookies</b> : Google Analytics dépose des cookies (_ga) gardés 13 mois maximum. Ton choix est gardé 13 mois, puis on te redemande.</li>
+<li><b>Changer d’avis</b> : dans l’appli, <b>Paramètres › Statistiques anonymes</b>. Sur le site, avec les boutons ci-dessous (ou le lien « Statistiques » en bas de la page d’accueil).</li>
+</ul>
+<p id="stats-now" class="mut"></p>
+<div class="stbtn"><button type="button" data-c="oui">Accepter</button><button type="button" data-c="non">Refuser</button></div>
+</section>
+
 <section><h2>Services utilisés</h2>
 <ul>
 <li>Google Firebase (connexion, base de données, notifications) : serveurs de Google.</li>
 <li>Google AdMob (vidéos publicitaires facultatives de la roue, appli Android uniquement).</li>
 <li>Cloudflare Workers (envoi des notifications, statut en ligne, parties en ligne).</li>
 <li>Brevo (envoi des e-mails de signalement de bug au développeur).</li>
+<li>Google Analytics (statistiques de visite anonymes, seulement si tu acceptes).</li>
 <li>GitHub Pages (hébergement du site et des mises à jour).</li>
 </ul></section>
 
@@ -52,7 +65,14 @@ section{background:var(--card);border-radius:16px;padding:4px 18px 14px;margin-t
 <p>Tu peux aussi demander la suppression depuis l’appli avec <b>Paramètres › Signaler un bug</b> en écrivant « supprimer mon compte ».</p></section>
 
 <section><h2>Mineurs</h2>
-<p>L’appli est tout public. Les moins de 15 ans doivent demander l’accord d’un parent avant de créer un compte. Les dons (Ko-fi) sont facultatifs et réservés aux adultes ou faits avec l’accord d’un parent.</p></section>
+<p>L’appli est tout public. Les moins de 15 ans doivent demander l’accord d’un parent avant de créer un compte ou d’accepter les statistiques. Les dons (Ko-fi) sont facultatifs et réservés aux adultes ou faits avec l’accord d’un parent.</p></section>
 
 <p class="mut" style="margin-top:28px"><a href="./">← Retour au site TWIKAP Arcade</a></p>
-</main></body></html>
+</main>
+<script src="stats.js"></script>
+<script>
+(function(){if(!window.TWKStats)return;var p=document.getElementById('stats-now');
+function show(){var c=TWKStats.choice();p.textContent='Ton choix sur ce site : '+(c==='oui'?'accepté ✅':c==='non'?'refusé ❌':'pas encore choisi')+'.'}
+document.querySelectorAll('.stbtn button').forEach(function(b){b.addEventListener('click',function(){TWKStats.set(b.dataset.c);show()})});show()})();
+</script>
+</body></html>
