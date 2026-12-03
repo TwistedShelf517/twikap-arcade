@@ -65,7 +65,7 @@ const msgCol = (a, b) => String(b).startsWith('g:') ? collection(db, 'groups', S
 const msgDoc = (a, b, id) => doc(msgCol(a, b), id);
 export function watchChat(a, b, cb, onErr) {
   return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
-    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : m.k === 'p4' ? 'p4' : '', g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
 export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });
@@ -91,6 +91,8 @@ export const putDaily = (day, uid, n, t) => setDoc(doc(db, 'daily', day), { t: {
 export const sendVoice = (a, b, au, ad) => addDoc(msgCol(a, b), { from: a, x: '', au, ad, t: serverTimestamp() });
 // réaction emoji : chacun ne modifie que la sienne (vide = retirer)
 export const reactMsg = (a, b, id, emo) => updateDoc(msgDoc(a, b, id), { ['re.' + a]: emo ? emo : deleteField() });
+// Invitation à une partie (Puissance 4) affichée dans la discussion avec un bouton « Rejoindre »
+export const sendInvite = (a, b, k, g, x) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: String(x).slice(0, 300), k, g: String(g).slice(0, 40), t: serverTimestamp() });
 export const sendMsg = (a, b, x, img) => addDoc(msgCol(a, b), img ? { from: a, x, img, t: serverTimestamp() } : { from: a, x, t: serverTimestamp() });
 // Accusés de réception : d = reçu sur le téléphone, r = lu
 export const markChat = (a, b, k) => setDoc(doc(db, 'chats', chatId(a, b), 'reads', a), { [k]: serverTimestamp() }, { merge: true }).catch(() => {});

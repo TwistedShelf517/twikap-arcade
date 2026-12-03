@@ -50,16 +50,31 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
     }
     return best;
   }
+  // Ordi : facile = joue souvent au hasard, moyen = voit les coups gagnants mais fait des erreurs, difficile = cherche 5 coups à l'avance
+  const legal = () => [0, 1, 2, 3, 4, 5, 6].filter(cc => top(bd, cc) >= 0);
+  const pick = a => a[Math.random() * a.length | 0];
+  function winsAt(cc, who) { const r = top(bd, cc); if (r < 0) return false; bd[r * COLS + cc] = who; const w = winner(bd); bd[r * COLS + cc] = 0; return !!(w && w.v === who); }
   function aiMove() {
-    const depth = [2, 4, 6][ai];
-    if (ai === 0 && Math.random() < .3) { const ok = [0, 1, 2, 3, 4, 5, 6].filter(cc => top(bd, cc) >= 0); return ok[Math.random() * ok.length | 0]; }
-    let best = -Infinity, bc = 3;
+    const ok = legal(), win = ok.filter(cc => winsAt(cc, 2)), block = ok.filter(cc => winsAt(cc, 1));
+    if (ai === 0) {
+      if (win.length && Math.random() < .6) return win[0];
+      if (block.length && Math.random() < .35) return block[0];
+      const mid = ok.filter(cc => cc >= 1 && cc <= 5);
+      return pick(mid.length && Math.random() < .6 ? mid : ok);
+    }
+    if (ai === 1) {
+      if (win.length) return win[0];
+      if (block.length && Math.random() < .8) return block[0];
+      if (Math.random() < .35) return pick(ok);
+    }
+    const depth = ai === 1 ? 2 : 5;
+    let best = -Infinity, bcs = [3];
     for (const cc of [3, 2, 4, 1, 5, 0, 6]) {
       const r = top(bd, cc); if (r < 0) continue;
       bd[r * COLS + cc] = 2; const v = mm(bd, depth - 1, -Infinity, Infinity, false, 2); bd[r * COLS + cc] = 0;
-      if (v > best) { best = v; bc = cc; }
+      if (v > best) { best = v; bcs = [cc]; } else if (v === best) bcs.push(cc);
     }
-    return bc;
+    return pick(bcs);
   }
 
   // ---------- partie ----------
@@ -148,7 +163,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
   async function dare(fid) {
     const o = on(), me = myId(); if (!o || !me) return;
     hide('p4');
-    try { const ref = await o.newDuel(me, fid); o.push('duel', fid, { id: ref.id, k: 'new' }); openDuel(ref.id); G.p4.toast = 'Défi envoyé à ' + nm(fid) + ' : il commence'; G.p4.toastT = 2600; }
+    try { const ref = await o.newDuel(me, fid); o.push('duel', fid, { id: ref.id, k: 'new' }); if (o.sendInvite) o.sendInvite(me, fid, 'p4', ref.id, '🔴 Je te défie à Puissance 4 ! À toi de commencer.').catch(() => {}); openDuel(ref.id); G.p4.toast = 'Défi envoyé à ' + nm(fid) + ' : il commence'; G.p4.toastT = 2600; }
     catch (e) { show('p4', 'Défi impossible', 'Vérifie ta connexion. (Si ça persiste, les règles Firebase doivent être mises à jour.)<span class="mb">' + btn('menu', 'Menu') + '</span>'); }
   }
   function friendsPick() {

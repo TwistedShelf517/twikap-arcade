@@ -739,7 +739,10 @@ const hidMsgs=new Set((()=>{try{return JSON.parse(localStorage.getItem('arc_hidm
 let fAdd=false,fMenu=null,fConf=null;const chats={},subs={},rsubs={},reads={},lastD={},lastR={};let seen={};let calls=null;
 let natQ=null;const seenAct=new Set();
 function natAction(o){if(!o||!o.action)return;const k=o.action+'|'+(o.callId||o.from)+'|'+(o.t||'');if(seenAct.has(k))return;seenAct.add(k);if(!me||!calls){natQ=o;return}if(o.action==='chat')openFromNotif({type:'msg',from:o.from});else if(o.action==='answer'||o.action==='incoming'){openApp('social');calls.answerById(o.callId,o.action==='answer')}}
-function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}else if(d.type==='update'){setTimeout(()=>newsOnce(true),400)}else if(d.type==='eclats'){setTimeout(()=>{if(window.__wheelOpen)window.__wheelOpen()},500)}else if(d.type==='beat'&&d.key){const id=/^g2048/.test(d.key)?'g2048':/^race/.test(d.key)?'race':d.key;setTimeout(()=>openApp(id),300)}else if(d.type==='gmsg'&&d.gid){openApp('social');tab='chat';chatWith='g:'+d.gid;cardId=null;render()}else if(d.type==='duel'){setTimeout(()=>{openApp('p4');window.__p4Open&&window.__p4Open(d.id||'')},300)}else if(d.type==='race'&&d.code){if(window.__c3dBack){try{window.__c3d&&window.__c3d.close&&window.__c3d.close()}catch(_){}}setTimeout(()=>openC3d(String(d.code)),300)}}
+// attend que le compte soit chargé (appli lancée depuis une notif) avant d'ouvrir une partie
+function whenOnline(fn,n){n=n|0;if(window.__socOnline&&window.__socOnline())fn();else if(n<80)setTimeout(()=>whenOnline(fn,n+1),250);else fn()}
+function openP4(id){whenOnline(()=>{openApp('p4');setTimeout(()=>{window.__p4Open&&window.__p4Open(id||'')},60)})}
+function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}else if(d.type==='update'){setTimeout(()=>newsOnce(true),400)}else if(d.type==='eclats'){setTimeout(()=>{if(window.__wheelOpen)window.__wheelOpen()},500)}else if(d.type==='beat'&&d.key){const id=/^g2048/.test(d.key)?'g2048':/^race/.test(d.key)?'race':d.key;setTimeout(()=>openApp(id),300)}else if(d.type==='gmsg'&&d.gid){openApp('social');tab='chat';chatWith='g:'+d.gid;cardId=null;render()}else if(d.type==='duel'){setTimeout(()=>openP4(d.id||''),300)}else if(d.type==='race'&&d.code){if(window.__c3dBack){try{window.__c3d&&window.__c3d.close&&window.__c3d.close()}catch(_){}}setTimeout(()=>openC3d(String(d.code)),300)}}
 let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||'',code:qp.get('code')||''}}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.twkOpen)openFromNotif(e.data.twkOpen)});try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
 const P=id=>profs[id]||{};
@@ -938,7 +941,7 @@ function pane(){
  if(tab==='friends'){const qq=q.trim().toLowerCase(),inc=incoming(),og=outgoing(),fr=friends();
   const res=qq?Object.keys(profs).filter(id=>id!==me&&(name(id).toLowerCase().includes(qq)||('#'+(P(id).code||'')).toLowerCase()===('#'+qq.replace('#','')))).slice(0,20):[];
   const st_=id=>fr.includes(id)?'<span class="tag">Ami</span>':og.includes(id)?'<span class="tag">Envoyée</span>':inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button>':'<button class="sb ok" data-act="add" data-v="'+id+'">Ajouter</button>';
-  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.del?'🚫 Message supprimé':m.au?'🎤 Message vocal':m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
+  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.del?'🚫 Message supprimé':m.au?'🎤 Message vocal':m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.k==='p4'?'🔴 Défi Puissance 4':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
   let h='<div class="fhead"><h3>Mes amis <span>'+fr.length+'</span></h3><button class="fplus'+(fAdd?' on':'')+'" data-act="faddt">'+(fAdd?'✕ Fermer':'+ Ajouter')+'</button></div>';
   if(fAdd)h+='<div class="fadd"><button class="sbig" data-act="invite">📨 Inviter par message</button>'+
    '<label class="lab">Ajouter avec un code ami<input id="s-q" placeholder="Ex : #RJ7YNC ou pseudo" value="'+esc(q)+'" autocomplete="off"></label>'+
@@ -973,6 +976,7 @@ function msgsHtml(f){const all=(chats[f]||[]).filter(m=>!hidMsgs.has(m.id));if(!
   if(m.k==='call'){const mine=m.from===me,ic=m.cv?'🎥':'📞',mn=Math.floor(m.cd/60),sc=m.cd%60,dur=m.cd?(mn?mn+' min'+(sc?' '+sc+' s':''):sc+' s'):'';
    const lbl=m.cs==='done'?(mine?'Appel sortant':'Appel reçu')+(dur?' · '+dur:''):m.cs==='declined'?(mine?'Appel refusé':'Tu as refusé l’appel'):mine?(m.cs==='missed'?'Appel sans réponse':'Appel annulé'):'Appel manqué',miss=!mine&&m.cs!=='done'&&m.cs!=='declined';
    o+='<div class="clog'+(miss?' miss':'')+'"><span>'+ic+' '+lbl+' · '+hm(m.t)+'</span><button data-act="call" data-v="'+(m.cv?'v':'a')+'">Rappeler</button></div>';return}
+  if(m.k==='p4'&&m.g){const mine=m.from===me;o+='<div class="clog p4i"><span>🔴 '+(mine?'Tu as défié '+esc(name(f))+' à Puissance 4':esc(name(m.from))+' te défie à Puissance 4')+' · '+hm(m.t)+'</span><button data-act="p4join" data-v="'+esc(m.g)+'">'+(mine?'Voir la partie':'Rejoindre')+'</button></div>';return}
   if(hidMsgs.has(m.id))return;
   if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?'Tu as supprimé ce message':'Message supprimé')+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
   const voice=m.au?'<button class="vmsg" data-act="vplay" data-v="'+i+'"><i>▶</i><span class="vbars">'+'<b></b>'.repeat(18)+'</span><em>'+fmtDur(m.ad)+'</em></button>':'';
@@ -1049,6 +1053,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='shop'){shopOpen()}
  else if(a==='noop'){}
  else if(a==='flag'){flagAsk(v)}
+ else if(a==='p4join'){openP4(v)}
  else if(a==='cgu'){e.preventDefault();openUrl(CGU_URL)}
  else if(a==='block'){if(!confirmBlock){confirmBlock=v;render();return}confirmBlock=null;save({out:(myP.out||[]).filter(x=>x!==v),dec:[...new Set([...(myP.dec||[]),v])].slice(-500)});cardId=null;notify('Joueur bloqué','Il ne peut plus t’envoyer de demande.');setTimeout(subFriends,300)}
  else if(a==='delph'){try{await on.delPhoto(me);await save({ph:false});delete photos[me]}catch(x){err=errMsg(x);render()}}});
@@ -1087,7 +1092,7 @@ function camMenu(){chooser('<h3>📷 Envoyer une photo</h3><div class="pickc"><l
 function hideMsg(id){hidMsgs.add(id);try{localStorage.setItem('arc_hidmsg',JSON.stringify([...hidMsgs].slice(-500)))}catch(_){}}
 function msgMenu(m){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=chatWith;
  const myR=(m.re||{})[me]||'';
- chooser('<h3>Message</h3>'+(m.del?'':'<div class="rxrow">'+['👍','❤️','😂','😮','😢','🔥'].map(e=>'<button data-c="rx:'+e+'"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>')+'<div class="pickc">'+(m.x?'<button class="sbig" data-c="copy">📋 Copier le texte</button>':'')+(mine&&!m.del?'<button class="sbig danger" data-c="delall">🗑️ Supprimer pour tout le monde</button>':'')+'<button class="sbig" data-c="hide">🙈 Supprimer pour moi</button>'+(!mine&&!m.del&&m.k!=='call'?'<button class="sbig" data-c="flag">🚩 Signaler ce message</button>':'')+'</div>',async(c,d)=>{d.remove();
+ chooser('<h3>Message</h3>'+(m.del?'':'<div class="rxrow">'+['👍','❤️','😂','😮','😢','🔥'].map(e=>'<button data-c="rx:'+e+'"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>')+'<div class="pickc">'+(m.x?'<button class="sbig" data-c="copy">📋 Copier le texte</button>':'')+(mine&&!m.del?'<button class="sbig danger" data-c="delall">🗑️ Supprimer pour tout le monde</button>':'')+'<button class="sbig" data-c="hide">🙈 Supprimer pour moi</button>'+(!mine&&!m.del&&!m.k?'<button class="sbig" data-c="flag">🚩 Signaler ce message</button>':'')+'</div>',async(c,d)=>{d.remove();
   if(c==='flag'){const g=String(f).startsWith('g:');flagAsk(m.from,m.id,g?String(f).slice(2):'');return}
   if(c.startsWith('rx:')){const e=c.slice(3);try{await on.reactMsg(me,f,m.id,myR===e?'':e);buzz(10)}catch(x){notify('Réaction impossible',errMsg(x))}return}
   if(c==='copy'){try{await navigator.clipboard.writeText(m.x);notify('Copié','Le texte est dans le presse-papiers.',1800)}catch(_){}}
