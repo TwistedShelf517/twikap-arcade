@@ -6,6 +6,16 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // --- Modération : mod/{uid} = { m: fin du mode muet (ms), b: banni } écrit seulement par le serveur ---
+    function canTalk() {
+      let p = /databases/$(database)/documents/mod/$(request.auth.uid);
+      return !exists(p) || (get(p).data.get('b', false) != true && get(p).data.get('m', 0) < request.time.toMillis());
+    }
+    function notBanned() {
+      let p = /databases/$(database)/documents/mod/$(request.auth.uid);
+      return !exists(p) || get(p).data.get('b', false) != true;
+    }
+
     // --- Scores (anti-triche simple) ---
     function capOk(s, k, cap) { return !(k in s) || (s[k] is number && s[k] >= 0 && s[k] <= cap); }
     function stepOk(s, o, k) { return !(k in s) || (s[k] is int && s[k] >= 0 && s[k] <= 10000 && s[k] <= o.get(k, 0) + 3); }
@@ -41,8 +51,9 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if signedIn();
-      allow create: if isMe(uid) && okProfile(request.resource.data) && request.resource.data.sc.size() == 0;
-      allow update: if isMe(uid) && okProfile(request.resource.data)
+      allow create: if isMe(uid) && okProfile(request.resource.data) && request.resource.data.sc.size() == 0 && notBanned();
+      allow update: if isMe(uid) && okProfile(request.resource.data) && notBanned()
+        && ((request.resource.data.pseudo == resource.data.pseudo && request.resource.data.get('bio', '') == resource.data.get('bio', '')) || canTalk())
         && request.resource.data.code == resource.data.code
         && okScores(request.resource.data.sc, resource.data.sc)
         && request.time > resource.data.upd + duration.value(2, 's');
@@ -52,7 +63,7 @@ service cloud.firestore {
     // --- Photo de profil : visible par le propriétaire et ses amis ---
     match /photos/{uid} {
       allow read: if isMe(uid) || (signedIn() && areFriends(request.auth.uid, uid));
-      allow write: if isMe(uid)
+      allow write: if isMe(uid) && canTalk()
         && request.resource.data.keys().hasOnly(['d'])
         && request.resource.data.d is string && request.resource.data.d.size() < 90000
         && request.resource.data.d.matches('^data:image/(jpeg|png|webp);base64,.*');
@@ -73,7 +84,7 @@ service cloud.firestore {
           && (!('au' in m) || (m.au is string && m.au.size() < 300000 && m.au.matches('^data:audio/[a-z0-9]+(;codecs=[a-z0-9.]+)?;base64,.*') && m.ad is int && m.ad >= 1 && m.ad <= 120));
       }
       allow read: if member();
-      allow create: if member() && okMsg(request.resource.data);
+      allow create: if member() && okMsg(request.resource.data) && canTalk();
       // « Supprimer pour tout le monde » : seul l'auteur peut vider son message (texte et photo effacés, la date reste)
       allow update: if member() && resource.data.from == request.auth.uid && !('k' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del', 'au'])
@@ -154,7 +165,7 @@ service cloud.firestore {
             && (!('au' in m) || (m.au is string && m.au.size() < 300000 && m.au.matches('^data:audio/[a-z0-9]+(;codecs=[a-z0-9.]+)?;base64,.*') && m.ad is int && m.ad >= 1 && m.ad <= 120));
         }
         allow read: if gm();
-        allow create: if gm() && okGMsg(request.resource.data);
+        allow create: if gm() && okGMsg(request.resource.data) && canTalk();
         allow update: if gm() && resource.data.from == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del', 'au'])
           && request.resource.data.del == true && request.resource.data.x == '' && !('img' in request.resource.data) && !('au' in request.resource.data);
@@ -174,6 +185,11 @@ service cloud.firestore {
     }
     match /cos/{uid} {
       allow read: if signedIn();
+      allow write: if false;
+    }
+    // --- Modération : chacun peut lire sa propre sanction ; signalements et acceptations des conditions : serveur seulement ---
+    match /mod/{uid} {
+      allow read: if isMe(uid);
       allow write: if false;
     }
     match /adtx/{id} {

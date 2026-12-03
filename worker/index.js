@@ -15,6 +15,16 @@ const last = new Map();
 let brevoFrom = null;
 const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Signalement de bug : gardé dans Firebase + envoyé par e-mail (Brevo) à l'adresse du compte Brevo
+async function mailAdmin(env, subject, html) {
+  if (!env.BREVO_KEY) return false;
+  try {
+    if (!brevoFrom) { const a = await (await fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } })).json(); brevoFrom = a && a.email; }
+    if (!brevoFrom) return false;
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': env.BREVO_KEY, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender: { name: 'TWIKAP Arcade', email: brevoFrom }, to: [{ email: brevoFrom }], subject, htmlContent: html }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
 async function bugReport(env, req, b) {
   let uid = '';
   try { uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', '')); } catch (e) { uid = ''; }
@@ -74,6 +84,20 @@ async function googleToken(env) {
   const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + claim + '.' + sig });
   const d = await r.json(); if (!d.access_token) throw new Error('google');
   gTok = d.access_token; gTokExp = Date.now() + 50 * 60e3; return gTok;
+}
+// Jeton Google pour une autre portée (désactiver un compte banni) : cache séparé, un échec n'empêche rien d'autre
+const saToks = new Map();
+async function saToken(env, scope) {
+  const c = saToks.get(scope); if (c && Date.now() < c.exp) return c.tok;
+  const sa = JSON.parse(env.FIREBASE_SA), now = Math.floor(Date.now() / 1000);
+  const head = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const claim = b64u(enc.encode(JSON.stringify({ iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })));
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), c => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(head + '.' + claim)));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + claim + '.' + sig });
+  const d = await r.json(); if (!d.access_token) throw new Error('google');
+  saToks.set(scope, { tok: d.access_token, exp: Date.now() + 50 * 60e3 }); return d.access_token;
 }
 async function getDoc(env, path) {
   const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS + '/' + path, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
@@ -319,6 +343,109 @@ async function admStats(env, uid, b) {
   return { ok: true, users, newDay, newWeek, tokens, pres };
 }
 
+// ---------- Modération : signalements, conditions d'utilisation, muet / bannissement ----------
+const FLAGW = { ins: 'Insultes ou harcèlement', sex: 'Contenu sexuel ou choquant', hate: 'Haine ou menaces', scam: 'Arnaque ou spam', name: 'Pseudo, bio ou photo inappropriés', minor: 'Met un mineur en danger', other: 'Autre' };
+const flagLast = new Map();
+const tval = (f, k) => (f && f[k] && f[k].timestampValue) || '';
+async function flagUser(env, uid, b) {
+  const to = String(b.to || '').slice(0, 128), why = FLAGW[b.why] ? String(b.why) : '';
+  if (!to || to === uid || !why) return { error: 'requête', status: 400 };
+  const t = Date.now(); if (flagLast.has(uid) && t - flagLast.get(uid) < 10000) return { error: 'Attends quelques secondes avant un autre signalement.', status: 429 }; flagLast.set(uid, t);
+  const [me, them] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to)]);
+  if (!me || !them) return { error: 'Joueur introuvable', status: 404 };
+  const fields = { by: sv(uid), byPseudo: sv(str(me, 'pseudo')), to: sv(to), toPseudo: sv(str(them, 'pseudo')), toCode: sv(str(them, 'code')), why: sv(why), ctx: sv('profil'), st: sv('new'), bio: sv(str(them, 'bio').slice(0, 150)) };
+  let id = uid + '_' + to + '_p';
+  const mid = String(b.mid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), gid = String(b.gid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
+  if (mid) {
+    let path;
+    if (gid) { const g = await getDoc(env, 'groups/' + gid); if (!g || !arr(g, 'm').includes(uid)) return { error: 'Groupe introuvable', status: 404 }; path = 'groups/' + gid + '/messages/' + mid; }
+    else path = 'chats/' + [uid, to].sort().join('_') + '/messages/' + mid;
+    const m = await getDoc(env, path);
+    if (!m || str(m, 'from') !== to) return { error: 'Message introuvable', status: 404 };
+    fields.ctx = sv(gid ? 'groupe' : 'message'); fields.x = sv(str(m, 'x').slice(0, 300)); fields.path = sv(path);
+    const img = str(m, 'img'), au = str(m, 'au');
+    if (img && img.length < 400000) fields.img = sv(img);
+    if (au && au.length < 400000) fields.au = sv(au);
+    id = uid + '_' + mid;
+  }
+  await commit(env, [{ update: { name: DOCS + '/flags/' + id, fields }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]);
+  await mailAdmin(env, '🚩 Signalement TWIKAP : ' + str(them, 'pseudo') + ' (' + FLAGW[why] + ')',
+    '<h2>Nouveau signalement</h2><p><b>Joueur signalé :</b> ' + escH(str(them, 'pseudo')) + ' #' + escH(str(them, 'code')) + '</p><p><b>Raison :</b> ' + escH(FLAGW[why]) + '</p>'
+    + (fields.x && fields.x.stringValue ? '<p><b>Message :</b> « ' + escH(fields.x.stringValue) + ' »</p>' : '') + (fields.img ? '<p>Une photo est jointe au signalement.</p>' : '') + (fields.au ? '<p>Un message vocal est joint au signalement.</p>' : '')
+    + '<p><b>Signalé par :</b> ' + escH(str(me, 'pseudo')) + '</p><p>À traiter dans l’appli : Paramètres › Admin › Signalements.</p>');
+  return { ok: true };
+}
+async function modState(env, uid) {
+  const [m, c] = await Promise.all([getDoc(env, 'mod/' + uid), getDoc(env, 'cgu/' + uid)]);
+  return { m: ival(m, 'm'), b: !!(m && m.b && m.b.booleanValue), r: str(m, 'r'), cgu: ival(c, 'v') };
+}
+async function setDisabled(env, uid, dis) {
+  try {
+    const tok = await saToken(env, 'https://www.googleapis.com/auth/cloud-platform');
+    const body = { localId: uid, disableUser: !!dis }; if (dis) body.validSince = String(Math.floor(Date.now() / 1000));
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT + '/accounts:update', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+    return r.ok ? 'ok' : 'http ' + r.status;
+  } catch (e) { return 'erreur'; }
+}
+async function listQ(env, collectionId, where, n) {
+  const sq = { from: [{ collectionId }], limit: n || 60 }; if (where) sq.where = where;
+  const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ structuredQuery: sq }) });
+  if (!r.ok) throw new Error('liste ' + r.status);
+  return (await r.json()).filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), f: x.document.fields || {} }));
+}
+const eqF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { stringValue: v } } });
+async function admFlags(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const L = await listQ(env, 'flags', eqF('st', 'new'), 80);
+  const items = L.map(({ id, f }) => ({ id, to: str(f, 'to'), toPseudo: str(f, 'toPseudo'), toCode: str(f, 'toCode'), why: FLAGW[str(f, 'why')] || str(f, 'why'), ctx: str(f, 'ctx'), x: str(f, 'x'), bio: str(f, 'bio'), byPseudo: str(f, 'byPseudo'), img: !!str(f, 'img'), au: !!str(f, 'au'), at: tval(f, 'at') }))
+    .sort((a, c) => (c.at > a.at ? 1 : -1));
+  return { ok: true, items };
+}
+async function admMedia(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const f = await getDoc(env, 'flags/' + String(b.id || '').replace(/[^A-Za-z0-9_]/g, ''));
+  if (!f) return { error: 'Signalement introuvable', status: 404 };
+  return { ok: true, img: str(f, 'img'), au: str(f, 'au') };
+}
+async function admMod(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const act = String(b.do || ''), fid = String(b.flag || '').replace(/[^A-Za-z0-9_]/g, '');
+  if (act === 'ok') {
+    if (!fid) return { error: 'requête', status: 400 };
+    await commit(env, [{ update: { name: DOCS + '/flags/' + fid, fields: { st: sv('ok') } }, updateMask: { fieldPaths: ['st'] }, currentDocument: { exists: true } }]);
+    return { ok: true };
+  }
+  if (!/^(m1|m7|ban|lift|look)$/.test(act)) return { error: 'requête', status: 400 };
+  let to, pseudo, code, why = String(b.r || '').slice(0, 60);
+  if (fid) { const f = await getDoc(env, 'flags/' + fid); if (!f) return { error: 'Signalement introuvable', status: 404 }; to = str(f, 'to'); pseudo = str(f, 'toPseudo'); code = str(f, 'toCode'); why = why || FLAGW[str(f, 'why')] || ''; }
+  else { const tg = await admTarget(env, b); if (tg.error) return tg; to = tg.to; pseudo = tg.pseudo; code = tg.code; }
+  if (to === uid) return { error: 'Tu ne peux pas te sanctionner toi-même', status: 400 };
+  if (act === 'look') return Object.assign({ ok: true, pseudo, code }, await modState(env, to));
+  const writes = [], now = Date.now();
+  if (act === 'lift') writes.push({ delete: DOCS + '/mod/' + to });
+  else {
+    const m = act === 'm1' ? now + 864e5 : act === 'm7' ? now + 7 * 864e5 : 0;
+    writes.push({ update: { name: DOCS + '/mod/' + to, fields: { m: iv(0), b: bv(act === 'ban'), r: sv(why || 'Signalements') } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
+    writes[0].update.fields.m = { integerValue: String(m) };
+  }
+  if (fid) writes.push({ update: { name: DOCS + '/flags/' + fid, fields: { st: sv('done') } }, updateMask: { fieldPaths: ['st'] } });
+  writes.push(admLog(to, code, pseudo, act === 'lift' ? 'sanction levée' : act === 'ban' ? 'banni' : 'muet ' + (act === 'm1' ? '24 h' : '7 j'), uid));
+  await commit(env, writes);
+  let auth = '';
+  if (act === 'ban') auth = await setDisabled(env, to, true);
+  else if (act === 'lift') auth = await setDisabled(env, to, false);
+  if (act === 'm1' || act === 'm7') { try { await pushOne(env, to, '🔇 Mode muet ' + (act === 'm1' ? '24 h' : '7 jours'), 'Suite à des signalements, tu ne peux plus envoyer de messages pour le moment.', { type: 'mod' }); } catch (e) {} }
+  return { ok: true, pseudo, code, auth };
+}
+async function admBans(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const L = await listQ(env, 'mod', null, 60), now = Date.now();
+  const users = await Promise.all(L.map(x => getDoc(env, 'users/' + x.id).catch(() => null)));
+  const items = L.map((x, i) => ({ code: str(users[i], 'code'), pseudo: str(users[i], 'pseudo') || 'Compte supprimé', b: !!(x.f.b && x.f.b.booleanValue), m: ival(x.f, 'm'), r: str(x.f, 'r') }))
+    .filter(x => x.b || x.m > now);
+  return { ok: true, items };
+}
+
 const spinLast = new Map();
 async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
@@ -354,6 +481,13 @@ async function wheel(env, uid, b) {
   }
   if (act === 'admitem') return await admItem(env, uid, b);
   if (act === 'admstats') return await admStats(env, uid, b);
+  if (act === 'flag') return await flagUser(env, uid, b);
+  if (act === 'modme') return Object.assign({ ok: true }, await modState(env, uid));
+  if (act === 'cgu') { const v = Math.max(1, Math.min(99, Math.floor(+b.v || 1))); await commit(env, [{ update: { name: DOCS + '/cgu/' + uid, fields: { v: iv(v) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]); return { ok: true }; }
+  if (act === 'admflags') return await admFlags(env, uid, b);
+  if (act === 'admmedia') return await admMedia(env, uid, b);
+  if (act === 'admmod') return await admMod(env, uid, b);
+  if (act === 'admbans') return await admBans(env, uid, b);
   if (act === 'admcheck') return (await isAdmin(uid, b.admin)) ? { ok: true } : { error: 'Clé admin refusée', status: 403 };
   if (act === 'gmack') {
     for (let tries = 0; tries < 4; tries++) {
@@ -496,7 +630,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
-      if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admitem|admstats|admcheck|gmack)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

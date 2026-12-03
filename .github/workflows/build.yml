@@ -133,6 +133,12 @@ jobs:
           echo "Serveur de notifs : $URL"
           if [ -n "$URL" ]; then echo "{\"url\":\"$URL\"}" > ../public/push.json; echo "Notifications : $URL" >> $GITHUB_STEP_SUMMARY; echo "url=$URL" >> $GITHUB_OUTPUT; fi
 
+      - name: Règles de sécurité Firestore
+        continue-on-error: true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: node scripts/deploy-rules.mjs 2>&1 | tee -a $GITHUB_STEP_SUMMARY
+
       - name: Fichiers à télécharger (release « fichiers »)
         if: env.KEYSTORE_PASSWORD != ''
         env:
