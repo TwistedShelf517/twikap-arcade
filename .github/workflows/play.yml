@@ -46,7 +46,7 @@ jobs:
       - run: echo "WEB_VERSION=1.0.${{ github.run_number }}-play" >> $GITHUB_ENV
       - name: Connexion Google native
         if: hashFiles('google-services.json') != ''
-        run: npm i @capacitor-firebase/authentication@^8
+        run: npm i @capacitor-firebase/authentication@8.6.0
       - run: npm run build
       - name: Projet Android (version Play)
         run: |
