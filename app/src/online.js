@@ -65,7 +65,7 @@ const msgCol = (a, b) => String(b).startsWith('g:') ? collection(db, 'groups', S
 const msgDoc = (a, b, id) => doc(msgCol(a, b), id);
 export function watchChat(a, b, cb, onErr) {
   return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
-    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : m.k === 'p4' ? 'p4' : '', g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : m.k === 'p4' ? 'p4' : m.k === 'c3' ? 'c3' : '', g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
 export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });

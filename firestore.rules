@@ -80,8 +80,8 @@ service cloud.firestore {
           && m.x is string && m.x.size() <= 300
           && (m.x.size() >= 1 || 'img' in m || 'au' in m || ('k' in m && m.k == 'call'))
           && (!('k' in m) || (m.k == 'call' && m.cs in ['done','missed','declined','cancel'] && m.cd is int && m.cd >= 0 && m.cd <= 86400 && m.cv is bool)
-              || (m.k == 'p4' && m.g is string && m.g.size() >= 1 && m.g.size() <= 40 && m.x.size() >= 1))
-          && (!('g' in m) || ('k' in m && m.k == 'p4'))
+              || (m.k in ['p4', 'c3'] && m.g is string && m.g.size() >= 1 && m.g.size() <= 40 && m.x.size() >= 1))
+          && (!('g' in m) || ('k' in m && m.k in ['p4', 'c3']))
           && (!('img' in m) || (m.img is string && m.img.size() < 300000 && m.img.matches('^data:image/jpeg;base64,.*')))
           && (!('au' in m) || (m.au is string && m.au.size() < 300000 && m.au.matches('^data:audio/[a-z0-9]+(;codecs=[a-z0-9.]+)?;base64,.*') && m.ad is int && m.ad >= 1 && m.ad <= 120));
       }
