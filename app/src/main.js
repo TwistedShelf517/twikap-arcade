@@ -5,7 +5,8 @@ const TN=Capacitor.getPlatform()==='android'?registerPlugin('TwikapNative'):null
 const STORE=Capacitor.isNativePlatform()&&!Capacitor.isPluginAvailable('ApkUpdater');
 const FIRE=/\b(KF[A-Z]{2,6}|AFT[A-Z0-9]{1,6})\b/.test(navigator.userAgent);
 // pas de connexion Google sur les tablettes Fire ni dans l'appli iPhone (Google bloque les fenêtres intégrées) : e-mail
-const IOSAPP=Capacitor.getPlatform()==='ios',NOGOOGLE=FIRE||IOSAPP;
+// pas de connexion Google sur la version store (Amazon : tablettes Fire sans services Google), ni sur iPhone : connexion par e-mail
+const IOSAPP=Capacitor.getPlatform()==='ios',NOGOOGLE=FIRE||IOSAPP||STORE;
 import bblast from './games/bblast.js';
 import lizard from './games/lizard.js';
 import plat from './games/plat.js';
