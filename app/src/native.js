@@ -4,8 +4,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 // ---------- Intégrité des mises à jour web ----------
 // Clé publique TWIKAP (ECDSA P-256) : seule la clé privée gardée dans GitHub peut signer une mise à jour acceptée.
 const SIGN_PUB = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+yqWFl3jlJi3V4/HlQ/44g4iXhF2UnFsfiK75SL8FhZFGjzFlN32GFe9Z2ZzIQLpq4bRaPsViRuudllyoK9D6g==';
-// tant que la clé privée n'est pas installée dans GitHub, les mises à jour non signées restent acceptées (une signature fausse est toujours refusée)
-const SIGN_REQUIRED = false;
+// la clé privée est dans les secrets GitHub : toute mise à jour non signée ou mal signée est refusée
+const SIGN_REQUIRED = true;
 const BUILD_T = typeof __BUILD_T__ !== 'undefined' ? __BUILD_T__ : 0;
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function signedOk(v) {

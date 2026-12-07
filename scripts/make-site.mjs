@@ -34,6 +34,18 @@ if (process.env.UPDATE_SIGN_KEY) {
   const key = crypto.createPrivateKey(process.env.UPDATE_SIGN_KEY);
   sig = crypto.sign('sha256', Buffer.from([web, zip, cs, bt].join('|')), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
 } else console.log('::warning::Secret UPDATE_SIGN_KEY absent : mise à jour publiée sans signature');
+// garde-fou : la signature doit correspondre à la clé publique de l'appli, et l'appli qui exige une signature n'est jamais publiée sans
+{
+  const nsrc = fs.readFileSync('app/src/native.js', 'utf8');
+  const pubB64 = (nsrc.match(/SIGN_PUB = '([^']+)'/) || [])[1], required = /SIGN_REQUIRED = true/.test(nsrc);
+  if (required && !sig) throw new Error('Signature obligatoire mais secret UPDATE_SIGN_KEY absent : publication annulée');
+  if (sig && pubB64) {
+    const pub = crypto.createPublicKey({ key: Buffer.from(pubB64, 'base64'), format: 'der', type: 'spki' });
+    if (!crypto.verify('sha256', Buffer.from([web, zip, cs, bt].join('|')), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64')))
+      throw new Error('UPDATE_SIGN_KEY ne correspond pas à la clé publique de l’appli : publication annulée');
+    console.log('Signature de la mise à jour vérifiée');
+  }
+}
 const version = {
   web, zip, cs, bt, sig, apk: 'twikap-arcade.apk', hasApk,
   native: nv.code, nativeName: nv.name, minNative: nv.min,
