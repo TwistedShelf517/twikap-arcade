@@ -115,7 +115,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
         const upd = { bd: bd.join(''), tn: other, n: duel.n + 1, lc: cc, w: w ? (w.v === 0 ? 'nul' : me) : '' };
         if (w) { over = w; line = w.L; }
         pending = upd.bd;
-        try { await on().playDuel(duel.id, upd); on().push('duel', other, { id: duel.id, k: w ? 'end' : 'turn', text: w ? (w.v === 0 ? 'Match nul !' : nm(me) + ' a gagné. Revanche ?') : '' }); }
+        try { await on().playDuel(duel.id, cc); on().push('duel', other, { id: duel.id, k: w ? 'end' : 'turn', text: w ? (w.v === 0 ? 'Match nul !' : nm(me) + ' a gagné. Revanche ?') : '' }); }
         catch (e) { bd = duel.bd.split('').map(Number); over = null; line = null; G.p4.toast = 'Coup non envoyé (réseau ?)'; G.p4.toastT = 2000; }
         busy = false;
         if (w) finishDuel();

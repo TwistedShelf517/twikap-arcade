@@ -113,10 +113,10 @@ const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'A
 
 // Construit et envoie la notif. Android : messages et appels en « data » (l'appli affiche sa notif native avec boutons).
 async function deliver(env, ctx, uid, to, type, b) {
-  const [me, them, tok, mc] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null)]);
+  const [me, them, tok, mc, pv] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null), getDoc(env, 'priv/' + to).catch(() => null)]);
   if (!me || !them) return { error: 'profil introuvable', status: 404 };
   const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
-  if (arr(them, 'dec').includes(uid) && type !== 'test') return { ok: true, blocked: 1 };
+  if ((arr(them, 'dec').includes(uid) || arr(pv, 'dec').includes(uid)) && type !== 'test') return { ok: true, blocked: 1 };
   const bdg = ITEMS[str(mc, 'g')], name = (str(me, 'pseudo') || 'Un joueur') + (bdg && bdg.slot === 'g' && bdg.x ? ' ' + bdg.x : ''), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
   const v2 = /^android[23]$/.test(plat), soc = /3$/.test(plat) ? 'social3' : v2 ? 'social2' : 'social';
   if (!token) return { ok: true, notoken: 1 };
@@ -301,6 +301,18 @@ async function admTarget(env, b) {
   if (found.length > 1) return { error: 'Plusieurs joueurs ont ce code', status: 409 };
   return { to: found[0].uid, pseudo: str(found[0].f, 'pseudo') || 'Joueur', code };
 }
+// Tricheur : records et victoires à zéro, et il ne peut plus en publier (levé avec « Lever la sanction »)
+async function admRec(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const tg = await admTarget(env, b); if (tg.error) return tg;
+  if (b.dry) return { ok: true, pseudo: tg.pseudo, code: tg.code };
+  await commit(env, [
+    { update: { name: DOCS + '/users/' + tg.to, fields: { sc: { mapValue: {} } } }, updateMask: { fieldPaths: ['sc'] }, currentDocument: { exists: true } },
+    { update: { name: DOCS + '/stats/' + tg.to, fields: { p4: iv(0) } }, updateMask: { fieldPaths: ['p4'] } },
+    { update: { name: DOCS + '/mod/' + tg.to, fields: { sr: bv(true) } }, updateMask: { fieldPaths: ['sr'] } },
+    admLog(tg.to, tg.code, tg.pseudo, 'records effacés (triche)', uid)]);
+  return { ok: true, pseudo: tg.pseudo, code: tg.code };
+}
 const admLog = (to, code, pseudo, r, by) => ({ update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(0), r: sv(r), by: sv(by) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } });
 // Retirer un seul objet de la boutique à un joueur (et le déséquiper s'il le portait)
 async function admItem(env, uid, b) {
@@ -377,7 +389,7 @@ async function flagUser(env, uid, b) {
 }
 async function modState(env, uid) {
   const [m, c] = await Promise.all([getDoc(env, 'mod/' + uid), getDoc(env, 'cgu/' + uid)]);
-  return { m: ival(m, 'm'), b: !!(m && m.b && m.b.booleanValue), r: str(m, 'r'), cgu: ival(c, 'v') };
+  return { m: ival(m, 'm'), b: !!(m && m.b && m.b.booleanValue), r: str(m, 'r'), cgu: ival(c, 'v'), sr: bval(m, 'sr') };
 }
 async function setDisabled(env, uid, dis) {
   try {
@@ -425,7 +437,7 @@ async function admMod(env, uid, b) {
   if (act === 'lift') writes.push({ delete: DOCS + '/mod/' + to });
   else {
     const m = act === 'm1' ? now + 864e5 : act === 'm7' ? now + 7 * 864e5 : 0;
-    writes.push({ update: { name: DOCS + '/mod/' + to, fields: { m: iv(0), b: bv(act === 'ban'), r: sv(why || 'Signalements') } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
+    writes.push({ update: { name: DOCS + '/mod/' + to, fields: { m: iv(0), b: bv(act === 'ban'), r: sv(why || 'Signalements') } }, updateMask: { fieldPaths: ['m', 'b', 'r'] }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
     writes[0].update.fields.m = { integerValue: String(m) };
   }
   if (fid) writes.push({ update: { name: DOCS + '/flags/' + fid, fields: { st: sv('done') } }, updateMask: { fieldPaths: ['st'] } });
@@ -447,6 +459,81 @@ async function admBans(env, uid, b) {
 }
 
 const spinLast = new Map();
+// ---------- Groupes : création et ajout de membres vérifiés par le serveur (seulement ses amis, pas les sanctionnés) ----------
+const ID_RE = /^[A-Za-z0-9]{1,64}$/;
+async function grpAct(env, uid, b) {
+  const op = String(b.op || '');
+  if (op !== 'create' && op !== 'add') return { error: 'requête', status: 400 };
+  const ms = await modState(env, uid);
+  if (ms.b || ms.m > Date.now()) return { error: 'Action impossible pendant une sanction', status: 403 };
+  const list = [...new Set((Array.isArray(b.m) ? b.m : []).map(String))].filter(x => ID_RE.test(x) && x !== uid).slice(0, 12);
+  const me = await getDoc(env, 'users/' + uid);
+  if (!me) return { error: 'Crée ton profil d’abord', status: 400 };
+  const myOut = arr(me, 'out');
+  const ok = await Promise.all(list.map(async x => {
+    if (!myOut.includes(x)) return false;
+    const [t, pv] = await Promise.all([getDoc(env, 'users/' + x), getDoc(env, 'priv/' + x)]);
+    return !!t && arr(t, 'out').includes(uid) && !arr(t, 'dec').includes(uid) && !arr(pv, 'dec').includes(uid);
+  }));
+  if (ok.some(v => !v)) return { error: 'Tu ne peux ajouter que tes amis', status: 403 };
+  if (op === 'create') {
+    const n = String(b.n || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!n) return { error: 'Donne un nom au groupe', status: 400 };
+    if (list.length < 2 || list.length > 11) return { error: 'Un groupe, c’est 3 à 12 personnes', status: 400 };
+    const id = rid();
+    await commit(env, [{ update: { name: DOCS + '/groups/' + id, fields: { n: sv(n), m: { arrayValue: { values: [uid, ...list].map(sv) } }, o: sv(uid) } },
+      updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    return { ok: true, id };
+  }
+  const gid = String(b.g || ''); if (!ID_RE.test(gid)) return { error: 'groupe', status: 400 };
+  for (let tries = 0; tries < 3; tries++) {
+    const g = await getRaw(env, 'groups/' + gid);
+    if (!g.fields) return { error: 'Groupe introuvable', status: 404 };
+    const m = arr(g.fields, 'm'); if (!m.includes(uid)) return { error: 'Tu n’es pas dans ce groupe', status: 403 };
+    const add = list.filter(x => !m.includes(x)); if (!add.length) return { ok: true };
+    if (m.length + add.length > 12) return { error: 'Maximum 12 personnes', status: 400 };
+    const r = await commitRaw(env, [{ update: { name: DOCS + '/groups/' + gid, fields: { m: { arrayValue: { values: [...m, ...add].map(sv) } } } }, updateMask: { fieldPaths: ['m'] },
+      updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { updateTime: g.updateTime } }]);
+    if (r.ok) return { ok: true };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
+// ---------- Puissance 4 entre amis : chaque coup est joué par le serveur (tour, colonne, gagnant) ----------
+function p4Winner(b) {
+  const at = (c, r) => b[r * 7 + c];
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
+    const v = at(c, r); if (!v) continue;
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+      let k = 1; for (; k < 4; k++) { const X = c + dx * k, Y = r + dy * k; if (X < 0 || X > 6 || Y < 0 || Y > 5 || at(X, Y) !== v) break; }
+      if (k === 4) return v;
+    }
+  }
+  return b.every(Boolean) ? -1 : 0;
+}
+async function p4Move(env, uid, b) {
+  const id = String(b.id || ''), col = b.col;
+  if (!ID_RE.test(id) || typeof col !== 'number' || !Number.isInteger(col) || col < 0 || col > 6) return { error: 'requête', status: 400 };
+  for (let tries = 0; tries < 3; tries++) {
+    const d = await getRaw(env, 'duels/' + id), f = d.fields;
+    if (!f) return { error: 'Partie introuvable', status: 404 };
+    const A = str(f, 'a'), B = str(f, 'b');
+    if (uid !== A && uid !== B) return { error: 'Ce n’est pas ta partie', status: 403 };
+    if (str(f, 'w')) return { error: 'Partie terminée', status: 400 };
+    if (str(f, 'tn') !== uid) return { error: 'Pas ton tour !', status: 400 };
+    const bd = str(f, 'bd').split('').map(Number);
+    if (bd.length !== 42 || bd.some(v => v !== 0 && v !== 1 && v !== 2)) return { error: 'Partie abîmée', status: 400 };
+    let row = -1; for (let r = 5; r >= 0; r--) if (!bd[r * 7 + col]) { row = r; break; }
+    if (row < 0) return { error: 'Colonne pleine', status: 400 };
+    bd[row * 7 + col] = uid === A ? 1 : 2;
+    const v = p4Winner(bd), w = v === -1 ? 'nul' : v ? uid : '';
+    const r = await commitRaw(env, [{ update: { name: DOCS + '/duels/' + id, fields: { bd: sv(bd.join('')), tn: sv(uid === A ? B : A), n: iv(ival(f, 'n') + 1), lc: iv(col), w: sv(w) } },
+      updateMask: { fieldPaths: ['bd', 'tn', 'n', 'lc', 'w'] }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { updateTime: d.updateTime } }]);
+    if (r.ok) return { ok: true, bd: bd.join(''), w, row };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
   if (act === 'wheel') {
@@ -465,6 +552,9 @@ async function wheel(env, uid, b) {
     }
     return { error: 'Réessaie', status: 503 };
   }
+  if (act === 'admrec') return await admRec(env, uid, b);
+  if (act === 'grp') return await grpAct(env, uid, b);
+  if (act === 'p4') return await p4Move(env, uid, b);
   if (act === 'admgift') return await admGift(env, uid, b);
   if (act === 'admreset') {
     if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
@@ -630,7 +720,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
-      if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

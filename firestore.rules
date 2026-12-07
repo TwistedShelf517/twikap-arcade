@@ -11,6 +11,11 @@ service cloud.firestore {
       let p = /databases/$(database)/documents/mod/$(request.auth.uid);
       return !exists(p) || (get(p).data.get('b', false) != true && get(p).data.get('m', 0) < request.time.toMillis());
     }
+    // records bloqués par l'admin (triche) : plus de nouveaux records, victoires ni chronos
+    function recLocked() {
+      let p = /databases/$(database)/documents/mod/$(request.auth.uid);
+      return exists(p) && get(p).data.get('sr', false) == true;
+    }
     function notBanned() {
       let p = /databases/$(database)/documents/mod/$(request.auth.uid);
       return !exists(p) || get(p).data.get('b', false) != true;
@@ -36,7 +41,7 @@ service cloud.firestore {
         && d.code is string && d.code.size() == 6
         && d.av is int && d.av >= 0 && d.av <= 7
         && d.out is list && d.out.size() <= 200
-        && d.dec is list && d.dec.size() <= 500
+        && (!('dec' in d) || (d.dec is list && d.dec.size() <= 500))
         && d.sc is map
         && (!('bio' in d) || (d.bio is string && d.bio.size() <= 150))
         && (!('ph' in d) || d.ph is bool)
@@ -56,8 +61,16 @@ service cloud.firestore {
         && ((request.resource.data.pseudo == resource.data.pseudo && request.resource.data.get('bio', '') == resource.data.get('bio', '')) || canTalk())
         && request.resource.data.code == resource.data.code
         && okScores(request.resource.data.sc, resource.data.sc)
+        && (request.resource.data.sc == resource.data.sc || !recLocked())
         && request.time > resource.data.upd + duration.value(2, 's');
       allow delete: if isMe(uid);
+    }
+
+    // --- Joueurs refusés / bloqués : privé (lisible seulement par soi) ---
+    match /priv/{uid} {
+      allow read, delete: if isMe(uid);
+      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['dec'])
+        && request.resource.data.dec is list && request.resource.data.dec.size() <= 500;
     }
 
     // --- Photo de profil : visible par le propriétaire et ses amis ---
@@ -114,7 +127,7 @@ service cloud.firestore {
     // --- Statistiques publiques : niveau (bonus d'XP), série de jours, victoires Puissance 4 ---
     match /stats/{uid} {
       allow read: if signedIn();
-      allow write: if isMe(uid) && notBanned() && request.resource.data.keys().hasOnly(['b','s','d','sm','p4'])
+      allow write: if isMe(uid) && notBanned() && (request.resource.data.get('p4', 0) == 0 || !recLocked()) && request.resource.data.keys().hasOnly(['b','s','d','sm','p4'])
         && (!('b' in request.resource.data) || (request.resource.data.b is int && request.resource.data.b >= 0 && request.resource.data.b <= 10000000))
         && (!('s' in request.resource.data) || (request.resource.data.s is int && request.resource.data.s >= 0 && request.resource.data.s <= 100000))
         && (!('sm' in request.resource.data) || (request.resource.data.sm is int && request.resource.data.sm >= 0 && request.resource.data.sm <= 100000))
@@ -129,14 +142,11 @@ service cloud.firestore {
       allow create: if signedIn() && notBanned() && request.resource.data.keys().hasOnly(['p','a','b','bd','tn','w','n','lc','t'])
         && request.resource.data.a == request.auth.uid && request.resource.data.b is string && request.resource.data.b != request.auth.uid
         && request.resource.data.p == [request.auth.uid, request.resource.data.b]
-        && request.resource.data.bd is string && request.resource.data.bd.size() == 42 && request.resource.data.n == 0
+        && request.resource.data.bd == '000000000000000000000000000000000000000000' && request.resource.data.n == 0
         && request.resource.data.tn == request.resource.data.b && request.resource.data.w == ''
         && areFriends(request.auth.uid, request.resource.data.b);
-      allow update: if signedIn() && request.auth.uid in resource.data.p && resource.data.w == '' && resource.data.tn == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bd','tn','w','n','lc','t'])
-        && request.resource.data.n == resource.data.n + 1 && request.resource.data.bd is string && request.resource.data.bd.size() == 42
-        && request.resource.data.tn in resource.data.p && request.resource.data.tn != request.auth.uid
-        && request.resource.data.w in ['', 'nul', request.auth.uid];
+      // les coups sont joués par le serveur (tour, colonne et gagnant vérifiés)
+      allow update: if false;
       allow delete: if signedIn() && request.auth.uid in resource.data.p;
     }
 
@@ -146,9 +156,9 @@ service cloud.firestore {
       function okT(v) { return v is map && v.keys().hasOnly(['t','n']) && v.t is int && v.t > 15000 && v.t < 3600000 && v.n is string && v.n.size() <= 16
         && (v.n == 'Moi' || v.n == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.pseudo); }
       allow read: if signedIn();
-      allow create: if signedIn() && notBanned() && day.size() == 8 && request.resource.data.keys().hasOnly(['t'])
+      allow create: if signedIn() && notBanned() && !recLocked() && day.size() == 8 && request.resource.data.keys().hasOnly(['t'])
         && request.resource.data.t.keys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
-      allow update: if signedIn() && notBanned() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t'])
+      allow update: if signedIn() && notBanned() && !recLocked() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t'])
         && request.resource.data.t.diff(resource.data.t).affectedKeys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
     }
 
@@ -156,14 +166,13 @@ service cloud.firestore {
     match /groups/{gid} {
       function okG(d) { return d.m is list && d.m.size() <= 12 && d.n is string && d.n.size() >= 1 && d.n.size() <= 24; }
       allow read: if signedIn() && request.auth.uid in resource.data.m;
-      allow create: if signedIn() && canTalk() && request.resource.data.keys().hasOnly(['n','m','o','t']) && request.resource.data.o == request.auth.uid
-        && okG(request.resource.data) && request.auth.uid in request.resource.data.m && request.resource.data.m.size() >= 3;
-      // un membre peut renommer, ajouter des membres ou se retirer lui-même (muet ou banni : seulement partir)
+      // création et ajout de membres : seulement par le serveur (il vérifie qu'on n'ajoute que ses amis)
+      allow create: if false;
+      // un membre peut renommer le groupe ou en partir (muet ou banni : seulement partir)
       function leaving() { return request.resource.data.m.toSet() == resource.data.m.toSet().difference([request.auth.uid].toSet()); }
       allow update: if signedIn() && request.auth.uid in resource.data.m && okG(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n','m','t'])
-        && (request.resource.data.m.hasAll(resource.data.m) || leaving())
-        && (canTalk() || (leaving() && request.resource.data.n == resource.data.n));
+        && ((request.resource.data.m == resource.data.m && canTalk()) || (leaving() && request.resource.data.n == resource.data.n));
       match /messages/{mid} {
         function gm() { return signedIn() && request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.m; }
         function okGMsg(m) {

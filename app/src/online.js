@@ -19,7 +19,10 @@ let db; try { db = initializeFirestore(app, { localCache: persistentLocalCache({
 const NativeAuth = native ? registerPlugin('FirebaseAuthentication') : null;
 if (!native) getRedirectResult(auth).catch(() => {});
 
-const ALLOWED = ['pseudo', 'av', 'code', 'out', 'dec', 'sc', 'created', 'bio', 'ph'];
+const ALLOWED = ['pseudo', 'av', 'code', 'out', 'sc', 'created', 'bio', 'ph'];
+// joueurs refusés / bloqués : dans un document privé (lisible seulement par soi)
+export const watchPriv = (uid, cb) => onSnapshot(doc(db, 'priv', uid), s => cb(s.exists() ? (s.data().dec || []) : []), () => cb(null));
+export const savePriv = (uid, dec) => setDoc(doc(db, 'priv', uid), { dec: dec.slice(-500) });
 
 export function onUser(cb) { return onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: u.email || '' } : null)); }
 
@@ -43,7 +46,7 @@ export const resetPwd = e => sendPasswordResetEmail(auth, e);
 // Suppression du compte (exigée par le Play Store) : profil, photo, statistiques, jeton de notif puis le compte lui-même
 export async function deleteAccount(uid) {
   try { await api('delwallet'); } catch (e) {}
-  for (const c of ['photos', 'tokens', 'stats', 'users']) { try { await deleteDoc(doc(db, c, uid)); } catch (e) {} }
+  for (const c of ['photos', 'tokens', 'stats', 'priv', 'users']) { try { await deleteDoc(doc(db, c, uid)); } catch (e) {} }
   const u = auth.currentUser; if (u) await deleteUser(u);
   try { if (native) await NativeAuth.signOut(); } catch (e) {}
 }
@@ -72,7 +75,10 @@ export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', 
 // « Supprimer pour tout le monde » : le message reste à sa place mais vidé (texte et photo effacés)
 export const delMsg = (a, b, id) => updateDoc(msgDoc(a, b, id), { x: '', del: true, img: deleteField(), au: deleteField() });
 // Groupes de discussion : groups/{id} = { n: nom, m: [membres], o: créateur }
-export const newGroup = (o, n, m) => addDoc(collection(db, 'groups'), { n: String(n).slice(0, 24), m, o, t: serverTimestamp() });
+// création et ajout de membres : passent par le serveur, qui vérifie qu'on n'ajoute que ses amis
+const okOr = r => { if (!r || !r.ok) throw new Error((r && r.error) || 'Erreur, réessaie'); return r; };
+export const newGroup = async (o, n, m) => { const r = okOr(await api('grp', { op: 'create', n: String(n).slice(0, 24), m: m.filter(x => x !== o) })); return { id: r.id }; };
+export const addGroup = async (id, m) => okOr(await api('grp', { op: 'add', g: id, m }));
 export const watchGroups = (uid, cb) => onSnapshot(query(collection(db, 'groups'), where('m', 'array-contains', uid), limit(30)), s => cb(s.docs.map(d => { const v = d.data(); return { id: d.id, n: String(v.n || 'Groupe'), m: Array.isArray(v.m) ? v.m : [], o: v.o }; })), () => cb(null));
 export const setGroup = (id, o) => updateDoc(doc(db, 'groups', id), Object.assign({}, o, { t: serverTimestamp() }));
 // Statistiques publiques (niveau, série, victoires Puissance 4)
@@ -83,7 +89,8 @@ const duelOf = d => { const v = d.data(); return { id: d.id, p: v.p || [], a: v.
 export const newDuel = (a, b) => addDoc(collection(db, 'duels'), { p: [a, b], a, b, bd: '0'.repeat(42), tn: b, w: '', n: 0, lc: -1, t: serverTimestamp() });
 export const watchDuel = (id, cb) => onSnapshot(doc(db, 'duels', id), d => cb(d.exists() ? duelOf(d) : null), () => cb(null));
 export const myDuels = (uid, cb) => onSnapshot(query(collection(db, 'duels'), where('p', 'array-contains', uid), limit(40)), s => cb(s.docs.map(duelOf).sort((x, y) => y.t - x.t)), () => cb([]));
-export const playDuel = (id, o) => updateDoc(doc(db, 'duels', id), Object.assign({}, o, { t: serverTimestamp() }));
+// chaque coup est joué par le serveur (il vérifie le tour, la colonne et calcule le gagnant)
+export const playDuel = async (id, col) => okOr(await api('p4', { id, col }));
 export const delDuel = id => deleteDoc(doc(db, 'duels', id));
 // Course du jour de Carnage : daily/{AAAAMMJJ} = { t: { uid: { t: temps en ms, n: pseudo } } }
 export const getDaily = async day => { try { const d = await getDoc(doc(db, 'daily', day)); const t = d.exists() ? d.data().t || {} : {}; return Object.entries(t).map(([u, v]) => ({ u, t: v.t | 0, n: String(v.n || 'Joueur') })).filter(x => x.t > 0).sort((a, b) => a.t - b.t); } catch (e) { return null; } };
