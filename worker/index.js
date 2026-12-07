@@ -677,7 +677,7 @@ export class Room {
     if (d.t === 'start') { if (!isHost) return; await this.state.storage.put('race', { at: Date.now(), ids: this.players().map(x => x.a.uid) }); }
     else if (d.t === 'map') { if (!isHost) return; await this.state.storage.put('map', d.map | 0); }
     else if (d.t === 'end') { if (!isHost) return; await this.state.storage.delete('race'); }
-    else if (d.t === 'ai' && !isHost) return;
+    else if ((d.t === 'ai' || d.t === 'go') && !isHost) return;
     this.bc(d, ws);
   }
   async gone(ws) {

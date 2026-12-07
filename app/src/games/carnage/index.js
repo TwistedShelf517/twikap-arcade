@@ -37,6 +37,8 @@ export function launch(ctx = {}) {
   // iPhone : la zone de la barre d'accueil peut rester hors de l'écran du jeu → fond noir au lieu de la couleur de l'appli
   const bg0 = [document.documentElement.style.background, document.body.style.background]; document.documentElement.style.background = '#000'; document.body.style.background = '#000';
   const rot = root.firstChild, cv = rot.querySelector('canvas'), ui = rot.querySelector('.c3ui');
+  // iPhone : marge minimale côté encoche et barre d'accueil, même si le téléphone ne donne pas ses marges
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) rot.classList.add('ios');
   const $ = s => ui.querySelector(s);
   let alive = true;
 
@@ -209,7 +211,7 @@ export function launch(ctx = {}) {
     }
     resultsShown = false; ew = 0; zKills = 0; paused = false; audio.music(false); audio.resume();
     race = createRace({ scene, camera, world, models, fx, roster, opts: {
-      sound, audio, net: !!net, music: save.music !== false, song: mi,
+      sound, audio, net: !!net, hold: !!net, music: save.music !== false, song: mi,
       onNetDead: net ? (c, by) => net && net.send({ t: 'dead', v: c.id, by: by && by.id }) : null,
       onNetFin: net ? (c, ft) => net && net.send({ t: 'fin', id: c.id, ft }) : null,
       onCount: s => flash(s > 0 ? String(s) : 'GO !', s > 0 ? 'c3cnt' : 'c3go', 800),
@@ -228,6 +230,14 @@ export function launch(ctx = {}) {
     renderer.compile(scene, camera);
     raceUI(); mode = 'race';
     miniBuild();
+    // multijoueur : je préviens que j'ai fini de charger ; le décompte part quand tout le monde est prêt
+    if (net) {
+      if (pendingGo) { pendingGo = false; race.go(); }
+      else {
+        flash('EN ATTENTE DES AUTRES…', 'c3wait', 60000); net.send({ t: 'ready' });
+        if (net.isHost) { clearTimeout(goT); goT = setTimeout(sendGo, 25000); netReady(net.me); }
+      }
+    }
   }
   function disposeScene() {
     if (race) { race.dispose(); race = null; }
@@ -441,6 +451,16 @@ export function launch(ctx = {}) {
   });
   // ---------- en ligne ----------
   let net = null, lobbyMap = 0, netT = 0;
+  // départ synchronisé : l'hôte attend le « prêt » de chaque joueur (25 s max) puis donne le top départ à tous
+  let readyIds = null, raceHumans = [], goT = null, pendingGo = false;
+  function sendGo() { clearTimeout(goT); if (!net || !readyIds) return; readyIds = null; net.send({ t: 'go' }); if (race) race.go(); }
+  function netReady(u) {
+    if (!net || !net.isHost || !readyIds) return;
+    if (u) readyIds.add(u);
+    if (!race || !readyIds.has(net.me)) return;
+    const here = new Set(net.members.map(m => m.u));
+    if (raceHumans.every(id => id === net.me || !here.has(id) || readyIds.has(id))) sendGo();
+  }
   function online(err) {
     mode = 'menu';
     if (!ctx.net) { ui.innerHTML = top('En ligne', 'menu') + '<div class="c3pane c3center"><p>Connecte-toi dans Social pour jouer en ligne avec tes amis.</p></div>'; return; }
@@ -486,15 +506,22 @@ export function launch(ctx = {}) {
     }
     // mélange la grille
     roster.sort(() => Math.random() - .5);
+    readyIds = new Set(); raceHumans = roster.filter(p => !p.ai).map(p => p.id); pendingGo = false;
     net.send({ t: 'start', map: lobbyMap, roster });
     startRace(lobbyMap, roster);
   }
   function onMsg(d) {
     if (d.t === 'join' || d.t === 'leave') {
-      if (race && mode === 'race' && d.t === 'leave') { race.netLeave(d.u); if (d.host === net.me) race.takeAI(); }
+      if (race && mode === 'race' && d.t === 'leave') {
+        race.netLeave(d.u); if (d.host === net.me) race.takeAI();
+        // quelqu'un part pendant l'attente : si je deviens l'hôte, je lance le départ ; sinon l'hôte revérifie
+        if (race.held && net.isHost) { if (readyIds) netReady(null); else { readyIds = new Set(); sendGo(); } }
+      }
       if (mode === 'lobby') lobby();
     } else if (d.t === 'map') { lobbyMap = d.map | 0; if (mode === 'lobby') lobby(); }
-    else if (d.t === 'start') { if (mode !== 'race') startRace(d.map | 0, d.roster); }
+    else if (d.t === 'start') { pendingGo = false; if (mode !== 'race') startRace(d.map | 0, d.roster); }
+    else if (d.t === 'ready') netReady(d.u);
+    else if (d.t === 'go') { if (d.u !== net.host) return; if (race && race.held) race.go(); else if (!race || mode !== 'race') pendingGo = true; }
     else if (!race) return;
     else if (d.t === 's') { if (!d.gone) race.netRecv(d.u, d); if (d.ai && d.u === net.host) for (const o of d.ai) race.netRecv(o.id, o); }
     else if (d.t === 'ai') { for (const o of d.l || []) race.netRecv(o.id, o); }
@@ -516,7 +543,7 @@ export function launch(ctx = {}) {
     close(); return true;
   }
   function close() {
-    document.removeEventListener('visibilitychange', onVis); alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
+    clearTimeout(goT); document.removeEventListener('visibilitychange', onVis); alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
     removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
     audio.stop(); renderer.dispose(); root.remove(); document.documentElement.style.background = bg0[0]; document.body.style.background = bg0[1]; window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
   }

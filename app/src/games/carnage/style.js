@@ -3,6 +3,7 @@ export const CSS = `
 .c3r{position:absolute;left:0;top:0;width:100%;height:100%;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 /* téléphone tenu en portrait : l'écran est tourné de 90°, donc l'encoche et la barre d'état (haut du téléphone) sont à gauche, la barre d'accueil à droite */
 .c3r.rot{transform-origin:top left;transform:rotate(90deg) translateY(-100%);--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+.c3r.rot.ios{--sl:max(env(safe-area-inset-top,0px),48px);--sr:max(env(safe-area-inset-bottom,0px),20px)}
 .c3cv{position:absolute;left:0;top:0;display:block}
 .c3ui{position:absolute;inset:0;display:flex;flex-direction:column;box-sizing:border-box;padding:calc(10px + var(--st)) calc(14px + var(--sr)) calc(10px + var(--sb)) calc(14px + var(--sl))}
 .c3ui button{font-family:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -50,7 +51,7 @@ export const CSS = `
 .c3mini{width:110px;height:110px;background:rgba(0,0,0,.35);border-radius:14px}
 .c3trb{display:flex;flex-direction:column;gap:6px}.c3sm{width:38px;height:38px;border-radius:12px;background:rgba(0,0,0,.45)!important;font-size:14px;font-weight:900}
 .c3msg{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);font:900 30px Impact,'Arial Black',sans-serif;letter-spacing:2px;text-shadow:0 3px 0 #000,0 0 20px rgba(0,0,0,.6);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;text-align:center}
-.c3msg.c3cnt{font-size:90px;color:#fde047}.c3msg.c3go{font-size:90px;color:#4ade80}.c3msg.c3kill{color:#fb923c;font-size:24px}.c3msg.c3dead{color:#ef4444;font-size:56px}.c3msg.c3lapm{color:#fff}
+.c3msg.c3wait{font-size:22px;color:#e2e8f0}.c3msg.c3cnt{font-size:90px;color:#fde047}.c3msg.c3go{font-size:90px;color:#4ade80}.c3msg.c3kill{color:#fb923c;font-size:24px}.c3msg.c3dead{color:#ef4444;font-size:56px}.c3msg.c3lapm{color:#fff}
 .c3wrong{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:#b91c1c;padding:6px 16px;border-radius:10px;font:900 20px Impact,sans-serif;letter-spacing:2px;opacity:0;transition:opacity .2s;pointer-events:none}
 .c3hit{position:absolute;inset:0;background:radial-gradient(transparent 50%,rgba(220,0,0,.9));opacity:0;transition:opacity .15s;pointer-events:none}
 .c3meters{position:absolute;left:calc(16px + var(--sl));bottom:172px;width:170px;display:flex;flex-direction:column;gap:6px;pointer-events:none}

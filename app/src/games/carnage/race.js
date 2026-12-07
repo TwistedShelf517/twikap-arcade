@@ -28,6 +28,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   const cars = [];
   const proj = [], mines = [];
   const zombies = [];
+  let held = !!opts.hold; // multijoueur : on attend que tout le monde ait fini de charger avant le décompte
   let t = 0, state = 'count', countT = 3.2, finishOrder = [], lastBeep = 4, shake = 0, endT = 0;
   const me = () => cars.find(c => c.local);
   const input = { steer: 0, gas: 0, brake: 0, hand: 0, boost: 0, fire: 0 };
@@ -384,8 +385,8 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
 
   // ---------- boucle ----------
   function step(dt) {
-    t += dt;
-    if (state === 'count') {
+    if (!held) t += dt;
+    if (state === 'count' && !held) {
       countT -= dt; const s = Math.ceil(countT);
       if (s !== lastBeep && s >= 0) { lastBeep = s; if (s > 0) audio.beep(660); opts.onCount && opts.onCount(s); }
       if (countT <= 0) { state = 'race'; audio.go(); if (opts.music !== false) audio.music(true, opts.song || 0); opts.onCount && opts.onCount(0); }
@@ -435,7 +436,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   updCam(0, true);
 
   return {
-    cars, input, step, me, audio, get state() { return state; }, get time() { return t; }, finishOrder,
+    cars, input, step, me, audio, get state() { return state; }, get held() { return held; }, go() { held = false; }, get time() { return t; }, finishOrder,
     netState, owned: () => cars.filter(c => !c.remote),
     netRecv(id, s) { const c = cars.find(x => x.id === id); if (!c || !c.remote) return; s.at = performance.now(); c.net = s; if (c.dead > 0 && !s.d && c.dead < 2) { c.dead = 0; c.g.visible = true; c.y = 0; } },
     netDead(id, by) { const c = cars.find(x => x.id === id), k = cars.find(x => x.id === by); if (c && c.remote && c.dead <= 0) kill(c, k, true); },
