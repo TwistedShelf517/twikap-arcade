@@ -34,6 +34,8 @@ export function launch(ctx = {}) {
   if (!document.getElementById('c3d-css')) { const s = document.createElement('style'); s.id = 'c3d-css'; s.textContent = CSS; document.head.appendChild(s); }
   const root = document.createElement('div'); root.className = 'c3d'; root.innerHTML = '<div class="c3r"><canvas class="c3cv"></canvas><div class="c3ui"></div></div>';
   document.body.appendChild(root);
+  // iPhone : la zone de la barre d'accueil peut rester hors de l'écran du jeu → fond noir au lieu de la couleur de l'appli
+  const bg0 = [document.documentElement.style.background, document.body.style.background]; document.documentElement.style.background = '#000'; document.body.style.background = '#000';
   const rot = root.firstChild, cv = rot.querySelector('canvas'), ui = rot.querySelector('.c3ui');
   const $ = s => ui.querySelector(s);
   let alive = true;
@@ -516,7 +518,7 @@ export function launch(ctx = {}) {
   function close() {
     document.removeEventListener('visibilitychange', onVis); alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
     removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
-    audio.stop(); renderer.dispose(); root.remove(); window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
+    audio.stop(); renderer.dispose(); root.remove(); document.documentElement.style.background = bg0[0]; document.body.style.background = bg0[1]; window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
   }
   window.__c3dBack = back; window.__c3d = { race: () => race, save, close };
   const onVis = () => { if (document.hidden) { if (race && mode === 'race' && !paused && !resultsShown) pauseUI(); audio.pause(); } else if (!race || !paused || net) audio.resume(); };
