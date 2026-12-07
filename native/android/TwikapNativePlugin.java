@@ -39,6 +39,21 @@ public class TwikapNativePlugin extends Plugin {
         if (inst != null) inst.notifyListeners("action", o, true);
     }
 
+    // Qui a installé l'appli ? (com.android.vending = Google Play, com.amazon.venezia = Amazon Appstore)
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void installer(PluginCall call) {
+        JSObject o = new JSObject();
+        String src = null;
+        try {
+            String pkg = getContext().getPackageName();
+            if (Build.VERSION.SDK_INT >= 30) src = getContext().getPackageManager().getInstallSourceInfo(pkg).getInstallingPackageName();
+            else src = getContext().getPackageManager().getInstallerPackageName(pkg);
+        } catch (Exception e) { src = null; }
+        o.put("pkg", src == null ? "" : src);
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void getPendingAction(PluginCall call) {
         JSObject o = pending != null ? pending : new JSObject();

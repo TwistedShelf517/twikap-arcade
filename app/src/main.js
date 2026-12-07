@@ -6,7 +6,9 @@ const STORE=Capacitor.isNativePlatform()&&!Capacitor.isPluginAvailable('ApkUpdat
 const FIRE=/\b(KF[A-Z]{2,6}|AFT[A-Z0-9]{1,6})\b/.test(navigator.userAgent);
 // pas de connexion Google sur les tablettes Fire ni dans l'appli iPhone (Google bloque les fenêtres intégrées) : e-mail
 // pas de connexion Google sur la version store (Amazon : tablettes Fire sans services Google), ni sur iPhone : connexion par e-mail
-const IOSAPP=Capacitor.getPlatform()==='ios',NOGOOGLE=FIRE||IOSAPP||STORE;
+const IOSAPP=Capacitor.getPlatform()==='ios';let NOGOOGLE=FIRE||IOSAPP||STORE;
+// version store installée par Google Play : la connexion Google marche (services Google présents, signature de Google déclarée dans Firebase)
+if(STORE&&!FIRE&&!IOSAPP&&TN)TN.installer().then(r=>{if(r&&r.pkg==='com.android.vending'){NOGOOGLE=false;try{if(cur==='social'&&G.social)G.social.reset()}catch(_){}}}).catch(()=>{});
 import bblast from './games/bblast.js';
 import lizard from './games/lizard.js';
 import plat from './games/plat.js';
