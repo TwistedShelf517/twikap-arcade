@@ -25,3 +25,34 @@ new_sqlite_classes = ["Presence"]
 [vars]
 # 1 = un tour « pub » n’est accordé que si Google confirme la pub (à activer avec les vrais identifiants AdMob)
 SSV = "1"
+
+# Anti-spam (limites par minute, par ville de Cloudflare) : voir rl() dans index.js
+[[ratelimits]]
+name = "RL_API"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RL_PUSH"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RL_FLAG"
+namespace_id = "1003"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "RL_ADMIN"
+namespace_id = "1004"
+simple = { limit = 15, period = 60 }
+
+[[ratelimits]]
+name = "RL_BUG"
+namespace_id = "1005"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "RL_WS"
+namespace_id = "1006"
+simple = { limit = 30, period = 60 }

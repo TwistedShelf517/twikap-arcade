@@ -24,6 +24,7 @@ jobs:
       push_url: ${{ steps.worker.outputs.url }}
     env:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4

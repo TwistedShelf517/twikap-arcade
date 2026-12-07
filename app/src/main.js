@@ -885,7 +885,7 @@ const pdot=id=>'<i class="pdot'+(pres[id]&&pres[id].on?' on':'')+'" data-pdot="'
 const ptx=(id,def)=>{const t=presTxt(id);return '<em class="ptx'+(pres[id]&&pres[id].on?' on':'')+'" data-ptx="'+id+'" data-def="'+esc(def||'')+'">'+esc(t||def||'')+'</em>'};
 function paintPres(){root.querySelectorAll('[data-pdot]').forEach(e=>{e.classList.toggle('on',!!(pres[e.dataset.pdot]&&pres[e.dataset.pdot].on))});root.querySelectorAll('[data-ptx]').forEach(e=>{const id=e.dataset.ptx;e.textContent=presTxt(id)||e.dataset.def||'';e.classList.toggle('on',!!(pres[id]&&pres[id].on))})}
 async function presConnect(){clearTimeout(presT);if(presWs||!on||!me||status!=='ok'||document.hidden||!navigator.onLine)return;let base='',tok='';try{base=await on.pushBase();tok=await on.idToken()}catch(_){}if(!base||!tok||presWs||!me)return;
- let ws;try{ws=new WebSocket(base.replace(/^http/,'ws').replace(/\/$/,'')+'/presence?t='+encodeURIComponent(tok)+(st.get('hideon')===1?'&h=1':''))}catch(_){return}presWs=ws;presKey='';
+ let ws;try{ws=new WebSocket(base.replace(/^http/,'ws').replace(/\/$/,'')+'/presence'+(st.get('hideon')===1?'?h=1':''),['twk',tok])}catch(_){return}presWs=ws;presKey='';
  ws.onopen=()=>{presSub();if(presAct)ws.send(JSON.stringify({t:'act',g:presAct}));clearInterval(presPing);presPing=setInterval(()=>{try{ws.send('ping')}catch(_){}},40000)};
  ws.onmessage=e=>{if(e.data==='pong')return;let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.t==='all'){pres=d.s||{};paintPres()}else if(d.t==='p'){const o=pres[d.u]||{};pres[d.u]={on:d.on,act:d.act||'',seen:d.seen||o.seen};paintPres()}};
  ws.onclose=()=>{if(presWs!==ws)return;presWs=null;clearInterval(presPing);if(!document.hidden&&me)presT=setTimeout(presConnect,8000)}}

@@ -3,8 +3,9 @@ export function makeCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s
 
 export function connectRoom({ url, token, code, hello, onMsg, onClose }) {
   return new Promise((ok, ko) => {
-    const u = url.replace(/^http/, 'ws').replace(/\/$/, '') + '/room/' + code + '?t=' + encodeURIComponent(token);
-    let ws; try { ws = new WebSocket(u); } catch (e) { ko(e); return; }
+    // le jeton de connexion part dans l'en-tête du protocole, pas dans l'adresse
+    const u = url.replace(/^http/, 'ws').replace(/\/$/, '') + '/room/' + code;
+    let ws; try { ws = new WebSocket(u, ['twk', token]); } catch (e) { ko(e); return; }
     let opened = false, closedByMe = false;
     const api = {
       code, me: '', host: '', members: [],

@@ -1,6 +1,22 @@
 // Fonctions propres à l'appli Android : bouton retour, mises à jour automatiques
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
+// ---------- Intégrité des mises à jour web ----------
+// Clé publique TWIKAP (ECDSA P-256) : seule la clé privée gardée dans GitHub peut signer une mise à jour acceptée.
+const SIGN_PUB = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+yqWFl3jlJi3V4/HlQ/44g4iXhF2UnFsfiK75SL8FhZFGjzFlN32GFe9Z2ZzIQLpq4bRaPsViRuudllyoK9D6g==';
+// tant que la clé privée n'est pas installée dans GitHub, les mises à jour non signées restent acceptées (une signature fausse est toujours refusée)
+const SIGN_REQUIRED = false;
+const BUILD_T = typeof __BUILD_T__ !== 'undefined' ? __BUILD_T__ : 0;
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function signedOk(v) {
+  if (!v.sig) return !SIGN_REQUIRED;
+  if (!(window.crypto && crypto.subtle)) return !SIGN_REQUIRED;
+  try {
+    const key = await crypto.subtle.importKey('spki', unb64(SIGN_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.sig), new TextEncoder().encode([v.web, v.zip, v.cs, v.bt].join('|')));
+  } catch (e) { return false; }
+}
+
 export const SITE = 'https://twistedshelf517.github.io/twikap-arcade/';
 
 // Ouvre un lien externe (navigateur intégré sur Android, nouvel onglet sur le web)
@@ -47,6 +63,9 @@ export async function initNative(api) {
       if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
       if (!store && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
       if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify('Tout est à jour', 'Tu as la dernière version (' + api.webVersion + ').'); return; }
+      // jamais de retour à une version plus ancienne, et seulement des mises à jour signées par TWIKAP
+      if (v.bt && v.bt <= BUILD_T) return;
+      if (!(await signedOk(v))) { if (manual === true) api.notify('Mise à jour', 'Mise à jour refusée : signature invalide.'); return; }
       // Bundle déjà téléchargé ? sinon on le télécharge
       let b = null, all = [];
       try { all = (await CapacitorUpdater.list()).bundles || []; b = all.find(x => x.version === v.web && x.status !== 'error') || null; } catch (e) {}
@@ -59,10 +78,10 @@ export async function initNative(api) {
           if (i) {
             // le site vient peut-être d'être republié : on relit version.json pour avoir le bon fichier
             await new Promise(r => setTimeout(r, i * 4000));
-            try { const r2 = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' }); if (r2.ok) { const v2 = await r2.json(); if (v2.zip) v = v2; } } catch (e) {}
+            try { const r2 = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' }); if (r2.ok) { const v2 = await r2.json(); if (v2.zip && !(v2.bt && v2.bt <= BUILD_T) && await signedOk(v2)) v = v2; } } catch (e) {}
             if (v.web === api.webVersion) { api.updating(false); return; }
           }
-          try { b = await CapacitorUpdater.download({ url: SITE + v.zip + '?t=' + Date.now(), version: v.web + (i ? '-' + Date.now() % 100000 : '') }); }
+          try { b = await CapacitorUpdater.download({ url: SITE + v.zip + '?t=' + Date.now(), version: v.web + (i ? '-' + Date.now() % 100000 : ''), checksum: v.cs || '' }); }
           catch (e) { lastErr = e; }
         }
         if (!b) { api.updating(false); if (told !== 'err') { told = 'err'; api.notify('Mise à jour', 'Téléchargement impossible (' + String((lastErr && (lastErr.message || lastErr.code)) || lastErr).slice(0, 80) + '). Si ça continue, réinstalle l’appli depuis le site.'); } return; }

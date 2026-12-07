@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      # clé d'importation Google Play : seulement dans les secrets GitHub, jamais dans le dépôt
+      PLAY_UPLOAD_KEY_B64: ${{ secrets.PLAY_UPLOAD_KEY_B64 }}
+      PLAY_UPLOAD_PASS: ${{ secrets.PLAY_UPLOAD_PASS }}
       PLAY: '1'
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +62,17 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew bundleRelease assembleRelease --no-daemon || { echo "Nouvel essai dans 60 s (serveur Maven saturé ?)"; sleep 60; ./gradlew bundleRelease assembleRelease --no-daemon; }
+      - name: Signer l'AAB Google Play avec la clé d'importation
+        if: env.PLAY_UPLOAD_KEY_B64 != '' && env.PLAY_UPLOAD_PASS != ''
+        run: |
+          K="$RUNNER_TEMP/upload.p12"; printf '%s' "$PLAY_UPLOAD_KEY_B64" | base64 -d > "$K"
+          cp android/app/build/outputs/bundle/release/app-release.aab twikap-arcade-play.aab
+          # retire l'ancienne signature, puis signe avec la clé d'importation (l'APK Amazon garde sa clé habituelle)
+          zip -q -d twikap-arcade-play.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          jarsigner -keystore "$K" -storetype pkcs12 -storepass "$PLAY_UPLOAD_PASS" -sigalg SHA256withRSA -digestalg SHA-256 twikap-arcade-play.aab upload
+          jarsigner -verify twikap-arcade-play.aab | tail -1
+          echo "Empreintes de la clé d'importation (publiques) :"; keytool -list -v -keystore "$K" -storepass "$PLAY_UPLOAD_PASS" | grep -E "SHA1:|SHA256:"
+          rm -f "$K"
       - name: Publier dans la release « store »
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,7 +81,10 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk twikap-arcade-store.apk
           gh release view store >/dev/null 2>&1 || gh release create store --title "Version store" --notes "Version pour l'Amazon Appstore et Google Play (sans mise à jour d'APK intégrée)."
           gh release upload store twikap-arcade-store.apk twikap-arcade-store.aab --clobber
+          if [ -f twikap-arcade-play.aab ]; then gh release upload store twikap-arcade-play.aab --clobber; fi
       - uses: actions/upload-artifact@v4
         with:
           name: twikap-arcade-play
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          path: |
+            twikap-arcade-play.aab
+            android/app/build/outputs/bundle/release/app-release.aab

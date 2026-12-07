@@ -247,6 +247,22 @@ function pick(odds) {
 const ADMIN_H = '3f227bb33eaadc324bf669b3d3e47b7480000342e2b1a2847eadeae53efa0688';
 const admFail = new Map();
 async function sha256hex(x) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(x))), v => v.toString(16).padStart(2, '0')).join(''); }
+// Anti-spam fiable : limites de Cloudflare partagées entre toutes les copies du serveur (par ville de Cloudflare).
+// Si la limite n'est pas configurée, on laisse passer (les petites limites en mémoire restent en plus).
+async function rl(env, name, key) { const b = env[name]; if (!b || !b.limit) return true; try { return (await b.limit({ key: String(key) })).success; } catch (e) { return true; } }
+const tooMany = () => json({ error: 'Trop de demandes d’un coup, attends un peu.' }, 429);
+// jeton Firebase des connexions temps réel : dans l'en-tête de sous-protocole (« twk, <jeton> ») plutôt que dans l'adresse (qui finit dans les journaux)
+function wsToken(req, url) {
+  const p = (req.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(s => s.trim());
+  if (p[0] === 'twk' && p[1]) return { tok: p[1], proto: true };
+  return { tok: url.searchParams.get('t') || '', proto: false }; // anciennes versions de l'appli
+}
+function wsForward(req, uid, proto) {
+  const u = new URL(req.url); u.searchParams.delete('t');
+  const h = new Headers(req.headers); h.set('X-Uid', uid); if (proto) h.set('X-Proto', 'twk'); else h.delete('X-Proto');
+  return new Request(u.toString(), { headers: h });
+}
+const wsResp = (req, client) => new Response(null, { status: 101, webSocket: client, headers: req.headers.get('X-Proto') === 'twk' ? { 'Sec-WebSocket-Protocol': 'twk' } : {} });
 async function isAdmin(uid, key) {
   const n = admFail.get(uid) || 0; if (n >= 8) return false;
   const ok = (await sha256hex(String(key || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))) === ADMIN_H;
@@ -360,6 +376,7 @@ const FLAGW = { ins: 'Insultes ou harcèlement', sex: 'Contenu sexuel ou choquan
 const flagLast = new Map();
 const tval = (f, k) => (f && f[k] && f[k].timestampValue) || '';
 async function flagUser(env, uid, b) {
+  if (!(await rl(env, 'RL_FLAG', uid))) return { error: 'Trop de signalements d’un coup, attends un peu.', status: 429 };
   const to = String(b.to || '').slice(0, 128), why = FLAGW[b.why] ? String(b.why) : '';
   if (!to || to === uid || !why) return { error: 'requête', status: 400 };
   const t = Date.now(); if (flagLast.has(uid) && t - flagLast.get(uid) < 10000) return { error: 'Attends quelques secondes avant un autre signalement.', status: 429 }; flagLast.set(uid, t);
@@ -683,26 +700,29 @@ export default {
       if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
       const code = url.pathname.slice(6).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
       if (code.length < 4 || !env.ROOMS) return json({ error: 'salon' }, 400);
-      let uid; try { uid = await verifyIdToken(url.searchParams.get('t') || ''); } catch (e) { return json({ error: 'jeton' }, 401); }
-      const h = new Headers(req.headers); h.set('X-Uid', uid);
-      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(req.url, { headers: h }));
+      const wt = wsToken(req, url);
+      let uid; try { uid = await verifyIdToken(wt.tok); } catch (e) { return json({ error: 'jeton' }, 401); }
+      if (!(await rl(env, 'RL_WS', uid))) return tooMany();
+      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(wsForward(req, uid, wt.proto));
     }
     // Présence des amis (en ligne / à quoi ils jouent) : une connexion légère tant que l'appli est ouverte
     if (url.pathname === '/presence') {
       if (req.headers.get('Upgrade') !== 'websocket' || !env.PRESENCE) return json({ error: 'websocket' }, 426);
-      let uid; try { uid = await verifyIdToken(url.searchParams.get('t') || ''); } catch (e) { return json({ error: 'jeton' }, 401); }
-      const h = new Headers(req.headers); h.set('X-Uid', uid);
-      return env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request(req.url, { headers: h }));
+      const wt = wsToken(req, url);
+      let uid; try { uid = await verifyIdToken(wt.tok); } catch (e) { return json({ error: 'jeton' }, 401); }
+      if (!(await rl(env, 'RL_WS', uid))) return tooMany();
+      return env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(wsForward(req, uid, wt.proto));
     }
     if (url.pathname === '/ssv') { try { return await ssvCallback(env, url); } catch (e) { return new Response('erreur', { status: 500 }); } }
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
       const b = await req.json(), type = String(b.type || '');
-      if (type === 'bug') return await bugReport(env, req, b);
+      if (type === 'bug') { if (!(await rl(env, 'RL_BUG', req.headers.get('CF-Connecting-IP') || 'ip'))) return tooMany(); return await bugReport(env, req, b); }
       if (type === 'broadcast') { const r = await broadcast(env, b); return json(r, r.status || 200); }
       // Actions depuis une notif Android (clé de réponse au lieu du jeton Firebase)
       if (type === 'reply' || type === 'decline') {
         const uid = await checkReplyKey(env, b.key);
+        if (!(await rl(env, 'RL_PUSH', uid))) return tooMany();
         if (type === 'decline') {
           const id = String(b.callId || ''), call = id && await getDoc(env, 'calls/' + id);
           if (!call || str(call, 'to') !== uid) return json({ error: 'appel' }, 400);
@@ -719,11 +739,14 @@ export default {
         return json({ ok: true, push: r });
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
+      if (!(await rl(env, 'RL_API', uid))) return tooMany();
+      if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid))) return tooMany();
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
       if (/^(wheel|spin|shop|gift|delwallet|admgift|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
+      if (!(await rl(env, 'RL_PUSH', uid))) return tooMany();
       const r = await deliver(env, ctx, uid, to, type, b);
       return json(r, r.status || 200);
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }
@@ -738,7 +761,7 @@ export class Room {
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ uid, j: Date.now() });
-    return new Response(null, { status: 101, webSocket: client });
+    return wsResp(req, client);
   }
   live(except) { return this.state.getWebSockets().filter(w => w !== except && w.readyState === 1).map(ws => ({ ws, a: ws.deserializeAttachment() || {} })); }
   players(except) { return this.live(except).filter(x => x.a.hello).sort((p, q) => p.a.j - q.a.j); }
@@ -805,7 +828,7 @@ export class Presence {
     server.serializeAttachment({ uid, hide, act: '', subs: [], j: Date.now() });
     if (!hide && !was) this.notify(uid, { on: 1, act: '' });
     if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + 60e3);
-    return new Response(null, { status: 101, webSocket: client });
+    return wsResp(req, client);
   }
   socks(except) { return this.state.getWebSockets().filter(w => w !== except && w.readyState === 1).map(ws => ({ ws, a: ws.deserializeAttachment() || {} })); }
   status(uid, except) { let on = 0, act = ''; for (const { a } of this.socks(except)) if (a.uid === uid && !a.hide) { on = 1; if (a.act) act = a.act; } return { on, act }; }
