@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deviens testeur · TWIKAP Arcade</title>
+<meta name="description" content="Teste TWIKAP Arcade sur le Play Store en 3 étapes.">
+<meta name="theme-color" content="#0b0b14"><link rel="icon" href="icon.png">
+<style>
+:root{--bg:#0b0b14;--ink:#eef0ff;--mut:#a6a9c8;--c:#00e5ff;--p:#ff4fd8;--card:#151628;--ok:#3ddc84}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:24px 18px 48px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+header img{width:64px;height:64px;border-radius:16px}
+h1{font-size:26px;line-height:1.2;margin:0}
+.lead{color:var(--mut);margin:10px 0 20px}
+.warn{display:none;background:#3a1630;border:2px solid var(--p);border-radius:18px;padding:16px;margin-bottom:20px}
+.warn p{margin:0 0 12px}
+.step{background:var(--card);border:2px solid #2a2c50;border-radius:20px;padding:16px;margin:0 0 16px}
+.step.done{border-color:var(--ok)}
+.btn{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:14px 18px;border-radius:16px;border:0;
+  background:linear-gradient(90deg,var(--c),var(--p));color:#0b0b14;font:800 21px system-ui,sans-serif;text-decoration:none}
+.btn .n{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#0b0b14;color:#fff;font-size:22px}
+.step.done .btn{background:var(--ok)}
+.step.done .btn .n{font-size:0}.step.done .btn .n::after{content:"✓";font-size:24px}
+.hint{color:#d8daf0;margin:12px 4px 0}
+.hint b{color:#fff}
+.note{color:var(--mut);font-size:16px;margin-top:22px}
+a.l{color:var(--c)}
+</style></head><body><main>
+<header><img src="icon.png" alt=""><h1>Teste TWIKAP Arcade sur le Play Store</h1></header>
+<p class="lead">3 boutons à toucher, dans l’ordre. Après chaque étape, reviens sur cette page.</p>
+
+<div class="warn" id="iab">
+  <p><b>Ouvre d’abord cette page dans Chrome</b>, sinon Google ne te reconnaîtra pas.</p>
+  <a class="btn" id="chrome" href="#"><span class="n">↗</span>Ouvrir dans Chrome</a>
+</div>
+
+<div class="step" id="s1">
+  <a class="btn" href="https://groups.google.com/g/twikap-testeurs" target="_blank" rel="noopener" data-s="1"><span class="n">1</span>Rejoindre le groupe</a>
+  <p class="hint">Sur la page qui s’ouvre, touche <b>« Rejoindre le groupe »</b>.</p>
+</div>
+
+<div class="step" id="s2">
+  <a class="btn" href="https://play.google.com/apps/testing/com.twikap.arcade" target="_blank" rel="noopener" data-s="2"><span class="n">2</span>Devenir testeur</a>
+  <p class="hint">Touche <b>« Devenir testeur »</b>.</p>
+</div>
+
+<div class="step" id="s3">
+  <a class="btn" href="https://play.google.com/store/apps/details?id=com.twikap.arcade" target="_blank" rel="noopener" data-s="3"><span class="n">3</span>Installer l’appli</a>
+  <p class="hint">Touche <b>« Installer »</b>. Si le Play Store dit « introuvable », attends 5 minutes et réessaie.</p>
+</div>
+
+<p class="note">Utilise le même compte Google que sur le Play Store de ton téléphone. Garde ensuite l’appli au moins 14 jours, ça aide énormément 🙏<br>
+Si tu avais déjà l’appli téléchargée depuis le site, désinstalle-la avant l’étape 3.<br>
+Un souci ? <a class="l" href="mailto:twikaapp@gmail.com">twikaapp@gmail.com</a></p>
+</main>
+<script>
+(function(){
+  var ua = navigator.userAgent || '';
+  // Navigateurs intégrés (Messenger, Facebook, Instagram, Snapchat, TikTok…) : pas connectés au compte Google
+  if (/FBAN|FBAV|FB_IAB|Messenger|Instagram|Snapchat|musical_ly|TikTok|BytedanceWebview|Line\//i.test(ua) && /Android/i.test(ua)) {
+    document.getElementById('iab').style.display = 'block';
+    document.getElementById('chrome').href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end';
+  }
+  var K = 'twk-testeur';
+  function get(){ try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } }
+  function mark(st){ for (var i = 1; i <= 3; i++) if (st[i]) document.getElementById('s' + i).classList.add('done'); }
+  mark(get());
+  document.querySelectorAll('[data-s]').forEach(function(a){
+    a.addEventListener('click', function(){
+      var st = get(); st[a.dataset.s] = 1;
+      try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {}
+      mark(st);
+    });
+  });
+})();
+</script>
+</body></html>
