@@ -1,12 +1,15 @@
 // CARNAGE — construction d'une carte : ciel, sol, route, barrières, bâtiments, feux, décor
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildCar, PROC_CARS } from './cars3d.js';
+import { natureModel } from '../nature3d.js';
 import { rng, asphaltSet, kerbTex, groundTex, concreteTex, facadeTex, metalTex, checkerTex, bannerTex, EMI } from './fx.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL || './') + 'c3d/';
 const cache = {};
 const loader = new GLTFLoader();
 export function loadModel(name) {
+  if (!cache[name] && PROC_CARS.includes(name)) cache[name] = Promise.resolve(buildCar(name)); // voitures détaillées faites en code
   if (!cache[name]) cache[name] = new Promise((ok, ko) => loader.load(BASE + name + '.glb', g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     ok(g.scene);
@@ -269,9 +272,9 @@ export function buildWorld(scene, map, models, seed = 1) {
   // arbres morts / vivants
   const nTrees = map.style === 'suburb' ? 60 : map.style === 'town' ? 6 : 18;
   for (let t = 0; t < nTrees; t++) {
-    const nm = r() < .5 ? 'tree-large' : 'tree-small'; if (!models[nm]) break;
     const p = spot(4, 60, 2.5); if (!p) continue;
-    const tr = dimmed(models[nm], map.style === 'suburb' ? .55 + r() * .3 : .3, map.style === 'suburb' ? null : '#3a2a1a'); tr.scale.setScalar(9 + r() * 6); tr.position.set(p.x, 0, p.z); tr.rotation.y = r() * 6; scene.add(tr);
+    const live = map.style === 'suburb', kind = live ? (r() < .35 ? 'pine' : 'leaf') : (r() < .75 ? 'dead' : 'dry');
+    const tr = natureModel(kind, t); tr.scale.setScalar((live ? 3.6 : 3.2) + r() * 2); tr.position.set(p.x, 0, p.z); tr.rotation.y = r() * 6; scene.add(tr);
   }
   // cactus et virevoltants (désert)
   const tumble = [];

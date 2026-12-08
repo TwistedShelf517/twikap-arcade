@@ -485,7 +485,7 @@ const g=G.race={score:0,key:'race0',app:true,title:'Bolide',labels:['',''],ctrl:
  help:'GAZ pour accélérer, FREIN pour freiner ou reculer (ou touche la droite / la gauche de l’écran). Comme dans les vrais jeux de colline : GAZ fait basculer le bolide en arrière, FREIN en avant, au sol comme en l’air. Fais des saltos pour gagner des pièces, mais retombe sur tes roues ! Sur la Lune, la gravité est très faible.',
  reset(){state='menu';pg=pb=false;touches={};gas=brake=false;
   show('race','Bolide','Choisis ta zone'+'<span class="mb">'+STAGES.map((s,i)=>btn('st'+i,s.n+'<br><small style="margin:0;font-size:12px">'+s.d+' · '+st.get('race'+i)+' m</small>')).join('')+'</span>');hud()},
- start(){if(!B3load){B3load=true;import('./games/bolide3d.js').then(m=>{try{B3=m.create(c)}catch(e){B3=null}}).catch(()=>{})}SG=STAGES[stg];g.key='race'+stg;const y=ground(100)-R;w1=P(100-DIST/2,y);w2=P(100+DIST/2,y);bd=P(100,y-BH);
+ start(){if(!B3load){B3load=true;import('./games/bolide3d.js').then(m=>{try{B3=m.create(c)}catch(e){console.error('bolide3d',e);B3=null}}).catch(e=>console.error('bolide3d',e))}SG=STAGES[stg];g.key='race'+stg;const y=ground(100)-R;w1=P(100-DIST/2,y);w2=P(100+DIST/2,y);bd=P(100,y-BH);
   camX=0;camY=0;pg=pb=false;touches={};gas=brake=false;fuel=1;coins=0;dist=0;state='ready';crashT=0;items=[];nextCoin=420;nextFuel=1400;fuelGap=1500;acc=0;still=0;ang=0;lastAng=0;airRot=0;spin=0;dustT=0;bestM=st.get('race'+stg);
   g.score=0;show('race',SG.n,'Appuie sur GAZ pour démarrer');hud()},
  input(k){if(k==='rot'){TS.set(!TS.land);return}if(k==='gas+'||k==='right')pg=true;else if(k==='gas-'||k==='right-')pg=false;else if(k==='brake+'||k==='left')pb=true;else if(k==='brake-'||k==='left-')pb=false;upd()},
@@ -494,7 +494,7 @@ const g=G.race={score:0,key:'race0',app:true,title:'Bolide',labels:['',''],ctrl:
  leave(){if(TS.land)TS.set(false);pg=pb=false;touches={};upd()},bg(){pg=pb=false;touches={};upd()},
  onBtn(m){if(m.startsWith('st')){stg=+m.slice(2);g.start();snd(520,.08)}else if(m==='retry')g.start();else if(m==='menu')g.reset()},
  tick(dt){if(state!=='play'&&state!=='crash')return;acc+=dt;while(acc>=16.67){acc-=16.67;phys()}},
- draw(dt){if(!w1){x.fillStyle=SG.sky[0];x.fillRect(0,0,CW,CH);return}if(B3&&st.get('bolide2d')!==1){x.clearRect(0,0,CW,CH);try{B3.render({SG,ground,camX,camY,CW,CH,w1,w2,ang,spin,items})}catch(e){B3=null}}else drawScene();fx.draw(x,dt);drawHud()}};
+ draw(dt){if(!w1){x.fillStyle=SG.sky[0];x.fillRect(0,0,CW,CH);return}if(B3&&st.get('bolide2d')!==1){x.clearRect(0,0,CW,CH);try{B3.render({SG,ground,camX,camY,CW,CH,w1,w2,ang,spin,items})}catch(e){console.error('bolide3d',e);B3=null}}else drawScene();fx.draw(x,dt);drawHud()}};
 let B3=null,B3load=false;
 const TS=touchStage('v-race',c,[['brake','FREIN','tl tw'],['gas','GAZ','tj tw']],k=>g.input(k),(land,w,h)=>land?[Math.max(480,Math.min(820,Math.round(360*w/Math.max(1,h)))),360]:[400,440]);TS.onfit=()=>{CW=TS.W;CH=TS.H};
 function upd(){const v=Object.values(touches);gas=pg||v.includes('gas');brake=pb||v.includes('brake');if(gas&&state==='ready'){state='play';hide('race');snd(200,.3,'sawtooth',.05,200)}}

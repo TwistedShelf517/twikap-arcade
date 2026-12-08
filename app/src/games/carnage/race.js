@@ -21,6 +21,7 @@ function makeZombie(r) {
   return { g, armL, armR, legL, legR, head };
 }
 
+const AI_PAINT = [0x1d4ed8, 0x15803d, 0x7c3aed, 0xb45309, 0x0f766e, 0x9f1239, 0x334155, 0xca8a04, 0x6d28d9, 0x0e7490, 0x991b1b, 0x3f6212];
 export function createRace({ scene, camera, world, models, fx, roster, opts = {} }) {
   const T = world.T, n = T.n, W = T.W;
   const audio = opts.audio || makeAudio(opts.sound !== false);
@@ -52,16 +53,21 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   roster.forEach((p, k) => {
     const src = models[p.stats.model] || models.sedan;
     const g = new THREE.Group(), m = src.clone(true); m.scale.setScalar(1.8); g.add(m);
-    m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (!shiny.has(o.material)) { const s0 = o.material, sm = new THREE.MeshPhysicalMaterial({ map: s0.map, color: s0.color, metalness: .3, roughness: .32, clearcoat: .9, clearcoatRoughness: .12, envMapIntensity: 1.25 }); shiny.set(s0, sm); } o.material = shiny.get(o.material); } });
-    for (const sx of [-.7, .7]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(p.local ? .9 : world.night ? 2.6 : 1.2); gl.position.set(sx, .9, 2.45); g.add(gl); }
+    const proc = !!src.userData.proc, tailM = proc ? new THREE.MeshBasicMaterial({ color: 0x550000 }) : null;
+    const tint = proc && !p.local ? AI_PAINT[k % AI_PAINT.length] : null, tintM = new Map();
+    m.traverse(o => { if (o.isMesh && proc) { const mt = o.material.userData || {}; if (mt.tail) o.material = tailM; else if (tint && mt.paint && !['taxi', 'police', 'ambulance', 'garbage-truck', 'firetruck', 'delivery'].includes(p.stats.model)) { if (!tintM.has(o.material)) { const c = o.material.clone(); c.color.set(tint); tintM.set(o.material, c); } o.material = tintM.get(o.material); } } });
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.material.userData && o.material.userData.keep) return; if (!shiny.has(o.material)) { const s0 = o.material, sm = new THREE.MeshPhysicalMaterial({ map: s0.map, color: s0.color, metalness: .3, roughness: .32, clearcoat: .9, clearcoatRoughness: .12, envMapIntensity: 1.25 }); shiny.set(s0, sm); } o.material = shiny.get(o.material); } });
+    const hp = proc ? src.userData.head.map(v => v * 1.8) : [.7, .9, 2.45];
+    for (const sx of [-1, 1]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(p.local ? .9 : world.night ? 2.6 : 1.2); gl.position.set(sx * hp[0], hp[1], hp[2]); g.add(gl); }
     const wheels = {}; m.traverse(o => { if (o.name && o.name.startsWith('wheel')) wheels[o.name.replace('wheel-', '')] = o; if (o.name === 'body') g.userData.body = o; });
     // ombre douce sous la voiture
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.2), blobMat);
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = .03; g.add(shadow);
     // phares
     if (world.night && p.local) { const sl = new THREE.SpotLight(0xfff2cc, 60, 70, .55, .6, 1.2); sl.position.set(0, 1.4, 1.5); sl.target.position.set(0, 0, 25); g.add(sl, sl.target); }
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .05), new THREE.MeshBasicMaterial({ color: world.night ? 0xfff6d0 : 0xd8d2c0 })); hl.position.set(0, .9, 2.3); g.add(hl);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.9, .16, .05), new THREE.MeshBasicMaterial({ color: 0x550000 })); tail.position.set(0, 1, -2.3); g.add(tail);
+    let tail = { material: tailM };
+    if (!proc) { const hl = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .05), new THREE.MeshBasicMaterial({ color: world.night ? 0xfff6d0 : 0xd8d2c0 })); hl.position.set(0, .9, 2.3); g.add(hl);
+      tail = new THREE.Mesh(new THREE.BoxGeometry(1.9, .16, .05), new THREE.MeshBasicMaterial({ color: 0x550000 })); tail.position.set(0, 1, -2.3); g.add(tail); }
     // nom au-dessus des adversaires
     let tag = null;
     if (!p.local) {
