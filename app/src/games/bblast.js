@@ -1,3 +1,4 @@
+import { gem, slate } from './art2d.js';
 // Block Blast : place les pièces sur la grille 8x8, complète lignes et colonnes
 export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud }) {
   const SVK = 'arc_sv_bblast', svGet = () => { try { return JSON.parse(localStorage.getItem(SVK) || 'null'); } catch (e) { return null; } }, svSet = v => { try { v ? localStorage.setItem(SVK, JSON.stringify(v)) : localStorage.removeItem(SVK); } catch (e) {} };
@@ -93,12 +94,13 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     draw(dt) {
       x.clearRect(0, 0, CW, CH);
       // grille
-      x.fillStyle = '#1e1b4b'; rr(GX - 8, GY - 8, N * CS + 16, N * CS + 16, 16); x.fill();
+      x.save(); rr(GX - 8, GY - 8, N * CS + 16, N * CS + 16, 16); x.clip(); slate(x, GX - 8, GY - 8, N * CS + 16, N * CS + 16, { tint: '#24205a' }); x.restore();
+      x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 2; rr(GX - 8, GY - 8, N * CS + 16, N * CS + 16, 16); x.stroke();
       for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
         const v = bd[yy][xx], X = GX + xx * CS, Y = GY + yy * CS;
         const hl = ghost && (ghost.rows.includes(yy) || ghost.cols.includes(xx));
         if (v >= 0) cell(X, Y, CS, hl ? '#fff7cc' : COLS[v]);
-        else { x.fillStyle = hl ? 'rgba(255,224,102,.25)' : '#2a2766'; rr(X + 2, Y + 2, CS - 4, CS - 4, 6); x.fill(); }
+        else { x.fillStyle = hl ? 'rgba(255,224,102,.25)' : 'rgba(10,8,40,.45)'; rr(X + 2, Y + 2, CS - 4, CS - 4, 6); x.fill(); x.strokeStyle = 'rgba(255,255,255,.05)'; x.lineWidth = 1; x.stroke(); }
       }
       if (ghost && drag) { const t = tray[drag.i]; x.globalAlpha = .45; t.sh.forEach(([a, b]) => cell(GX + (ghost.gx + a) * CS, GY + (ghost.gy + b) * CS, CS, t.col)); x.globalAlpha = 1; }
       if (clearAnim) {
@@ -127,6 +129,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
   };
   function rr(X, Y, w, h, r) { x.beginPath(); x.roundRect(X, Y, w, h, r); }
   function cell(X, Y, s, col) {
+    if (col[0] === '#' && col.length === 7) { gem(x, X, Y, s, col, { r: .2 }); return; }
     const p = Math.max(1.5, s * .05);
     x.fillStyle = col; rr(X + p, Y + p, s - 2 * p, s - 2 * p, s * .18); x.fill();
     x.fillStyle = 'rgba(255,255,255,.28)'; rr(X + p * 2, Y + p * 2, s - 4 * p, (s - 4 * p) * .38, s * .12); x.fill();

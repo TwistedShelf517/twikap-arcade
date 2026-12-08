@@ -1,5 +1,6 @@
 // TONGKITONG — plateformes 3D : grimpe jusqu'à la Tong d'or en évitant les tonneaux de tongs
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { genLevel, yAt, TYPE_NAMES, WORLD_W, rng, TYPES as TYPES_INF } from './level.js';
 import { makeBoss, makeHero, makeBarrel, makeCrab, plankTex, palm, flipflop, SKINS, BOSSES } from './models.js';
 import { Particles } from '../carnage/fx.js';
@@ -16,6 +17,21 @@ const fmt = n => Math.round(n).toLocaleString('fr-FR');
 function load() { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} return Object.assign({ money: 0, skin: 'base', skins: ['base'], up: {}, best: 0, maxLvl: 1 }, s || {}); }
 function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 
+function sandTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#f1d39a'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) { const v = Math.random(); x.fillStyle = v < .5 ? `rgba(160,110,60,${Math.random() * .25})` : `rgba(255,250,235,${Math.random() * .35})`; x.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); }
+  for (let y = 0; y < 256; y += 9) { x.strokeStyle = 'rgba(170,120,70,.12)'; x.lineWidth = 2; x.beginPath(); for (let X = 0; X <= 256; X += 8) x.lineTo(X, y + Math.sin(X * .05 + y) * 2); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 4); t.anisotropy = 4; return t;
+}
+// normales d'eau : vagues superposées, lissées, qui bouclent
+function waterNormal() {
+  const N = 128, h = new Float32Array(N * N);
+  for (let o = 0; o < 4; o++) { const f = 2 << o, a = 1 / (o + 1), ph = Math.random() * 6; for (let y = 0; y < N; y++) for (let X = 0; X < N; X++) h[y * N + X] += a * (Math.sin((X / N) * 6.283 * f + ph) * Math.cos((y / N) * 6.283 * (f + 1) - ph) + Math.sin(((X + y) / N) * 6.283 * f * .5 + ph * 2) * .5); }
+  const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let X = 0; X < N; X++) { const dx = h[y * N + (X + 1) % N] - h[y * N + (X - 1 + N) % N], dy = h[((y + 1) % N) * N + X] - h[((y - 1 + N) % N) * N + X], l = Math.hypot(dx, dy, .5), i = (y * N + X) * 4; im.data[i] = (-dx / l * .5 + .5) * 255; im.data[i + 1] = (-dy / l * .5 + .5) * 255; im.data[i + 2] = (.5 / l * .5 + .5) * 255; im.data[i + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
 export function launch(ctx = {}) {
   const save = load(), sound = ctx.sound !== false;
   if (!document.getElementById('tk-css')) { const s = document.createElement('style'); s.id = 'tk-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -56,6 +72,7 @@ export function launch(ctx = {}) {
     let sky = L.type === 'ascenseurs' ? ['#ffb36b', '#6d28d9'] : L.type === 'jetee' ? ['#a5f3fc', '#2563eb'] : L.type === 'rivets' ? ['#fca5a5', '#1e1b4b'] : ['#fde68a', '#38bdf8'];
     if (amb === 1) sky = ['#fdba74', '#9d174d']; else if (amb === 2) sky = ['#312e81', '#020617']; else if (amb === 3) sky = ['#64748b', '#1e293b'];
     scene.background = new THREE.Color(sky[1]); scene.fog = new THREE.Fog(sky[0], 70, 180);
+    { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = amb === 2 ? .2 : .45; pm.dispose(); }
     const skyM = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(sky[0]) }, b: { value: new THREE.Color(sky[1]) } },
       vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a,b;varying vec3 p;void main(){gl_FragColor=vec4(mix(a,b,clamp(p.y*1.6+.2,0.,1.)),1.);}' }));
     scene.add(skyM);
@@ -65,9 +82,10 @@ export function launch(ctx = {}) {
     // soleil, mer, îles
     const sd = new THREE.Mesh(new THREE.CircleGeometry(amb === 2 ? 5 : 7, 32), new THREE.MeshBasicMaterial({ color: amb === 2 ? '#e0e7ff' : amb === 1 ? '#ffb86b' : '#fff7c2', fog: false })); sd.position.set(48, amb === 1 ? 14 : 46, -170); sd.visible = amb !== 3; scene.add(sd);
     if (amb === 2) { const sg = new THREE.BufferGeometry(), sp = []; for (let k = 0; k < 500; k++) { const a = Math.random() * 6.28, y = .1 + Math.random() * .9, q = Math.sqrt(1 - y * y); sp.push(Math.cos(a) * q * 380, y * 380, Math.sin(a) * q * 380 - 60); } sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, fog: false }))); }
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 400, 80, 40), new THREE.MeshStandardMaterial({ color: '#1d8fd0', roughness: .25, metalness: .2, flatShading: true }));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 400, 80, 40), new THREE.MeshPhysicalMaterial({ color: amb === 2 ? '#0b2a4a' : '#1677b8', roughness: .14, metalness: .05, clearcoat: 1, clearcoatRoughness: .1, normalMap: waterNormal(), normalScale: new THREE.Vector2(.55, .55), envMapIntensity: 1.2 }));
+    sea.material.normalMap.repeat.set(40, 20);
     sea.rotation.x = -Math.PI / 2; sea.position.set(13, -3, -150); scene.add(sea); meshes.sea = sea;
-    const sand = new THREE.Mesh(new THREE.BoxGeometry(80, 6, 30), new THREE.MeshStandardMaterial({ color: '#f1d39a', roughness: 1 })); sand.position.set(13, -3.02, -4); sand.receiveShadow = true; scene.add(sand);
+    const sand = new THREE.Mesh(new THREE.BoxGeometry(80, 6, 30), new THREE.MeshStandardMaterial({ color: '#ffffff', map: sandTex(), roughness: 1 })); sand.position.set(13, -3.02, -4); sand.receiveShadow = true; scene.add(sand);
     for (let k = 0; k < 5; k++) { const i = new THREE.Mesh(new THREE.SphereGeometry(10 + k * 3, 16, 8, 0, 6.28, 0, 1.4), new THREE.MeshStandardMaterial({ color: k % 2 ? '#2f855a' : '#38a169', roughness: 1, flatShading: true })); i.scale.y = .45; i.position.set(-60 + k * 40, -4, -110 - k * 12); scene.add(i); }
     for (const [x, z, h] of [[-5, -3, 9], [-8, -9, 11], [31, -4, 10], [34, -11, 12], [-3, -14, 8], [29, -16, 9]]) { const p = palm(h); p.position.set(x, -.1, z); p.rotation.y = x; scene.add(p); }
     fx = { add: new Particles(scene, 900, 'fire', true), puff: new Particles(scene, 600, 'smoke', false), dot: new Particles(scene, 600, 'dot', true) };
@@ -409,7 +427,7 @@ export function launch(ctx = {}) {
       for (const p of meshes.lifts || []) { const y = liftY(p.lf, p.k); p.m.position.set((p.lf.x0 + p.lf.x1) / 2, y - .225, 0); }
       for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.life -= dt; d.vy -= 20 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.rotation.z += d.vr * dt; d.m.rotation.x += d.vr * dt * .7; if (d.life <= 0) { scene.remove(d.m); debris.splice(i, 1); } }
       for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.life -= dt; p.y += dt * 1.5; p.e.style.opacity = Math.min(1, p.life * 2); if (p.life <= 0) { p.e.remove(); pops.splice(i, 1); } }
-      if (meshes.sea) meshes.sea.position.y = -3 + Math.sin(t) * .08;
+      if (meshes.sea) { meshes.sea.position.y = -3 + Math.sin(t) * .08; const nm = meshes.sea.material.normalMap; if (nm) { nm.offset.x = t * .012; nm.offset.y = t * .02; } }
       fx.add.update(dt); fx.puff.update(dt); fx.dot.update(dt);
       if (H) updCam(dt);
       hudT -= dt; if (hudT <= 0 && mode !== 'menuplay') { hudT = .1; hudUpd(); }

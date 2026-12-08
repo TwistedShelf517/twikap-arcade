@@ -1,3 +1,4 @@
+import { grass, rock as rockImg, scales } from './art2d.js';
 // Lézard : guide le lézard, mange toutes les mouches puis rejoins le terrier. Il grandit à chaque mouche !
 export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
   const c = $('lizC'), x = c.getContext('2d'), fx = FX(), CW = 360, CH = 520;
@@ -145,21 +146,15 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     draw(dt) {
       const T = performance.now();
       x.clearRect(0, 0, CW, CH);
-      for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
-        const X = ox + xx * S, Y = oy + yy * S;
-        x.fillStyle = (xx + yy) % 2 ? '#4d7c0f' : '#57891a'; x.fillRect(X, Y, S, S);
-      }
+      x.save(); x.beginPath(); x.roundRect(ox - 4, oy - 4, W * S + 8, H * S + 8, 10); x.fillStyle = 'rgba(0,0,0,.35)'; x.fill(); x.restore();
+      grass(x, ox, oy, W * S, H * S, { cell: S });
       // terrier
       const open = eaten.every(Boolean), ex = ox + exit[0] * S + S / 2, ey = oy + exit[1] * S + S / 2;
       x.fillStyle = '#3b2512'; x.beginPath(); x.ellipse(ex, ey + S * .05, S * .42, S * .34, 0, 0, 7); x.fill();
       x.fillStyle = open ? '#0c0a09' : '#1c130b'; x.beginPath(); x.ellipse(ex, ey + S * .08, S * .3, S * .22, 0, 0, 7); x.fill();
       if (open) { x.strokeStyle = 'rgba(250,204,21,' + (.5 + .4 * Math.sin(T / 200)) + ')'; x.lineWidth = 3; x.beginPath(); x.ellipse(ex, ey + S * .05, S * .45, S * .37, 0, 0, 7); x.stroke(); }
       // rochers
-      wall.forEach(k => {
-        const [xx, yy] = k.split(',').map(Number), X = ox + xx * S, Y = oy + yy * S;
-        x.fillStyle = '#57534e'; x.beginPath(); x.roundRect(X + S * .08, Y + S * .12, S * .84, S * .8, S * .3); x.fill();
-        x.fillStyle = '#78716c'; x.beginPath(); x.roundRect(X + S * .16, Y + S * .14, S * .6, S * .38, S * .2); x.fill();
-      });
+      wall.forEach(k => { const [xx, yy] = k.split(',').map(Number); rockImg(x, ox + xx * S - S * .04, oy + yy * S - S * .04, S * 1.08, xx * 7 + yy * 3); });
       // mouches
       flies.forEach((f, i) => {
         if (eaten[i]) return; const X = ox + f[0] * S + S / 2, Y = oy + f[1] * S + S / 2 + Math.sin(T / 160 + i) * S * .06;
@@ -182,6 +177,8 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       x.strokeStyle = '#15803d'; x.lineWidth = S * .22; x.beginPath(); x.moveTo(tl[0], tl[1]); x.lineTo(tl[0] + tdx / tn * S * .45, tl[1] + tdy / tn * S * .45); x.stroke();
       x.strokeStyle = '#166534'; x.lineWidth = S * .62; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke();
       x.strokeStyle = '#22c55e'; x.lineWidth = S * .5; x.stroke();
+      x.globalAlpha = .6; x.strokeStyle = scales(x, '#1f9d4b'); x.lineWidth = S * .44; x.stroke(); x.globalAlpha = 1;
+      x.strokeStyle = 'rgba(220,252,180,.28)'; x.lineWidth = S * .14; x.save(); x.translate(-S * .05, -S * .08); x.stroke(); x.restore();
       // pattes et taches
       pts.forEach((p, i) => {
         if (i === 0) return;
@@ -196,7 +193,8 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       // tête
       const [hx, hy] = pts[0], a = state === 'sink' && pts[1] ? Math.atan2(pts[0][1] - pts[1][1], pts[0][0] - pts[1][0]) : Math.atan2(face[1], face[0]);
       if (!sunk) { x.save(); x.translate(hx, hy); x.rotate(a);
-      x.fillStyle = '#16a34a'; x.beginPath(); x.ellipse(S * .06, 0, S * .4, S * .3, 0, 0, 7); x.fill();
+      { const hg = x.createRadialGradient(S * .02, -S * .12, S * .04, S * .06, 0, S * .42); hg.addColorStop(0, '#86efac'); hg.addColorStop(.55, '#16a34a'); hg.addColorStop(1, '#0f5e2c'); x.fillStyle = hg; } x.beginPath(); x.ellipse(S * .06, 0, S * .4, S * .3, 0, 0, 7); x.fill();
+      x.fillStyle = scales(x, '#15803d'); x.globalAlpha = .35; x.fill(); x.globalAlpha = 1;
       x.fillStyle = '#fff'; x.beginPath(); x.arc(S * .12, -S * .16, S * .1, 0, 7); x.arc(S * .12, S * .16, S * .1, 0, 7); x.fill();
       x.fillStyle = '#111'; x.beginPath(); x.arc(S * .15, -S * .16, S * .05, 0, 7); x.arc(S * .15, S * .16, S * .05, 0, 7); x.fill();
       if (Math.sin(T / 400) > .7) { x.strokeStyle = '#f43f5e'; x.lineWidth = S * .05; x.beginPath(); x.moveTo(S * .42, 0); x.lineTo(S * .6, 0); x.lineTo(S * .66, -S * .05); x.moveTo(S * .6, 0); x.lineTo(S * .66, S * .05); x.stroke(); }
