@@ -1192,7 +1192,7 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  S.innerHTML='<span>⚡ Super Twist</span><div class="wbar"><i style="width:'+Math.min(100,w.ads/w.need*100)+'%"></i></div><small>'+(w.superUsed?'utilisé, reviens demain':Math.min(w.ads,w.need)+'/'+w.need+' pubs')+'</small>';
  SP.hidden=!w.superReady||wBusy;const need=wAds&&wReady!==true;GO.disabled=wBusy||!w.left||need;const FR=$('w-free');if(FR)FR.hidden=!(wAds&&wReady===false&&w.left&&!wBusy);
  GO.textContent=!w.left?'Plus de tours · reviens dans '+fmtLeft(w.next-Date.now()):wAds?(wReady===true?'🎬 Regarder une pub et tourner':wReady===false?'Aucune pub dispo · nouvel essai…':'Chargement de la pub…'):'🎡 Tourner (sans pub : gains ÷3)';
- O.textContent='Chances : '+wVals().map((v,i)=>v+' ('+WH.odds[i]+' %)').join(' · ')+(wAds?'':' — Avec l’appli Android à jour, une pub regardée = gains ×3.');
+ O.textContent='Chances : '+wVals().map((v,i)=>v+' ('+WH.odds[i]+' %)').join(' · ')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?' — Pub : '+adsMod.adError():''):' — Avec l’appli Android à jour, une pub regardée = gains ×3.');
  PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
 function wheelOpen(){if(wOv)return;if(!me||!myP){notify('Roue TWIKAP','Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.');openApp('social');return}trkScreen('wheel');
  wOv=document.createElement('div');wOv.className='whl-ov';

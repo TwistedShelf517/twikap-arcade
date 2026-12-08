@@ -5,7 +5,9 @@ import CFG from './admob.json';
 // iPhone : identifiants à part (pubs de test tant que l'appli iOS n'est pas créée dans AdMob)
 const IOS = Capacitor.getPlatform() === 'ios', REWARD = IOS ? CFG.iosReward : CFG.reward, TEST = IOS ? !!CFG.iosTest : !!CFG.test;
 
-let AdMob = null, ready = null, canAds = false, npa = false, privacy = false, prepared = null;
+let AdMob = null, ready = null, canAds = false, npa = false, privacy = false, prepared = null, lastErr = '';
+// Raison de la dernière pub manquante, en clair (affichée sous la roue pour comprendre ce qui bloque)
+export const adError = () => lastErr;
 
 export const adsSupported = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AdMob');
 export const privacyNeeded = () => privacy;
@@ -34,11 +36,14 @@ export async function showPrivacy() { try { if (await initAds()) await AdMob.sho
 export function preloadAd(uid) {
   if (prepared) return prepared;
   prepared = (async () => {
-    if (!(await initAds()) || !canAds) return false;
+    if (!(await initAds())) { lastErr = 'AdMob ne démarre pas sur cet appareil'; return false; }
+    if (!canAds) { lastErr = 'consentement RGPD refusé ou pas encore donné'; return false; }
     try {
       await AdMob.prepareRewardVideoAd({ adId: REWARD, isTesting: TEST, npa, ssv: { userId: uid, customData: 'w' + Date.now().toString(36) } });
-      return true;
-    } catch (e) { return false; }
+      lastErr = ''; return true;
+    } catch (e) { const m = String((e && (e.message || e.code)) || e), c = (m.match(/code[^0-9]*(\d+)/i) || [])[1];
+      lastErr = /no fill|no ad/i.test(m) || c === '3' ? 'Google n’a aucune pub à montrer pour l’instant (appli en cours de validation ?)' : /network/i.test(m) || c === '2' ? 'pas de réseau' : /invalid|not found|publisher/i.test(m) || c === '1' ? 'identifiants AdMob refusés' : 'erreur ' + m.slice(0, 80);
+      return false; }
   })();
   prepared.then(ok => { if (!ok) prepared = null; });
   return prepared;
