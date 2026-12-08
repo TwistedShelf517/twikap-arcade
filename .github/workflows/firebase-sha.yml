@@ -1,0 +1,27 @@
+name: Empreintes Firebase (connexion Google)
+
+# Vérifie les empreintes SHA enregistrées dans Firebase pour la connexion Google, et en ajoute si demandé.
+# À la main : Actions › « Empreintes Firebase » › Run workflow (champ « add_sha » facultatif).
+on:
+  workflow_dispatch:
+    inputs:
+      add_sha:
+        description: "Empreintes à ajouter (séparées par des virgules)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ['scripts/firebase-sha.mjs', '.github/workflows/firebase-sha.yml']
+
+jobs:
+  sha:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/firebase-sha.mjs 2>&1 | tee -a $GITHUB_STEP_SUMMARY
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          ADD_SHA: ${{ github.event.inputs.add_sha }}
