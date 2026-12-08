@@ -25,6 +25,17 @@ h1{font-size:26px;line-height:1.2;margin:0}
 .hint b{color:#fff}
 .note{color:var(--mut);font-size:16px;margin-top:22px}
 a.l{color:var(--c)}
+.mock{background:#fff;color:#202124;border-radius:14px;padding:12px 14px;margin:12px 0 2px;font:15px/1.35 Roboto,system-ui,sans-serif}
+.mock .lbl{font-size:13px;color:#5f6368;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:10px}
+.av{width:34px;height:34px;border-radius:50%;background:#e0e0e0;flex:none}
+.row .t{flex:1;min-width:0}.row .t b{display:block;font-weight:600}.row .t span{color:#5f6368;font-size:13px}
+.dots{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:900 20px sans-serif;color:#202124;outline:3px solid var(--p);outline-offset:1px}
+.menu{margin:10px 0 0 auto;width:max-content;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);border-radius:6px;padding:8px 14px;outline:3px solid var(--p)}
+.gbtn{display:inline-block;margin-top:10px;color:#1a73e8;font-weight:600;padding:6px 10px;border-radius:6px;outline:3px solid var(--p)}
+.blue{display:inline-block;background:#1a57d6;color:#fff;font-weight:600;padding:10px 18px;border-radius:22px;outline:3px solid var(--p);outline-offset:2px}
+.green{display:inline-block;background:#0b57d0;color:#fff;font-weight:600;padding:9px 22px;border-radius:20px;outline:3px solid var(--p);outline-offset:2px}
+.arrow{color:var(--p);font-weight:800;font-size:14px;margin-top:6px}
 </style></head><body><main>
 <header><img src="icon.png" alt=""><h1>Teste TWIKAP Arcade sur le Play Store</h1></header>
 <p class="lead">3 boutons à toucher, dans l’ordre. Après chaque étape, reviens sur cette page.</p>
@@ -35,18 +46,25 @@ a.l{color:var(--c)}
 </div>
 
 <div class="step" id="s1">
-  <a class="btn" href="https://groups.google.com/g/twikap-testeurs" target="_blank" rel="noopener" data-s="1"><span class="n">1</span>Rejoindre le groupe</a>
-  <p class="hint">Sur la page qui s’ouvre, touche <b>« Rejoindre le groupe »</b>.</p>
+  <a class="btn" href="https://groups.google.com/search?q=twikap-testeurs" target="_blank" rel="noopener" data-s="1"><span class="n">1</span>Rejoindre le groupe</a>
+  <p class="hint">Touche les <b>3 petits points ⋮</b> à droite de « TWIKAP Testeurs », puis <b>« Rejoindre le groupe »</b>, puis encore <b>« Rejoindre le groupe »</b>.</p>
+  <div class="mock"><div class="lbl">Ce que tu vas voir :</div>
+    <div class="row"><div class="av"></div><div class="t"><b>TWIKAP Testeurs</b><span>twikap-testeurs@googlegroups.com</span></div><div class="dots">⋮</div></div>
+    <div class="menu">→ Rejoindre le groupe</div>
+    <div style="text-align:right"><span class="gbtn">Rejoindre le groupe</span></div>
+  </div>
 </div>
 
 <div class="step" id="s2">
   <a class="btn" href="https://play.google.com/apps/testing/com.twikap.arcade" target="_blank" rel="noopener" data-s="2"><span class="n">2</span>Devenir testeur</a>
-  <p class="hint">Touche <b>« Devenir testeur »</b>.</p>
+  <p class="hint">La page est en anglais : touche le bouton bleu <b>« Become a tester »</b>. Quand c’est écrit « You are a tester », c’est bon.</p>
+  <div class="mock"><div class="lbl">Ce que tu vas voir :</div><span class="blue">Become a tester</span></div>
 </div>
 
 <div class="step" id="s3">
   <a class="btn" href="https://play.google.com/store/apps/details?id=com.twikap.arcade" target="_blank" rel="noopener" data-s="3"><span class="n">3</span>Installer l’appli</a>
-  <p class="hint">Touche <b>« Installer »</b>. Si le Play Store dit « introuvable », attends 5 minutes et réessaie.</p>
+  <p class="hint">Le Play Store s’ouvre sur <b>« TWIKAP Arcade (accès anticipé) »</b> : touche <b>« Installer »</b>. S’il dit « introuvable », attends 5 minutes et réessaie.</p>
+  <div class="mock"><div class="lbl">Ce que tu vas voir :</div><b>TWIKAP Arcade (accès anticipé)</b><br><span class="green">Installer</span></div>
 </div>
 
 <p class="note">Utilise le même compte Google que sur le Play Store de ton téléphone. Garde ensuite l’appli au moins 14 jours, ça aide énormément 🙏<br>
