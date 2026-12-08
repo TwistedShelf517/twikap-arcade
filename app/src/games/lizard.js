@@ -36,7 +36,7 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     let b = vert ? [[sx, sy], [sx, sy + 1], [sx, sy + 2]] : [[sx + 2, sy], [sx + 1, sy], [sx, sy]];
     const start = b.map(p => p.slice()), vis = new Set(b.map(p => K(p[0], p[1]))), fl = [];
     const fsteps = new Set(); while (fsteps.size < nf) fsteps.add(2 + (r() * (L - 3) | 0));
-    let pend = 0;
+    let pend = 0; const path = [];
     for (let i = 0; i < L + 10; i++) {
       if (fsteps.has(i)) pend++;
       const opts = [];
@@ -49,7 +49,8 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       }
       if (!opts.length) return null;
       const [hx, hy, nw, grow] = opts[r() * opts.length | 0];
-      if (i >= L - 1 && nw && !grow && pend === 0 && fl.length === nf) return { bd: start, fl, ex: [hx, hy], vis };
+      path.push([hx, hy]);
+      if (i >= L - 1 && nw && !grow && pend === 0 && fl.length === nf) return { bd: start, fl, ex: [hx, hy], vis, path };
       if (grow) { fl.push([hx, hy]); pend--; }
       vis.add(K(hx, hy)); b = [[hx, hy], ...(grow ? b : b.slice(0, -1))];
     }
@@ -60,13 +61,17 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     W = Math.min(8, 6 + Math.floor((lvl - 1) / 5)); H = Math.min(10, 7 + Math.floor((lvl - 1) / 4));
     const nf = Math.min(9, 3 + Math.floor((lvl - 1) / 2)), L = 10 + nf * 3 + lvl, want = Math.min(32, 9 + lvl * 1.5), dens = Math.min(.32, .15 + lvl * .01);
     let best = null, bs = -1;
-    for (let at = 0; at < 30; at++) {
-      const w = walk(r, W, H, nf, L); if (!w) continue;
-      const wl = new Set();
-      for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (!w.vis.has(K(xx, yy)) && r() < dens) wl.add(K(xx, yy));
-      const d = solve(W, H, wl, w.fl, w.ex, w.bd, 9000), sc = d < 0 ? want * .95 : d;
-      if (sc > bs) { bs = sc; best = { wl, fl: w.fl, ex: w.ex, bd: w.bd }; }
-      if (sc >= want) break;
+    // jamais de rocher sur le terrier ; si les marches échouent (grands niveaux), on raccourcit le parcours
+    for (let pass = 0; pass < 5 && !best; pass++) {
+      const Lp = pass ? Math.max(10 + nf * 3, Math.round(L * (1 - pass * .18))) : L;
+      for (let at = 0; at < 30; at++) {
+        const w = walk(r, W, H, nf, Lp); if (!w) continue;
+        const wl = new Set();
+        for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (!w.vis.has(K(xx, yy)) && r() < dens && (xx !== w.ex[0] || yy !== w.ex[1])) wl.add(K(xx, yy));
+        const d = solve(W, H, wl, w.fl, w.ex, w.bd, 9000), sc = d < 0 ? want * .95 : d;
+        if (sc > bs) { bs = sc; best = { wl, fl: w.fl, ex: w.ex, bd: w.bd, path: w.path }; }
+        if (sc >= want) break;
+      }
     }
     if (!best) best = { wl: new Set(), fl: [[W - 1, 0], [0, 0], [W - 1, H - 2]], ex: [0, H - 1], bd: [[2, 3], [2, 4], [2, 5]] };
     wall = best.wl; flies = best.fl; exit = best.ex; body = best.bd.map(p => p.slice()); from = body.map(p => p.slice());

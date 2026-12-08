@@ -34,7 +34,9 @@ window.__paint=()=>paint();window.__open=id=>openApp(id);
 const show=(id,t,s)=>{M[id]=[t,s];if(id===cur)paint()};
 const SV={get(k){try{return JSON.parse(localStorage.getItem('arc_sv_'+k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem('arc_sv_'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('arc_sv_'+k)}catch(e){}}};
 const hide=id=>{M[id]=null;if(id===cur)paint()};
-function hud(){if(!cur)return;const g=G[cur],key=g.key||cur;let b=st.get(key);if(g.score<(g._ls|0))g._nr=0;g._ls=g.score;if(g.score>b){if(b>0&&!g._nr){g._nr=1;newRec()}b=g.score;st.set(key,b);if(syncHook)syncHook(key,b)}$('sc').textContent=g.score;$('be').textContent=b;$('asc').textContent=g.hudText?g.hudText():'Record '+b}
+// nombres lisibles partout : 52 680 · 1,2M · 3,4B …
+function nf(v){v=+v||0;if(!isFinite(v))return'∞';const a=Math.abs(v);if(a<1e6)return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];let i=Math.floor(Math.log10(a)/3)-1;if(i>=u.length)return v.toExponential(1).replace('.',',');const n=v/10**(3*(i+1));return(n<10?(Math.floor(n*10)/10):Math.floor(n)).toString().replace('.',',')+u[i]}
+function hud(){if(!cur)return;const g=G[cur],key=g.key||cur;let b=st.get(key);if(g.score<(g._ls|0))g._nr=0;g._ls=g.score;if(g.score>b){if(b>0&&!g._nr){g._nr=1;newRec()}b=g.score;st.set(key,b);if(syncHook)syncHook(key,b)}$('sc').textContent=nf(g.score);$('be').textContent=nf(b);$('asc').textContent=g.hudText?g.hudText():'Record '+nf(b)}
 const btn=(m,t)=>'<button data-mode="'+m+'">'+t+'</button>';
 // petit bandeau « Nouveau record ! » (une fois par partie)
 let nrT=0;function newRec(){if(performance.now()-nrT<4000)return;nrT=performance.now();chord([784,988,1175,1568],55,.1);buzz([20,30,20]);const e=document.createElement('div');e.className='nrec';e.textContent='🏆 Nouveau record !';document.body.appendChild(e);setTimeout(()=>e.remove(),2000)}
@@ -128,22 +130,24 @@ const GOALS=[128,256,512,1024,2048,4096,8192];
 const col={2:'#f3ead7',4:'#efdfb9',8:'#f4b26b',16:'#f59157',32:'#f6704f',64:'#f24b2b',128:'#f1d36b',256:'#f0cb55',512:'#efc23e',1024:'#eebb2a',2048:'#edb316'};
 const colOf=v=>col[v]||'hsl('+((Math.log2(v)*47)%360)+',70%,52%)';
 const ink=v=>v>4?'#fff':'#3a2a1a';
-const fmt=v=>{if(v<100000)return String(v);const u=['K','M','B','T','Q'];let i=-1;while(v>=1000&&i<4){v/=1000;i++}return Math.floor(v)+u[i]};
+const fmt=v=>v<1e5?String(v):v<1e6?Math.floor(v/1e3)+'K':nf(v).replace(/,\d/,'');
 let grid,curV,nextV,cx,busy,fall,ghosts,focus,nid,snap,combo,mode='inf',state='menu',minV,nextMile,purgeQ,goalLvl=st.get('g2048lvl'),goal,undos=3;
-const save2048=()=>{if(state!=='play'||busy)return;SV.set('g2048'+mode,{g:grid.map(r=>r.map(t=>t?t.v:0)),s:g.score,c:curV,n:nextV,minV,nextMile,u:undos,gl:goalLvl})};
+const save2048=()=>{if(state!=='play'||busy)return;SV.set('g2048'+mode,{v:2,g:grid.map(r=>r.map(t=>t?t.v:0)),s:g.score,c:curV,n:nextV,minV,nextMile,u:undos,gl:goalLvl})};
 const updUndo=()=>{if(cur==='g2048')$('bl').textContent='annuler ('+undos+')'};
 const T=(v,r)=>({v,id:++nid,dy:r,pop:0});
 const btn=(m,t)=>'<button data-mode="'+m+'">'+t+'</button>';
-const g=G.g2048={score:0,ctrl:'pad',bar:[['new','Nouvelle partie']],key:'g2048inf',labels:['lâcher','annuler'],
+const sv2048=md=>{const s=SV.get('g2048'+md);if(s&&md==='inf'&&s.v!==2){SV.del('g2048inf');return null}return s};
+const key2048=md=>md==='inf'?'g2048i':'g2048goal';
+const g=G.g2048={score:0,ctrl:'pad',bar:[['new','Nouvelle partie']],key:'g2048i',labels:['lâcher','annuler'],
  help:'Vise une colonne en posant le doigt (ou avec la croix), relâche pour lâcher. La tuile fusionne avec les identiques à côté et en dessous, en combo. Mode Infini : à chaque palier (128, 256, 512…) les plus petites tuiles disparaissent. Mode Objectif : atteins la tuile demandée pour passer au niveau suivant. B annule le dernier coup.',
  reset(){clear();state='menu';updSide();
-  const si=SV.get('g2048inf'),sg=SV.get('g2048goal');
-  show('g2048','Choisis ton mode','Infini : des paliers qui effacent les petites tuiles<br>Objectif : atteins la tuile demandée'+(si||sg?'<br><b style="color:#ffe066">Partie sauvegardée : tu peux continuer !</b>':'')+'<span class="mb">'+(si?btn('cont-inf','▶ Continuer Infini ('+fmt(si.s)+')'):'')+(sg?btn('cont-goal','▶ Continuer Objectif'):'')+btn('inf',si?'Nouvelle Infini':'Infini')+btn('goal','Objectif '+GOALS[Math.min(goalLvl,GOALS.length-1)])+'</span>')},
+  const si=sv2048('inf'),sg=sv2048('goal');
+  show('g2048','Choisis ton mode','Infini : des paliers qui effacent les petites tuiles<br>Objectif : atteins la tuile demandée'+(si||sg?'<br><b style="color:#ffe066">Partie sauvegardée : tu peux continuer !</b>':'')+'<span class="mb">'+(si?btn('cont-inf','▶ Continuer Infini ('+nf(si.s)+' pts)'):'')+(sg?btn('cont-goal','▶ Continuer Objectif'):'')+btn('inf',si?'Nouvelle Infini':'Infini')+btn('goal','Objectif '+GOALS[Math.min(goalLvl,GOALS.length-1)])+'</span>')},
  start(m){
   if(m==='menu'){g.reset();return}
   if(m==='next'){goalLvl++;st.set('g2048lvl',goalLvl);m='goal'}
-  if(m.startsWith('cont-')){const md=m.slice(5),sv=SV.get('g2048'+md);if(sv){mode=md;g.key='g2048'+md;clear();state='play';grid=sv.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=sv.s;curV=sv.c;nextV=sv.n;minV=sv.minV;nextMile=sv.nextMile;undos=sv.u;if(md==='goal')goalLvl=sv.gl;goal=GOALS[Math.min(goalLvl,GOALS.length-1)];updNext();updSide();updUndo();hide('g2048');hud();snd(520,.08,'square',.05,200);return}m=md}
-  mode=m;g.key='g2048'+m;SV.del('g2048'+m);clear();state='play';goal=GOALS[Math.min(goalLvl,GOALS.length-1)];
+  if(m.startsWith('cont-')){const md=m.slice(5),sv=sv2048(md);if(sv){mode=md;g.key=key2048(md);clear();state='play';grid=sv.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=sv.s;curV=sv.c;nextV=sv.n;minV=sv.minV;nextMile=sv.nextMile;undos=sv.u;if(md==='goal')goalLvl=sv.gl;goal=GOALS[Math.min(goalLvl,GOALS.length-1)];updNext();updSide();updUndo();hide('g2048');hud();snd(520,.08,'square',.05,200);return}m=md}
+  mode=m;g.key=key2048(m);SV.del('g2048'+m);clear();state='play';goal=GOALS[Math.min(goalLvl,GOALS.length-1)];
   curV=2;nextV=pickV();updNext();updSide();updUndo();hide('g2048');hud();snd(520,.08,'square',.05,200);save2048()},
  aim(e){if(busy||state!=='play')return;const r=c.getBoundingClientRect();const n=Math.min(CO-1,Math.max(0,(e.clientX-r.left)/r.width*CO|0));if(n!==cx){cx=n;snd(300,.03,'square',.02)}},
  input(k,e){
@@ -195,9 +199,9 @@ function drop(){
  else{fall={v,x:cx,y:-1.1,r};snd(500,.06,'triangle',.03,-200)}}
 function land(){const t=T(fall.v,fall.r);grid[fall.r][fall.x]=t;fx.burst(fall.x*S+S/2,TOP+fall.r*S+S-6,'#cfd6e0',6,1.5);snd(150,.07,'square',.05);buzz(10);focus=[t.id];fall=null}
 function merged(t,r,cc,n){
- t.v*=2**n;t.pop=1;combo++;g.score+=t.v*combo;
+ t.v*=2**n;t.pop=1;combo++;const pts=mode==='inf'?Math.round(Math.log2(t.v))*5*combo*n:t.v*combo;g.score+=pts;
  const px=cc*S+S/2,py=TOP+r*S+S/2;
- fx.burst(px,py,colOf(t.v),10+n*6,3);fx.text(px,py-18,'+'+fmt(t.v*combo),'#ffe066',combo>1?20:16);
+ fx.burst(px,py,colOf(t.v),10+n*6,3);fx.text(px,py-18,'+'+nf(pts),'#ffe066',combo>1?20:16);
  if(combo>1)fx.text(150,TOP+40,'COMBO x'+combo,'#ff8fab',26);
  snd(260+Math.log2(t.v)*55,.12,'triangle',.07);buzz(combo>1?30:15);if(t.v>=512||combo>2)shake(t.v>=2048);
  if(mode==='inf')while(t.v>=nextMile){purgeQ.push(nextMile);nextMile*=2}
@@ -211,7 +215,7 @@ function tryMerge(r,cc){
  focus=[t.id,...gravity()];return true}
 function gravity(){const m=[];for(let cc=0;cc<CO;cc++){let w=RO-1;for(let r=RO-1;r>=0;r--){const t=grid[r][cc];if(t){if(r!==w){grid[w][cc]=t;grid[r][cc]=null;m.push(t.id)}w--}}}return m}
 function purge(m){
- const thr=m/64,gone=[];for(let v=minV;v<=thr;v*=2)gone.push(v);
+ const thr=m/256,gone=[];for(let v=minV;v<=thr;v*=2)gone.push(v);
  for(let r=0;r<RO;r++)for(let cc=0;cc<CO;cc++){const t=grid[r][cc];if(t&&t.v<=thr){ghosts.push({v:t.v,x:cc,y:r,tx:cc,ty:r,l:1});fx.burst(cc*S+S/2,TOP+r*S+S/2,colOf(t.v),8,2.5);grid[r][cc]=null}}
  minV=Math.max(minV,thr*2);if(curV<minV)curV=minV;if(nextV<minV)nextV=pickV();updNext();
  fx.text(150,TOP+150,'PALIER '+fmt(m)+' !','#ffe066',30);
@@ -731,8 +735,8 @@ function bomb(){if(state!=='play'||paused||bombs<=0){snd(140,.1,'sawtooth',.03);
 /* ---------- SOCIAL (Firebase : connexion, profil, amis, discussions, classements) ---------- */
 {
 const root=$('v-social');
-const GAMES=[['tong','Tongkitong','pts'],['carnage','Carnage','victoires'],['bblast','Block Blast','pts'],['lizard','Lézard','niv.'],['plat','Aventure','pts'],['snake','Snake','pts'],['g2048inf','2048 infini','pts'],['g2048goal','2048 objectif','pts'],['blocs','Blocs','pts'],['space','Astro','pts'],['arrows','Flèches','niv.'],['potions','Fioles','niv.'],['race0','Bolide Campagne','m'],['race1','Bolide Lune','m'],['race2','Bolide Désert','m'],['race3','Bolide Arctique','m']];
-const CAPS={tong:20000000,carnage:100000,bblast:5000000,lizard:10000,plat:1000000,snake:4000,blocs:2000000,space:5000000,g2048inf:1e15,g2048goal:1e7,arrows:10000,potions:10000,race0:200000,race1:200000,race2:200000,race3:200000};
+const GAMES=[['tong','Tongkitong','pts'],['carnage','Carnage','victoires'],['bblast','Block Blast','pts'],['lizard','Lézard','niv.'],['plat','Aventure','pts'],['snake','Snake','pts'],['g2048i','2048 infini','pts'],['g2048goal','2048 objectif','pts'],['blocs','Blocs','pts'],['space','Astro','pts'],['arrows','Flèches','niv.'],['potions','Fioles','niv.'],['race0','Bolide Campagne','m'],['race1','Bolide Lune','m'],['race2','Bolide Désert','m'],['race3','Bolide Arctique','m']];
+const CAPS={tong:20000000,carnage:100000,bblast:5000000,lizard:10000,plat:1000000,snake:4000,blocs:2000000,space:5000000,g2048i:1e7,g2048goal:1e7,arrows:10000,potions:10000,race0:200000,race1:200000,race2:200000,race3:200000};
 const STEP={arrows:3,potions:3,lizard:3};
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -853,12 +857,12 @@ function groupMenu(k){const g=groups[k.slice(2)];if(!g)return;const fr=friends()
    else if(c==='add'){const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value);if(!sel.length)return;await on.addGroup(g.id,sel);for(const u of sel)on.push('gmsg',u,{gid:g.id,text:'t’a ajouté au groupe'});dd.remove()}
    else if(c==='leave'){await on.setGroup(g.id,{m:g.m.filter(u=>u!==me)});dd.remove();chatWith=null;render()}}catch(x){notify('Groupe',errMsg(x))}})}
 // ----- Niveau de joueur, succès et récompense du jour -----
-const XREF={tong:200000,carnage:40,bblast:50000,lizard:80,plat:40000,snake:1200,g2048inf:500000,g2048goal:50000,blocs:80000,space:150000,arrows:80,potions:80,race0:4000,race1:4000,race2:4000,race3:4000};
+const XREF={tong:200000,carnage:40,bblast:50000,lizard:80,plat:40000,snake:1200,g2048i:60000,g2048goal:50000,blocs:80000,space:150000,arrows:80,potions:80,race0:4000,race1:4000,race2:4000,race3:4000};
 const stats={},statsReq={};
 const nfr=v=>Math.round(v).toLocaleString('fr-FR');
 const lvlOf=x=>Math.floor(Math.sqrt(Math.max(0,x)/40))+1,lvlXp=l=>40*(l-1)*(l-1);
 function xpOf(id){const s=P(id).sc||{},t=stats[id]||{};let x=0;for(const k in XREF){const v=Math.max(0,+s[k]||0);if(v>0)x+=100+Math.round(900*Math.min(1,Math.log10(1+v)/Math.log10(1+XREF[k])))}return x+(t.b|0)+(t.p4|0)*40}
-const BADGES=[['🐍','Charmeur','300 pts à Snake',id=>sc(id,'snake')>=300],['🧱','Maçon','10 000 pts à Blocs',id=>sc(id,'blocs')>=1e4],['🚀','As de l’espace','20 000 pts à Astro',id=>sc(id,'space')>=2e4],['🔢','Fusionneur','10 000 pts à 2048',id=>sc(id,'g2048inf')>=1e4],['💥','Démolisseur','5 000 pts à Block Blast',id=>sc(id,'bblast')>=5e3],['🏹','Archer','Niveau 20 à Flèches',id=>sc(id,'arrows')>=20],['🧪','Alchimiste','Niveau 20 à Fioles',id=>sc(id,'potions')>=20],['🦎','Gecko','Niveau 20 à Lézard',id=>sc(id,'lizard')>=20],['🍄','Aventurier','5 000 pts à Aventure',id=>sc(id,'plat')>=5e3],['🏔️','Grimpeur','1 000 m à Bolide',id=>['race0','race1','race2','race3'].some(k=>sc(id,k)>=1000)],['🩴','Tueur de tong','20 000 pts à Tongkitong',id=>sc(id,'tong')>=2e4],['🔥','Premier sang','1 victoire à Carnage',id=>sc(id,'carnage')>=1],['👑','Roi du bitume','10 victoires à Carnage',id=>sc(id,'carnage')>=10],['🔴','Stratège','5 victoires à Puissance 4',id=>((stats[id]||{}).p4|0)>=5],['📅','Fidèle','7 jours d’affilée',id=>((stats[id]||{}).sm|0)>=7],['🤝','Bande de potes','3 amis',id=>(P(id).out||[]).length>=3],['⭐','Vétéran','Niveau 10',id=>lvlOf(xpOf(id))>=10]];
+const BADGES=[['🐍','Charmeur','300 pts à Snake',id=>sc(id,'snake')>=300],['🧱','Maçon','10 000 pts à Blocs',id=>sc(id,'blocs')>=1e4],['🚀','As de l’espace','20 000 pts à Astro',id=>sc(id,'space')>=2e4],['🔢','Fusionneur','10 000 pts à 2048',id=>sc(id,'g2048i')>=1e4],['💥','Démolisseur','5 000 pts à Block Blast',id=>sc(id,'bblast')>=5e3],['🏹','Archer','Niveau 20 à Flèches',id=>sc(id,'arrows')>=20],['🧪','Alchimiste','Niveau 20 à Fioles',id=>sc(id,'potions')>=20],['🦎','Gecko','Niveau 20 à Lézard',id=>sc(id,'lizard')>=20],['🍄','Aventurier','5 000 pts à Aventure',id=>sc(id,'plat')>=5e3],['🏔️','Grimpeur','1 000 m à Bolide',id=>['race0','race1','race2','race3'].some(k=>sc(id,k)>=1000)],['🩴','Tueur de tong','20 000 pts à Tongkitong',id=>sc(id,'tong')>=2e4],['🔥','Premier sang','1 victoire à Carnage',id=>sc(id,'carnage')>=1],['👑','Roi du bitume','10 victoires à Carnage',id=>sc(id,'carnage')>=10],['🔴','Stratège','5 victoires à Puissance 4',id=>((stats[id]||{}).p4|0)>=5],['📅','Fidèle','7 jours d’affilée',id=>((stats[id]||{}).sm|0)>=7],['🤝','Bande de potes','3 amis',id=>(P(id).out||[]).length>=3],['⭐','Vétéran','Niveau 10',id=>lvlOf(xpOf(id))>=10]];
 const lvlChip=id=>'<span class="lvl">⭐'+lvlOf(xpOf(id))+'</span>';
 function ensureStats(id){if(!on||stats[id]||statsReq[id])return;statsReq[id]=1;on.getStats(id).then(v=>{if(v)stats[id]=v;else stats[id]={};render()})}
 function xpCard(id){const x=xpOf(id),l=lvlOf(x),a=lvlXp(l),b=lvlXp(l+1),pc=Math.round((x-a)/(b-a)*100),got=BADGES.filter(bd=>bd[3](id));
@@ -940,7 +944,7 @@ function pane(){
   const gen=rankG==='all',g=GAMES.find(x=>x[0]===rankG),pts=gen?rankPts(base):null;
   let ids=gen?base.filter(id=>pts[id]>0):base.filter(id=>sc(id,rankG)>0);
   ids.sort(gen?(a,b)=>pts[b]-pts[a]:(a,b)=>sc(b,rankG)-sc(a,rankG));
-  const val=id=>gen?pts[id]+' pts':(g[0]==='g2048inf'&&sc(id,rankG)>=1e5?fmtN(sc(id,rankG)):sc(id,rankG))+' '+g[2];
+  const val=id=>gen?pts[id]+' pts':nf(sc(id,rankG))+' '+g[2];
   return '<div class="chips"><button data-act="rg" data-v="all" class="'+(gen?'on':'')+'">🏆 Général</button>'+GAMES.map(([k,l])=>'<button data-act="rg" data-v="'+k+'" class="'+(k===rankG?'on':'')+'">'+l+'</button>').join('')+'</div>'+
   '<div class="seg"><button data-act="rf" data-v="all" class="'+(rankF==='all'?'on':'')+'">Tout le monde</button><button data-act="rf" data-v="fr" class="'+(rankF==='fr'?'on':'')+'">Mes amis</button></div>'+
   (gen?'<p class="mut tiny center">Dans chaque classement, le 1er gagne 100 pts, le 2e 90 pts… (10 pts minimum). On additionne tout.</p>':'')+
@@ -972,7 +976,7 @@ function pane(){
   return '<div class="fhead"><h4>Discussions</h4><button class="fplus" data-act="newgrp">👥 Groupe</button></div>'+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'"><span class="avw">'+(isG(f)?gAv(f):av(f)+pdot(f))+'</span><span class="nm">'+esc(isG(f)?gName(f):name(f))+'<small>'+(last&&isG(f)&&!last.k?esc(last.from===me?'Toi':name(last.from))+' : ':'')+(last?(last.del?'🚫 Message supprimé':last.au?'🎤 Message vocal':last.k==='call'?(last.cv?'🎥':'📞')+' Appel':last.img&&!last.x?'📷 Photo':esc(last.x.slice(0,40))):'Aucun message')+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):'<p class="mut">Ajoute des amis pour discuter avec eux.</p>')}
  if(tab==='me'){const p=myP;if(Date.now()-walAt>60000)walletGet();return '<div class="pcard'+(banOf(me)?' bn':'')+'">'+(banOf(me)?'<i class="pbn '+banOf(me)+'"></i>':'')+av(me,72)+'<div><h3>'+nmc(me)+' '+lvlChip(me)+'</h3>'+ttlOf(me)+'<p class="mut">Code ami : <b class="code">#'+esc(p.code)+'</b></p></div></div>'+'<div class="wme"><span>💎 <b>'+(wal?nfr(wal.e):'…')+'</b> Éclats</span><button data-act="wheel">🎡 Roue</button><button data-act="shop">🛍️ Boutique</button></div>'+xpCard(me)+
   '<div class="phrow"><label>Changer la photo<input id="s-photo" type="file" accept="image/*" hidden></label>'+(p.ph?'<button data-act="delph">Retirer la photo</button>':'')+'</div><p class="mut tiny">Ta photo n’est visible que par tes amis.</p>'+'<label class="lab">Pseudo<input id="s-ps2" maxlength="16" value="'+esc(p.pseudo)+'" autocomplete="off"></label><label class="lab">Bio (visible par tous)<textarea id="s-bio" class="bio-in" maxlength="150" placeholder="Parle un peu de toi, tes jeux préférés…">'+esc(p.bio||'')+'</textarea></label>'+'<div class="avs">'+AVC.map((c,i)=>'<button data-act="setav" data-v="'+i+'" class="'+(i===(p.av|0)?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><button class="sbig" data-act="rename">Enregistrer</button>'+errBox()+'<button class="sbig" data-act="card" data-v="'+me+'" style="background:#1f4d4a;color:#fff">Voir ma carte de profil</button>'+
-  '<h4>Mes records en ligne</h4><div class="stats">'+GAMES.map(([k,l,u])=>'<div><span>'+l+'</span><b>'+(k==='g2048inf'&&sc(me,k)>=1e5?fmtN(sc(me,k)):sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
+  '<h4>Mes records en ligne</h4><div class="stats">'+GAMES.map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
   (STORE?'':'<div class="don"><b>Soutiens TWIKAP Arcade</b><span>Tes dons servent à sortir l’appli sur le Play Store et l’App Store : plus d’avertissements à l’installation, des mises à jour automatiques et une vraie version iPhone. Merci !</span><a href="https://ko-fi.com/twikap" target="_blank" rel="noopener">Faire un don sur Ko-fi</a><small>Si tu as moins de 18 ans, demande d’abord à tes parents.</small></div>')+'<button class="sbig" data-act="bug" style="background:#3b2f1d;color:#fde68a">🐞 Signaler un bug</button><p class="mut tiny">'+friends().length+' ami(s) · '+Object.keys(profs).length+' joueur(s) inscrit(s) · version '+WEB_VERSION+'</p><button class="sbig out" data-act="logout">Se déconnecter</button><button class="sbig delacc" data-act="delacc">'+(confirmDel?'⚠️ Appuie encore pour tout supprimer':'Supprimer mon compte')+'</button><p class="mut tiny"><a href="https://twistedshelf517.github.io/twikap-arcade/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a></p>'}
  return ''}
 const IMGRE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
@@ -999,7 +1003,6 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith);
  {const l=(chats[chatWith]||[]).slice(-1)[0],k=chatWith;if(l&&fxLast[k]!==undefined&&fxLast[k]!==l.id&&l.from!==me&&Date.now()-l.t<20000&&!l.del){const x=cosI(l.from,'s');if(x)playSendFx(x.id);const o=cosI(l.from,'o');if(o&&!mute&&st.get('msgsnd')!==2)playO(o.id)}if(l)fxLast[k]=l.id;else fxLast[k]=null}if(m._h!==html){const stick=m._stick!==false;m.innerHTML=html;m._h=html;const l=(chats[chatWith]||[]).slice(-1)[0];if(stick||(l&&l.from===me)){m.scrollTop=m.scrollHeight;m._stick=true}}markSeen()}
 function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML='<img alt="Photo" src="'+src+'"><button aria-label="Fermer">×</button>';d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
-function fmtN(v){const u=['K','M','B','T','Q'];let i=-1;while(v>=1000&&i<4){v/=1000;i++}return Math.floor(v)+u[i]}
 window.__myName=()=>myP&&myP.pseudo;window.__myUid=()=>me;window.__socName=id=>name(id);window.__socOnline=()=>me&&on&&myP?on:null;window.__socFriends=()=>friends().map(id=>({id,name:name(id)}));
 function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  if(inChat&&root.dataset.cw===chatWith&&$('s-msgs')){updMsgs();if(cur==='social')hud();return}
@@ -1129,7 +1132,7 @@ function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL
   c.getContext('2d').drawImage(img,(s-w)/2,(s-h)/2,w,h);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};
  img.onerror=()=>{URL.revokeObjectURL(u);rej({message:'Image illisible'})};img.src=u})}
 function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),isMe=id===me;ensureStats(id);const bdg=BADGES.filter(bd=>bd[3](id));
- const recs=GAMES.filter(([k])=>sc(id,k)>0).map(([k,l,u])=>'<div><span>'+l+'</span><b>'+(k==='g2048inf'&&sc(id,k)>=1e5?fmtN(sc(id,k)):sc(id,k))+' '+u+'</b></div>').join('');
+ const recs=GAMES.filter(([k])=>sc(id,k)>0).map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(id,k))+' '+u+'</b></div>').join('');
  let acts='';
  if(isMe)acts='<span class="tag">C’est ta carte : c’est ce que voient les autres joueurs.</span>';
  else if(fr.includes(id))acts='<button class="sb ok" data-act="open" data-v="'+id+'">Message</button><button class="sb no" data-act="rem" data-v="'+id+'">Retirer</button>';
