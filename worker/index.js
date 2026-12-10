@@ -622,8 +622,10 @@ async function wheel(env, uid, b) {
         if (mode === 'ad') {
           // vérification Google activée (SSV=1) : gains pleins seulement si Google a confirmé la pub regardée ;
           // sinon l'appli redemande quelques secondes, puis le tour passe en gains ÷3 (et ne compte pas pour le Super Twist)
-          if (env.SSV === '1' && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; mode = 'free'; unverified = true; }
-          else { if (env.SSV === '1') cr--; da++; }
+          // pub Unity : vérifiée seulement une fois la clé de rappel Unity (UNITY_S2S) installée, sinon on fait confiance à l'appli
+          const verify = b.p === 'u' ? !!env.UNITY_S2S : env.SSV === '1';
+          if (verify && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; mode = 'free'; unverified = true; }
+          else { if (verify) cr--; da++; }
         }
         hn++;
       }
@@ -689,6 +691,32 @@ async function ssvCallback(env, url) {
   return new Response('ok');
 }
 
+// Vérification côté serveur d'Unity Ads (rappel S2S) : Unity appelle /unity?sid=<uid>&oid=<commande>&hmac=<signature> quand la pub a été vue en entier.
+// Signature : HMAC-MD5 (clé secrète donnée par le support Unity) des paramètres triés « clé=valeur » séparés par des virgules.
+async function md5(bytes) { return new Uint8Array(await crypto.subtle.digest('MD5', bytes)); }
+async function hmacMd5(secret, msg, digest = md5) {
+  let k = enc.encode(secret); if (k.length > 64) k = await digest(k);
+  const ip = new Uint8Array(64), op = new Uint8Array(64);
+  for (let i = 0; i < 64; i++) { const b = k[i] || 0; ip[i] = b ^ 0x36; op[i] = b ^ 0x5c; }
+  const m = enc.encode(msg), a = new Uint8Array(64 + m.length); a.set(ip); a.set(m, 64);
+  const inner = await digest(a), o = new Uint8Array(64 + inner.length); o.set(op); o.set(inner, 64);
+  return [...await digest(o)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const unitySigned = p => [...new Set(p.keys())].filter(k => k !== 'hmac').sort().map(k => k + '=' + p.get(k)).join(',');
+async function unityCallback(env, url) {
+  if (!env.UNITY_S2S) return new Response('pas configuré', { status: 400 });
+  const p = url.searchParams, sig = String(p.get('hmac') || '').toLowerCase();
+  if (!sig || await hmacMd5(env.UNITY_S2S, unitySigned(p)) !== sig) return new Response('signature', { status: 403 });
+  const uid = String(p.get('sid') || ''), oid = String(p.get('oid') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120);
+  if (!/^[A-Za-z0-9]{10,64}$/.test(uid) || !oid) return new Response('joueur', { status: 400 });
+  // une commande = un seul crédit, même si Unity rappelle plusieurs fois
+  const r = await commitRaw(env, [
+    { update: { name: DOCS + '/adtx/u_' + oid, fields: { u: sv(uid), t: iv(Date.now()) } }, currentDocument: { exists: false } },
+    { update: { name: DOCS + '/wallet/' + uid, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'cr', increment: iv(1) }] }]);
+  if (!r.ok) return new Response('Duplicate order', { status: r.status === 409 || r.status === 400 ? 400 : 500 });
+  return new Response('1');
+}
+
 export default {
   // chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
@@ -714,6 +742,7 @@ export default {
       return env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(wsForward(req, uid, wt.proto));
     }
     if (url.pathname === '/ssv') { try { return await ssvCallback(env, url); } catch (e) { return new Response('erreur', { status: 500 }); } }
+    if (url.pathname === '/unity') { try { return await unityCallback(env, url); } catch (e) { return new Response('erreur', { status: 500 }); } }
     if (req.method !== 'POST') return json({ ok: true, service: 'twikap-push' });
     try {
       const b = await req.json(), type = String(b.type || '');

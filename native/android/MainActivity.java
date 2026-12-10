@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkUpdaterPlugin.class);
         registerPlugin(TwikapNativePlugin.class);
+        registerPlugin(UnityAdsPlugin.class);
         super.onCreate(savedInstanceState);
         try { Notif.channels(this); } catch (Exception e) { }
         handle(getIntent());

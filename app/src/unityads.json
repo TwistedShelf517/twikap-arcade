@@ -1,0 +1,8 @@
+{
+  "note": "Identifiants Unity Ads de TWIKAP Arcade (publics, ils sont dans l'APK). test=true : pubs de test Unity, qui ne rapportent rien.",
+  "gameId": "800503378",
+  "reward": "BP_Rewarded_Android",
+  "banner": "BP_Banner_Android",
+  "interstitial": "BP_Interstitial_Android",
+  "test": false
+}

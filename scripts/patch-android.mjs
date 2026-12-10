@@ -22,6 +22,8 @@ if (!g.includes('signingConfigs')) {
   g = g.replace(/release\s*\{\s*minifyEnabled false/, 'release {\n            signingConfig signingConfigs.release\n            minifyEnabled false');
 }
 if (!g.includes('firebase-messaging')) g = g.replace(/dependencies\s*\{/, 'dependencies {\n    implementation "com.google.firebase:firebase-messaging:25.0.1"\n    implementation "androidx.core:core:1.15.0"');
+// Pubs Unity Ads (roue de la fortune), en plus d'AdMob
+if (!g.includes('unity-ads')) g = g.replace(/dependencies\s*\{/, 'dependencies {\n    implementation "com.unity3d.ads:unity-ads:4.22.0"');
 fs.writeFileSync(gradle, g);
 
 if (fs.existsSync('google-services.json')) {
