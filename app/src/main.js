@@ -1190,8 +1190,8 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  if(!w){L.textContent='Chargement…';GO.disabled=true;GO.textContent='🎡 Tourner';return}
  L.innerHTML='Tours : <b>'+w.left+'/'+w.per+'</b>'+(w.left<w.per?' · +'+w.per+' tours dans '+fmtLeft(w.next-Date.now()):'');
  S.innerHTML='<span>⚡ Super Twist</span><div class="wbar"><i style="width:'+Math.min(100,w.ads/w.need*100)+'%"></i></div><small>'+(w.superUsed?'utilisé, reviens demain':Math.min(w.ads,w.need)+'/'+w.need+' pubs')+'</small>';
- SP.hidden=!w.superReady||wBusy;const need=wAds&&wReady!==true;GO.disabled=wBusy||!w.left||need;const FR=$('w-free');if(FR)FR.hidden=!(wAds&&wReady===false&&w.left&&!wBusy);
- GO.textContent=!w.left?'Plus de tours · reviens dans '+fmtLeft(w.next-Date.now()):wAds?(wReady===true?'🎬 Regarder une pub et tourner':wReady===false?'Aucune pub dispo · nouvel essai…':'Chargement de la pub…'):'🎡 Tourner (sans pub : gains ÷3)';
+ SP.hidden=!w.superReady||wBusy;const paid=isPaid(),need=wAds&&wReady!==true&&!paid;GO.disabled=wBusy||!w.left||need;GO.classList.toggle('paid',paid&&!!w.left&&!wBusy);const FR=$('w-free');if(FR)FR.hidden=!(wAds&&wReady===false&&w.left&&!wBusy&&!paid);
+ GO.textContent=!w.left?'Plus de tours · reviens dans '+fmtLeft(w.next-Date.now()):paid?(wBusy?'La roue tourne…':'🎡 Lancer la roue !'):wAds?(wReady===true?'🎬 Regarder une pub et tourner':wReady===false?'Aucune pub dispo · nouvel essai…':'Chargement de la pub…'):'🎡 Tourner (sans pub : gains ÷3)';
  O.textContent='Chances : '+wVals().map((v,i)=>v+' ('+WH.odds[i]+' %)').join(' · ')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?' — Pub : '+adsMod.adError():''):' — Avec l’appli Android à jour, une pub regardée = gains ×3.');
  PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
 function wheelOpen(){if(wOv)return;if(!me||!myP){notify('Roue TWIKAP','Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.');openApp('social');return}trkScreen('wheel');
@@ -1205,15 +1205,23 @@ function wheelOpen(){if(wOv)return;if(!me||!myP){notify('Roue TWIKAP','Connecte-
  wReady=null;ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();wLoad()}).catch(()=>{});
  snd(660,.06,'triangle',.04,200)}
 let wRetry=null;
+// Pub regardée : le tour est gardé jusqu'à ce que le joueur lance la roue lui-même (1 h max)
+let wPaid=null;try{wPaid=JSON.parse(localStorage.getItem('twk_wpaid')||'null');if(wPaid&&Date.now()-wPaid.t>36e5)wPaid=null}catch(e){}
+const setPaid=v=>{wPaid=v;try{v?localStorage.setItem('twk_wpaid',JSON.stringify(v)):localStorage.removeItem('twk_wpaid')}catch(e){}};
+const isPaid=()=>!!(wPaid&&wPaid.u===me&&Date.now()-wPaid.t<36e5);
 function wLoad(){clearTimeout(wRetry);if(!wAds||!wOv||!adsMod)return;wReady=null;wUpd();adsMod.preloadAd(me).then(ok=>{if(!wOv)return;wReady=!!ok;wUpd();if(!ok)wRetry=setTimeout(wLoad,6000)})}
-async function wSpin(sup,free){if(wBusy||!wal)return;if(!sup&&wAds&&!free&&wReady!==true)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='';
+async function wSpin(sup,free){if(wBusy||!wal)return;const paid=!sup&&!free&&isPaid();if(!sup&&wAds&&!free&&!paid&&wReady!==true)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='',prov='';
  try{
-  if(!sup&&wAds&&!free){const r=await (await ads()).showRewarded(me);
+  if(paid){mode='ad';prov=wPaid.p||''}
+  else if(!sup&&wAds&&!free){const r=await (await ads()).showRewarded(me);
    if(r==='cancel'){toast('Pub fermée avant la fin : pas de tour cette fois.');return}
-   if(r!=='ok'){toast('La pub n’a pas pu se lancer, réessaie.');return}mode='ad'}
+   if(r!=='ok'){toast('La pub n’a pas pu se lancer, réessaie.');return}
+   // pas de lancement automatique : le joueur lance la roue quand il est revenu dessus
+   setPaid({p:adsMod&&adsMod.adProvider?adsMod.adProvider():'',t:Date.now(),u:me});chord([660,880,1047],60,.08);buzz(30);return}
   else if(!sup)note='Tour sans pub : gains ÷3.'
-  let res=null;for(let k=0;k<7;k++){res=await on.api('spin',{mode,last:k===6,p:mode==='ad'&&adsMod&&adsMod.adProvider?adsMod.adProvider():''});if(!(res&&res.wait))break;if(k===1&&$('w-go'))$('w-go').textContent='Vérification de la pub…';await new Promise(r=>setTimeout(r,1500))}
+  let res=null;for(let k=0;k<7;k++){res=await on.api('spin',{mode,last:k===6,p:prov});if(!(res&&res.wait))break;if(k===1&&$('w-go'))$('w-go').textContent='Vérification de la pub…';await new Promise(r=>setTimeout(r,1500))}
   if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.wait)?'La pub n’est pas encore confirmée, réessaie dans un instant.':(res&&res.error)||'Erreur, réessaie.');return}
+  if(paid)setPaid(null);
   if(!wOv)return;if(res.unverified)note='Pub pas confirmée à temps : gains ÷3.';mode=res.mode||mode;wLabels(mode);if($('w-go'))$('w-go').textContent='La roue tourne…';$('w-super').hidden=true;const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
   wRot=wRot+1800+(((target-wRot)%360)+360)%360;g.style.transition='transform 4.6s cubic-bezier(.12,.72,.08,1)';g.style.transform='rotate('+wRot+'deg)';
   [0,90,180,270,360,460,570,690,820,960,1110,1280,1470,1690,1940,2230,2570,2960,3420,3950].forEach(t=>setTimeout(()=>snd(900,.02,'square',.025),t));
