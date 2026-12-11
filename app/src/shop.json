@@ -99,6 +99,13 @@
       "price": 6000
     },
     {
+      "id": "b_founder",
+      "slot": "b",
+      "name": "Fondateur",
+      "price": 50000,
+      "ex": 1
+    },
+    {
       "id": "f_halo",
       "slot": "f",
       "name": "Halo doré",
@@ -153,6 +160,13 @@
       "price": 5000
     },
     {
+      "id": "f_founder",
+      "slot": "f",
+      "name": "Fondateur",
+      "price": 50000,
+      "ex": 1
+    },
+    {
       "id": "n_gold",
       "slot": "n",
       "name": "Doré",
@@ -193,6 +207,13 @@
       "slot": "n",
       "name": "Arc-en-ciel",
       "price": 3000
+    },
+    {
+      "id": "n_founder",
+      "slot": "n",
+      "name": "Fondateur",
+      "price": 50000,
+      "ex": 1
     },
     {
       "id": "t_gamer",
@@ -243,6 +264,13 @@
       "price": 7000
     },
     {
+      "id": "t_founder",
+      "slot": "t",
+      "name": "Fondateur ⚜️",
+      "price": 50000,
+      "ex": 1
+    },
+    {
       "id": "m_candy",
       "slot": "m",
       "name": "Bonbon",
@@ -289,6 +317,13 @@
       "slot": "m",
       "name": "Arc-en-ciel",
       "price": 4500
+    },
+    {
+      "id": "m_founder",
+      "slot": "m",
+      "name": "Fondateur",
+      "price": 50000,
+      "ex": 1
     },
     {
       "id": "s_hearts",
@@ -347,6 +382,14 @@
       "x": "🚀"
     },
     {
+      "id": "s_founder",
+      "slot": "s",
+      "name": "Fondateur",
+      "price": 50000,
+      "x": "⚜️",
+      "ex": 1
+    },
+    {
       "id": "o_coin",
       "slot": "o",
       "name": "Pièce",
@@ -394,6 +437,14 @@
       "name": "Fanfare",
       "price": 2500,
       "x": "🎺"
+    },
+    {
+      "id": "o_founder",
+      "slot": "o",
+      "name": "Fondateur",
+      "price": 50000,
+      "x": "🎼",
+      "ex": 1
     },
     {
       "id": "g_star",
@@ -457,7 +508,16 @@
       "name": "Couronne",
       "price": 4000,
       "x": "👑"
+    },
+    {
+      "id": "g_founder",
+      "slot": "g",
+      "name": "Fondateur",
+      "price": 50000,
+      "x": "⚜️",
+      "ex": 1
     }
   ],
-  "deal": 40
+  "deal": 40,
+  "exSpins": 1500
 }
