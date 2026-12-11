@@ -224,7 +224,7 @@ async function commitRaw(env, writes) {
   return fetch(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ writes }) });
 }
 // Offre du jour : un objet à -40 % qui change chaque jour à minuit (heure de Paris)
-function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0; const pool = SHOP.items.filter(i => !i.ex), it = pool[h % pool.length]; return { id: it.id, p: Math.max(10, Math.round(it.price * (100 - (SHOP.deal || 40)) / 1000) * 10) }; }
+function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0; const pool = SHOP.items.filter(i => !i.ex && !i.adm), it = pool[h % pool.length]; return { id: it.id, p: Math.max(10, Math.round(it.price * (100 - (SHOP.deal || 40)) / 1000) * 10) }; }
 // Cadeau du jour : des Éclats une fois par jour (heure de Paris), de plus en plus si on revient chaque jour (gros cadeau tous les 7 jours)
 const GIFT = [30, 40, 50, 60, 75, 90, 200];
 const giftOf = s => GIFT[(Math.max(1, s) - 1) % 7] + 10 * Math.min(5, Math.floor((Math.max(1, s) - 1) / 7));
@@ -285,6 +285,41 @@ async function pushOne(env, to, title, body, data) {
     android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: soc, sound: 'default', tag: 'eclats' } }, webpush: { headers: { TTL: '172800' } } };
   const r = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ message }) });
   return { sent: r.ok };
+}
+// Collection Co-fondateur : jamais en vente, l'admin la donne (ou la retire) d'un coup avec le code ami
+const COFO = SHOP.items.filter(i => i.adm).map(i => i.id);
+async function usersByPseudo(env, pseudo) {
+  const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'pseudo' }, op: 'EQUAL', value: { stringValue: pseudo } } }, limit: 2 } }) });
+  if (!r.ok) throw new Error('recherche ' + r.status);
+  return (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
+}
+async function admCofo(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  // l'admin invite par pseudo exact ou par code ami
+  const q = String(b.q || b.code || '').trim().slice(0, 30), cq = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (q.length < 2) return { error: 'Écris son pseudo ou son code ami', status: 400 };
+  let found = cq.length === 6 ? await usersByCode(env, cq) : [];
+  if (!found.length) found = await usersByPseudo(env, q);
+  if (!found.length) return { error: 'Aucun joueur avec le pseudo « ' + q + ' » (vérifie les majuscules) ni ce code', status: 404 };
+  if (found.length > 1) return { error: 'Plusieurs joueurs correspondent : utilise son code ami', status: 409 };
+  const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur', code = str(found[0].f, 'code');
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + to), own = arr(w.fields || {}, 'own'), has = COFO.every(id => own.includes(id));
+    if (b.dry) return { ok: true, pseudo, code, has };
+    const on = !b.off, next = on ? [...own, ...COFO.filter(id => !own.includes(id))] : own.filter(id => !COFO.includes(id));
+    const writes = [{ update: { name: DOCS + '/wallet/' + to, fields: { own: { arrayValue: { values: next.map(sv) } } } }, updateMask: { fieldPaths: ['own'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }];
+    if (!on) { const cos = await getDoc(env, 'cos/' + to), clr = {}; for (const id of COFO) { const sl = ITEMS[id].slot; if (str(cos, sl) === id) clr[sl] = sv(''); }
+      if (Object.keys(clr).length) writes.push({ update: { name: DOCS + '/cos/' + to, fields: clr }, updateMask: { fieldPaths: Object.keys(clr) } }); }
+    writes.push({ update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), cofo: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } });
+    const r = await commitRaw(env, writes);
+    if (r.ok) {
+      let push = {}; if (on) try { push = await pushOne(env, to, '👑 Tu es Co-fondateur de TWIKAP !', 'Ta collection Co-fondateur t’attend dans la boutique : bannière, effet photo, titre…', { cofo: '1' }); } catch (e) {}
+      return { ok: true, pseudo, code, on, push };
+    }
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
 }
 async function admFx(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
@@ -595,6 +630,7 @@ async function wheel(env, uid, b) {
   if (act === 'p4') return await p4Move(env, uid, b);
   if (act === 'admgift') return await admGift(env, uid, b);
   if (act === 'admfx') return await admFx(env, uid, b);
+  if (act === 'admcofo') return await admCofo(env, uid, b);
   if (act === 'admreset') {
     if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
     const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -674,6 +710,7 @@ async function wheel(env, uid, b) {
     for (let tries = 0; tries < 4; tries++) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, own = arr(f, 'own'), e = ival(f, 'e');
       if (own.includes(id)) return { error: 'Déjà acheté', status: 400 };
+      if (it.adm) return { error: 'Collection Co-fondateur : elle ne s’achète pas, elle est offerte par TWIKAP', status: 403 };
       if (it.ex && !exOk(f)) return { error: 'Objet Fondateur : il faut ' + EXN.toLocaleString('fr-FR') + ' tours de roue, ou le gagner lors d’un événement', status: 403 };
       const price = priceOf(it, t); if (e < price) return { error: 'Pas assez d’Éclats', status: 400 };
       const r = await commitRaw(env, [
@@ -794,7 +831,7 @@ export default {
       if (!(await rl(env, 'RL_API', uid))) return tooMany();
       if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid))) return tooMany();
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
-      if (/^(wheel|spin|shop|gift|delwallet|admgift|admfx|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

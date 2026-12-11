@@ -106,6 +106,13 @@
       "ex": 1
     },
     {
+      "id": "b_cofounder",
+      "slot": "b",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1
+    },
+    {
       "id": "f_halo",
       "slot": "f",
       "name": "Halo doré",
@@ -167,6 +174,13 @@
       "ex": 1
     },
     {
+      "id": "f_cofounder",
+      "slot": "f",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1
+    },
+    {
       "id": "n_gold",
       "slot": "n",
       "name": "Doré",
@@ -214,6 +228,13 @@
       "name": "Fondateur",
       "price": 50000,
       "ex": 1
+    },
+    {
+      "id": "n_cofounder",
+      "slot": "n",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1
     },
     {
       "id": "t_gamer",
@@ -271,6 +292,14 @@
       "ex": 1
     },
     {
+      "id": "t_cofounder",
+      "slot": "t",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1,
+      "ic": "cofo"
+    },
+    {
       "id": "m_candy",
       "slot": "m",
       "name": "Bonbon",
@@ -324,6 +353,13 @@
       "name": "Fondateur",
       "price": 50000,
       "ex": 1
+    },
+    {
+      "id": "m_cofounder",
+      "slot": "m",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1
     },
     {
       "id": "s_hearts",
@@ -390,6 +426,15 @@
       "ex": 1
     },
     {
+      "id": "s_cofounder",
+      "slot": "s",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1,
+      "x": "👑",
+      "ic": "cofo"
+    },
+    {
       "id": "o_coin",
       "slot": "o",
       "name": "Pièce",
@@ -445,6 +490,14 @@
       "price": 50000,
       "x": "🎼",
       "ex": 1
+    },
+    {
+      "id": "o_cofounder",
+      "slot": "o",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1,
+      "x": "🎼"
     },
     {
       "id": "g_star",
@@ -516,6 +569,15 @@
       "price": 50000,
       "x": "⚜️",
       "ex": 1
+    },
+    {
+      "id": "g_cofounder",
+      "slot": "g",
+      "name": "Co-fondateur",
+      "price": 50000,
+      "adm": 1,
+      "x": "👑",
+      "ic": "cofo"
     }
   ],
   "deal": 40,
