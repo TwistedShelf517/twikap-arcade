@@ -936,8 +936,12 @@ function subFriends(){if(!on)return;subGroups();const fs=friends().slice(0,30);i
  for(const f of fs)if(!rsubs[f]&&on.watchReads)rsubs[f]=on.watchReads(me,f,o=>{reads[f]=o;if(chatWith===f)updMsgs()});
  for(const f of fs)if(!subs[f])subs[f]=on.watchChat(me,f,list=>{const prev=unread(f);chats[f]=list;{let nt=0;for(const m of list)if(m.from===f&&m.t>nt)nt=m.t;if(nt>(lastD[f]||0)){lastD[f]=nt;on.markChat(me,f,'d')}}if(chatWith!==f&&unread(f)>prev&&st.get('msgsnd')!==2)msgSound(f);render();badge()},()=>{const u=subs[f];delete subs[f];try{u&&u()}catch(_){}setTimeout(subFriends,4000)});
  for(const f in subs)if(!fs.includes(f)){subs[f]();delete subs[f];delete chats[f]}}
-function subPhotos(){if(!on||!me)return;const want=[me,...friends()].filter(id=>P(id).ph).slice(0,40);
- for(const id of want)if(!phSubs[id])phSubs[id]=on.watchPhoto(id,d=>{photos[id]=d;render()});
+// Ma photo est toujours suivie (même si le profil n'a pas encore « ph », par ex. appli fermée juste après l'envoi sur iPhone)
+// et gardée sur le téléphone pour s'afficher tout de suite au lancement
+const phKey=()=>'twk_ph_'+me,phLoad=()=>{try{return localStorage.getItem(phKey())||''}catch(_){return ''}},phKeep=d=>{try{d?localStorage.setItem(phKey(),d):localStorage.removeItem(phKey())}catch(_){}};
+function subPhotos(){if(!on||!me)return;if(!photos[me]){const c=phLoad();if(c)photos[me]=c}
+ const want=[me,...friends().filter(id=>P(id).ph)].slice(0,40);
+ for(const id of want)if(!phSubs[id])phSubs[id]=on.watchPhoto(id,d=>{if(id===me){if(d){phKeep(d);if(myP&&!myP.ph)save({ph:true})}else if(!(myP&&myP.ph))phKeep('')}photos[id]=d||(id===me?phLoad():'');render()});
  for(const id in phSubs)if(!want.includes(id)){phSubs[id]();delete phSubs[id];delete photos[id]}}
 function clearSubs(){if(unsubCos){unsubCos();unsubCos=null}cos={};wal=null;wheelBadge();for(const id in phSubs){phSubs[id]();delete phSubs[id]}photos={};cardId=null;if(unsubUsers){unsubUsers();unsubUsers=null}if(unsubPriv){unsubPriv();unsubPriv=null}myDec=[];privOk=false;for(const f in subs){subs[f]();delete subs[f]}for(const f in chats)delete chats[f];profs={};myP=null}
 addEventListener('offline',()=>{if(cur==='social')render()});addEventListener('online',()=>{if(status==='off'&&!me)status='auth';if(cur==='social')render()});
@@ -1004,7 +1008,7 @@ function pane(){
    sendForm()}
   const fr=[...friends(),...Object.keys(groups).map(g=>'g:'+g)].map(f=>{const l=chats[f]||[];return{f,last:l[l.length-1]}}).sort((a,b)=>((b.last&&b.last.t)||0)-((a.last&&a.last.t)||0));
   return '<div class="fhead"><h4>Discussions</h4><button class="fplus" data-act="newgrp">👥 Groupe</button></div>'+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'"><span class="avw">'+(isG(f)?gAv(f):av(f)+pdot(f))+'</span><span class="nm">'+esc(isG(f)?gName(f):name(f))+'<small>'+(last&&isG(f)&&!last.k?esc(last.from===me?'Toi':name(last.from))+' : ':'')+(last?(last.del?'🚫 Message supprimé':last.au?'🎤 Message vocal':last.k==='call'?(last.cv?'🎥':'📞')+' Appel':last.img&&!last.x?'📷 Photo':esc(last.x.slice(0,40))):'Aucun message')+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):'<p class="mut">Ajoute des amis pour discuter avec eux.</p>')}
- if(tab==='me'){const p=myP;if(Date.now()-walAt>60000)walletGet();return '<div class="pcard'+(banOf(me)?' bn':'')+'">'+(banOf(me)?'<i class="pbn '+banOf(me)+'"></i>':'')+av(me,72)+'<div><h3>'+nmc(me)+' '+lvlChip(me)+'</h3>'+ttlOf(me)+'<p class="mut">Code ami : <b class="code">#'+esc(p.code)+'</b></p></div></div>'+'<div class="wme"><span>💎 <b>'+(wal?nfr(wal.e):'…')+'</b> Éclats</span><button data-act="wheel">🎡 Roue</button><button data-act="shop">🛍️ Boutique</button></div>'+xpCard(me)+
+ if(tab==='me'){const p=myP;if(Date.now()-walAt>60000)walletGet();return '<div class="pcard'+(banOf(me)?' bn':'')+'">'+(banOf(me)?'<i class="pbn '+banOf(me)+'"></i>':'')+av(me,72)+'<div><h3 data-act="cpy" data-v="ps" class="cpyt">'+nmc(me)+' '+lvlChip(me)+'</h3>'+ttlOf(me)+'<p class="mut" data-act="cpy" data-v="code">Code ami : <b class="code">#'+esc(p.code)+'</b></p><div class="cpyr"><button data-act="cpy" data-v="ps" aria-label="Copier mon pseudo">📋 Pseudo</button><button data-act="cpy" data-v="code" aria-label="Copier mon code ami">📋 Code</button></div></div></div>'+'<div class="wme"><span>💎 <b>'+(wal?nfr(wal.e):'…')+'</b> Éclats</span><button data-act="wheel">🎡 Roue</button><button data-act="shop">🛍️ Boutique</button></div>'+xpCard(me)+
   '<div class="phrow"><label>Changer la photo<input id="s-photo" type="file" accept="image/*" hidden></label>'+(p.ph?'<button data-act="delph">Retirer la photo</button>':'')+'</div><p class="mut tiny">Ta photo n’est visible que par tes amis.</p>'+'<label class="lab">Pseudo<input id="s-ps2" maxlength="16" value="'+esc(p.pseudo)+'" autocomplete="off"></label><label class="lab">Bio (visible par tous)<textarea id="s-bio" class="bio-in" maxlength="150" placeholder="Parle un peu de toi, tes jeux préférés…">'+esc(p.bio||'')+'</textarea></label>'+'<div class="avs">'+AVC.map((c,i)=>'<button data-act="setav" data-v="'+i+'" class="'+(i===(p.av|0)?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><button class="sbig" data-act="rename">Enregistrer</button>'+errBox()+'<button class="sbig" data-act="card" data-v="'+me+'" style="background:#1f4d4a;color:#fff">Voir ma carte de profil</button>'+
   '<h4>Mes records en ligne</h4><div class="stats">'+GAMES.map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
   (STORE?'':'<div class="don"><b>Soutiens TWIKAP Arcade</b><span>Tes dons servent à sortir l’appli sur le Play Store et l’App Store : plus d’avertissements à l’installation, des mises à jour automatiques et une vraie version iPhone. Merci !</span><a href="https://ko-fi.com/twikap" target="_blank" rel="noopener">Faire un don sur Ko-fi</a><small>Si tu as moins de 18 ans, demande d’abord à tes parents.</small></div>')+'<button class="sbig" data-act="bug" style="background:#3b2f1d;color:#fde68a">🐞 Signaler un bug</button><p class="mut tiny">'+friends().length+' ami(s) · '+Object.keys(profs).length+' joueur(s) inscrit(s) · version '+WEB_VERSION+'</p><button class="sbig out" data-act="logout">Se déconnecter</button><button class="sbig delacc" data-act="delacc">'+(confirmDel?'⚠️ Appuie encore pour tout supprimer':'Supprimer mon compte')+'</button><p class="mut tiny"><a href="https://twistedshelf517.github.io/twikap-arcade/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a></p>'}
@@ -1080,6 +1084,8 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='viewimg'){const mm=(chats[chatWith]||[])[+v];if(mm&&IMGRE.test(mm.img))showImg(mm.img)}
  else if(a==='setav'){save({av:+v})}
  else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if((ps!==myP.pseudo||bio!==(myP.bio||''))&&modBlock())return;if(ps.length<2){err='Ton pseudo doit faire au moins 2 caractères.';render();return}err='';await save({pseudo:ps.slice(0,16),bio});notify('Profil enregistré','Ta carte de profil est à jour.')}
+ else if(a==='cpy'){const ps=v==='ps',txt=ps?(myP&&myP.pseudo||''):(myP&&myP.code||'');if(txt)copyTxt(txt,ps?'Ton pseudo « '+txt+' »':'Ton code ami #'+txt)}
+ else if(a==='cpya'&&(isAdm()||String(v).split('|')[1]===me)){const [k,id]=String(v).split('|'),pp=P(id),ps=k==='ps',txt=ps?(pp.pseudo||''):(pp.code||'');if(txt)copyTxt(txt,ps?'Pseudo « '+txt+' »':'Code ami #'+txt)}
  else if(a==='invite'){const code=myP&&myP.code||'',url='https://twistedshelf517.github.io/twikap-arcade/?ami='+code;
   const text='Viens jouer avec moi sur TWIKAP Arcade ! Snake, 2048, Bolide, Astro… et on peut se défier dans les classements. Mon code ami : #'+code+'. Télécharge l’appli ici :';
   try{const {Share}=await import('@capacitor/share');await Share.share({title:'TWIKAP Arcade',text,url,dialogTitle:'Inviter un ami'})}
@@ -1098,7 +1104,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='c3join'){openRace(v)}
  else if(a==='cgu'){e.preventDefault();openUrl(CGU_URL)}
  else if(a==='block'){if(!confirmBlock){confirmBlock=v;render();return}confirmBlock=null;save({out:(myP.out||[]).filter(x=>x!==v)});setDec([...myDec,v]);cardId=null;notify('Joueur bloqué','Il ne peut plus t’envoyer de demande.');setTimeout(subFriends,300)}
- else if(a==='delph'){try{await on.delPhoto(me);await save({ph:false});delete photos[me]}catch(x){err=errMsg(x);render()}}});
+ else if(a==='delph'){try{await on.delPhoto(me);phKeep('');await save({ph:false});delete photos[me]}catch(x){err=errMsg(x);render()}}});
 let confirmBlock=null,confirmDel=false;
 async function sendPhoto(file){if(!file||!chatWith)return;if(modBlock())return;const to=chatWith;
  try{const d=await shrinkChat(file);sentFx();await on.sendMsg(me,to,'',d);notifyConv(to,'📷 Photo')}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x))}}
@@ -1156,11 +1162,16 @@ root.addEventListener('load',e=>{const t=e.target;if(t.classList&&t.classList.co
 root.addEventListener('pointerdown',e=>{if(e.target.closest('.sendb'))e.preventDefault()});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const m=$('s-msgs');if(m&&m._stick!==false)m.scrollTop=m.scrollHeight});
 root.addEventListener('change',async e=>{if(e.target.id!=='s-photo'||!e.target.files||!e.target.files[0])return;
- try{const d=await shrink(e.target.files[0]);await on.savePhoto(me,d);photos[me]=d;await save({ph:true});notify('Photo enregistrée','Tes amis verront ta nouvelle photo.')}catch(x){err=errMsg(x);render()}});
+ try{const d=await shrink(e.target.files[0]);await on.savePhoto(me,d);photos[me]=d;phKeep(d);await save({ph:true});notify('Photo enregistrée','Tes amis verront ta nouvelle photo.')}catch(x){err=errMsg(x);render()}});
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
  img.onload=()=>{const s=192,c=document.createElement('canvas');c.width=c.height=s;const k=Math.max(s/img.width,s/img.height),w=img.width*k,h=img.height*k;
   c.getContext('2d').drawImage(img,(s-w)/2,(s-h)/2,w,h);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};
  img.onerror=()=>{URL.revokeObjectURL(u);rej({message:'Image illisible'})};img.src=u})}
+// copie dans le presse-papiers (boutons 📋), avec une solution de secours pour les vieux navigateurs
+async function copyTxt(txt,label){const done=()=>{notify('Copié 📋',label+' est copié : colle-le où tu veux.');buzz(15)};
+ try{await navigator.clipboard.writeText(txt);done()}catch(_){try{const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done()}catch(__){notify('Copie impossible',txt)}}}
+// admin (clé admin sur ce téléphone) : copier le pseudo ou le code de n'importe quel joueur depuis sa carte
+const isAdm=()=>{try{return !!localStorage.getItem('twk_admin')}catch(_){return false}};
 function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),isMe=id===me;ensureStats(id);const bdg=BADGES.filter(bd=>bd[3](id));
  const recs=GAMES.filter(([k])=>sc(id,k)>0).map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(id,k))+' '+u+'</b></div>').join('');
  let acts='';
@@ -1170,7 +1181,7 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
  else if(og.includes(id))acts='<span class="tag">Demande envoyée</span>';
  else acts='<span class="tag">Pour l’ajouter, demande-lui son code ami (onglet Amis).</span>';
  if(!isMe)acts+='<button class="sb no" data-act="block" data-v="'+id+'">'+(confirmBlock===id?'Confirmer le blocage':'Bloquer')+'</button><button class="sb no" data-act="flag" data-v="'+id+'">Signaler</button>';
- return '<div class="pc-ov" data-act="closecard"><div class="pc'+(banOf(id)?' hasban':'')+'" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>'+(banOf(id)?'<div class="pban '+banOf(id)+'"></div>':'')+av(id,96)+'<h3>'+nmc(id)+' '+lvlChip(id)+'</h3>'+(ttlOf(id)?'<p class="pttl">'+ttlOf(id)+'</p>':'')+'<p class="mut">#'+esc(p.code||'')+'</p>'+(bdg.length?'<div class="bdgs">'+bdg.map(bd=>'<i title="'+esc(bd[1]+' : '+bd[2])+'">'+bd[0]+'</i>').join('')+'</div>':'')+'<p class="bio">'+(p.bio?esc(p.bio):'<span class="mut">Pas encore de bio.</span>')+'</p>'+(recs?'<h4>Records</h4><div class="stats">'+recs+'</div>':'<p class="mut">Pas encore de record.</p>')+'<div class="acts">'+acts+'</div></div></div>'}
+ return '<div class="pc-ov" data-act="closecard"><div class="pc'+(banOf(id)?' hasban':'')+'" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>'+(banOf(id)?'<div class="pban '+banOf(id)+'"></div>':'')+av(id,96)+(isAdm()||isMe?'<h3 class="cpyt" data-act="cpya" data-v="ps|'+id+'">':'<h3>')+nmc(id)+' '+lvlChip(id)+'</h3>'+(ttlOf(id)?'<p class="pttl">'+ttlOf(id)+'</p>':'')+(isAdm()||isMe?'<p class="mut cpyt" data-act="cpya" data-v="code|'+id+'">#'+esc(p.code||'')+'</p><div class="cpyr cpyc"><button data-act="cpya" data-v="ps|'+id+'">📋 Pseudo</button><button data-act="cpya" data-v="code|'+id+'">📋 Code</button></div>':'<p class="mut">#'+esc(p.code||'')+'</p>')+(bdg.length?'<div class="bdgs">'+bdg.map(bd=>'<i title="'+esc(bd[1]+' : '+bd[2])+'">'+bd[0]+'</i>').join('')+'</div>':'')+'<p class="bio">'+(p.bio?esc(p.bio):'<span class="mut">Pas encore de bio.</span>')+'</p>'+(recs?'<h4>Records</h4><div class="stats">'+recs+'</div>':'<p class="mut">Pas encore de record.</p>')+'<div class="acts">'+acts+'</div></div></div>'}
 /* ---------- ROUE DE LA FORTUNE + BOUTIQUE DE COSMÉTIQUES ---------- */
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
 let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
@@ -1411,8 +1422,8 @@ function admModal(){const d=admBox('<h3>🎁 Offrir des Éclats</h3><p>Le gagnan
   if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}if(!(n>=1&&n<=1e9)){m.textContent='⚠️ Entre 1 et 1 milliard d’Éclats.';return}
   go.disabled=true;m.textContent=step?'Envoi…':'Recherche du joueur…';const r=await admApi('admgift',{code,n,r:why,dry:step?0:1});go.disabled=false;
   if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');reset();return}
-  if(!step){step=1;m.innerHTML='Envoyer <b>'+nfr(n)+' 💎</b> à <b>'+escA(r.pseudo)+'</b> (#'+code+') ?';go.textContent='Envoyer';return}
-  m.innerHTML='✅ <b>'+nfr(n)+' 💎</b> envoyés à <b>'+escA(r.pseudo)+'</b>'+(r.push&&r.push.sent?' · notif envoyée':'')+' !';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
+  if(!step){step=1;m.innerHTML='Envoyer <b>'+n.toLocaleString('fr-FR')+' 💎</b> à <b>'+escA(r.pseudo)+'</b> (#'+code+') ?';go.textContent='Envoyer';return}
+  m.innerHTML='✅ <b>'+n.toLocaleString('fr-FR')+' 💎</b> envoyés à <b>'+escA(r.pseudo)+'</b>'+(r.push&&r.push.sent?' · notif envoyée':'')+' !';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 const row=(k,l,d,on)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><i class="tg'+(on?' on':'')+'"></i></button>';
 const link=(k,l,d)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><em>›</em></button>';
@@ -1541,6 +1552,18 @@ function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('acc
  $('app').classList.add('homeM');$('app').classList.remove('nopad');$('ctitle').textContent='Jeux';$('back1').textContent='◀ Social';$('xb').innerHTML='';$('al').textContent='jouer';$('bl').textContent='social';
  markSel();snd(330,.06,'triangle',.04);if(started)helpOnce('home','Choisis un jeu',HOME_HELP)}
 let started=false;setTimeout(()=>{started=true},5000);
+// Bulle flottante : la roue et la boutique depuis n'importe où (cachée pendant une partie, dans une discussion ou si on n'est pas connecté)
+{const fab=document.createElement('div');fab.id='fab';fab.hidden=true;
+ fab.innerHTML='<div class="fabm"><button data-f="w">🎡 Roue <b id="fabn"></b></button><button data-f="s">🛍️ Boutique</button></div><button class="fabb" aria-label="Roue et boutique">🎡<i id="fabd"></i></button>';
+ document.body.appendChild(fab);const close=()=>fab.classList.remove('open');
+ fab.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('fabb')){fab.classList.toggle('open');snd(660,.04,'triangle',.03);return}
+  close();if(b.dataset.f==='w'){if(window.__wheelOpen)window.__wheelOpen()}else if(window.__shopOpen)window.__shopOpen()});
+ document.addEventListener('click',e=>{if(!fab.contains(e.target))close()},true);
+ const upd=()=>{const g=cur&&G[cur],inGame=(g&&!g.app)||window.__c3dBack||window.__tkBack,lg=G.social&&G.social.online&&G.social.online(),
+  hide=!!(inGame||!lg||$('appv').classList.contains('chatfull')||document.querySelector('.whl-ov,.pc-ov,.vrec,.news'));
+  if(fab.hidden!==hide){fab.hidden=hide;if(hide)close()}
+  const wb=$('wbadge'),n=wb&&wb.style.display!=='none'?wb.textContent:'';const d=$('fabd'),fn=$('fabn');if(d){d.textContent=n;d.style.display=n&&n!=='0'?'block':'none'}if(fn)fn.textContent=n&&n!=='0'?n:''};
+ setInterval(upd,700);setTimeout(upd,1500)}
 
 /* ---------- notifications, aide, écran net (HiDPI), chargement, premier lancement ---------- */
 const HOME_HELP='Choisis une appli avec la croix, puis appuie sur A pour l’ouvrir. Les jeux « Arcade » se jouent dans la console, les autres s’ouvrent comme une appli.';
