@@ -504,14 +504,19 @@ html .bub.bs.m_founder small,html .bub.bs.m_cofounder small{color:#f5c451cc}
 .sgrid .sit:not(.sel) .spv,.sgrid .sit:not(.sel) .spv *,.sgrid .sit:not(.sel) .spv *::before,.sgrid .sit:not(.sel) .spv *::after,.sdeal .spv,.sdeal .spv *,.sdeal .spv *::before,.sdeal .spv *::after{animation:none!important;filter:none!important}
 @supports (-webkit-touch-callout:none){.sav.fx,.sav.fx::before,.sav.fx::after{filter:none!important}}
 .cpyc{justify-content:center;margin:0 0 8px}
-/* bulle flottante roue + boutique */
-#fab{position:fixed;right:14px;bottom:calc(22px + var(--sab,0px));z-index:55;display:flex;flex-direction:column;align-items:flex-end;gap:8px}#fab[hidden]{display:none}
-.fabb{position:relative;width:56px;height:56px;border-radius:50%;border:0;background:linear-gradient(135deg,#ff2e88,#a855f7);font-size:27px;line-height:1;box-shadow:0 6px 18px #ff2e8866,0 0 0 2px #ffffff40;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.fabb i{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;background:#facc15;color:#1a0b00;font:800 12px/20px Rubik,sans-serif;font-style:normal;display:none;box-shadow:0 0 0 2px #0b0b14}
-.fabm{display:none;flex-direction:column;align-items:flex-end;gap:8px}#fab.open .fabm{display:flex;animation:fabin .16s ease-out}
-.fabm button{min-height:46px;border:1px solid #ffffff26;border-radius:99px;padding:0 18px;background:#151528;color:#fff;font:800 15px Rubik,sans-serif;box-shadow:0 8px 20px #0009;cursor:pointer}
-.fabm b{display:inline-block;min-width:18px;margin-left:4px;padding:0 5px;border-radius:9px;background:#facc15;color:#1a0b00;font-size:12px}.fabm b:empty{display:none}
-@keyframes fabin{from{opacity:0;transform:translateY(8px)}}
+/* bouton 🎡 en haut : Roue + Boutique, il « respire » toutes les 3 s pour attirer l'œil */
+.awh{position:relative;flex:none;width:40px;height:40px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:linear-gradient(135deg,#ff2e88,#a855f7);font-size:21px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #ff2e8855;-webkit-tap-highlight-color:transparent;animation:awh 3s ease-in-out infinite}
+.awh[hidden]{display:none}.awh::after{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,#0000 35%,#ffffffb0 50%,#0000 65%) -120% 0/60% 100% no-repeat;animation:awhs 3s ease-in-out infinite;pointer-events:none}
+.awh i{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;border-radius:9px;padding:0 4px;background:#facc15;color:#1a0b00;font:800 11px/17px Rubik,sans-serif;font-style:normal;place-items:center;box-shadow:0 0 0 2px #fff}
+.awh.inhome{width:24px;height:24px;font-size:13px;box-shadow:0 2px 6px #ff2e8866}.awh.inhome i{min-width:14px;height:14px;font-size:9px;line-height:14px;top:-5px;right:-7px;box-shadow:none}
+.sttw{display:flex;align-items:center;gap:8px}
+@keyframes awh{0%,78%,100%{transform:scale(1);box-shadow:0 3px 10px #ff2e8855}86%{transform:scale(1.16) rotate(-8deg);box-shadow:0 0 0 4px #ff2e8833,0 4px 18px #ff2e88aa}93%{transform:scale(.96) rotate(4deg)}}
+@keyframes awhs{0%,78%{background-position:-120% 0}96%,100%{background-position:220% 0}}
+.awm{position:fixed;z-index:95;display:flex;flex-direction:column;gap:8px;align-items:flex-end;animation:fabin .16s ease-out}.awm[hidden]{display:none}
+.awm button{min-height:46px;border:1px solid #ffffff26;border-radius:99px;padding:0 18px;background:#151528;color:#fff;font:800 15px Rubik,sans-serif;box-shadow:0 8px 20px #0009;cursor:pointer}
+.awm b{display:inline-block;min-width:18px;margin-left:4px;padding:0 5px;border-radius:9px;background:#facc15;color:#1a0b00;font-size:12px}.awm b:empty{display:none}
+@keyframes fabin{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.awh,.awh::after{animation:none}}
 /* boutons fermer : croix bien centrée partout */
 button[aria-label="Fermer"],.wx,.pc .x,.lvx{display:inline-grid;place-items:center;padding:0;line-height:1;font-family:system-ui,-apple-system,sans-serif;font-weight:400;text-align:center}
 /* thème clair : textes pâles devenus lisibles, fond un peu moins blanc */

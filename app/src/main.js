@@ -1106,8 +1106,13 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='block'){if(!confirmBlock){confirmBlock=v;render();return}confirmBlock=null;save({out:(myP.out||[]).filter(x=>x!==v)});setDec([...myDec,v]);cardId=null;notify('Joueur bloqué','Il ne peut plus t’envoyer de demande.');setTimeout(subFriends,300)}
  else if(a==='delph'){try{await on.delPhoto(me);phKeep('');await save({ph:false});delete photos[me]}catch(x){err=errMsg(x);render()}}});
 let confirmBlock=null,confirmDel=false;
-async function sendPhoto(file){if(!file||!chatWith)return;if(modBlock())return;const to=chatWith;
- try{const d=await shrinkChat(file);sentFx();await on.sendMsg(me,to,'',d);notifyConv(to,'📷 Photo')}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x))}}
+async function sendPhoto(file,quiet){if(!file||!chatWith)return false;if(modBlock())return false;const to=chatWith;
+ try{const d=await shrinkChat(file);sentFx();await on.sendMsg(me,to,'',d);if(!quiet)notifyConv(to,'📷 Photo');return true}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x));return false}}
+// plusieurs photos d'un coup (10 max), envoyées l'une après l'autre, une seule notif pour l'ami
+async function sendPhotos(files){const l=[...(files||[])].filter(f=>/^image\//.test(f.type||'image/')).slice(0,10);if(!l.length)return;if(l.length===1){sendPhoto(l[0]);return}
+ const to=chatWith;let n=0;notify('📷 Envoi de '+l.length+' photos…','Garde la discussion ouverte quelques secondes.');
+ for(const f of l){if(chatWith!==to)break;if(await sendPhoto(f,true))n++}
+ if(n)notifyConv(to,'📷 '+n+' photo'+(n>1?'s':''));if((files||[]).length>10)notify('10 photos maximum','Les suivantes n’ont pas été envoyées.')}
 // ----- Messages vocaux -----
 const fmtDur=s=>{s=s|0;return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 let vrec=null;
@@ -1135,7 +1140,7 @@ function voicePlay(b){const m=(chats[chatWith]||[])[+b.dataset.v];if(!m||!m.au)r
  a.ontimeupdate=()=>{const d=a.duration&&isFinite(a.duration)?a.duration:m.ad||1;b.style.setProperty('--vp',Math.min(100,a.currentTime/d*100)+'%');em.textContent=fmtDur(a.currentTime)};
  a.play().catch(()=>notify('Lecture impossible','Ce format audio n’est pas lu par ton téléphone.'))}
 // Menu photo : appareil photo directement ou galerie
-function camMenu(){chooser('<h3>📷 Envoyer une photo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir dans la galerie<input type="file" accept="image/*" hidden></label></div>',()=>{},(e,d)=>{const f=e.target.files&&e.target.files[0];d.remove();sendPhoto(f)})}
+function camMenu(){chooser('<h3>📷 Envoyer une photo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir dans la galerie<input type="file" accept="image/*" multiple hidden></label><p class="mut tiny center">Jusqu’à 10 photos d’un coup</p></div>',()=>{},(e,d)=>{const fs=e.target.files;d.remove();sendPhotos(fs)})}
 // Appui long sur un message : supprimer pour tout le monde / masquer pour moi / copier
 function hideMsg(id){hidMsgs.add(id);try{localStorage.setItem('arc_hidmsg',JSON.stringify([...hidMsgs].slice(-500)))}catch(_){}}
 function msgMenu(m){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=chatWith;
@@ -1552,17 +1557,20 @@ function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('acc
  $('app').classList.add('homeM');$('app').classList.remove('nopad');$('ctitle').textContent='Jeux';$('back1').textContent='◀ Social';$('xb').innerHTML='';$('al').textContent='jouer';$('bl').textContent='social';
  markSel();snd(330,.06,'triangle',.04);if(started)helpOnce('home','Choisis un jeu',HOME_HELP)}
 let started=false;setTimeout(()=>{started=true},5000);
-// Bulle flottante : la roue et la boutique depuis n'importe où (cachée pendant une partie, dans une discussion ou si on n'est pas connecté)
-{const fab=document.createElement('div');fab.id='fab';fab.hidden=true;
- fab.innerHTML='<div class="fabm"><button data-f="w">🎡 Roue <b id="fabn"></b></button><button data-f="s">🛍️ Boutique</button></div><button class="fabb" aria-label="Roue et boutique">🎡<i id="fabd"></i></button>';
- document.body.appendChild(fab);const close=()=>fab.classList.remove('open');
- fab.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('fabb')){fab.classList.toggle('open');snd(660,.04,'triangle',.03);return}
-  close();if(b.dataset.f==='w'){if(window.__wheelOpen)window.__wheelOpen()}else if(window.__shopOpen)window.__shopOpen()});
- document.addEventListener('click',e=>{if(!fab.contains(e.target))close()},true);
- const upd=()=>{const g=cur&&G[cur],inGame=(g&&!g.app)||window.__c3dBack||window.__tkBack,lg=G.social&&G.social.online&&G.social.online(),
-  hide=!!(inGame||!lg||$('appv').classList.contains('chatfull')||document.querySelector('.whl-ov,.pc-ov,.vrec,.news'));
-  if(fab.hidden!==hide){fab.hidden=hide;if(hide)close()}
-  const wb=$('wbadge'),n=wb&&wb.style.display!=='none'?wb.textContent:'';const d=$('fabd'),fn=$('fabn');if(d){d.textContent=n;d.style.display=n&&n!=='0'?'block':'none'}if(fn)fn.textContent=n&&n!=='0'?n:''};
+// Bouton 🎡 en haut de l'écran (à gauche du pseudo dans les applis, à droite de TWIKAP à l'accueil) : Roue et Boutique depuis partout sauf en partie
+{const mk=cls=>{const b=document.createElement('button');b.className='awh '+cls;b.setAttribute('aria-label','Roue et boutique');b.innerHTML='🎡<i></i>';return b};
+ const bA=mk('inapp'),bH=mk('inhome'),menu=document.createElement('div');menu.className='awm';menu.hidden=true;
+ menu.innerHTML='<button data-f="w">🎡 Roue <b></b></button><button data-f="s">🛍️ Boutique</button>';document.body.appendChild(menu);
+ const asc=$('asc');if(asc)asc.parentNode.insertBefore(bA,asc);
+ const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,bH)}};putHome();
+ const close=()=>{menu.hidden=true};
+ const openMenu=b=>{if(!menu.hidden){close();return}const r=b.getBoundingClientRect();menu.style.top=Math.round(r.bottom+8)+'px';menu.style.right=Math.max(8,Math.round(innerWidth-r.right-8))+'px';menu.hidden=false;snd(660,.04,'triangle',.03)};
+ [bA,bH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openMenu(b)}));
+ menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.f==='w'){if(window.__wheelOpen)window.__wheelOpen()}else if(window.__shopOpen)window.__shopOpen()});
+ document.addEventListener('click',e=>{if(!menu.contains(e.target))close()},true);addEventListener('scroll',close,true);
+ const upd=()=>{putHome();const g=cur&&G[cur],inGame=(g&&!g.app)||window.__c3dBack||window.__tkBack,lg=G.social&&G.social.online&&G.social.online();
+  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;if(inGame||!lg)close();
+  const wb=$('wbadge'),n=wb&&wb.style.display!=='none'&&wb.textContent!=='0'?wb.textContent:'';for(const b of [bA,bH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}menu.querySelector('b').textContent=n};
  setInterval(upd,700);setTimeout(upd,1500)}
 
 /* ---------- notifications, aide, écran net (HiDPI), chargement, premier lancement ---------- */
