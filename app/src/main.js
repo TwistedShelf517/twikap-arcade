@@ -28,6 +28,7 @@ try{if(window.CSS&&CSS.supports&&!CSS.supports('height','1dvh'))document.querySe
 {
 const $=s=>document.getElementById(s);
 const st={get(k){try{return +localStorage.getItem('arc_'+k)||0}catch(e){return 0}},set(k,v){try{localStorage.setItem('arc_'+k,v)}catch(e){}}};
+document.documentElement.classList.toggle('nobout',st.get('nobout')===1);
 const msgEl=$('msg'),M={},G={};let msgHome=msgEl.parentNode;
 let cur=null;
 function paint(){const m=cur&&M[cur],lw=document.querySelector('.view.land .pwrap'),tgt=m&&lw?lw:msgHome;if(msgEl.parentNode!==tgt)tgt.appendChild(msgEl);if(m){msgEl.innerHTML='<div>'+m[0]+(m[1]?'<small>'+m[1]+'</small>':'')+'</div>';msgEl.classList.add('on')}else msgEl.classList.remove('on')}
@@ -1497,7 +1498,7 @@ const row=(k,l,d,on)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><
 const link=(k,l,d)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><em>›</em></button>';
 function render(){root.innerHTML='<div class="setp">'+
  '<h4>Son et sensations</h4>'+row('mute','Son','Bruitages des jeux et de l’accueil',!mute)+row('msgsnd','Son des messages','Petit bip quand un ami t’écrit',st.get('msgsnd')!==2)+row('novib','Vibrations','Le téléphone vibre aux moments forts',st.get('novib')!==1)+row('noshake','Tremblements d’écran','L’écran tremble lors des chocs et explosions',st.get('noshake')!==1)+
- '<h4>Personnalisation</h4>'+link('theme','🌗 Thème',themeName())+link('chatbg','🖼 Fond des discussions',(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['','Ma photo'])[1])+link('ringtone','🔔 Sonnerie d’appel',localStorage.getItem('arc_ringname')||'Son par défaut')+link('msgtone','💬 Son des messages',localStorage.getItem('arc_msgname')||'Son TWIKAP par défaut')+
+ '<h4>Personnalisation</h4>'+link('theme','🌗 Thème',themeName())+row('nobout','Contours des boutons','Un liseré autour de chaque bouton pour mieux les voir',st.get('nobout')!==1)+link('chatbg','🖼 Fond des discussions',(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['','Ma photo'])[1])+link('ringtone','🔔 Sonnerie d’appel',localStorage.getItem('arc_ringname')||'Son par défaut')+link('msgtone','💬 Son des messages',localStorage.getItem('arc_msgname')||'Son TWIKAP par défaut')+
  '<h4>Compte et amis</h4>'+link('account','Mon compte','Profil, photo, bio, déconnexion')+row('hideon','Statut en ligne','Tes amis voient quand tu es en ligne et à quoi tu joues',st.get('hideon')!==1)+link('invite','Inviter un ami','Partage le lien de l’appli')+(TN?link('fullscreen','Appels en plein écran','Autorise la sonnerie sur l’écran verrouillé, comme un vrai appel'):'')+link('testpush',(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())?'Tester les notifications':'Activer et tester les notifications','T’envoie une notif pour vérifier que tout marche')+
  '<h4>Appli</h4>'+link('update','Rechercher une mise à jour','Version installée : '+WEB_VERSION)+link('tips','Réafficher les astuces','Les petites explications au lancement des jeux')+link('bug','🐞 Signaler un bug','Quelque chose ne marche pas ? Dis-le-nous')+(STORE?'':link('site','Site de TWIKAP Arcade','Télécharger, installer, questions fréquentes'))+row('stats','Statistiques anonymes','Compte les visites et les jeux lancés (Google Analytics)',!!(window.TWKStats&&window.TWKStats.choice()==='oui'))+link('cgu','Conditions d’utilisation','Règles de conduite, signalements et sanctions')+link('privacy','Confidentialité','Données utilisées et suppression du compte')+(STORE?'':link('kofi','Soutenir le projet','Faire un don sur Ko-fi'))+
  (admKey()?'<h4>Admin</h4>'+link('admflags','🚩 Signalements','Messages et joueurs signalés : classer, rendre muet, bannir')+link('admbans','🚫 Sanctions','Rendre muet ou bannir avec un code ami, lever une sanction')+link('admgift','🎁 Offrir des Éclats','Concours : envoie des Éclats à un joueur avec son code ami')+link('admfx','⚜️ Droit Fondateur','Événement : autorise un joueur à acheter les objets Fondateur')+link('admcofo','👑 Co-fondateur','Donne (ou retire) toute la collection Co-fondateur à un joueur')+link('admstats','📊 Statistiques des joueurs','Comptes créés, nouveaux, en ligne, venus aujourd’hui')+link('admitem','🗑️ Retirer un objet','Enlève un seul objet de la boutique à un joueur')+link('admreset','🧹 Réinitialiser un joueur','Remet à zéro ses Éclats et ses achats de la boutique')+link('admrec','🏆 Effacer les records d’un tricheur','Records et victoires à zéro, il ne peut plus en publier')+link('admoff','Retirer l’accès admin','Sur ce téléphone seulement'):'')+'<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>'+(confirmWipe?'Appuie encore pour confirmer':'Effacer mes records sur ce téléphone')+'</b><small>Les scores en ligne restent dans les classements</small></span></button>'+
@@ -1506,6 +1507,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  if(k!=='wipe')confirmWipe=0;
  if(k==='mute'){mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?'SON OFF':'SON ON';if(!mute)snd(660,.08)}
  else if(k==='msgsnd')st.set('msgsnd',st.get('msgsnd')===2?0:2);
+ else if(k==='nobout'){st.set('nobout',st.get('nobout')===1?0:1);document.documentElement.classList.toggle('nobout',st.get('nobout')===1)}
  else if(k==='novib'){st.set('novib',st.get('novib')===1?0:1);buzz(40)}
  else if(k==='noshake'){st.set('noshake',st.get('noshake')===1?0:1)}
  else if(k==='hideon'){st.set('hideon',st.get('hideon')===1?0:1);window.__presReconnect&&window.__presReconnect()}
@@ -1622,17 +1624,17 @@ function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('acc
 let started=false;setTimeout(()=>{started=true},5000);
 // Bouton 🎡 en haut de l'écran (à gauche du pseudo dans les applis, à droite de TWIKAP à l'accueil) : Roue et Boutique depuis partout sauf en partie
 {const mk=cls=>{const b=document.createElement('button');b.className='awh '+cls;b.setAttribute('aria-label','Roue et boutique');b.innerHTML='🎡<i></i>';return b};
- const bA=mk('inapp'),bH=mk('inhome'),menu=document.createElement('div');menu.className='awm';menu.hidden=true;
+ const bA=mk('inapp'),bH=mk('inhome'),gH=document.createElement('button'),menu=document.createElement('div');gH.className='awh gear';gH.setAttribute('aria-label','Paramètres');gH.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';gH.addEventListener('click',e=>{e.stopPropagation();snd(500,.04,'triangle',.03);openApp('settings')});menu.className='awm';menu.hidden=true;
  menu.innerHTML='<button data-f="w">🎡 Roue <b></b></button><button data-f="s">🛍️ Boutique</button>';document.body.appendChild(menu);
  const asc=$('asc');if(asc)asc.parentNode.insertBefore(bA,asc);
- const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,bH)}};putHome();
+ const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,bH,gH)}};putHome();
  const close=()=>{menu.hidden=true};
  const openMenu=b=>{if(!menu.hidden){close();return}const r=b.getBoundingClientRect();menu.style.top=Math.round(r.bottom+8)+'px';menu.style.right=Math.max(8,Math.round(innerWidth-r.right-8))+'px';menu.hidden=false;snd(660,.04,'triangle',.03)};
  [bA,bH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openMenu(b)}));
  menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.f==='w'){if(window.__wheelOpen)window.__wheelOpen()}else if(window.__shopOpen)window.__shopOpen()});
  document.addEventListener('click',e=>{if(!menu.contains(e.target))close()},true);addEventListener('scroll',close,true);
  const upd=()=>{putHome();const g=cur&&G[cur],inGame=(g&&!g.app)||window.__c3dBack||window.__tkBack,lg=G.social&&G.social.online&&G.social.online();
-  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;if(inGame||!lg)close();
+  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;gH.hidden=!!cur;if(inGame||!lg)close();
   const wb=$('wbadge'),n=wb&&wb.style.display!=='none'&&wb.textContent!=='0'?wb.textContent:'';for(const b of [bA,bH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}menu.querySelector('b').textContent=n};
  setInterval(upd,700);setTimeout(upd,1500)}
 

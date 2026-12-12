@@ -655,6 +655,11 @@ html.cs-c_cristal .dpad button,html.cs-c_cristal .ab button,html.cs-c_cristal .d
 .rxheart{position:absolute;left:50%;top:50%;font-style:normal;font-size:44px;pointer-events:none;transform:translate(-50%,-50%) scale(.2);animation:rxh .9s ease-out forwards;filter:drop-shadow(0 3px 8px #0007)}
 @keyframes rxh{35%{transform:translate(-50%,-50%) scale(1.25);opacity:1}70%{transform:translate(-50%,-60%) scale(1)}100%{transform:translate(-50%,-110%) scale(.9);opacity:0}}
 .rxwho{display:grid;gap:8px;margin-top:6px}.rxw{display:flex;align-items:center;gap:10px}.rxw b{flex:1;font-weight:600}.rxw span{font-size:24px}
+
+/* contours des boutons (Paramètres › Personnalisation) */
+html:not(.nobout) :is(.sbig,.sb,.wbig,.wlink,.aic,.awh,.srow,.fsb,.cic,.wx,.bugc>.x,.stabs2 button,.pickc button,.rxrow button){outline:1.5px solid #ffffff42;outline-offset:-1.5px}
+html.th-light:not(.nobout) :is(.sbig,.sb,.wbig,.wlink,.aic,.awh,.srow,.fsb,.cic,.wx,.bugc>.x,.stabs2 button,.pickc button,.rxrow button){outline-color:#0f172a38}
+.awh.gear{background:var(--abtn,#334155);color:#fff}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
