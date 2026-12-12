@@ -1214,7 +1214,9 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
 let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
 const ads=async()=>adsMod||(adsMod=await import('./ads.js'));
-function wheelBadge(){const b=$('wbadge');if(!b)return;const n=wal?wal.left+(wal.superReady?1:0)+(wal.gd===false?1:0):0;b.textContent=n;b.style.display=n?'grid':'none'}
+function wheelBadge(){const b=$('wbadge');if(!b)return;let n=wal?wal.left+(wal.superReady?1:0)+(wal.gd===false?1:0):0;
+ // plus de tours mais recharge dispo (appli Android, avec pubs) : petite pile sur le bouton 🎡
+ if(!n&&wal&&!wal.rc&&window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android')n='🔋';b.textContent=n;b.style.display=n?'grid':'none'}
 let walP=null;
 // Éclats offerts par l'admin (concours) : petite annonce une seule fois, puis le serveur l'efface
 let gmBusy=false;function gmNotice(){if(gmBusy||!wal||!(wal.gm>0)||!on)return;const sp=$('splash');if(sp&&!sp.classList.contains('hide')){setTimeout(gmNotice,1500);return}gmBusy=true;const n=wal.gm,why=wal.gr||'Cadeau TWIKAP';notify('🎁 +'+n+' Éclats !',why+' : ils sont déjà sur ton compte 💎');chord([523,659,784,1047],70,.12);buzz(40);on.api('gmack',{n}).then(x=>{if(x&&x.ok&&wal)wal.gm=Math.max(0,(wal.gm||0)-n)}).catch(()=>{}).finally(()=>{gmBusy=false})}
@@ -1237,16 +1239,17 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  L.innerHTML='Tours : <b>'+w.left+'/'+w.per+'</b>'+(w.left<w.per?' · +'+w.per+' tours dans '+fmtLeft(w.next-Date.now()):'');
  S.innerHTML='<span>⚡ Super Twist</span><div class="wbar"><i style="width:'+Math.min(100,w.ads/w.need*100)+'%"></i></div><small>'+(w.superUsed?'utilisé, reviens demain':Math.min(w.ads,w.need)+'/'+w.need+' pubs')+'</small>';
  SP.hidden=!w.superReady||wBusy;const paid=isPaid(),need=wAds&&wReady!==true&&!paid;GO.disabled=wBusy||!w.left||need;GO.classList.toggle('paid',paid&&!!w.left&&!wBusy);const FR=$('w-free');if(FR)FR.hidden=!(wAds&&w.left&&!wBusy&&!paid);
+ const RC=$('w-rch');if(RC){const can=wAds&&!w.left&&!w.rc&&!paid;RC.hidden=!can;RC.disabled=wBusy||wReady!==true;RC.innerHTML=wBusy?'Recharge en cours…':wReady===true?'🔋 Recharger '+w.per+' tours · pub '+((w.ra||0)+1)+'/'+(w.rn||3):'Chargement de la pub…'}
  GO.textContent=!w.left?'Plus de tours · reviens dans '+fmtLeft(w.next-Date.now()):paid?(wBusy?'La roue tourne…':'🎡 Lancer la roue !'):wAds?(wReady===true?'🎬 Regarder une pub et tourner':wReady===false?'Aucune pub dispo · nouvel essai…':'Chargement de la pub…'):'🎡 Tourner (sans pub : gains ÷3)';
  O.textContent='Chances : '+wVals().map((v,i)=>v+' ('+WH.odds[i]+' %)').join(' · ')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?' — Pub : '+adsMod.adError():''):' — Avec l’appli Android à jour, une pub regardée = gains ×3.');
  PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
 function wheelOpen(){if(wOv)return;if(!me||!myP){notify('Roue TWIKAP','Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.');openApp('social');return}trkScreen('wheel');
  wOv=document.createElement('div');wOv.className='whl-ov';
- wOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap'+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+'<b class="wlogo">T</b></div><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div><button class="wbig" id="w-go"></button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><p class="wodds" id="w-odds"></p><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>';
+ wOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap'+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+'<b class="wlogo">T</b></div><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><p class="wodds" id="w-odds"></p><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>';
  document.body.appendChild(wOv);
  const close=()=>{if(wBusy)return;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null};
  wOv.addEventListener('click',e=>{if(e.target===wOv)close()});wOv.querySelector('.wx').onclick=close;
- $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());$('w-gift').onclick=e=>{if(e.target.closest('#w-gb'))giftClaim()};
+ $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-rch').onclick=wRecharge;$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());$('w-gift').onclick=e=>{if(e.target.closest('#w-gb'))giftClaim()};
  wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);
  wReady=null;ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();wLoad()}).catch(()=>{});
  snd(660,.06,'triangle',.04,200)}
@@ -1256,6 +1259,19 @@ let wPaid=null;try{wPaid=JSON.parse(localStorage.getItem('twk_wpaid')||'null');i
 const setPaid=v=>{wPaid=v;try{v?localStorage.setItem('twk_wpaid',JSON.stringify(v)):localStorage.removeItem('twk_wpaid')}catch(e){}};
 const isPaid=()=>!!(wPaid&&wPaid.u===me&&Date.now()-wPaid.t<36e5);
 function wLoad(){clearTimeout(wRetry);if(!wAds||!wOv||!adsMod)return;wReady=null;wUpd();adsMod.preloadAd(me).then(ok=>{if(!wOv)return;wReady=!!ok;wUpd();if(!ok)wRetry=setTimeout(wLoad,6000)})}
+// Recharge des tours : 3 pubs → les tours reviennent (1 fois par période de 12 h), ensuite chaque tour demande sa pub comme d'habitude
+async function wRecharge(){if(wBusy||!wal||!wAds||wReady!==true)return;wBusy=true;wUpd();let prov='';
+ try{const r=await (await ads()).showRewarded(me);
+  if(r==='cancel'){toast('Pub fermée avant la fin : elle ne compte pas.');return}
+  if(r!=='ok'){toast('La pub n’a pas pu se lancer, réessaie.');return}
+  prov=adsMod&&adsMod.adProvider?adsMod.adProvider():'';
+  let res=null;for(let k=0;k<7;k++){res=await on.api('recharge',{last:k===6,p:prov});if(!(res&&res.wait))break;await new Promise(r=>setTimeout(r,1500))}
+  if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.error)||'Erreur, réessaie.');return}
+  wal=res.w;walAt=Date.now();
+  if(res.done){toast('🔋 '+wal.per+' tours rechargés ! (une pub par tour, comme d’habitude)');chord([523,659,784,1047],70,.09);buzz([30,40,30])}
+  else{toast('🔋 Pub '+res.ra+'/'+(wal.rn||3)+' — encore '+((wal.rn||3)-res.ra)+' pour recharger');chord([660,880],60,.06)}
+ }catch(x){toast('Erreur, réessaie.')}
+ finally{wBusy=false;wheelBadge();wUpd();wLoad()}}
 async function wSpin(sup,free){if(wBusy||!wal)return;const paid=!sup&&!free&&isPaid();if(!sup&&wAds&&!free&&!paid&&wReady!==true)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='',prov='';
  try{
   if(paid){mode='ad';prov=wPaid.p||''}

@@ -238,8 +238,11 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), exn: EXN, ...giftView(f, c) };
 }
+// Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
+// (chaque tour rechargé demande quand même sa pub, comme d'habitude)
+const RCH = 3;
 function pick(odds) {
   const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
   let acc = 0; for (let i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return i; } return odds.length - 1;
@@ -665,6 +668,25 @@ async function wheel(env, uid, b) {
     return { error: 'Réessaie', status: 503 };
   }
   if (act === 'delwallet') { await commit(env, [{ delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }]); return { ok: true }; }
+  if (act === 'recharge') {
+    if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement !', status: 429 };
+    for (let tries = 0; tries < 4; tries++) {
+      const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t);
+      const hn = str(f, 'hk') === c.half ? ival(f, 'hn') : 0;
+      if (str(f, 'rk') === c.half) return { error: 'Recharge déjà utilisée : reviens à la prochaine période de 12 h', status: 400 };
+      if (hn < W.perHalf) return { error: 'Il te reste encore des tours', status: 400 };
+      let cr = ival(f, 'cr');
+      const verify = b.p === 'u' ? !!env.UNITY_S2S : env.SSV === '1';
+      if (verify && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; } else if (verify) cr--;
+      const ra = (str(f, 'rak') === c.half ? ival(f, 'ra') : 0) + 1, done = ra >= RCH;
+      const up = { rak: sv(c.half), ra: iv(done ? 0 : ra), cr: iv(cr) };
+      if (done) { up.rk = sv(c.half); up.hk = sv(c.half); up.hn = iv(0); }
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, ra: done ? RCH : ra, done, w: walletView(env, { ...f, ...up }, cos, t) }; }
+      if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+    }
+    return { error: 'Réessaie', status: 503 };
+  }
   if (act === 'spin') {
     let mode = String(b.mode || '');
     if (!/^(ad|free|super)$/.test(mode)) return { error: 'mode', status: 400 };
@@ -844,7 +866,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
