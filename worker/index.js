@@ -238,7 +238,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), exn: EXN, ...giftView(f, c) };
 }
 function pick(odds) {
   const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
@@ -699,7 +699,7 @@ async function wheel(env, uid, b) {
   if (act === 'shop') {
     const op = String(b.op || ''), id = String(b.item || '');
     if (op === 'equip') {
-      const slot = String(b.slot || ''); if (!/^(b|f|n|t|m|s|o|g|c)$/.test(slot)) return { error: 'emplacement', status: 400 };
+      const slot = String(b.slot || ''); if (!/^(b|f|n|t|m|s|o|g|c|r)$/.test(slot)) return { error: 'emplacement', status: 400 };
       const w = await getRaw(env, 'wallet/' + uid);
       if (id && (!ITEMS[id] || ITEMS[id].slot !== slot || !arr(w.fields, 'own').includes(id))) return { error: 'Objet pas acheté', status: 400 };
       await commit(env, [{ update: { name: DOCS + '/cos/' + uid, fields: { [slot]: sv(id) } }, updateMask: { fieldPaths: [slot] } }]);

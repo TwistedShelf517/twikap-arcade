@@ -391,11 +391,11 @@ html.th-light .warn{background:#ffedd5;color:#7c2d12}
 .wgift button{flex:none;border:0;border-radius:12px;padding:9px 12px;background:linear-gradient(90deg,#facc15,#fb923c);color:#1a1205;font:900 14px Rubik,sans-serif;cursor:pointer;box-shadow:0 3px 10px #f59e0b55}.wgift button:disabled{opacity:.5}
 .cfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;border-radius:inherit}
 .wwrap{position:relative;width:min(74vw,290px,42dvh);aspect-ratio:1;margin:8px auto 10px}
-.wwrap svg{width:100%;height:100%;filter:drop-shadow(0 0 16px #ff2e8877)}
-.wptr{position:absolute;left:50%;top:-8px;transform:translateX(-50%);border-left:14px solid transparent;border-right:14px solid transparent;border-top:28px solid #fff;filter:drop-shadow(0 2px 4px #000);z-index:2}
-.wlogo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 22px Rubik,sans-serif;color:#ff2e88;text-shadow:0 0 8px #ff2e88;pointer-events:none}
+.wwrap svg{width:100%;height:100%;filter:drop-shadow(0 0 16px var(--wglow,#ff2e8877))}
+.wptr{position:absolute;left:50%;top:-8px;transform:translateX(-50%);border-left:14px solid transparent;border-right:14px solid transparent;border-top:28px solid var(--wptr,#fff);filter:drop-shadow(0 2px 4px #000);z-index:2}
+.wlogo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 22px Rubik,sans-serif;color:var(--wlogo,#ff2e88);text-shadow:0 0 8px var(--wlogo,#ff2e88);pointer-events:none}
 .wt{font:900 22px Rubik,sans-serif;fill:#fff;paint-order:stroke;stroke:#0009;stroke-width:3px}.wd{font-size:13px}
-.wled{fill:#fff8;animation:wled 1s steps(1) infinite}.wled.b{animation-delay:.5s}@keyframes wled{50%{fill:#facc15}}
+.wled{fill:var(--wl1,#fff8);animation:wled 1s steps(1) infinite}.wled.b{animation-delay:.5s}@keyframes wled{50%{fill:var(--wl2,#facc15)}}
 .wleft{margin:0 0 8px;font:600 14px Rubik,sans-serif;color:#e2e8f0}
 .wsup{display:flex;align-items:center;gap:8px;background:#ffffff10;border-radius:14px;padding:8px 10px;margin-bottom:10px;font:700 13px Rubik,sans-serif;text-align:left}
 .wsup small{color:#cbd5e1;white-space:nowrap}
@@ -544,7 +544,19 @@ html.cs-c_cristal .dpad button,html.cs-c_cristal .ab button,html.cs-c_cristal .d
 .csk .cs-b{right:calc(14*var(--u));bottom:calc(11*var(--u))}.csk .cs-a{right:calc(5*var(--u));bottom:calc(15*var(--u))}
 .spv.csp{display:grid;place-items:center;height:54px}.spv.csp .csk{--u:.82px}
 .spc.csv{padding-top:14px}
-.stabs2.s4{grid-template-columns:repeat(3,1fr)}
+.stabs2.s4{grid-template-columns:repeat(5,1fr);gap:5px}.stabs2.s4 button{font-size:10.5px;line-height:1.1;padding:7px 1px;text-align:center;overflow-wrap:anywhere}
+
+/* thèmes de roue (onglet Roue de la boutique) : classe r_<id> sur .wwrap (roue) ou .wmini (vignette) */
+.wsg{stroke:var(--wsep,#0b0b14)}.wrim{fill:var(--wrim,#0b0b14)}.wcen{fill:var(--wcen,#0b0b14);stroke:var(--wcs,#fff)}
+.wwrap .wt{fill:var(--wtc,#fff);stroke:var(--wts,#0009)}
+.r_bonbon{--w0:#ff8fc0;--w1:#7fe0c4;--w2:#ffd966;--w3:#bf9cff;--w4:#ffab80;--wsep:#fff;--wrim:#ffd6ea;--wl1:#fff;--wl2:#ff4fa0;--wcen:#fff;--wcs:#ff7ab8;--wlogo:#ff4fa0;--wptr:#fff;--wglow:#ff8fc099;--wts:#a8306e99}
+.r_ocean{--w0:#38bdf8;--w1:#0c4a6e;--w2:#2dd4bf;--w3:#1e40af;--w4:#7dd3fc;--wsep:#e0f2fe;--wrim:#082f49;--wl1:#e0f2fe;--wl2:#5eead4;--wcen:#082f49;--wcs:#7dd3fc;--wlogo:#5eead4;--wptr:#e0f2fe;--wglow:#22d3ee88;--wts:#082f49cc}
+.r_lave{--w0:#ef4444;--w1:#7f1d1d;--w2:#f97316;--w3:#991b1b;--w4:#facc15;--wsep:#1c0a05;--wrim:#1c0a05;--wl1:#f97316;--wl2:#fde047;--wcen:#1c0a05;--wcs:#f97316;--wlogo:#fb923c;--wptr:#fde68a;--wglow:#f9731699;--wts:#3b0a0acc}
+.r_code{--w0:#052e16;--w1:#14532d;--w2:#022c22;--w3:#166534;--w4:#0f3d24;--wsep:#22c55e;--wrim:#000;--wl1:#22c55e;--wl2:#bbf7d0;--wcen:#000;--wcs:#22c55e;--wlogo:#4ade80;--wptr:#4ade80;--wglow:#22c55e88;--wtc:#4ade80;--wts:#000}
+.r_neon{--w0:#0b1030;--w1:#1c0b33;--w2:#0b1030;--w3:#1c0b33;--w4:#101a3a;--wsep:#22d3ee;--wrim:#05060f;--wl1:#22d3ee;--wl2:#ff2e88;--wcen:#05060f;--wcs:#ff2e88;--wlogo:#22d3ee;--wptr:#ff2e88;--wglow:#22d3eeaa;--wts:#ff2e88}
+.r_or{--w0:#d4af37;--w1:#141414;--w2:#f1d27a;--w3:#141414;--w4:#a8741a;--wsep:#f5d76e;--wrim:#111;--wl1:#f5d76e;--wl2:#fff;--wcen:#111;--wcs:#d4af37;--wlogo:#f5d76e;--wptr:#f5d76e;--wglow:#d4af37aa;--wts:#000c}
+.spv.wtp{display:grid;place-items:center;height:54px}.wmini{width:50px;height:50px}
+.wwrap.wpv{width:150px;margin:6px auto 8px}.wwrap.wpv .wptr{border-left-width:9px;border-right-width:9px;border-top-width:18px;top:-6px}.wwrap.wpv .wlogo{font-size:12px}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">

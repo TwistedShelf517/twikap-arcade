@@ -614,6 +614,42 @@
       "slot": "c",
       "name": "Cristal",
       "price": 6000
+    },
+    {
+      "id": "r_bonbon",
+      "slot": "r",
+      "name": "Bonbon",
+      "price": 1200
+    },
+    {
+      "id": "r_ocean",
+      "slot": "r",
+      "name": "Océan",
+      "price": 1800
+    },
+    {
+      "id": "r_lave",
+      "slot": "r",
+      "name": "Lave",
+      "price": 1800
+    },
+    {
+      "id": "r_code",
+      "slot": "r",
+      "name": "Code vert",
+      "price": 2500
+    },
+    {
+      "id": "r_neon",
+      "slot": "r",
+      "name": "Néon nuit",
+      "price": 3000
+    },
+    {
+      "id": "r_or",
+      "slot": "r",
+      "name": "Or royal",
+      "price": 6000
     }
   ],
   "deal": 40,
