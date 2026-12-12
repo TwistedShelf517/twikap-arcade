@@ -683,6 +683,64 @@ html.th-light:not(.nobout) :is(.sbig,.sb,.wbig,.wlink,.aic,.awh,.srow,.fsb,.cic,
 .bxg{display:flex;align-items:center;gap:10px;background:#ffffff0d;border-radius:14px;padding:10px 12px;margin-bottom:8px}.bxg span{flex:1;display:grid}.bxg small{opacity:.75}.bxg button:disabled{opacity:.45}
 .bubr{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bubr .wlink{flex:1 1 40%}
 html.th-light .bubp{background:#f8fafc;color:#0f172a}html.th-light .bubp>.x{background:#0f172a14;color:#0f172a}html.th-light .wch,html.th-light .bxg{background:#0f172a0a}html.th-light .bubp h4{color:#4f46e5}html.th-light .wcht span{color:#b45309}html.th-light .bubr .wlink{background:#0f172a12;color:#0f172a}
+
+/* thèmes de l'appli (boutique › Thème appli) : remplacent la couleur turquoise de Social, en mode sombre */
+.ui-u_minuit{--u0:#120b24;--u3:#1c1236;--u2:#2e1f57;--u1:#a855f7;--u1t:#ffffff;--u4:#d8b4fe;--u1d:#7e22ce}.ui-u_braise{--u0:#1a0b07;--u3:#2a130c;--u2:#4a1f12;--u1:#f97316;--u1t:#1c0c08;--u4:#fdba74;--u1d:#c2410c}.ui-u_abysses{--u0:#06122a;--u3:#0c1f3d;--u2:#15325e;--u1:#3b82f6;--u1t:#ffffff;--u4:#93c5fd;--u1d:#1d4ed8}.ui-u_sakura{--u0:#1d0c15;--u3:#2e1422;--u2:#4d2139;--u1:#f472b6;--u1t:#2e1422;--u4:#fbcfe8;--u1d:#db2777}.ui-u_jungle{--u0:#0a180b;--u3:#122614;--u2:#1f3f22;--u1:#4ade80;--u1t:#052e12;--u4:#bbf7d0;--u1d:#16a34a}.ui-u_prestige{--u0:#0e0c07;--u3:#1a160d;--u2:#332a14;--u1:#eab308;--u1t:#1a1205;--u4:#fde68a;--u1d:#a16207}
+.ui-none{--u0:#0b1d1c;--u3:#102a29;--u2:#134e4a;--u1:#14b8a6;--u4:#5eead4}
+.spv.uiw{padding:6px}
+.uip{position:relative;display:grid;grid-template-rows:12px 1fr 14px;gap:4px;width:100%;height:100%;min-height:52px;padding:6px;border-radius:10px;background:var(--u0);box-sizing:border-box;overflow:hidden}
+.uip i{display:block;border-radius:5px;background:var(--u3)}.uip i:nth-child(2){position:relative;background:var(--u3)}
+.uip i:nth-child(2)::before,.uip i:nth-child(2)::after{content:'';position:absolute;height:9px;border-radius:5px}
+.uip i:nth-child(2)::before{left:6%;top:18%;width:52%;background:var(--u2)}.uip i:nth-child(2)::after{right:6%;bottom:18%;width:46%;background:var(--u1)}
+.uip i:nth-child(3){background:var(--u1);width:70%;justify-self:center;border-radius:7px}
+.uip.big{width:150px;height:110px;grid-template-rows:16px 1fr 20px;padding:9px}
+html.uion .stabs button.play{color:var(--u4)}
+html.uion .stabs button.play svg{background:linear-gradient(145deg,var(--u4),var(--u1));box-shadow:0 6px 16px color-mix(in srgb,var(--u1) 45%,transparent),0 0 0 5px var(--u0);color:var(--u1t)}
+html.uion #appv[data-app=social]{--abg:var(--u0);--acc:var(--u4);--abtn:var(--u2)}
+html.uion .stabs{background:var(--u3)}
+html.uion .stabs button.on{background:var(--u2)}
+html.uion .sbox{background:var(--u3)}
+html.uion .lab input,html.uion .send input{border:2px solid var(--u2)}
+html.uion .lab input:focus,html.uion .send input:focus{border-color:var(--u4)}
+html.uion .sbig{background:var(--u1);color:var(--u1t)}
+html.uion .chips button{background:var(--u3)}
+html.uion .chips button.on{background:var(--u4);color:var(--u1t)}
+html.uion .seg{background:var(--u3)}
+html.uion .seg button.on{background:var(--u2)}
+html.uion .rlist li.me{background:var(--u2);outline:2px solid var(--u4)}
+html.uion .pt{color:var(--u4)}
+html.uion .sb{background:var(--u2)}
+html.uion .sb.ok{background:var(--u1);color:var(--u1t)}
+html.uion .tag{color:var(--u4)}
+html.uion .bub.mine{background:var(--u1);color:var(--u1t)}
+html.uion .soc.chat .chead2{background:var(--u3)}
+html.uion .chead2 .pdot{border-color:var(--u0)}
+html.uion .vrec .vs{background:var(--u1);color:var(--u1t)}
+html.uion .adm .ait em{color:var(--u4)}
+html.uion .cgu input{accent-color:var(--u1)}
+html.uion .cgu a{color:var(--u4)}
+html.uion .cguv .sbig.cguok{background:var(--u1)}
+html.uion .gav{background:var(--u2)}
+html.uion .gav>*{border:2px solid var(--u0)}
+html.uion .gpick input{accent-color:var(--u1)}
+html.uion .cam{color:var(--u4)}
+html.uion .sendb{background:var(--u1);color:var(--u1t)}
+html.uion .cic{background:var(--u2);color:var(--u4)}
+html.uion .cv-bg{background:radial-gradient(circle at 50% 30%,var(--u2),#071514 70%)}
+html.uion .fplus{background:var(--u1);color:var(--u1t)}
+html.uion .fplus.on{background:var(--u2)}
+html.uion .freq>b{color:var(--u1)}
+html.uion .fsb{background:var(--u2)}
+html.uion .clog button{background:var(--u1);color:var(--u1t)}
+html.uion .pcard{background:var(--u3)}
+html.uion .or:before,html.uion .or:after{background:var(--u2)}
+html.uion .lnk{color:var(--u4)}
+html.uion .pc{background:var(--u3)}
+html.uion .pc .x{background:var(--u2)}
+html.uion .phrow label,html.uion .phrow button{background:var(--u2)}
+html.uion textarea.bio-in{border:2px solid var(--u2)}
+html.uion .pc.hasban>.sav{outline:4px solid var(--u3)}
+html.uion #appv[data-app=social]{--abg:var(--u0);--acc:var(--u4);--abtn:var(--u2)}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">

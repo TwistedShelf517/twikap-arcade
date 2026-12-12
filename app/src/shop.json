@@ -628,6 +628,42 @@
       "ic": "cofo"
     },
     {
+      "id": "u_minuit",
+      "slot": "u",
+      "name": "Minuit violet",
+      "price": 1500
+    },
+    {
+      "id": "u_braise",
+      "slot": "u",
+      "name": "Braise",
+      "price": 1800
+    },
+    {
+      "id": "u_abysses",
+      "slot": "u",
+      "name": "Abysses",
+      "price": 1800
+    },
+    {
+      "id": "u_sakura",
+      "slot": "u",
+      "name": "Sakura",
+      "price": 2500
+    },
+    {
+      "id": "u_jungle",
+      "slot": "u",
+      "name": "Jungle",
+      "price": 2500
+    },
+    {
+      "id": "u_prestige",
+      "slot": "u",
+      "name": "Prestige or",
+      "price": 6000
+    },
+    {
       "id": "c_soleil",
       "slot": "c",
       "name": "Soleil",
