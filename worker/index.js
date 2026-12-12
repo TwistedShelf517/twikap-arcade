@@ -365,6 +365,85 @@ async function usersByPseudo(env, pseudo) {
   if (!r.ok) throw new Error('recherche ' + r.status);
   return (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
 }
+// ===== TwikapMaster (version test) : machine à sous + village à construire, tout est calculé ici (rien ne vient du téléphone)
+// réservé au Fondateur (clé admin) et aux Co-fondateurs (collection Co-fondateur offerte par l'admin)
+const TM = {
+  max: 50, reg: 12 * 60e3, bets: [1, 2, 3, 5], cap: 200, rate: 10, // 100 pièces = 10 Éclats, 200 Éclats max par jour
+  sym: ['coin', 'bag', 'chest', 'hammer', 'mask', 'shield', 'bolt'], w: [30, 16, 6, 14, 10, 12, 12],
+  small: { coin: 8, bag: 20, chest: 50 }, three: { coin: 60, bag: 250, chest: 900 },
+  vil: ['Village des Tongs', 'Port Pixel', 'Cité Néon', 'Désert d’Ambre', 'Pic Glacé', 'Jungle Turquoise', 'Île Volcan', 'Station Lunaire'],
+  foes: ['Capitaine Mouette', 'Baronne Cactus', 'Roi Crabe', 'Mamie Tornade', 'Docteur Patate', 'Lady Comète', 'Sergent Noix', 'Pirate Biscotte'],
+};
+const tmCost = (lv, i, k) => Math.round(150 * Math.pow(lv, 1.35) * (1 + i * 0.25) * (k + 1) / 10) * 10;
+const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const tmPick = () => TM.sym[pick(TM.w)];
+const ivL = n => ({ integerValue: String(Math.floor(n)) });
+async function tmRole(env, uid, b) {
+  if (b.admin && (await isAdmin(uid, b.admin))) return 'fondateur';
+  const w = await getDoc(env, 'wallet/' + uid), own = arr(w, 'own');
+  return COFO.some(id => own.includes(id)) ? 'co-fondateur' : '';
+}
+function tmView(f, t, c) {
+  let s = f.s ? ival(f, 's') : TM.max, st = +((f.st && f.st.integerValue) || t);
+  if (s < TM.max) { const n = Math.floor((t - st) / TM.reg); if (n > 0) { s = Math.min(TM.max, s + n); st = s >= TM.max ? t : st + n * TM.reg; } } else st = t;
+  const lv = ival(f, 'vl') || 1, bl = (str(f, 'b') || '0,0,0,0,0').split(',').map(x => +x || 0);
+  const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0;
+  return { c: ival(f, 'c'), s, st, next: s >= TM.max ? 0 : st + TM.reg, max: TM.max, sh: ival(f, 'sh'), lv, b: bl, vname: TM.vil[(lv - 1) % TM.vil.length] + (lv > TM.vil.length ? ' ' + (Math.floor((lv - 1) / TM.vil.length) + 1) : ''),
+    costs: bl.map((k, i) => k >= 3 ? 0 : tmCost(lv, i, k)), xleft: Math.max(0, TM.cap - xd), rate: TM.rate, bets: TM.bets, spins: ival(f, 'ts') };
+}
+const tmSpinLast = new Map();
+async function tmAct(env, uid, b, t) {
+  const role = await tmRole(env, uid, b);
+  if (!role) return { error: 'TwikapMaster est en test : réservé au Fondateur et aux Co-fondateurs', status: 403 };
+  const op = String(b.op || 'state');
+  if (op === 'spin') { if (tmSpinLast.has(uid) && t - tmSpinLast.get(uid) < 700) return { error: 'Doucement !', status: 429 }; tmSpinLast.set(uid, t); }
+  for (let tries = 0; tries < 4; tries++) {
+    const [d, wl] = await Promise.all([getRaw(env, 'tm/' + uid), op === 'conv' || op === 'buyc' ? getRaw(env, 'wallet/' + uid) : Promise.resolve(null)]);
+    const f = d.fields || {}, c = clockNow(t), v = tmView(f, t, c);
+    let up = { s: iv(v.s), st: ivL(v.st) }, res = {}, wup = null, eOut = null;
+    if (op === 'spin') {
+      const bet = TM.bets.includes(b.bet | 0) ? b.bet | 0 : 1;
+      if (v.s < bet) return { error: v.s ? 'Pas assez de tours pour miser ×' + bet : 'Plus de tours : 1 tour revient toutes les 12 minutes', status: 400, tm: v };
+      const r = [tmPick(), tmPick(), tmPick()], three = r[0] === r[1] && r[1] === r[2];
+      let gain = 0, spins = 0, sh = v.sh, ev = '';
+      if (three && TM.three[r[0]]) { gain = TM.three[r[0]] * bet; ev = 'jackpot'; }
+      else if (three && r[0] === 'hammer') { gain = (150 + rnd(251)) * v.lv * bet; ev = 'attaque'; res.foe = TM.foes[rnd(TM.foes.length)]; }
+      else if (three && r[0] === 'mask') { const holes = [0, 0, 0].map(() => (200 + rnd(701)) * v.lv * bet); res.holes = holes; gain = holes[0]; ev = 'pillage'; }
+      else if (three && r[0] === 'shield') { if (sh < 3) sh++; else gain = 100 * bet; ev = 'bouclier'; }
+      else if (three && r[0] === 'bolt') { spins = 5 * bet; ev = 'tours'; }
+      else for (const x of r) gain += (TM.small[x] || 0) * bet;
+      const s2 = Math.min(TM.max * 2, v.s - bet + spins);
+      up = { s: iv(s2), st: ivL(v.st), c: iv(v.c + gain), sh: iv(sh), ts: iv(v.spins + 1) };
+      res = Object.assign(res, { reels: r, gain, spins, ev, bet });
+    } else if (op === 'build') {
+      const i = b.i | 0, k = v.b[i];
+      if (!(i >= 0 && i < 5) || k >= 3) return { error: 'Déjà construit', status: 400, tm: v };
+      const cost = tmCost(v.lv, i, k); if (v.c < cost) return { error: 'Il te manque ' + (cost - v.c).toLocaleString('fr-FR') + ' pièces', status: 400, tm: v };
+      const nb = v.b.slice(); nb[i] = k + 1; let lv = v.lv, done = false;
+      if (nb.every(x => x >= 3)) { done = true; lv++; nb.fill(0); }
+      up = Object.assign(up, { c: iv(v.c - cost), b: sv(nb.join(',')), vl: iv(lv) });
+      if (done) { up.s = iv(Math.min(TM.max * 2, v.s + 10)); res.village = true; }
+    } else if (op === 'conv') {
+      const packs = Math.min(Math.floor(v.c / 100), Math.floor(v.xleft / TM.rate), Math.max(1, b.n | 0));
+      if (packs < 1) return { error: v.xleft < TM.rate ? 'Limite du jour atteinte (' + TM.cap + ' Éclats)' : 'Il faut au moins 100 pièces', status: 400, tm: v };
+      const xd = TM.cap - v.xleft, e = packs * TM.rate, wf = wl.fields || {};
+      up = Object.assign(up, { c: iv(v.c - packs * 100), xk: sv(c.day), xn: iv(xd + e) });
+      wup = { w: wl, fields: { e: iv(ival(wf, 'e') + e), tot: iv(ival(wf, 'tot') + e) } }; res = { got: e, used: packs * 100 }; eOut = ival(wf, 'e') + e;
+    } else if (op === 'buyc') {
+      const packs = Math.max(1, Math.min(100, b.n | 0)), e = packs * TM.rate, wf = wl.fields || {};
+      if (ival(wf, 'e') < e) return { error: 'Pas assez d’Éclats', status: 400, tm: v };
+      up = Object.assign(up, { c: iv(v.c + packs * 100) });
+      wup = { w: wl, fields: { e: iv(ival(wf, 'e') - e) } }; res = { got: packs * 100, used: e }; eOut = ival(wf, 'e') - e;
+    }
+    const writes = [{ update: { name: DOCS + '/tm/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: d.updateTime ? { updateTime: d.updateTime } : { exists: false } }];
+    if (wup) writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: wup.fields }, updateMask: { fieldPaths: Object.keys(wup.fields) }, currentDocument: wup.w.updateTime ? { updateTime: wup.w.updateTime } : { exists: false } });
+    if (res.village) { const wl2 = await getRaw(env, 'wallet/' + uid), wf2 = wl2.fields || {}; writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(ival(wf2, 'e') + 100), tot: iv(ival(wf2, 'tot') + 100) } }, updateMask: { fieldPaths: ['e', 'tot'] }, currentDocument: wl2.updateTime ? { updateTime: wl2.updateTime } : { exists: false } }); res.bonus = 100; eOut = ival(wf2, 'e') + 100; }
+    const r = await commitRaw(env, writes);
+    if (r.ok) return Object.assign({ ok: true, role, tm: tmView({ ...f, ...up }, t, c) }, res, eOut === null ? {} : { e: eOut });
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 async function admCofo(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   // l'admin invite par pseudo exact ou par code ami
@@ -697,6 +776,7 @@ async function wheel(env, uid, b) {
     return { error: 'Réessaie', status: 503 };
   }
   if (/^(week|wclaim|xchg|admcontest)$/.test(act)) return await weekAct(env, uid, b, t);
+  if (act === 'tm') return await tmAct(env, uid, b, t);
   if (act === 'admrec') return await admRec(env, uid, b);
   if (act === 'grp') return await grpAct(env, uid, b);
   if (act === 'p4') return await p4Move(env, uid, b);
@@ -935,7 +1015,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
