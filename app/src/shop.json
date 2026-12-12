@@ -99,6 +99,54 @@
       "price": 6000
     },
     {
+      "id": "b_pixel",
+      "slot": "b",
+      "name": "Pixel",
+      "price": 900
+    },
+    {
+      "id": "b_sakura",
+      "slot": "b",
+      "name": "Sakura",
+      "price": 1400
+    },
+    {
+      "id": "b_frost",
+      "slot": "b",
+      "name": "Glacier",
+      "price": 1600
+    },
+    {
+      "id": "b_fire",
+      "slot": "b",
+      "name": "Brasier",
+      "price": 2000
+    },
+    {
+      "id": "b_crystal",
+      "slot": "b",
+      "name": "Cristaux",
+      "price": 2400
+    },
+    {
+      "id": "b_space",
+      "slot": "b",
+      "name": "Espace",
+      "price": 2800
+    },
+    {
+      "id": "b_cyber",
+      "slot": "b",
+      "name": "Cyberville",
+      "price": 3200
+    },
+    {
+      "id": "b_holo",
+      "slot": "b",
+      "name": "Holographique",
+      "price": 5000
+    },
+    {
       "id": "b_founder",
       "slot": "b",
       "name": "Fondateur",

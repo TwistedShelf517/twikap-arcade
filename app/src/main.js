@@ -811,7 +811,8 @@ const avFx=(id,sz,f)=>{const ph=photos[id],okp=ph&&/^data:image\/(jpeg|png|webp)
 const av=(id,sz=40)=>avFx(id,sz,(cos[id]&&cos[id].f)||'');
 const ncOf=id=>{const n=cos[id]&&cos[id].n;return n&&SHOPI[n]?n:''};
 const cosI=(id,k)=>{const v=cos[id]&&cos[id][k],it=v&&SHOPI[v];return it&&it.slot===k?it:null};
-const icH=it=>it.ic?'<i class="sig '+it.ic+'"></i>':it.x;
+// badges : image dessinée (shop/<id>.webp) ; les autres objets gardent leur emblème SVG ou leur emoji
+const icH=it=>it.slot==='g'?'<img class="bimg" src="shop/'+it.id+'.webp" alt="" draggable="false">':it.ic?'<i class="sig '+it.ic+'"></i>':it.x;
 const bdgH=id=>{const it=cosI(id,'g');return it?' <i class="bdg1">'+icH(it)+'</i>':''};
 const nmc=id=>{const n=ncOf(id);return (n?'<span class="nc '+n+'">'+esc(name(id))+'</span>':esc(name(id)))+bdgH(id)};
 /* effets d'envoi de message et sons perso */

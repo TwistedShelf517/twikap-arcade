@@ -557,6 +557,81 @@ html.cs-c_cristal .dpad button,html.cs-c_cristal .ab button,html.cs-c_cristal .d
 .r_or{--w0:#d4af37;--w1:#141414;--w2:#f1d27a;--w3:#141414;--w4:#a8741a;--wsep:#f5d76e;--wrim:#111;--wl1:#f5d76e;--wl2:#fff;--wcen:#111;--wcs:#d4af37;--wlogo:#f5d76e;--wptr:#f5d76e;--wglow:#d4af37aa;--wts:#000c}
 .spv.wtp{display:grid;place-items:center;height:54px}.wmini{width:50px;height:50px}
 .wwrap.wpv{width:150px;margin:6px auto 8px}.wwrap.wpv .wptr{border-left-width:9px;border-right-width:9px;border-top-width:18px;top:-6px}.wwrap.wpv .wlogo{font-size:12px}
+
+/* bannières dessinées (images shop/b_*.webp) : l'image défile doucement, l'animation passe par-dessus (::before) */
+.ban,.pban{position:relative;overflow:hidden}
+.b_neon{background:url(shop/b_neon.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_neon::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#ffffff4d 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 5s ease-in-out infinite}
+.b_sunset{background:url(shop/b_sunset.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_sunset::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_ocean{background:url(shop/b_ocean.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_ocean::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_arcade{background:url(shop/b_arcade.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_arcade::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_matrix{background:url(shop/b_matrix.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_matrix::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(172deg,#0000 30%,#16a34a99 62%,#dcfce7cc 66%,#0000 67%) 0 0/40px 70px,linear-gradient(177deg,#0000 20%,#15803d88 70%,#86efacbb 74%,#0000 75%) 13px 0/56px 46px;animation:bnmat2 1.6s linear infinite}
+.b_galaxy{background:url(shop/b_galaxy.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_galaxy::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_lava{background:url(shop/b_lava.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate,bnglow 2.6s ease-in-out infinite}
+.b_lava::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;display:none}
+.b_aurora{background:url(shop/b_aurora.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_aurora::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_storm{background:url(shop/b_storm.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate,bnflash 4s steps(1) infinite}
+.b_storm::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 45%,#cbd5e12e 46% 50%,#0000 51%) 0 0/14px 22px;animation:bnrain2 .5s linear infinite}
+.b_gold{background:url(shop/b_gold.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_gold::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#fff7d6aa 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 4s ease-in-out infinite}
+.b_rainbow{background:url(shop/b_rainbow.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_rainbow::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#ffffff4d 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 5s ease-in-out infinite}
+.b_founder{background:url(shop/b_founder.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_founder::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#fff7d6aa 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 4s ease-in-out infinite}
+.b_cofounder{background:url(shop/b_cofounder.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_cofounder::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#fff7d6aa 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 4s ease-in-out infinite}
+.b_pixel{background:url(shop/b_pixel.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_pixel::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_sakura{background:url(shop/b_sakura.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_sakura::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.8px 3.8px at 20% 20%,#fbcfe8,#fbcfe800 70%),radial-gradient(3.0px 3.0px at 52% 64%,#fff,#fff0 70%),radial-gradient(3.4px 3.4px at 74% 30%,#f9a8d4,#f9a8d400 70%),radial-gradient(2.7px 2.7px at 90% 78%,#fff,#fff0 70%);animation:bntw 2.2s ease-in-out infinite}
+.b_frost{background:url(shop/b_frost.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_frost::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#ffffff4d 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 5s ease-in-out infinite}
+.b_fire{background:url(shop/b_fire.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate,bnglow 2.2s ease-in-out infinite}
+.b_fire::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;display:none}
+.b_crystal{background:url(shop/b_crystal.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_crystal::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_space{background:url(shop/b_space.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_space::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(3.0px 3.0px at 18% 30%,#fff,#fff0 70%),radial-gradient(2.5px 2.5px at 47% 70%,#fff,#fff0 70%),radial-gradient(2.8px 2.8px at 76% 26%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 91% 74%,#fff,#fff0 70%),radial-gradient(2.3px 2.3px at 63% 12%,#fff,#fff0 70%);animation:bntw 2.6s ease-in-out infinite}
+.b_cyber{background:url(shop/b_cyber.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_cyber::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#ffffff4d 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 5s ease-in-out infinite}
+.b_holo{background:url(shop/b_holo.webp) 0 50%/cover no-repeat,#0b0b14;animation:bnpan 18s ease-in-out infinite alternate}
+.b_holo::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,#0000 35%,#ffffff4d 50%,#0000 65%) -150% 0/45% 100% no-repeat;animation:bnsh 5s ease-in-out infinite}
+@keyframes bnpan{from{background-position:45% 50%}to{background-position:100% 50%}}
+@keyframes bnsh{0%{background-position:-150% 0}60%,100%{background-position:250% 0}}
+@keyframes bntw{50%{opacity:.2}}
+@keyframes bnrain2{to{background-position:-8px 22px}}
+@keyframes bnmat2{to{background-position:0 70px,13px 46px}}
+@keyframes bnglow{50%{filter:brightness(1.2) saturate(1.15)}}
+.sgrid .sit:not(.sel) .spv.ban,.sdeal .spv.ban{background-position:85% 50%!important}
+.sgrid .sit:not(.sel) .spv.ban::before,.sdeal .spv.ban::before{display:none!important}
+
+/* effets photo dessinés (images shop/f_*.webp) : anneau posé sur le bord de la photo */
+.sav.fx:is(.f_halo,.f_frost,.f_neon,.f_hearts,.f_fire,.f_electric,.f_rainbow,.f_crown,.f_cosmos,.f_founder,.f_cofounder){box-shadow:none!important;background:none!important;animation:none!important}
+.sav.fx:is(.f_halo,.f_frost,.f_neon,.f_hearts,.f_fire,.f_electric,.f_rainbow,.f_crown,.f_cosmos,.f_founder,.f_cofounder)::before{content:''!important;border:0!important;box-shadow:none!important;-webkit-mask:none!important;mask:none!important;background:center/contain no-repeat!important;opacity:1!important;z-index:2!important}
+.sav.fx:is(.f_halo,.f_frost,.f_neon,.f_hearts,.f_fire,.f_electric,.f_rainbow,.f_crown,.f_cosmos,.f_founder,.f_cofounder)::after{display:none!important}
+.sav.fx.f_halo::before{background-image:url(shop/f_halo.webp)!important;inset:-6.5%!important;animation:fxrot 26s linear infinite!important}
+.sav.fx.f_frost::before{background-image:url(shop/f_frost.webp)!important;inset:-9.3%!important;animation:fxrot 26s linear infinite!important}
+.sav.fx.f_neon::before{background-image:url(shop/f_neon.webp)!important;inset:-10.5%!important;animation:fxrot 26s linear infinite!important}
+.sav.fx.f_hearts::before{background-image:url(shop/f_hearts.webp)!important;inset:-10.1%!important;animation:fxrot 26s linear infinite!important}
+.sav.fx.f_fire::before{background-image:url(shop/f_fire.webp)!important;inset:-14.7%!important;animation:fxbeat 2.4s ease-in-out infinite!important}
+.sav.fx.f_electric::before{background-image:url(shop/f_electric.webp)!important;inset:-10.1%!important;animation:fxrot 26s linear infinite,fxzap 1.8s steps(1) infinite!important}
+.sav.fx.f_rainbow::before{background-image:url(shop/f_rainbow.webp)!important;inset:-6.8%!important;animation:fxrot 26s linear infinite!important}
+.sav.fx.f_crown::before{background-image:url(shop/f_crown.webp)!important;inset:-14.7%!important;animation:fxbeat 2.4s ease-in-out infinite!important}
+.sav.fx.f_cosmos::before{background-image:url(shop/f_cosmos.webp)!important;inset:-14.2%!important;animation:fxrot 26s linear infinite!important}
+.sav.fx.f_founder::before{background-image:url(shop/f_founder.webp)!important;inset:-17.0%!important;animation:fxbeat 2.4s ease-in-out infinite!important}
+.sav.fx.f_cofounder::before{background-image:url(shop/f_cofounder.webp)!important;inset:-17.0%!important;animation:fxbeat 2.4s ease-in-out infinite!important}
+@keyframes fxbeat{50%{transform:scale(1.035)}}
+@keyframes fxzap{0%,100%{opacity:1}43%{opacity:.75}47%{opacity:1}71%{opacity:.85}}
+
+/* badges dessinés */
+.bimg{width:1.25em;height:1.25em;object-fit:contain;vertical-align:-.28em;display:inline-block}
+.spv.emp .bimg{width:44px;height:44px;vertical-align:middle}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
