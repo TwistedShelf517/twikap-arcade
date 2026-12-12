@@ -68,12 +68,12 @@ const msgCol = (a, b) => String(b).startsWith('g:') ? collection(db, 'groups', S
 const msgDoc = (a, b, id) => doc(msgCol(a, b), id);
 export function watchChat(a, b, cb, onErr) {
   return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
-    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : m.k === 'p4' ? 'p4' : m.k === 'c3' ? 'c3' : '', g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, vd: !del && typeof m.vd === 'string' && /^https:\/\/res\.cloudinary\.com\/ddskcgdng\/video\/upload\/[A-Za-z0-9_\/.,:-]+$/.test(m.vd) ? m.vd : '', vdur: m.vdur | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : m.k === 'p4' ? 'p4' : m.k === 'c3' ? 'c3' : '', g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
 export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });
 // « Supprimer pour tout le monde » : le message reste à sa place mais vidé (texte et photo effacés)
-export const delMsg = (a, b, id) => updateDoc(msgDoc(a, b, id), { x: '', del: true, img: deleteField(), au: deleteField() });
+export const delMsg = (a, b, id) => updateDoc(msgDoc(a, b, id), { x: '', del: true, img: deleteField(), au: deleteField(), vd: deleteField(), vdur: deleteField() });
 // Groupes de discussion : groups/{id} = { n: nom, m: [membres], o: créateur }
 // création et ajout de membres : passent par le serveur, qui vérifie qu'on n'ajoute que ses amis
 const okOr = r => { if (!r || !r.ok) throw new Error((r && r.error) || 'Erreur, réessaie'); return r; };
@@ -95,6 +95,8 @@ export const delDuel = id => deleteDoc(doc(db, 'duels', id));
 // Course du jour de Carnage : daily/{AAAAMMJJ} = { t: { uid: { t: temps en ms, n: pseudo } } }
 export const getDaily = async day => { try { const d = await getDoc(doc(db, 'daily', day)); const t = d.exists() ? d.data().t || {} : {}; return Object.entries(t).map(([u, v]) => ({ u, t: v.t | 0, n: String(v.n || 'Joueur') })).filter(x => x.t > 0).sort((a, b) => a.t - b.t); } catch (e) { return null; } };
 export const putDaily = (day, uid, n, t) => setDoc(doc(db, 'daily', day), { t: { [uid]: { t: Math.round(t), n: String(n || 'Joueur').slice(0, 16) } } }, { merge: true });
+// vidéo : déjà envoyée sur Cloudinary, le message ne garde que son adresse et sa durée
+export const sendVideo = (a, b, vd, vdur) => addDoc(msgCol(a, b), { from: a, x: '', vd, vdur: Math.max(0, Math.min(180, Math.round(vdur) || 0)), t: serverTimestamp() });
 export const sendVoice = (a, b, au, ad) => addDoc(msgCol(a, b), { from: a, x: '', au, ad, t: serverTimestamp() });
 // réaction emoji : chacun ne modifie que la sienne (vide = retirer)
 export const reactMsg = (a, b, id, emo) => updateDoc(msgDoc(a, b, id), { ['re.' + a]: emo ? emo : deleteField() });

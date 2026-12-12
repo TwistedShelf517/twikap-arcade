@@ -831,6 +831,19 @@ export default {
       if (!(await rl(env, 'RL_API', uid))) return tooMany();
       if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid))) return tooMany();
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
+      // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
+      if (type === 'vsign') {
+        if (!env.CLOUDINARY_SECRET) return json({ error: 'Les vidéos ne sont pas encore activées.' }, 503);
+        const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const q = await getDoc(env, 'vq/' + uid), n = q && str(q, 'd') === day ? ival(q, 'n') : 0;
+        if (n >= 20) return json({ error: 'Tu as atteint la limite de 20 vidéos aujourd’hui.' }, 429);
+        await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } } }]);
+        // version 720p (h264, lisible partout) préparée en arrière-plan : le plan gratuit ne transforme en direct que les vidéos de moins de 40 Mo
+        const ts = Math.floor(Date.now() / 1000), folder = 'twikap/chats', tr = 'c_limit,w_720,h_720/q_auto:good,vc_h264';
+        const dg = await crypto.subtle.digest('SHA-1', enc.encode('eager=' + tr + '&eager_async=true&folder=' + folder + '&timestamp=' + ts + env.CLOUDINARY_SECRET));
+        const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
+        return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
+      }
       if (/^(wheel|spin|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);

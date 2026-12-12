@@ -990,7 +990,7 @@ function pane(){
  if(tab==='friends'){const qq=q.trim().toLowerCase(),inc=incoming(),og=outgoing(),fr=friends();
   const res=qq?Object.keys(profs).filter(id=>id!==me&&(name(id).toLowerCase().includes(qq)||('#'+(P(id).code||'')).toLowerCase()===('#'+qq.replace('#','')))).slice(0,20):[];
   const st_=id=>fr.includes(id)?'<span class="tag">Ami</span>':og.includes(id)?'<span class="tag">Envoyée</span>':inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button>':'<button class="sb ok" data-act="add" data-v="'+id+'">Ajouter</button>';
-  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.del?'🚫 Message supprimé':m.au?'🎤 Message vocal':m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.k==='p4'?'🔴 Défi Puissance 4':m.k==='c3'?'🏁 Invitation Carnage':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
+  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.del?'🚫 Message supprimé':m.au?'🎤 Message vocal':m.vd?'🎬 Vidéo':m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.k==='p4'?'🔴 Défi Puissance 4':m.k==='c3'?'🏁 Invitation Carnage':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
   let h='<div class="fhead"><h3>Mes amis <span>'+fr.length+'</span></h3><button class="fplus'+(fAdd?' on':'')+'" data-act="faddt">'+(fAdd?'✕ Fermer':'+ Ajouter')+'</button></div>';
   if(fAdd)h+='<div class="fadd"><button class="sbig" data-act="invite">📨 Inviter par message</button>'+
    '<label class="lab">Ajouter avec un code ami<input id="s-q" placeholder="Ex : #RJ7YNC ou pseudo" value="'+esc(q)+'" autocomplete="off"></label>'+
@@ -1031,10 +1031,11 @@ function msgsHtml(f){const all=(chats[f]||[]).filter(m=>!hidMsgs.has(m.id));if(!
   if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?'Tu as supprimé ce message':'Message supprimé')+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
   const voice=m.au?'<button class="vmsg" data-act="vplay" data-v="'+i+'"><i>▶</i><span class="vbars">'+'<b></b>'.repeat(18)+'</span><em>'+fmtDur(m.ad)+'</em></button>':'';
   const rx=Object.values(m.re||{}).filter(e=>typeof e==='string'&&e.length<=8),rxh=rx.length?'<span class="reac">'+[...new Set(rx)].slice(0,4).join('')+(rx.length>1?'<small>'+rx.length+'</small>':'')+'</span>':'';
+  const vid=m.vd?'<div class="bvid"><video controls playsinline preload="none" poster="'+vEsc(vPoster(m.vd))+'"><source src="'+vEsc(v720(m.vd))+'" type="video/mp4"><source src="'+vEsc(m.vd)+'"></video>'+(m.vdur?'<em>'+fmtDur(m.vdur)+'</em>':'')+'</div>':'';
   const img=m.img&&IMGRE.test(m.img)?'<img class="bimg" data-act="viewimg" data-v="'+i+'" alt="Photo" src="'+m.img+'">':'';
   const rd=reads[f]||{},tk=m.from!==me?'':m.p?'<i class="tick">🕓</i>':rd.r>=m.t?'<i class="tick seen">✓✓</i>':rd.d>=m.t?'<i class="tick">✓✓</i>':'<i class="tick">✓</i>';
   if(isG(f)&&m.from!==me&&(!all[i-1]||all[i-1].from!==m.from||all[i-1].k==='call'))o+='<div class="gwho" style="color:'+AVC[(P(m.from).av|0)%AVC.length]+'">'+nmc(m.from)+'</div>';
-  const bsI=cosI(m.from,'m');o+='<div class="bub'+(bsI?' bs '+bsI.id:'')+(m.from===me?' mine':'')+(img?' hasimg':'')+(grp?' grp':'')+(rxh?' hasre':'')+'" data-mi="'+i+'">'+img+voice+(m.x?'<span class="tx">'+esc(m.x)+'</span>':'')+(grp?'':'<small>'+hm(m.t)+tk+'</small>')+rxh+'</div>'});
+  const bsI=cosI(m.from,'m');o+='<div class="bub'+(bsI?' bs '+bsI.id:'')+(m.from===me?' mine':'')+(img||vid?' hasimg':'')+(grp?' grp':'')+(rxh?' hasre':'')+'" data-mi="'+i+'">'+img+vid+voice+(m.x?'<span class="tx">'+esc(m.x)+'</span>':'')+(grp?'':'<small>'+hm(m.t)+tk+'</small>')+rxh+'</div>'});
  const lm=all[all.length-1],rd=reads[f]||{};if(lm&&lm.from===me&&lm.k!=='call'&&!lm.p)o+='<div class="seenl">'+(rd.r>=lm.t?'Vu'+(rd.r?' à '+hm(rd.r):''):rd.d>=lm.t?'Reçu':'Envoyé')+'</div>';return o}
 function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();if(document.visibilityState==='visible'&&on&&on.markChat){let nt=0;for(const m of chats[chatWith]||[])if(m.from===chatWith&&m.t>nt)nt=m.t;if(nt>(lastR[chatWith]||0)){lastR[chatWith]=nt;on.markChat(me,chatWith,'r')}}try{localStorage.setItem('arc_seen',JSON.stringify(seen))}catch(e){}badge()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur==='social'&&chatWith)markSeen()});
@@ -1144,7 +1145,25 @@ function voicePlay(b){const m=(chats[chatWith]||[])[+b.dataset.v];if(!m||!m.au)r
  a.ontimeupdate=()=>{const d=a.duration&&isFinite(a.duration)?a.duration:m.ad||1;b.style.setProperty('--vp',Math.min(100,a.currentTime/d*100)+'%');em.textContent=fmtDur(a.currentTime)};
  a.play().catch(()=>notify('Lecture impossible','Ce format audio n’est pas lu par ton téléphone.'))}
 // Menu photo : appareil photo directement ou galerie
-function camMenu(){chooser('<h3>📷 Envoyer une photo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir dans la galerie<input type="file" accept="image/*" multiple hidden></label><p class="mut tiny center">Jusqu’à 10 photos d’un coup</p></div>',()=>{},(e,d)=>{const fs=e.target.files;d.remove();sendPhotos(fs)})}
+function camMenu(){chooser('<h3>📷 Photo ou vidéo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir des photos<input type="file" accept="image/*" multiple hidden></label><label class="sbig">🎬 Filmer une vidéo<input type="file" accept="video/*" capture="environment" hidden></label><label class="sbig">🎞️ Choisir une vidéo<input type="file" accept="video/*" hidden></label><p class="mut tiny center">Jusqu’à 10 photos d’un coup · vidéos de 2 min max</p></div>',()=>{},(e,d)=>{const fs=e.target.files;d.remove();const v=[...(fs||[])].find(f=>/^video\//.test(f.type||''));if(v)sendVideo(v);else sendPhotos(fs)})}
+// Vidéos : le serveur signe l'envoi, la vidéo part directement chez Cloudinary (réduite en 720p), le message garde son adresse
+const vEsc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// aperçu = image tirée de la vidéo ; lecture = version 720p si elle est prête, sinon l'original
+const vPoster=u=>String(u).replace(/\.[a-z0-9]+$/i,'.jpg');
+const v720=u=>String(u).replace('/video/upload/','/video/upload/c_limit,w_720,h_720/q_auto:good,vc_h264/').replace(/\.[a-z0-9]+$/i,'.mp4');
+function vidDur(file){return new Promise(r=>{try{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);r(isFinite(d)?d:0)};v.onerror=()=>r(0);v.src=URL.createObjectURL(file)}catch(_){r(0)}})}
+async function sendVideo(file){if(!file||!chatWith)return;if(modBlock())return;const to=chatWith;
+ if(file.size>95e6){notify('Vidéo trop lourde','100 Mo maximum. Filme une vidéo plus courte.');return}
+ const dur=await vidDur(file);if(dur>125){notify('Vidéo trop longue','2 minutes maximum.');return}
+ const s=await on.api('vsign');if(!s||!s.ok){notify('Vidéo non envoyée',(s&&s.error)||'Réessaie dans un instant.');return}
+ const bar=document.createElement('div');bar.className='vup';bar.innerHTML='<b>🎬 Envoi de la vidéo…</b><i><u style="width:0%"></u></i><small>0 %</small>';document.body.appendChild(bar);
+ const fd=new FormData();fd.append('file',file);fd.append('api_key',s.key);fd.append('timestamp',String(s.ts));fd.append('signature',s.sig);fd.append('folder',s.folder);fd.append('eager',s.tr);fd.append('eager_async','true');
+ try{const r=await new Promise((ok,ko)=>{const x=new XMLHttpRequest();x.open('POST','https://api.cloudinary.com/v1_1/'+s.cloud+'/video/upload');
+   x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':'Préparation…'}};
+   x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(_){}if(x.status<300&&j&&j.secure_url)ok(j);else ko(new Error((j&&j.error&&j.error.message)||'envoi refusé'))};x.onerror=()=>ko(new Error('pas de connexion'));x.send(fd)});
+  await on.sendVideo(me,to,r.secure_url,r.duration||dur);sentFx();notifyConv(to,'🎬 Vidéo')}
+ catch(x){notify('Vidéo non envoyée',x&&x.message?x.message:'Réessaie.')}
+ finally{bar.remove()}}
 // Appui long sur un message : supprimer pour tout le monde / masquer pour moi / copier
 function hideMsg(id){hidMsgs.add(id);try{localStorage.setItem('arc_hidmsg',JSON.stringify([...hidMsgs].slice(-500)))}catch(_){}}
 function msgMenu(m){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=chatWith;

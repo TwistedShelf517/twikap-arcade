@@ -126,6 +126,7 @@ jobs:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           BREVO_KEY: ${{ secrets.BREVO_KEY }}
           UNITY_S2S: ${{ secrets.UNITY_S2S }}
+          CLOUDINARY_SECRET: ${{ secrets.CLOUDINARY_SECRET }}
         working-directory: worker
         run: |
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
@@ -133,6 +134,8 @@ jobs:
           if [ -n "$BREVO_KEY" ]; then printf '%s' "$BREVO_KEY" | npx --yes wrangler@4 secret put BREVO_KEY; fi
           # clé secrète des rappels Unity Ads (donnée par le support Unity) : vérifie que la pub a vraiment été regardée
           if [ -n "$UNITY_S2S" ]; then printf '%s' "$UNITY_S2S" | npx --yes wrangler@4 secret put UNITY_S2S; fi
+          # clé secrète Cloudinary : signe les envois de vidéos des discussions (le secret ne quitte jamais le serveur)
+          if [ -n "$CLOUDINARY_SECRET" ]; then printf '%s' "$CLOUDINARY_SECRET" | npx --yes wrangler@4 secret put CLOUDINARY_SECRET; fi
           URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "Serveur de notifs : $URL"
           if [ -n "$URL" ]; then echo "{\"url\":\"$URL\"}" > ../public/push.json; echo "Notifications : $URL" >> $GITHUB_STEP_SUMMARY; echo "url=$URL" >> $GITHUB_OUTPUT; fi
