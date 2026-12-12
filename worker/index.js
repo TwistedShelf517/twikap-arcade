@@ -243,6 +243,74 @@ function walletView(env, f, cos, t) {
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
 const RCH = 3;
+// Bulle TWIKAP : défis de la semaine (les mêmes pour tout le monde, renouvelés chaque lundi à minuit, heure de Paris),
+// concours annoncé par l'admin, échange des monnaies des jeux contre des Éclats (plafonné par jour)
+const XCH = SHOP.xchg;
+function weekOf(day) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); }
+const WPOOL = [
+  { m: 'ns', l: n => 'Tourne la roue ' + n + ' fois', t: [10, 15, 25], r: [40, 60, 100] },
+  { m: 'wt', l: n => 'Gagne ' + n + ' Éclats à la roue', t: [300, 600, 1000], r: [40, 70, 110] },
+  { m: 'gt', l: n => 'Récupère le cadeau du jour ' + n + ' jours', t: [3, 5, 7], r: [40, 70, 120] },
+  { m: 'own', l: n => n > 1 ? 'Achète ' + n + ' objets dans la boutique' : 'Achète un objet dans la boutique', t: [1, 2, 3], r: [40, 70, 100] },
+  { m: 'rt', l: n => n > 1 ? 'Recharge tes tours ' + n + ' fois' : 'Recharge tes tours avec les pubs', t: [1, 2, 3], r: [40, 70, 110] },
+  { m: 'xt', l: n => n > 1 ? 'Échange ' + n + ' fois la monnaie d’un jeu' : 'Échange la monnaie d’un jeu contre des Éclats', t: [1, 2, 3], r: [30, 50, 80] },
+];
+function hashS(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0; }
+function weekList(wk) {
+  return WPOOL.map((p, i) => ({ p, h: hashS(wk + ':' + i) })).sort((a, b) => a.h - b.h).slice(0, 4)
+    .map(({ p, h }) => { const lv = (h >>> 8) % 3; return { m: p.m, label: p.l(p.t[lv]), n: p.t[lv], r: p.r[lv] }; });
+}
+const metric = (f, m) => m === 'own' ? arr(f, 'own').length : ival(f, m);
+function weekView(f, c, contest) {
+  const wk = weekOf(c.day), cur = str(f, 'wk') === wk, done = cur ? str(f, 'wc').split(',').filter(Boolean) : [];
+  let base = null; if (cur) try { base = JSON.parse(str(f, 'wb')); } catch (e) { base = null; }
+  const list = weekList(wk).map((ch, i) => { const v = base ? Math.max(0, metric(f, ch.m) - (+base[ch.m] || 0)) : 0; return { label: ch.label, n: ch.n, r: ch.r, v: Math.min(ch.n, v), ok: v >= ch.n, got: done.includes(String(i)) }; });
+  const nx = new Date(wk + 'T12:00:00Z'); nx.setUTCDate(nx.getUTCDate() + 7);
+  const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0;
+  return { wk, next: nx.toISOString().slice(0, 10), list, contest, x: { cap: XCH.cap, left: Math.max(0, XCH.cap - xd), g: XCH.g } };
+}
+async function weekAct(env, uid, b, t) {
+  const act = String(b.type);
+  if (act === 'admcontest') {
+    if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+    const ti = String(b.ti || '').trim().slice(0, 60), tx = String(b.tx || '').trim().slice(0, 400), days = Math.max(1, Math.min(31, b.days | 0 || 7));
+    if (!ti) { await commit(env, [{ delete: DOCS + '/cfg/contest' }]); return { ok: true, off: true }; }
+    await commit(env, [{ update: { name: DOCS + '/cfg/contest', fields: { ti: sv(ti), tx: sv(tx), un: { integerValue: String(t + days * 864e5) } } } }]);
+    return { ok: true };
+  }
+  const cf = await getDoc(env, 'cfg/contest'), un = cf ? +((cf.un && cf.un.integerValue) || 0) : 0;
+  const contest = cf && un > t ? { ti: str(cf, 'ti'), tx: str(cf, 'tx'), un } : null;
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t), wk = weekOf(c.day);
+    let up = {}, extra = {};
+    // première visite de la semaine : on note où en sont les compteurs, les défis comptent à partir de là
+    if (str(f, 'wk') !== wk) { const base = {}; for (const p of WPOOL) base[p.m] = metric(f, p.m); up = { wk: sv(wk), wb: sv(JSON.stringify(base)), wc: sv('') }; }
+    const g = { ...f, ...up };
+    if (act === 'wclaim') {
+      const i = Math.max(0, b.i | 0), ch = weekView(g, c, null).list[i];
+      if (!ch) return { error: 'Défi inconnu', status: 400 };
+      if (ch.got) return { error: 'Récompense déjà récupérée', status: 400 };
+      if (!ch.ok) return { error: 'Défi pas encore terminé', status: 400 };
+      up.wc = sv([...str(g, 'wc').split(',').filter(Boolean), String(i)].join(','));
+      up.e = iv(ival(f, 'e') + ch.r); up.tot = iv(ival(f, 'tot') + ch.r); extra = { win: ch.r };
+    } else if (act === 'xchg') {
+      const X = XCH.g[String(b.g)]; if (!X) return { error: 'Jeu inconnu', status: 400 };
+      const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0, left = XCH.cap - xd, have = Math.max(0, Math.min(1e9, Math.floor(+b.n || 0)));
+      const packs = Math.min(Math.floor(have / X.r), Math.floor(left / X.e));
+      if (packs < 1) return { error: left < X.e ? 'Limite du jour atteinte : ' + XCH.cap + ' Éclats par jour avec les échanges' : 'Il faut au moins ' + X.r.toLocaleString('fr-FR') + ' ' + X.u + ' dans ' + X.n, status: 400 };
+      const gain = packs * X.e;
+      up.e = iv(ival(f, 'e') + gain); up.tot = iv(ival(f, 'tot') + gain); up.xk = sv(c.day); up.xn = iv(xd + gain); up.xt = iv(ival(f, 'xt') + 1);
+      extra = { win: gain, used: packs * X.r };
+    }
+    if (Object.keys(up).length) {
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+      if (!r.ok) { if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status); continue; }
+    }
+    const nf = { ...f, ...up }, cos = act === 'week' ? null : await getDoc(env, 'cos/' + uid);
+    return Object.assign({ ok: true, week: weekView(nf, c, contest) }, extra, act === 'week' ? { e: ival(nf, 'e') } : { w: walletView(env, nf, cos, t) });
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 function pick(odds) {
   const tot = odds.reduce((a, b) => a + b, 0), r = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * tot;
   let acc = 0; for (let i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return i; } return odds.length - 1;
@@ -621,13 +689,14 @@ async function wheel(env, uid, b) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t);
       if (str(f, 'gk') === c.day) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, w: walletView(env, f, cos, t) }; }
       const s = str(f, 'gk') === prevDay(c.day) ? ival(f, 'gs') + 1 : 1, win = giftOf(s);
-      const up = { e: iv(ival(f, 'e') + win), tot: iv(ival(f, 'tot') + win), gk: sv(c.day), gs: iv(s) };
-      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['e', 'tot', 'gk', 'gs'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+      const up = { e: iv(ival(f, 'e') + win), tot: iv(ival(f, 'tot') + win), gk: sv(c.day), gs: iv(s), gt: iv(ival(f, 'gt') + 1) };
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['e', 'tot', 'gk', 'gs', 'gt'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, win, streak: s, w: walletView(env, { ...f, ...up }, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
     }
     return { error: 'Réessaie', status: 503 };
   }
+  if (/^(week|wclaim|xchg|admcontest)$/.test(act)) return await weekAct(env, uid, b, t);
   if (act === 'admrec') return await admRec(env, uid, b);
   if (act === 'grp') return await grpAct(env, uid, b);
   if (act === 'p4') return await p4Move(env, uid, b);
@@ -680,7 +749,7 @@ async function wheel(env, uid, b) {
       if (verify && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; } else if (verify) cr--;
       const ra = (str(f, 'rak') === c.half ? ival(f, 'ra') : 0) + 1, done = ra >= RCH;
       const up = { rak: sv(c.half), ra: iv(done ? 0 : ra), cr: iv(cr) };
-      if (done) { up.rk = sv(c.half); up.hk = sv(c.half); up.hn = iv(0); }
+      if (done) { up.rk = sv(c.half); up.hk = sv(c.half); up.hn = iv(0); up.rt = iv(ival(f, 'rt') + 1); }
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, ra: done ? RCH : ra, done, w: walletView(env, { ...f, ...up }, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
@@ -710,7 +779,7 @@ async function wheel(env, uid, b) {
         hn++;
       }
       const idx = pick(W.odds), win = W[mode][idx], e = ival(f, 'e') + win;
-      const fields = { ...f, e: iv(e), tot: iv(ival(f, 'tot') + win), hk: sv(c.half), hn: iv(hn), dk: sv(c.day), da: iv(da), sd: bv(sd), cr: iv(cr), last: iv(idx), ns: iv(ival(f, 'ns') + 1),
+      const fields = { ...f, e: iv(e), tot: iv(ival(f, 'tot') + win), wt: iv(ival(f, 'wt') + win), hk: sv(c.half), hn: iv(hn), dk: sv(c.day), da: iv(da), sd: bv(sd), cr: iv(cr), last: iv(idx), ns: iv(ival(f, 'ns') + 1),
         own: { arrayValue: { values: arr(f, 'own').map(sv) } } };
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, unverified, w: walletView(env, { ...fields }, cos, t) }; }
@@ -866,7 +935,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
