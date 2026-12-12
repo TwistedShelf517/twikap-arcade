@@ -444,6 +444,41 @@ async function tmAct(env, uid, b, t) {
   }
   return { error: 'Réessaie', status: 503 };
 }
+// ===== Achat d'Éclats avec Google Play (produits « eclats_… » créés dans la Play Console)
+// le téléphone envoie le jeton d'achat ; le serveur le vérifie chez Google, crédite une seule fois (doc iap/<empreinte>), puis consomme l'achat
+const IAP = Object.fromEntries((SHOP.iap || []).map(p => [p.id, p.e]));
+const PKG = 'com.twikap.arcade';
+const acctOf = async uid => (await sha256hex('twikap:' + uid)).slice(0, 40);
+async function iapAct(env, uid, b, t) {
+  const product = String(b.product || ''), token = String(b.token || '');
+  if (!IAP[product]) return { error: 'Produit inconnu', status: 400 };
+  if (token.length < 20 || token.length > 4000) return { error: 'Jeton d’achat invalide', status: 400 };
+  const hid = (await sha256hex(token)).slice(0, 40), seen = await getDoc(env, 'iap/' + hid);
+  if (seen) { if (str(seen, 'uid') !== uid) return { error: 'Cet achat appartient à un autre compte', status: 403 }; const w = await getRaw(env, 'wallet/' + uid), cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, got: 0, w: walletView(env, w.fields, cos, t) }; }
+  const base = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG + '/purchases/products/' + encodeURIComponent(product) + '/tokens/' + encodeURIComponent(token);
+  let tok; try { tok = await saToken(env, 'https://www.googleapis.com/auth/androidpublisher'); } catch (e) { return { error: 'Vérification Google indisponible', status: 502 }; }
+  const r = await fetch(base, { headers: { Authorization: 'Bearer ' + tok } });
+  if (!r.ok) { const code = r.status; return { error: code === 401 || code === 403 ? 'Google refuse la vérification : il faut encore autoriser le serveur dans la Play Console' : 'Achat introuvable chez Google (' + code + ')', status: 502, code }; }
+  const p = await r.json();
+  if (p.purchaseState === 2) return { ok: false, pending: true, error: 'Paiement en attente : les Éclats arriveront quand Google l’aura validé' };
+  if (p.purchaseState !== 0) return { error: 'Achat annulé ou remboursé', status: 400 };
+  if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== await acctOf(uid)) return { error: 'Cet achat appartient à un autre compte', status: 403 };
+  const n = IAP[product] * Math.max(1, Math.min(10, p.quantity || 1));
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
+    const up = { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n) };
+    const res = await commitRaw(env, [
+      { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), n: iv(n), o: sv(String(p.orderId || '')) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
+      { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+    if (res.ok) {
+      let consumed = false; try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
+      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, w: walletView(env, { ...f, ...up }, cos, t) };
+    }
+    if (await getDoc(env, 'iap/' + hid)) return { ok: true, already: true, got: 0 };
+    if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 async function admCofo(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   // l'admin invite par pseudo exact ou par code ami
@@ -777,6 +812,8 @@ async function wheel(env, uid, b) {
   }
   if (/^(week|wclaim|xchg|admcontest)$/.test(act)) return await weekAct(env, uid, b, t);
   if (act === 'tm') return await tmAct(env, uid, b, t);
+  if (act === 'iap') return await iapAct(env, uid, b, t);
+  if (act === 'iapacct') return { ok: true, acct: await acctOf(uid) };
   if (act === 'admrec') return await admRec(env, uid, b);
   if (act === 'grp') return await grpAct(env, uid, b);
   if (act === 'p4') return await p4Move(env, uid, b);
@@ -1015,7 +1052,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

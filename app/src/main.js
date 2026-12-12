@@ -1360,6 +1360,31 @@ function shDraw(){if(!shOv)return;const w=wal,e=$('sh-e');if(e)e.textContent=w?n
  const has=own.includes(it.id),q=eq===it.id,r=rar(it.price),pr=shPrice(it,w),can=w&&w.e>=pr;
  const lk=!has&&exLock(it,w),act=!has&&it.adm?'<button class="wbig alt" disabled>👑 Réservé aux Co-fondateurs</button><p class="wodds">Cette collection ne s’achète pas : elle est offerte par TWIKAP à ses Co-fondateurs.</p>':lk?'<button class="wbig alt" disabled>🔒 '+nfr(w?w.ns||0:0)+' / '+nfr(exN(w))+' tours de roue</button><p class="wodds">Objet Fondateur : achetable après '+nfr(exN(w))+' tours de roue, ou si tu gagnes le droit lors d’un événement TWIKAP.</p>':q?'<button class="wbig alt" data-eq="" data-sl="'+it.slot+'">Retirer</button>':has?'<button class="wbig" data-eq="'+it.id+'" data-sl="'+it.slot+'">Équiper</button>':can?'<button class="wbig '+(shConf===it.id?'cf':'')+'" data-buy="'+it.id+'">'+(shConf===it.id?'Confirmer l’achat ?':'Acheter · 💎 '+nfr(pr))+'</button>':'<button class="wbig alt" data-roue="1">🎡 Il te manque '+nfr(pr-(w?w.e:0))+' 💎 · va à la roue</button>';
  bar.innerHTML='<div class="sinfo"><b>'+esc(it.name)+'</b><span style="color:'+r[1]+'">'+r[0]+'</span></div>'+act}
+// ----- Achat d'Éclats avec Google Play (appli installée depuis le Play Store) : le serveur vérifie chaque achat chez Google -----
+const IAPL=SHOP.iap||[];let iapSt=null,iapProds=[],iapMod=null,iapRec=false,iapBusy=false;
+const iapOk=()=>Capacitor.getPlatform()==='android'&&STORE&&Capacitor.isPluginAvailable('NativePurchases');
+async function iapLoad(){if(iapSt==='ok'||iapSt==='load')return;if(!(Capacitor.getPlatform()==='android'&&STORE)){iapSt='web';return}if(!iapOk()){iapSt='old';return}
+ iapSt='load';try{iapMod=iapMod||await import('@capgo/native-purchases');const P=iapMod.NativePurchases;const sup=await P.isBillingSupported();if(!sup||!sup.isBillingSupported){iapSt='off';return}
+  const r=await P.getProducts({productIdentifiers:IAPL.map(x=>x.id),productType:iapMod.PURCHASE_TYPE.INAPP});iapProds=(r&&r.products)||[];iapSt=iapProds.length?'ok':'none';iapRecover()}catch(_){iapSt='off'}finally{bubRender()}}
+async function iapSend(id,token,quiet){const r=await on.api('iap',{product:id,token});
+ if(r&&r.ok){if(r.w){wal=r.w;wheelBadge()}if(!r.consumed)try{await iapMod.NativePurchases.consumePurchase({purchaseToken:token})}catch(_){}
+  if(r.got){toast('💎 +'+nfr(r.got)+' Éclats ! Merci pour ton soutien ❤️');chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])}return true}
+ if(!quiet)toast((r&&r.error)||'Achat pas encore vérifié, réessaie dans un instant.');return false}
+// achats payés mais pas encore crédités (appli fermée pendant l'achat, pas de réseau…) : on les renvoie au serveur
+async function iapRecover(){if(iapRec||!iapMod||!me)return;iapRec=true;try{const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.INAPP});
+ for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&IAPL.some(x=>x.id===p.productIdentifier)&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
+async function iapBuy(id){if(iapBusy||!iapMod||!me)return;iapBusy=true;bubRender();
+ try{const a=await on.api('iapacct');const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:id,productType:iapMod.PURCHASE_TYPE.INAPP,isConsumable:true,autoAcknowledgePurchases:false,appAccountToken:a&&a.acct||undefined});
+  if(!tr||!tr.purchaseToken){toast('Achat non terminé.');return}
+  if(String(tr.purchaseState)==='2'){toast('Paiement en attente : tes Éclats arriveront dès que Google l’aura validé.');return}
+  let ok=false;for(let k=0;k<3&&!ok;k++){ok=await iapSend(id,tr.purchaseToken,k<2);if(!ok)await new Promise(z=>setTimeout(z,2000))}}
+ catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?'Achat annulé.':'Achat impossible : '+m.slice(0,80))}
+ finally{iapBusy=false;bubRender()}}
+function iapHtml(){const L=iapSt;if(L==='web')return '';let h='<h4>💳 Acheter des Éclats</h4>';
+ if(L==='old')return h+'<p class="mut tiny">Mets à jour l’appli depuis le Play Store pour pouvoir acheter des Éclats.</p>';
+ if(L==='none'||L==='off')return h+'<p class="mut tiny">Bientôt disponible.</p>';
+ if(L!=='ok')return h+'<p class="mut tiny">Chargement…</p>';
+ return h+'<div class="biap">'+IAPL.map(x=>{const pr=iapProds.find(p=>p.identifier===x.id);return pr?'<button class="wlink" data-b="iap" data-p="'+x.id+'"'+(iapBusy?' disabled':'')+'><b>💎 '+nfr(x.e)+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+'</div><p class="mut tiny">Paiement sécurisé par Google Play. Les Éclats servent seulement dans TWIKAP.</p>'}
 // ----- Bulle TWIKAP+ (façon Messenger) : défis de la semaine, concours, échange des monnaies des jeux, boutique -----
 // petite bulle ronde qu'on déplace où on veut (elle se colle au bord), un appui ouvre le panneau
 let wkD=null,wkAt=0,wkP=null,bubOv=null,bubEl=null,bubHide=true;const XG=SHOP.xchg||{cap:0,g:{}};
@@ -1377,16 +1402,16 @@ function bubRender(){if(!bubOv)return;const w=wkD,P=bubOv.querySelector('.bubb')
  P.innerHTML='<div class="bubh"><b>TWIKAP+</b><span>💎 '+(e!=null?nfr(e):'…')+'</span></div>'+
   '<h4>🏆 Défis de la semaine</h4>'+ch+ct+
   '<h4>💱 Échanger contre des Éclats</h4>'+xs+'<p class="mut tiny">Jusqu’à '+nfr(XG.cap)+' 💎 par jour avec les échanges'+(w?' · reste aujourd’hui : '+nfr(xl)+' 💎':'')+'</p>'+
-  '<div class="bubr"><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>'+(window.__bubMore?window.__bubMore():'')+'</div>'}
+  iapHtml()+'<div class="bubr"><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>'+(window.__bubMore?window.__bubMore():'')+'</div>'}
 function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML='<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>';document.body.appendChild(bubOv);
  const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null};
  bubOv.addEventListener('click',async e=>{if(e.target===bubOv||e.target.closest('.x')){close();return}const b=e.target.closest('[data-b]');if(!b||b.disabled)return;const a=b.dataset.b;
-  if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(window.__bubAct&&window.__bubAct(a,close))return;
+  if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(window.__bubAct&&window.__bubAct(a,close))return;
   b.disabled=true;try{
    if(a==='claim'){const r=await on.api('wclaim',{i:+b.dataset.i});if(!r||!r.ok){toast((r&&r.error)||'Erreur, réessaie.');return}wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('🏆 +'+nfr(r.win)+' Éclats !');chord([523,659,784,1047],70,.09);buzz([30,40,30])}
    if(a==='xchg'){const g=b.dataset.g,r=await on.api('xchg',{g,n:xHave(g)});if(!r||!r.ok){toast((r&&r.error)||'Erreur, réessaie.');return}xTake(g,r.used);wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('💱 '+nfr(r.used)+' '+XG.g[g].u+' → +'+nfr(r.win)+' Éclats');chord([660,880],60,.07)}
   }catch(x){toast('Erreur, réessaie.')}finally{b.disabled=false;bubBadge();wheelBadge();bubRender()}});
- bubRender();weekGet(true).then(bubRender)}
+ bubRender();iapLoad();weekGet(true).then(bubRender)}
 {bubEl=document.createElement('button');bubEl.className='tbub';bubEl.setAttribute('aria-label','TWIKAP+ : défis, concours, échanges');bubEl.innerHTML='<b>T</b><i></i>';bubEl.hidden=true;document.body.appendChild(bubEl);
  let pos={s:'r',y:.58};try{pos=Object.assign(pos,JSON.parse(localStorage.getItem('twk_bub')||'{}'))}catch(_){}
  const SZ=54,place=()=>{const y=Math.max(70,Math.min(innerHeight-SZ-90,pos.y*innerHeight));bubEl.style.top=y+'px';bubEl.style.left=(pos.s==='l'?8:innerWidth-SZ-8)+'px'};place();addEventListener('resize',place);
@@ -1395,7 +1420,7 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
  bubEl.addEventListener('pointermove',e=>{if(!down)return;if(!drag&&Math.hypot(e.clientX-sx,e.clientY-sy)>7){drag=true;bubEl.classList.add('drag')}if(drag){bubEl.style.left=(e.clientX-ox)+'px';bubEl.style.top=(e.clientY-oy)+'px'}});
  const up=e=>{if(!down)return;down=false;bubEl.classList.remove('drag');if(drag){pos={s:e.clientX<innerWidth/2?'l':'r',y:Math.max(0,Math.min(1,(e.clientY-oy)/innerHeight))};try{localStorage.setItem('twk_bub',JSON.stringify(pos))}catch(_){}place()}else if(e.type==='pointerup')bubOpen()};
  bubEl.addEventListener('pointerup',up);bubEl.addEventListener('pointercancel',up);
- window.__bubVis=hide=>{const h=hide||!me||st.get('nobub')===1;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h){place();weekGet()}}if(h&&bubOv){bubOv.remove();bubOv=null}};
+ window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk())iapLoad();const h=hide||!me||st.get('nobub')===1;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h){place();weekGet()}}if(h&&bubOv){bubOv.remove();bubOv=null}};
  setInterval(()=>{if(!bubHide)weekGet()},5*60e3)}
 // ----- TwikapMaster (version test, Fondateur / Co-fondateur) : machine à sous + village, tout est calculé par le serveur -----
 const COFOI=SHOP.items.filter(i=>i.adm).map(i=>i.id);
