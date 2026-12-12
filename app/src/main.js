@@ -1030,7 +1030,7 @@ function msgsHtml(f){const all=(chats[f]||[]).filter(m=>!hidMsgs.has(m.id));if(!
   if(hidMsgs.has(m.id))return;
   if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?'Tu as supprimé ce message':'Message supprimé')+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
   const voice=m.au?'<button class="vmsg" data-act="vplay" data-v="'+i+'"><i>▶</i><span class="vbars">'+'<b></b>'.repeat(18)+'</span><em>'+fmtDur(m.ad)+'</em></button>':'';
-  const rx=Object.values(m.re||{}).filter(e=>typeof e==='string'&&e.length<=8),rxh=rx.length?'<span class="reac">'+[...new Set(rx)].slice(0,4).join('')+(rx.length>1?'<small>'+rx.length+'</small>':'')+'</span>':'';
+  const rx=Object.values(m.re||{}).filter(e=>typeof e==='string'&&e.length<=8),rxh=rx.length?'<span class="reac" role="button" aria-label="Voir qui a réagi">'+[...new Set(rx)].slice(0,4).join('')+(rx.length>1?'<small>'+rx.length+'</small>':'')+'</span>':'';
   const vid=m.vd?'<div class="bvid"><video controls playsinline preload="none" poster="'+vEsc(vPoster(m.vd))+'"><source src="'+vEsc(v720(m.vd))+'" type="video/mp4"><source src="'+vEsc(m.vd)+'"></video>'+(m.vdur?'<em>'+fmtDur(m.vdur)+'</em>':'')+'</div>':'';
   const img=m.img&&IMGRE.test(m.img)?'<img class="bimg" data-act="viewimg" data-v="'+i+'" alt="Photo" src="'+m.img+'">':'';
   const rd=reads[f]||{},tk=m.from!==me?'':m.p?'<i class="tick">🕓</i>':rd.r>=m.t?'<i class="tick seen">✓✓</i>':rd.d>=m.t?'<i class="tick">✓✓</i>':'<i class="tick">✓</i>';
@@ -1166,16 +1166,36 @@ async function sendVideo(file){if(!file||!chatWith)return;if(modBlock())return;c
  finally{bar.remove()}}
 // Appui long sur un message : supprimer pour tout le monde / masquer pour moi / copier
 function hideMsg(id){hidMsgs.add(id);try{localStorage.setItem('arc_hidmsg',JSON.stringify([...hidMsgs].slice(-500)))}catch(_){}}
-function msgMenu(m){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=chatWith;
+const RXL=['👍','❤️','😂','😮','😢','🔥'];
+async function reactTo(m,e){const f=chatWith,myR=(m.re||{})[me]||'';try{await on.reactMsg(me,f,m.id,myR===e?'':e);buzz(10)}catch(x){notify('Réaction impossible',errMsg(x))}}
+// appui long : barre d'emojis juste au-dessus du message + bouton ⋯ pour le reste (copier, supprimer, signaler)
+function rxPop(m,el){if(!m||m.p)return;if(m.del||!el){msgMenu(m);return}buzz(15);const myR=(m.re||{})[me]||'';
+ const ov=document.createElement('div');ov.className='rxov';const bar=document.createElement('div');bar.className='rxpop';
+ bar.innerHTML=RXL.map((e,i)=>'<button data-e="'+e+'" style="animation-delay:'+(i*28)+'ms"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'<button class="rxmore" data-more="1" aria-label="Plus d’options">⋯</button>';
+ const r=el.getBoundingClientRect(),cl=el.cloneNode(true);cl.classList.add('rxclone');cl.querySelectorAll('video,audio').forEach(v=>v.remove());cl.style.cssText+=';position:fixed;margin:0;top:'+r.top+'px;left:'+r.left+'px;width:'+r.width+'px;max-width:none';
+ ov.append(cl,bar);document.body.appendChild(ov);el.classList.add('rxsel');
+ const bw=Math.min(bar.offsetWidth||330,innerWidth-16);let top=r.top-bar.offsetHeight-10;if(top<60)top=r.bottom+10;
+ const left=el.classList.contains('mine')?r.right-bw:r.left;bar.style.top=Math.round(top)+'px';bar.style.left=Math.round(Math.max(8,Math.min(innerWidth-bw-8,left)))+'px';
+ const close=()=>{ov.remove();el.classList.remove('rxsel')};
+ ov.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){close();return}e.stopPropagation();close();if(b.dataset.more)msgMenu(m,true);else reactTo(m,b.dataset.e)})}
+// appui sur la réaction : qui a réagi avec quoi (et retirer la sienne)
+function rxWho(m){const re=m&&m.re||{},l=Object.entries(re).filter(([,e])=>typeof e==='string'&&e.length<=8);if(!l.length)return;
+ chooser('<h3>Réactions</h3><div class="rxwho">'+l.map(([u,e])=>'<div class="rxw">'+av(u,34)+'<b>'+esc(u===me?'Toi':name(u))+'</b><span>'+e+'</span>'+(u===me?'<button class="wlink" data-c="rm">Retirer</button>':'')+'</div>').join('')+'</div>',async(c,d)=>{if(c==='rm'){d.remove();try{await on.reactMsg(me,chatWith,m.id,'')}catch(x){notify('Réaction impossible',errMsg(x))}}})}
+function msgMenu(m,noRx){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=chatWith;
  const myR=(m.re||{})[me]||'';
- chooser('<h3>Message</h3>'+(m.del?'':'<div class="rxrow">'+['👍','❤️','😂','😮','😢','🔥'].map(e=>'<button data-c="rx:'+e+'"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>')+'<div class="pickc">'+(m.x?'<button class="sbig" data-c="copy">📋 Copier le texte</button>':'')+(mine&&!m.del?'<button class="sbig danger" data-c="delall">🗑️ Supprimer pour tout le monde</button>':'')+'<button class="sbig" data-c="hide">🙈 Supprimer pour moi</button>'+(!mine&&!m.del&&!m.k?'<button class="sbig" data-c="flag">🚩 Signaler ce message</button>':'')+'</div>',async(c,d)=>{d.remove();
+ chooser('<h3>Message</h3>'+(m.del||noRx?'':'<div class="rxrow">'+RXL.map(e=>'<button data-c="rx:'+e+'"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>')+'<div class="pickc">'+(m.x?'<button class="sbig" data-c="copy">📋 Copier le texte</button>':'')+(mine&&!m.del?'<button class="sbig danger" data-c="delall">🗑️ Supprimer pour tout le monde</button>':'')+'<button class="sbig" data-c="hide">🙈 Supprimer pour moi</button>'+(!mine&&!m.del&&!m.k?'<button class="sbig" data-c="flag">🚩 Signaler ce message</button>':'')+'</div>',async(c,d)=>{d.remove();
   if(c==='flag'){const g=String(f).startsWith('g:');flagAsk(m.from,m.id,g?String(f).slice(2):'');return}
-  if(c.startsWith('rx:')){const e=c.slice(3);try{await on.reactMsg(me,f,m.id,myR===e?'':e);buzz(10)}catch(x){notify('Réaction impossible',errMsg(x))}return}
+  if(c.startsWith('rx:')){await reactTo(m,c.slice(3));return}
   if(c==='copy'){try{await navigator.clipboard.writeText(m.x);notify('Copié','Le texte est dans le presse-papiers.',1800)}catch(_){}}
   else if(c==='hide'){hideMsg(m.id);render()}
   else if(c==='delall'){try{await on.delMsg(me,f,m.id);snd(300,.08,'triangle',.04,-120)}catch(x){notify('Suppression impossible',errMsg(x))}}})}
-{let lpT=0,lpX=0,lpY=0,lpDone=false;const at=e=>{const el=e.target.closest('.bub[data-mi]');return el&&chatWith?(chats[chatWith]||[])[+el.dataset.mi]:null};
- root.addEventListener('pointerdown',e=>{const m=at(e);lpDone=false;clearTimeout(lpT);if(!m)return;lpX=e.clientX;lpY=e.clientY;lpT=setTimeout(()=>{lpDone=true;msgMenu(m)},480)});
+{let lpT=0,lpX=0,lpY=0,lpDone=false,tapT=0,tapId='';const at=e=>{const el=e.target.closest('.bub[data-mi]');return el&&chatWith?(chats[chatWith]||[])[+el.dataset.mi]:null};
+ root.addEventListener('pointerdown',e=>{const m=at(e);lpDone=false;clearTimeout(lpT);if(!m)return;lpX=e.clientX;lpY=e.clientY;const el=e.target.closest('.bub');lpT=setTimeout(()=>{lpDone=true;rxPop(m,el)},480)});
+ root.addEventListener('click',e=>{if(lpDone)return;const rc=e.target.closest('.bub .reac');if(rc){const m=at(e);if(m){e.stopPropagation();rxWho(m)}return}
+  // double-tap sur un message (pas sur une photo, une vidéo ou un bouton) : ❤️, comme sur Messenger
+  if(e.target.closest('img,video,audio,button,a,.vc'))return;const m=at(e);if(!m||m.del||m.p||!m.id)return;const t=Date.now();
+  if(tapId===m.id&&t-tapT<320){tapId='';const el=e.target.closest('.bub');if((m.re||{})[me]!=='❤️'){reactTo(m,'❤️');if(el){const h=document.createElement('i');h.className='rxheart';h.textContent='❤️';el.appendChild(h);setTimeout(()=>h.remove(),900)}}}
+  else{tapId=m.id;tapT=t}});
  root.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)clearTimeout(lpT)});
  root.addEventListener('pointerup',()=>clearTimeout(lpT));root.addEventListener('pointercancel',()=>clearTimeout(lpT));
  root.addEventListener('contextmenu',e=>{const m=at(e);if(!m)return;e.preventDefault();clearTimeout(lpT);if(!lpDone){lpDone=true;msgMenu(m)}});

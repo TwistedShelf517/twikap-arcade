@@ -641,6 +641,20 @@ html.cs-c_cristal .dpad button,html.cs-c_cristal .ab button,html.cs-c_cristal .d
 .vup i{display:block;height:6px;background:#ffffff22;border-radius:3px;overflow:hidden}.vup u{display:block;height:100%;background:linear-gradient(90deg,#ff2e88,#22d3ee);transition:width .2s}
 .vup small{opacity:.8}
 .wbig.rch{background:linear-gradient(135deg,#16a34a,#22d3ee);color:#fff}
+
+/* réactions façon Messenger */
+.rxov{position:fixed;inset:0;z-index:9000;background:#0005;animation:rxf .15s}
+@keyframes rxf{from{opacity:0}}
+.rxpop{position:fixed;display:flex;gap:2px;padding:6px 8px;border-radius:30px;background:var(--card,#1f2230);box-shadow:0 8px 28px #0009,0 0 0 1px #ffffff18}
+.rxpop button{font-size:27px;line-height:1;width:42px;height:42px;border:0;background:none;border-radius:50%;padding:0;animation:rxin .28s cubic-bezier(.3,1.6,.5,1) both;transition:transform .12s}
+.rxpop button:active{transform:scale(1.35)}.rxpop button.on{background:#ffffff26}
+.rxpop .rxmore{font-size:22px;color:var(--fg,#fff);background:#ffffff14}
+@keyframes rxin{from{transform:translateY(12px) scale(.3);opacity:0}}
+.bub.rxsel{visibility:hidden}.bub.rxclone{box-shadow:0 6px 22px #0008;animation:rxcl .18s ease-out both;pointer-events:none}@keyframes rxcl{from{transform:scale(.97)}to{transform:scale(1.03)}}
+.bub .reac{cursor:pointer}
+.rxheart{position:absolute;left:50%;top:50%;font-style:normal;font-size:44px;pointer-events:none;transform:translate(-50%,-50%) scale(.2);animation:rxh .9s ease-out forwards;filter:drop-shadow(0 3px 8px #0007)}
+@keyframes rxh{35%{transform:translate(-50%,-50%) scale(1.25);opacity:1}70%{transform:translate(-50%,-60%) scale(1)}100%{transform:translate(-50%,-110%) scale(.9);opacity:0}}
+.rxwho{display:grid;gap:8px;margin-top:6px}.rxw{display:flex;align-items:center;gap:10px}.rxw b{flex:1;font-weight:600}.rxw span{font-size:24px}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
