@@ -578,6 +578,42 @@
       "adm": 1,
       "x": "👑",
       "ic": "cofo"
+    },
+    {
+      "id": "c_soleil",
+      "slot": "c",
+      "name": "Soleil",
+      "price": 1200
+    },
+    {
+      "id": "c_lagon",
+      "slot": "c",
+      "name": "Lagon",
+      "price": 1800
+    },
+    {
+      "id": "c_citron",
+      "slot": "c",
+      "name": "Citron vert",
+      "price": 1800
+    },
+    {
+      "id": "c_framboise",
+      "slot": "c",
+      "name": "Framboise",
+      "price": 2500
+    },
+    {
+      "id": "c_violet",
+      "slot": "c",
+      "name": "Violet nuit",
+      "price": 3000
+    },
+    {
+      "id": "c_cristal",
+      "slot": "c",
+      "name": "Cristal",
+      "price": 6000
     }
   ],
   "deal": 40,

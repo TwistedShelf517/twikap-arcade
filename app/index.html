@@ -523,6 +523,28 @@ button[aria-label="Fermer"],.wx,.pc .x,.lvx{display:inline-grid;place-items:cent
 html.th-light #appv[data-app=social]{--abg:#e2edeb}
 html.th-light .tag,html.th-light .lnk,html.th-light .cgu a{color:#0f766e}
 html.th-light .pc .bio{color:#24413e}html.th-light .cpyr button{background:#d3ebe7;color:#0b2321}
+
+/* skins de console (onglet Console de la boutique) : html.cs-<id> pour l'appli, .csk.<id> pour les vignettes */
+:root{--pcb:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Crect width='140' height='140' fill='%23163a2b'/%3E%3Cg fill='none' stroke='%23d6b45a' stroke-width='2.2' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M0 20h38l12 12h40M90 32v30h50M10 0v52l18 18h36M64 70v40l14 14h62M0 96h30l10-10M120 0v18l-14 14M24 140v-26l12-12h20M100 140v-20'/%3E%3C/g%3E%3Cg fill='%23d6b45a' opacity='.7'%3E%3Ccircle cx='90' cy='32' r='3'/%3E%3Ccircle cx='64' cy='70' r='3'/%3E%3Ccircle cx='40' cy='86' r='3'/%3E%3Ccircle cx='106' cy='32' r='2.5'/%3E%3Ccircle cx='56' cy='102' r='3'/%3E%3Ccircle cx='100' cy='120' r='2.5'/%3E%3C/g%3E%3Crect x='74' y='80' width='30' height='22' rx='2' fill='%230d0f14' opacity='.8'/%3E%3Cg stroke='%239aa3ad' stroke-width='1.4' opacity='.6'%3E%3Cpath d='M78 78v-4M84 78v-4M90 78v-4M96 78v-4M100 78v-4M78 104v4M84 104v4M90 104v4M96 104v4M100 104v4'/%3E%3C/g%3E%3Crect x='12' y='110' width='8' height='14' rx='1.5' fill='%233a2a1a' opacity='.8'/%3E%3Crect x='112' y='48' width='14' height='7' rx='1.5' fill='%233a2a1a' opacity='.8'/%3E%3C/svg%3E")}
+html.cs-c_soleil,.csk.c_soleil{--shell:#ffc928;--shell2:#d69a00;--btn:#2c3550}
+html.cs-c_lagon,.csk.c_lagon{--shell:#22b8cc;--shell2:#0f7f90;--btn:#22343a}
+html.cs-c_citron,.csk.c_citron{--shell:#93d816;--shell2:#5c9400;--btn:#2a3325}
+html.cs-c_framboise,.csk.c_framboise{--shell:#ec2f63;--shell2:#a3163d;--btn:#2e2430}
+html.cs-c_violet,.csk.c_violet{--shell:#6a4bc4;--shell2:#3f2a86;--btn:#262338}
+html.cs-c_cristal,.csk.c_cristal{--shell:#9b84d6;--shell2:#4b3a78;--btn:rgba(46,34,78,.92)}
+html.cs-c_cristal .shell{background:linear-gradient(160deg,rgba(226,212,255,.34),rgba(150,118,224,.42) 55%,rgba(98,70,176,.56)),var(--pcb) 0 0/140px 140px,#163a2b}
+html.cs-c_cristal .dpad button,html.cs-c_cristal .ab button,html.cs-c_cristal .dpad i{box-shadow:0 5px 0 rgba(20,14,40,.85),inset 0 1px 0 rgba(255,255,255,.18)}
+.csk{--shell:#d93d2a;--shell2:#a82a1b;--btn:#2b2f38;--u:1px;position:relative;display:block;width:calc(42*var(--u));height:calc(62*var(--u));margin:0 auto;border-radius:calc(7*var(--u)) calc(7*var(--u)) calc(12*var(--u)) calc(12*var(--u));background:linear-gradient(160deg,var(--shell),var(--shell2));box-shadow:0 calc(2*var(--u)) 0 var(--shell2),inset 0 1px 0 rgba(255,255,255,.3)}
+.csk.big{--u:1.7px;margin:2px auto 10px}
+.csk.c_cristal{background:linear-gradient(160deg,rgba(226,212,255,.34),rgba(150,118,224,.42) 55%,rgba(98,70,176,.56)),var(--pcb) 0 0/calc(70*var(--u)) calc(70*var(--u)),#163a2b}
+.csk i{position:absolute;display:block}
+.csk .cs-s{left:calc(5*var(--u));right:calc(5*var(--u));top:calc(5*var(--u));height:calc(27*var(--u));border-radius:calc(4*var(--u));background:#22252c;box-shadow:inset 0 0 0 calc(3*var(--u)) #22252c;background-image:linear-gradient(135deg,#27407a,#5b2a8a);background-clip:content-box;padding:calc(3*var(--u));box-sizing:border-box}
+.csk .cs-d{left:calc(6*var(--u));bottom:calc(10*var(--u));width:calc(14*var(--u));height:calc(14*var(--u));background:linear-gradient(var(--btn),var(--btn)) center/100% 34% no-repeat,linear-gradient(var(--btn),var(--btn)) center/34% 100% no-repeat}
+.csk .cs-a,.csk .cs-b{width:calc(7*var(--u));height:calc(7*var(--u));border-radius:50%;background:var(--btn)}
+.csk .cs-b{right:calc(14*var(--u));bottom:calc(11*var(--u))}.csk .cs-a{right:calc(5*var(--u));bottom:calc(15*var(--u))}
+.spv.csp{display:grid;place-items:center;height:54px}.spv.csp .csk{--u:.82px}
+.spc.csv{padding-top:14px}
+.stabs2.s4{grid-template-columns:repeat(3,1fr)}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
