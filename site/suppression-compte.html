@@ -1,55 +1,96 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Supprimer ton compte · TWIKAP Arcade</title>
+<title>Supprimer ton compte · Delete your account · TWIKAP Arcade</title>
 <meta name="theme-color" content="#0b0b14"><link rel="icon" href="icon.png">
 <style>
 :root{--bg:#0b0b14;--ink:#eef0ff;--mut:#a6a9c8;--c:#00e5ff;--card:#151628}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:32px 20px 60px}
-h1{font-size:30px;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px;color:var(--c)}
-p,li{color:#d8daf0}small,.mut{color:var(--mut)}a{color:var(--c)}
-section{background:var(--card);border-radius:16px;padding:4px 18px 14px;margin-top:14px}
-hr{border:0;border-top:1px solid #2a2c45;margin:36px 0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:28px;line-height:1.25;margin:10px 0 6px}h2{font-size:20px;margin:22px 0 8px;color:var(--c)}
+p,li{color:#d8daf0}.mut{color:var(--mut);font-size:15px}a{color:var(--c)}
+section{background:var(--card);border-radius:16px;padding:4px 18px 16px;margin-top:14px}
+.lang{display:flex;gap:8px;margin:0 0 6px}
+.lang button{flex:1;max-width:180px;padding:10px 12px;border-radius:12px;border:1px solid #3a3d66;background:#1b1d36;color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer}
+.lang button[aria-pressed=true]{background:#00e5ff;border-color:#00e5ff;color:#06121a}
+.steps{counter-reset:s;list-style:none;padding:0;margin:8px 0 0}
+.steps li{counter-increment:s;position:relative;padding:10px 12px 10px 52px;margin:8px 0;background:#1d1f38;border-radius:12px}
+.steps li::before{content:counter(s);position:absolute;left:12px;top:9px;width:28px;height:28px;border-radius:50%;background:#00e5ff;color:#06121a;font-weight:800;display:grid;place-items:center}
+.btn{display:block;text-align:center;margin:12px 0 4px;padding:14px 16px;border-radius:14px;background:#00e5ff;color:#06121a;font-weight:800;text-decoration:none;font-size:17px}
+.btn:focus-visible,.lang button:focus-visible,a:focus-visible{outline:3px solid #fde047;outline-offset:2px}
+b{color:#fff}
+.js [data-l]{display:none}.js [data-l].on{display:block}
 </style></head><body><main>
-<p class="mut"><a href="#en">English version below ↓</a></p>
+<nav class="lang" aria-label="Langue / Language"><button type="button" data-set="fr" aria-pressed="true">🇫🇷 Français</button><button type="button" data-set="en" aria-pressed="false">🇬🇧 English</button></nav>
+
+<div data-l="fr" lang="fr" class="on">
 <h1>Supprimer ton compte TWIKAP Arcade</h1>
-<p class="mut">TWIKAP Arcade · développeur : TWIKAP · dernière mise à jour : 1er décembre 2026</p>
+<p class="mut">Appli TWIKAP Arcade · développeur TwikaCorp (marque TWIKAP) · mise à jour le 13 décembre 2026</p>
 
 <section><h2>1. Depuis l’appli (immédiat)</h2>
-<p>Ouvre l’appli, va dans <b>Social › Profil › Supprimer mon compte</b> et confirme.</p>
-<p>Sont effacés tout de suite : ton profil et ton pseudo, ta photo, tes statistiques et records en ligne, tes amis, tes Éclats et objets de la boutique, ton jeton de notification et ton compte de connexion.</p></section>
+<ol class="steps">
+<li>Ouvre TWIKAP Arcade et va dans <b>Social</b>.</li>
+<li>Ouvre l’onglet <b>Profil</b>, en bas.</li>
+<li>Appuie sur <b>Supprimer mon compte</b>, puis appuie encore pour confirmer.</li>
+</ol>
+<p>Effacés tout de suite : ton profil et ton pseudo, ta photo, tes statistiques et records en ligne, tes amis, tes Éclats et objets de la boutique, ton jeton de notification et ton compte de connexion.</p></section>
 
 <section><h2>2. Sans l’appli (par e-mail)</h2>
-<p>Envoie un e-mail à <a href="mailto:twikaapp@gmail.com?subject=Supprimer%20mon%20compte">twikaapp@gmail.com</a> <b>depuis l’adresse e-mail de ton compte</b>, avec pour objet « Supprimer mon compte » et ton pseudo dans le message.</p>
-<p>Ton compte et les données listées ci-dessus sont supprimés sous 30 jours maximum, et tu reçois une confirmation par e-mail.</p></section>
+<p>Écris <b>depuis l’adresse e-mail de ton compte</b>, avec ton pseudo dans le message.</p>
+<a class="btn" href="mailto:twikaapp@gmail.com?subject=Supprimer%20mon%20compte&amp;body=Mon%20pseudo%20%3A%20">📧 Demander la suppression par e-mail</a>
+<p class="mut">Adresse : twikaapp@gmail.com · ton compte et les données ci-dessus sont supprimés sous 30 jours maximum, avec une confirmation par e-mail.</p></section>
 
 <section><h2>Supprimer seulement certaines données</h2>
-<p>Sans supprimer ton compte, tu peux :</p>
 <ul>
-<li>retirer ta photo de profil : <b>Social › Profil › ta photo</b> ;</li>
-<li>supprimer un message : appui long sur le message › <b>Supprimer pour tout le monde</b> ;</li>
-<li>demander la suppression d’autres données par e-mail à <a href="mailto:twikaapp@gmail.com">twikaapp@gmail.com</a>.</li>
+<li>Ta photo de profil : <b>Social › Profil › ta photo › Retirer la photo</b>.</li>
+<li>Un message : appui long sur le message › <b>Supprimer pour tout le monde</b>.</li>
+<li>Autre chose : écris à <a href="mailto:twikaapp@gmail.com">twikaapp@gmail.com</a>.</li>
 </ul></section>
 
 <section><h2>Ce qui reste</h2>
-<p>Les messages que tu as envoyés et que tu n’as pas supprimés restent visibles par leurs destinataires. Les records et réglages enregistrés seulement sur ton téléphone restent sur ton téléphone tant que tu ne désinstalles pas l’appli.</p>
+<p>Les messages que tu as envoyés et pas supprimés restent visibles par leurs destinataires. Les records et réglages gardés seulement sur ton téléphone y restent jusqu’à ce que tu désinstalles l’appli.</p>
 <p>Plus d’infos : <a href="confidentialite.html">politique de confidentialité</a>.</p></section>
+</div>
 
-<hr>
-
-<h1 id="en">Delete your TWIKAP Arcade account</h1>
+<div data-l="en" lang="en">
+<h1>Delete your TWIKAP Arcade account</h1>
+<p class="mut">TWIKAP Arcade app · developer TwikaCorp (TWIKAP brand) · updated December 13, 2026</p>
 
 <section><h2>1. In the app (immediate)</h2>
-<p>Open the app and go to <b>Social › Profile › Supprimer mon compte</b> (Delete my account), then confirm.</p>
+<ol class="steps">
+<li>Open TWIKAP Arcade and go to <b>Social</b>.</li>
+<li>Open the <b>Profile</b> tab at the bottom.</li>
+<li>Tap <b>Delete my account</b> (“Supprimer mon compte” if your app is in French), then tap again to confirm.</li>
+</ol>
 <p>Deleted immediately: your profile and nickname, photo, online stats and high scores, friends, Shards and shop items, notification token and login account.</p></section>
 
 <section><h2>2. Without the app (by email)</h2>
-<p>Send an email to <a href="mailto:twikaapp@gmail.com?subject=Delete%20my%20account">twikaapp@gmail.com</a> <b>from your account’s email address</b>, with the subject “Delete my account” and your nickname. Your account and the data above are deleted within 30 days, and you receive a confirmation email.</p></section>
+<p>Write <b>from your account’s email address</b>, with your nickname in the message.</p>
+<a class="btn" href="mailto:twikaapp@gmail.com?subject=Delete%20my%20account&amp;body=My%20nickname%3A%20">📧 Request deletion by email</a>
+<p class="mut">Address: twikaapp@gmail.com · your account and the data above are deleted within 30 days, and you receive a confirmation email.</p></section>
 
 <section><h2>Delete only some data</h2>
-<p>Without deleting your account you can remove your profile photo, delete any message (long press › “Supprimer pour tout le monde”), or request deletion of other data by email at <a href="mailto:twikaapp@gmail.com">twikaapp@gmail.com</a>.</p></section>
+<ul>
+<li>Your profile photo: <b>Social › Profile › your photo › Remove photo</b>.</li>
+<li>A message: long press on the message › <b>Delete for everyone</b>.</li>
+<li>Anything else: write to <a href="mailto:twikaapp@gmail.com">twikaapp@gmail.com</a>.</li>
+</ul></section>
 
 <section><h2>What is kept</h2>
 <p>Messages you sent and did not delete remain visible to their recipients. Scores and settings stored only on your phone stay there until you uninstall the app.</p>
 <p>More info: <a href="privacy.html">privacy policy</a>.</p></section>
-</main></body></html>
+</div>
+</main>
+<script>
+(function(){
+  var d=document.documentElement;d.className='js';
+  function show(l){
+    document.querySelectorAll('[data-l]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-l')===l)});
+    document.querySelectorAll('[data-set]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-set')===l?'true':'false')});
+    d.lang=l;document.title=l==='fr'?'Supprimer ton compte · TWIKAP Arcade':'Delete your account · TWIKAP Arcade';
+  }
+  var h=(location.hash||'').slice(1),nav=(navigator.language||'fr').toLowerCase();
+  show(h==='en'||h==='fr'?h:(nav.indexOf('fr')===0?'fr':'en'));
+  document.querySelectorAll('[data-set]').forEach(function(b){b.addEventListener('click',function(){var l=b.getAttribute('data-set');show(l);try{history.replaceState(null,'','#'+l)}catch(e){}})});
+})();
+</script>
+</body></html>

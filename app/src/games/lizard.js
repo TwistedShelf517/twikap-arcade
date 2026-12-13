@@ -1,3 +1,4 @@
+import { t as _T_ } from '../i18n.js';
 import { grass, rock as rockImg, scales } from './art2d.js';
 // Lézard : guide le lézard, mange toutes les mouches puis rejoins le terrier. Il grandit à chaque mouche !
 export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
@@ -92,7 +93,7 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     hist.push({ body: body.map(p => p.slice()), eaten: eaten.slice(), face });
     from = body.map(p => p.slice()); if (fi >= 0) from.push(body[body.length - 1].slice());
     body = [[hx, hy], ...rest]; face = d; moves++; anim = 1; did++; lastBlk = '';
-    if (fi >= 0) { eaten[fi] = true; chord([659, 880], 50, .08); buzz(20); fx.burst(ox + hx * S + S / 2, oy + hy * S + S / 2, '#a3e635', 14, 2.5); fx.text(ox + hx * S + S / 2, oy + hy * S, 'Miam !', '#d9f99d', 16); }
+    if (fi >= 0) { eaten[fi] = true; chord([659, 880], 50, .08); buzz(20); fx.burst(ox + hx * S + S / 2, oy + hy * S + S / 2, '#a3e635', 14, 2.5); fx.text(ox + hx * S + S / 2, oy + hy * S, _T_('Miam !'), '#d9f99d', 16); }
     else snd(330 + body.length * 20, .03, 'triangle', .03);
     if (isExit) { state = 'sink'; drag = null; snd(520, .12, 'triangle', .05, -260); }
     return true;
@@ -116,13 +117,13 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     const key = hx + ',' + hy + a; if (lastBlk !== key) { lastBlk = key; step(a); }
   }
   const g = G.lizard = {
-    score: 0, key: 'lizard', app: true, title: 'Lézard', labels: ['', ''], ctrl: 'bar',
-    bar: [['map', '🗺'], ['undo', '↶ Annuler'], ['new', '↺ Rejouer']], cv: c,
-    hudText: () => 'Niveau ' + lvl,
-    help: 'Pose le doigt sur l’écran : le lézard le suit tant que rien ne le bloque. Mange toutes les mouches puis entre dans le terrier. Attention : le lézard grandit à chaque mouche et ne peut pas se traverser !',
+    score: 0, key: 'lizard', app: true, title: _T_('Lézard'), labels: ['', ''], ctrl: 'bar',
+    bar: [['map', '🗺'], ['undo', _T_('↶ Annuler')], ['new', _T_('↺ Rejouer')]], cv: c,
+    hudText: () => _T_('Niveau ') + lvl,
+    help: _T_('Pose le doigt sur l’écran : le lézard le suit tant que rien ne le bloque. Mange toutes les mouches puis entre dans le terrier. Attention : le lézard grandit à chaque mouche et ne peut pas se traverser !'),
     reset() { gen(); g.score = lvl; hide('lizard'); hud(); },
     input(k) {
-      if (k === 'map') { levelMap('Lézard · niveaux', lvl, st.get('lizlvl') || 1, n => { lvl = n; g.reset(); }); return; }
+      if (k === 'map') { levelMap(_T_('Lézard · niveaux'), lvl, st.get('lizlvl') || 1, n => { lvl = n; g.reset(); }); return; }
       if (k === 'new') { gen(); hide('lizard'); snd(440, .06); return; }
       if (k === 'undo') { if (state === 'play' && hist.length) { const h = hist.pop(); body = h.body; from = body.map(p => p.slice()); anim = 0; eaten = h.eaten; face = h.face; moves--; snd(400, .08, 'triangle', .05, -150); } return; }
       if (DIR[k]) step(k);
@@ -141,7 +142,7 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     tick(dt) {
       if (anim > 0) anim = Math.max(0, anim - dt / (state === 'sink' ? 125 : AD)); if (bump > 0) bump -= dt;
       if (anim <= 0) { if (state === 'sink') sinkStep(); else if (state === 'play' && drag) follow(); }
-      if (state === 'win' && sinkWait > 0 && (sinkWait -= dt) <= 0) show('lizard', 'Niveau ' + lvl + ' réussi !', moves + ' déplacements<span class="mb">' + btn('next', 'Niveau suivant') + '</span>');
+      if (state === 'win' && sinkWait > 0 && (sinkWait -= dt) <= 0) show('lizard', _T_('Niveau ') + lvl + _T_(' réussi !'), moves + _T_(' déplacements<span class="mb">') + btn('next', _T_('Niveau suivant')) + '</span>');
     },
     draw(dt) {
       const T = performance.now();
@@ -203,7 +204,7 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       x.restore();
       // compteur
       x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '700 13px Rubik,sans-serif';
-      x.fillText('Mouches : ' + eaten.filter(Boolean).length + '/' + flies.length + '   Coups : ' + moves, ox, oy - 8);
+      x.fillText(_T_('Mouches : ') + eaten.filter(Boolean).length + '/' + flies.length + _T_('   Coups : ') + moves, ox, oy - 8);
       fx.draw(x, dt);
     }
   };

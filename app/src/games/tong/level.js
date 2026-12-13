@@ -1,6 +1,7 @@
+import { t as _T_ } from '../../i18n.js';
 // TONGKITONG — génération des niveaux (4 types qui tournent, de plus en plus durs)
 export const TYPES = ['plage', 'jetee', 'ascenseurs', 'rivets'];
-export const TYPE_NAMES = { plage: 'La Plage', jetee: 'La Jetée', ascenseurs: 'Les Ascenseurs', rivets: 'Les Rivets' };
+export const TYPE_NAMES = { plage: _T_('La Plage'), jetee: _T_('La Jetée'), ascenseurs: _T_('Les Ascenseurs'), rivets: _T_('Les Rivets') };
 export const WORLD_W = 26;
 
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }

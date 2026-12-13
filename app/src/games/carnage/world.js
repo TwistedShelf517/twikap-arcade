@@ -1,3 +1,4 @@
+import { t as _T_ } from '../../i18n.js';
 // CARNAGE — construction d'une carte : ciel, sol, route, barrières, bâtiments, feux, décor
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -227,7 +228,7 @@ export function buildWorld(scene, map, models, seed = 1) {
   }
   // panneaux publicitaires brûlés
   {
-    const ads = ['TWIKAP ARCADE', 'BOLIDE', 'ZONE INTERDITE', 'NE PAS ENTRER', 'TONGKITONG', 'FIN DU MONDE -50%'];
+    const ads = [_T_('TWIKAP ARCADE'), _T_('BOLIDE'), _T_('ZONE INTERDITE'), _T_('NE PAS ENTRER'), _T_('TONGKITONG'), _T_('FIN DU MONDE -50%')];
     const pm = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: .7, metalness: .5 });
     for (let k = 0; k < 9; k++) {
       const i = (k * 97 + 40) % n, s = k % 2 ? 1 : -1, off = s * (W / 2 + 6.5), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;

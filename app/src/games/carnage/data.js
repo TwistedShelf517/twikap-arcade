@@ -1,39 +1,40 @@
+import { t as _T_ } from '../../i18n.js';
 // CARNAGE — données : voitures, armes, améliorations, cartes
 export const CARS = [
-  { id: 'sedan', name: 'Berline', model: 'sedan', price: 0, top: 31, acc: 12, grip: 1.0, hp: 100, mass: 1.0 },
-  { id: 'hatch', name: 'Hot Hatch', model: 'hatchback-sports', price: 1500, top: 33, acc: 13.5, grip: 1.06, hp: 90, mass: .9 },
+  { id: 'sedan', name: _T_('Berline'), model: 'sedan', price: 0, top: 31, acc: 12, grip: 1.0, hp: 100, mass: 1.0 },
+  { id: 'hatch', name: _T_('Hot Hatch'), model: 'hatchback-sports', price: 1500, top: 33, acc: 13.5, grip: 1.06, hp: 90, mass: .9 },
   { id: 'suv', name: 'Tout-terrain', model: 'suv', price: 2500, top: 30, acc: 11.5, grip: .96, hp: 150, mass: 1.3 },
-  { id: 'police', name: 'Interceptor', model: 'police', price: 4000, top: 34, acc: 13.5, grip: 1.06, hp: 120, mass: 1.1 },
-  { id: 'truck', name: 'Bélier', model: 'truck', price: 5000, top: 28.5, acc: 10.5, grip: .92, hp: 230, mass: 1.7 },
-  { id: 'gt', name: 'Bolide GT', model: 'race', price: 8000, top: 37, acc: 15, grip: 1.15, hp: 95, mass: .9 },
+  { id: 'police', name: _T_('Interceptor'), model: 'police', price: 4000, top: 34, acc: 13.5, grip: 1.06, hp: 120, mass: 1.1 },
+  { id: 'truck', name: _T_('Bélier'), model: 'truck', price: 5000, top: 28.5, acc: 10.5, grip: .92, hp: 230, mass: 1.7 },
+  { id: 'gt', name: _T_('Bolide GT'), model: 'race', price: 8000, top: 37, acc: 15, grip: 1.15, hp: 95, mass: .9 },
   { id: 'proto', name: 'Prototype X', model: 'race-future', price: 14000, top: 39.5, acc: 16, grip: 1.2, hp: 115, mass: .95 },
-  { id: 'taxi', name: 'Taxi fou', model: 'taxi', price: 2000, top: 32.5, acc: 13, grip: 1.03, hp: 105, mass: 1.0 },
-  { id: 'amb', name: 'Ambulance', model: 'ambulance', price: 3500, top: 30.5, acc: 11.5, grip: .97, hp: 170, mass: 1.35, regen: 2.5 },
-  { id: 'coupe', name: 'Coupé Sport', model: 'sedan-sports', price: 10000, top: 38, acc: 15.5, grip: 1.17, hp: 100, mass: .92 },
-  { id: 'broyeur', name: 'Broyeur', model: 'garbage-truck', price: 11000, top: 29.5, acc: 11.5, grip: .93, hp: 300, mass: 2.1 },
+  { id: 'taxi', name: _T_('Taxi fou'), model: 'taxi', price: 2000, top: 32.5, acc: 13, grip: 1.03, hp: 105, mass: 1.0 },
+  { id: 'amb', name: _T_('Ambulance'), model: 'ambulance', price: 3500, top: 30.5, acc: 11.5, grip: .97, hp: 170, mass: 1.35, regen: 2.5 },
+  { id: 'coupe', name: _T_('Coupé Sport'), model: 'sedan-sports', price: 10000, top: 38, acc: 15.5, grip: 1.17, hp: 100, mass: .92 },
+  { id: 'broyeur', name: _T_('Broyeur'), model: 'garbage-truck', price: 11000, top: 29.5, acc: 11.5, grip: .93, hp: 300, mass: 2.1 },
 ];
 CARS.sort((a, b) => a.price - b.price);
 export const AI_MODELS = ['sedan-sports', 'taxi', 'van', 'suv-luxury', 'police', 'hatchback-sports', 'race', 'truck', 'ambulance', 'delivery'];
-export const AI_NAMES = ['Rouille', 'Crâne', 'Vipère', 'Mad Dog', 'Cendre', 'Ferraille', 'Zombie', 'Kraken', 'Nitro', 'Brutus', 'Scorpion', 'Fantôme'];
+export const AI_NAMES = [_T_('Rouille'), _T_('Crâne'), _T_('Vipère'), _T_('Mad Dog'), _T_('Cendre'), _T_('Ferraille'), _T_('Zombie'), _T_('Kraken'), _T_('Nitro'), _T_('Brutus'), _T_('Scorpion'), _T_('Fantôme')];
 
 // Améliorations par voiture (niveaux 0 → 5)
 export const UPG = [
-  { id: 'engine', name: 'Moteur', desc: 'Vitesse max et accélération', cost: [400, 900, 1700, 2800, 4500] },
-  { id: 'turbo', name: 'Turbo', desc: 'Puissance et réserve du boost', cost: [350, 800, 1500, 2600, 4000] },
-  { id: 'brakes', name: 'Freins', desc: 'Freinage et adhérence', cost: [300, 650, 1200, 2000, 3200] },
-  { id: 'armor', name: 'Blindage', desc: 'Points de vie', cost: [350, 750, 1400, 2400, 3800] },
+  { id: 'engine', name: _T_('Moteur'), desc: _T_('Vitesse max et accélération'), cost: [400, 900, 1700, 2800, 4500] },
+  { id: 'turbo', name: _T_('Turbo'), desc: _T_('Puissance et réserve du boost'), cost: [350, 800, 1500, 2600, 4000] },
+  { id: 'brakes', name: _T_('Freins'), desc: _T_('Freinage et adhérence'), cost: [300, 650, 1200, 2000, 3200] },
+  { id: 'armor', name: _T_('Blindage'), desc: _T_('Points de vie'), cost: [350, 750, 1400, 2400, 3800] },
 ];
 
 // Armes : achat une fois, puis niveaux 1 → 3
 export const WEAPONS = [
-  { id: 'mg', name: 'Mitrailleuse', price: 0, icon: '⁘', dmg: 2.4, cd: .09, desc: 'Tir rapide en continu' },
-  { id: 'shotgun', name: 'Fusil à pompe', price: 1400, icon: '✸', dmg: 5, cd: .9, desc: 'Gerbe de plombs à courte portée' },
-  { id: 'rocket', name: 'Roquettes', price: 1800, icon: '➤', dmg: 34, cd: 1.3, desc: 'Explose à l’impact' },
-  { id: 'mine', name: 'Mines', price: 1100, icon: '◉', dmg: 42, cd: 2.2, desc: 'Posées derrière toi' },
-  { id: 'flame', name: 'Lance-flammes', price: 2800, icon: '♨', dmg: 34, cd: .05, desc: 'Brûle tout devant toi' },
-  { id: 'homing', name: 'Missile guidé', price: 4200, icon: '⌖', dmg: 46, cd: 3.2, desc: 'Suit la voiture devant toi' },
-  { id: 'oil', name: 'Flaque d’huile', price: 1600, icon: '◍', dmg: 0, cd: 2.6, desc: 'Fait déraper ceux qui roulent dessus' },
-  { id: 'laser', name: 'Rayon laser', price: 5200, icon: '⚡', dmg: 30, cd: .95, desc: 'Touche instantanément la voiture visée' },
+  { id: 'mg', name: _T_('Mitrailleuse'), price: 0, icon: '⁘', dmg: 2.4, cd: .09, desc: _T_('Tir rapide en continu') },
+  { id: 'shotgun', name: _T_('Fusil à pompe'), price: 1400, icon: '✸', dmg: 5, cd: .9, desc: _T_('Gerbe de plombs à courte portée') },
+  { id: 'rocket', name: _T_('Roquettes'), price: 1800, icon: '➤', dmg: 34, cd: 1.3, desc: _T_('Explose à l’impact') },
+  { id: 'mine', name: _T_('Mines'), price: 1100, icon: '◉', dmg: 42, cd: 2.2, desc: _T_('Posées derrière toi') },
+  { id: 'flame', name: 'Lance-flammes', price: 2800, icon: '♨', dmg: 34, cd: .05, desc: _T_('Brûle tout devant toi') },
+  { id: 'homing', name: _T_('Missile guidé'), price: 4200, icon: '⌖', dmg: 46, cd: 3.2, desc: _T_('Suit la voiture devant toi') },
+  { id: 'oil', name: _T_('Flaque d’huile'), price: 1600, icon: '◍', dmg: 0, cd: 2.6, desc: _T_('Fait déraper ceux qui roulent dessus') },
+  { id: 'laser', name: _T_('Rayon laser'), price: 5200, icon: '⚡', dmg: 30, cd: .95, desc: _T_('Touche instantanément la voiture visée') },
 ];
 export const wUpCost = (w, lvl) => Math.round((w.price || 900) * (lvl === 1 ? .7 : 1.3));
 
@@ -44,31 +45,31 @@ export const LAPS = 3;
 // Cartes : points du tracé (x, z), largeur, ambiance
 export const MAPS = [
   {
-    id: 'ruines', name: 'Ville en ruines', desc: 'Avenues effondrées sous un ciel de poussière', mult: 1,
+    id: 'ruines', name: _T_('Ville en ruines'), desc: _T_('Avenues effondrées sous un ciel de poussière'), mult: 1,
     pts: [[0, 0], [120, -10], [210, 30], [240, 120], [180, 190], [90, 170], [40, 230], [-60, 240], [-150, 190], [-170, 90], [-110, 40]],
     w: 17, sky: ['#f1a95f', '#7a4a32'], fog: '#c98a5b', fogD: .0042, sun: '#ffd2a1', sunI: 2.4, hemi: ['#ffd9b0', '#4a3426'], ground: '#7b6248',
     style: 'city', fires: 12, ruin: .6, towers: 18, zombies: 6, ash: true,
   },
   {
-    id: 'fantome', name: 'Ville fantôme', desc: 'Désert brûlant et maisons abandonnées', mult: 1.15,
+    id: 'fantome', name: _T_('Ville fantôme'), desc: _T_('Désert brûlant et maisons abandonnées'), mult: 1.15,
     pts: [[0, 0], [150, 0], [230, -60], [300, 10], [270, 120], [160, 140], [110, 230], [0, 250], [-90, 170], [-40, 90], [-110, 40], [-80, -30]],
     w: 18, sky: ['#9fd3ff', '#f4d9a8'], fog: '#e8cf9f', fogD: .0035, sun: '#fff1d6', sunI: 2.8, hemi: ['#fff3dc', '#8a6a40'], ground: '#c9a46b',
     style: 'town', fires: 4, ruin: .5, towers: 0, zombies: 4, dust: true,
   },
   {
-    id: 'flammes', name: 'Centre en flammes', desc: 'Le centre-ville brûle, attention aux tours', mult: 1.3,
+    id: 'flammes', name: _T_('Centre en flammes'), desc: _T_('Le centre-ville brûle, attention aux tours'), mult: 1.3,
     pts: [[0, 0], [100, 0], [140, 60], [100, 120], [150, 180], [250, 170], [260, 260], [140, 300], [20, 260], [-40, 180], [-120, 150], [-130, 60], [-60, 40]],
     w: 16, sky: ['#ff6a3d', '#2a0d0a'], fog: '#5a1d12', fogD: .0058, sun: '#ff9a5c', sunI: 1.9, hemi: ['#ff9566', '#1b0b08'], ground: '#3b2a24',
     style: 'city', fires: 30, ruin: .8, towers: 30, zombies: 3, embers: true,
   },
   {
-    id: 'banlieue', name: 'Banlieue zombie', desc: 'Pavillons envahis, les zombies traversent', mult: 1.45,
+    id: 'banlieue', name: _T_('Banlieue zombie'), desc: _T_('Pavillons envahis, les zombies traversent'), mult: 1.45,
     pts: [[0, 0], [90, -40], [190, -20], [230, 70], [170, 120], [220, 200], [130, 260], [30, 210], [-30, 270], [-130, 230], [-120, 130], [-170, 60], [-90, -20]],
     w: 16, sky: ['#9fb39a', '#3c4a3e'], fog: '#7f9480', fogD: .0062, sun: '#e3f0d6', sunI: 1.5, hemi: ['#dcead0', '#2c3a2c'], ground: '#4d5a3a',
     style: 'suburb', fires: 8, ruin: .45, towers: 0, zombies: 26, mist: true,
   },
   {
-    id: 'usine', name: 'Zone industrielle', desc: 'Course de nuit entre containers et hangars', mult: 1.6,
+    id: 'usine', name: _T_('Zone industrielle'), desc: _T_('Course de nuit entre containers et hangars'), mult: 1.6,
     pts: [[0, 0], [140, 0], [180, 70], [120, 110], [170, 170], [260, 150], [300, 240], [200, 300], [80, 260], [10, 300], [-90, 250], [-60, 160], [-140, 110], [-110, 30]],
     w: 15, sky: ['#0b1730', '#02040a'], fog: '#0b1426', fogD: .0072, sun: '#9bb7ff', sunI: .7, hemi: ['#5a6f9e', '#05070d'], ground: '#1d2128',
     style: 'industry', fires: 10, ruin: .5, towers: 10, zombies: 4, night: true,

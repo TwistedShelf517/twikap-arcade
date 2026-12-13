@@ -1,3 +1,4 @@
+import { t as _T_ } from './i18n.js';
 // Pubs récompensées pour la roue de la fortune : AdMob et Unity Ads (le premier qui a une pub prête la montre).
 // Sans pub disponible (site web, ancienne APK, aucune régie n'a de pub) : la roue marche quand même, gains ÷3.
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -52,20 +53,20 @@ const errMsg = e => String((e && (e.message || e.code)) || e);
 
 async function loadAdMob(uid) {
   if (gReady) return true;
-  if (!(await initAds())) throw 'ne démarre pas';
-  if (!canAds) throw 'consentement refusé ou pas encore donné';
+  if (!(await initAds())) throw _T_('ne démarre pas');
+  if (!canAds) throw _T_('consentement refusé ou pas encore donné');
   try {
     await AdMob.prepareRewardVideoAd({ adId: REWARD, isTesting: TEST, npa, ssv: { userId: uid, customData: 'w' + Date.now().toString(36) } });
     gReady = true; return true;
   } catch (e) { const m = errMsg(e), c = (m.match(/code[^0-9]*(\d+)/i) || [])[1];
-    throw /no fill|no ad/i.test(m) || c === '3' ? 'aucune pub' : /network/i.test(m) || c === '2' ? 'pas de réseau' : /invalid|not found|publisher/i.test(m) || c === '1' ? 'identifiants refusés' : m.slice(0, 60); }
+    throw /no fill|no ad/i.test(m) || c === '3' ? _T_('aucune pub') : /network/i.test(m) || c === '2' ? _T_('pas de réseau') : /invalid|not found|publisher/i.test(m) || c === '1' ? _T_('identifiants refusés') : m.slice(0, 60); }
 }
 
 async function loadUnity() {
   if (uReady) return true;
-  try { await initUnity(); } catch (e) { throw 'ne démarre pas (' + errMsg(e).slice(0, 50) + ')'; }
+  try { await initUnity(); } catch (e) { throw _T_('ne démarre pas (') + errMsg(e).slice(0, 50) + ')'; }
   try { await Unity.load({ placement: UCFG.reward }); uReady = true; return true; }
-  catch (e) { const m = errMsg(e); throw /NO_FILL/i.test(m) ? 'aucune pub' : /network|INTERNAL/i.test(m) ? 'pas de réseau' : /INVALID/i.test(m) ? 'emplacement refusé' : m.slice(0, 60); }
+  catch (e) { const m = errMsg(e); throw /NO_FILL/i.test(m) ? _T_('aucune pub') : /network|INTERNAL/i.test(m) ? _T_('pas de réseau') : /INVALID/i.test(m) ? _T_('emplacement refusé') : m.slice(0, 60); }
 }
 
 // Charge une pub à l'avance pour qu'elle démarre tout de suite (les deux régies en même temps)
@@ -75,7 +76,7 @@ export function preloadAd(uid) {
     const errs = [], tasks = [];
     if (hasAdMob()) tasks.push(['AdMob', loadAdMob(uid)]);
     if (hasUnity()) tasks.push(['Unity', loadUnity()]);
-    if (!tasks.length) { lastErr = 'pubs indisponibles sur cet appareil'; done(false); return; }
+    if (!tasks.length) { lastErr = _T_('pubs indisponibles sur cet appareil'); done(false); return; }
     let left = tasks.length;
     for (const [name, p] of tasks) p.then(() => { lastErr = ''; done(true); }, e => {
       errs.push(name + ' : ' + e);
@@ -113,5 +114,5 @@ async function showUnity(uid) {
   try {
     const r = await Unity.show({ placement: UCFG.reward, sid: uid || '' });
     return r && r.state === 'COMPLETED' ? 'ok' : 'cancel';
-  } catch (e) { lastErr = 'Unity : ' + errMsg(e).slice(0, 60); return 'noad'; }
+  } catch (e) { lastErr = _T_('Unity : ') + errMsg(e).slice(0, 60); return 'noad'; }
 }

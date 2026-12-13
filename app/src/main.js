@@ -1,3 +1,4 @@
+import { t as _T_ } from './i18n.js';
 import { initNative, openUrl } from './native.js';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 const TN=Capacitor.getPlatform()==='android'?registerPlugin('TwikapNative'):null; // module natif maison : Android seulement
@@ -17,6 +18,8 @@ import p4 from './games/p4.js';
 import { createCalls } from './call.js';
 import NEWS from './news.json';
 import SHOP from './shop.json';
+import { tr as _TR_, trObj, LANGS, LANG, LOC, setLang, langName } from './i18n.js';
+trObj(SHOP,['name']);
 import './stats.js';
 const KOFI='https://ko-fi.com/twikap';
 document.addEventListener('click',e=>{const a=e.target.closest('a[target=_blank]');if(a){e.preventDefault();openUrl(a.href)}});
@@ -38,13 +41,13 @@ const SV={get(k){try{return JSON.parse(localStorage.getItem('arc_sv_'+k)||'null'
 const hide=id=>{M[id]=null;if(id===cur)paint()};
 // nombres lisibles partout : 52 680 · 1,2M · 3,4B …
 function nf(v){v=+v||0;if(!isFinite(v))return'∞';const a=Math.abs(v);if(a<1e6)return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];let i=Math.floor(Math.log10(a)/3)-1;if(i>=u.length)return v.toExponential(1).replace('.',',');const n=v/10**(3*(i+1));return(n<10?(Math.floor(n*10)/10):Math.floor(n)).toString().replace('.',',')+u[i]}
-function hud(){if(!cur)return;const g=G[cur],key=g.key||cur;let b=st.get(key);if(g.score<(g._ls|0))g._nr=0;g._ls=g.score;if(g.score>b){if(b>0&&!g._nr){g._nr=1;newRec()}b=g.score;st.set(key,b);if(syncHook)syncHook(key,b)}$('sc').textContent=nf(g.score);$('be').textContent=nf(b);$('asc').textContent=g.hudText?g.hudText():'Record '+nf(b)}
+function hud(){if(!cur)return;const g=G[cur],key=g.key||cur;let b=st.get(key);if(g.score<(g._ls|0))g._nr=0;g._ls=g.score;if(g.score>b){if(b>0&&!g._nr){g._nr=1;newRec()}b=g.score;st.set(key,b);if(syncHook)syncHook(key,b)}$('sc').textContent=nf(g.score);$('be').textContent=nf(b);$('asc').textContent=g.hudText?g.hudText():_T_('Record ')+nf(b)}
 const btn=(m,t)=>'<button data-mode="'+m+'">'+t+'</button>';
 // petit bandeau « Nouveau record ! » (une fois par partie)
-let nrT=0;function newRec(){if(performance.now()-nrT<4000)return;nrT=performance.now();chord([784,988,1175,1568],55,.1);buzz([20,30,20]);const e=document.createElement('div');e.className='nrec';e.textContent='🏆 Nouveau record !';document.body.appendChild(e);setTimeout(()=>e.remove(),2000)}
+let nrT=0;function newRec(){if(performance.now()-nrT<4000)return;nrT=performance.now();chord([784,988,1175,1568],55,.1);buzz([20,30,20]);const e=document.createElement('div');e.className='nrec';e.textContent=_T_('🏆 Nouveau record !');document.body.appendChild(e);setTimeout(()=>e.remove(),2000)}
 function levelMap(title,curL,maxL,cb){const old=document.querySelector('.lvmap');if(old)old.remove();
- const end=Math.ceil((maxL+1)/20)*20;let h='<div class="lvmap"><div class="lvh"><b>'+title+'</b><button class="lvx" aria-label="Fermer">×</button></div><div class="lvs">';
- for(let w=0;w<end/20;w++){h+='<div class="lvw">Monde '+(w+1)+'<small>Niveaux '+(w*20+1)+' à '+(w*20+20)+'</small></div><div class="lvg">';
+ const end=Math.ceil((maxL+1)/20)*20;let h='<div class="lvmap"><div class="lvh"><b>'+title+_T_('</b><button class="lvx" aria-label="Fermer">×</button></div><div class="lvs">');
+ for(let w=0;w<end/20;w++){h+=_T_('<div class="lvw">Monde ')+(w+1)+_T_('<small>Niveaux ')+(w*20+1)+_T_(' à ')+(w*20+20)+'</small></div><div class="lvg">';
   for(let n=w*20+1;n<=w*20+20;n++){const lock=n>maxL;h+='<button class="lvn'+(n===curL?' cur':'')+(n<maxL?' done':'')+(lock?' lock':'')+'" data-lv="'+n+'"'+(lock?' disabled':'')+'>'+(lock?'🔒':n)+'</button>'}h+='</div>'}
  h+='</div></div>';$('astage').insertAdjacentHTML('beforeend',h);const el=document.querySelector('.lvmap');
  el.addEventListener('click',e=>{if(e.target.closest('.lvx')){el.remove();return}const b=e.target.closest('[data-lv]');if(b&&!b.disabled){el.remove();snd(520,.06,'triangle',.04);cb(+b.dataset.lv)}});
@@ -55,8 +58,8 @@ function rr(x,a,b,w,h,r){x.beginPath();if(x.roundRect)x.roundRect(a,b,w,h,r);els
 /* ---------- effets : son, vibration, secousse, particules ---------- */
 let syncHook=null;
 let ac=null,mute=st.get('mute')===1;
-const muBtn=$('mu');muBtn.textContent=mute?'SON OFF':'SON ON';
-muBtn.addEventListener('click',()=>{mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?'SON OFF':'SON ON';if(!mute)snd(660,.08)});
+const muBtn=$('mu');muBtn.textContent=mute?_T_('SON OFF'):_T_('SON ON');
+muBtn.addEventListener('click',()=>{mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?_T_('SON OFF'):_T_('SON ON');if(!mute)snd(660,.08)});
 function snd(f,d=.08,type='square',v=.05,slide=0){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),gn=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
 const chord=(fs,gap=60,d=.12)=>fs.forEach((f,i)=>setTimeout(()=>snd(f,d,'square',.05),i*gap));
 const buzz=n=>{if(st.get('novib')===1)return;try{if(navigator.vibrate)navigator.vibrate(n)}catch(e){}};
@@ -76,15 +79,15 @@ function FX(){const ps=[],ts=[];return{
 const c=$('snakeC'),x=c.getContext('2d'),fx=FX(),N=20,S=20;
 const D={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
 let s,d,q,f,over,run,paused,step,acc,pulse=0,ps=null;
-const g=G.snake={score:0,ctrl:'pad',bar:[],labels:['jouer','pause'],
- help:'Glisse le doigt sur l’écran ou utilise la croix. Mange les pommes, évite les murs et ta propre queue : ça accélère à chaque pomme. B met en pause.',
- reset(){s=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];ps=null;d={x:1,y:0};q=[];g.score=0;over=false;run=false;paused=false;step=150;acc=0;f=place();show('snake','Snake','Glisse ou appuie sur A pour jouer');hud()},
+const g=G.snake={score:0,ctrl:'pad',bar:[],labels:[_T_('jouer'),_T_('pause')],
+ help:_T_('Glisse le doigt sur l’écran ou utilise la croix. Mange les pommes, évite les murs et ta propre queue : ça accélère à chaque pomme. B met en pause.'),
+ reset(){s=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];ps=null;d={x:1,y:0};q=[];g.score=0;over=false;run=false;paused=false;step=150;acc=0;f=place();show('snake',_T_('Snake'),_T_('Glisse ou appuie sur A pour jouer'));hud()},
  input(k){
   if(over||!run){if(k==='a'||k==='tap'||D[k]){if(over)g.reset();run=true;hide('snake');snd(520,.08,'square',.05,200);if(D[k])turn(k)}return}
-  if(k==='b'){paused=!paused;paused?show('snake','Pause','B pour reprendre'):hide('snake');return}
+  if(k==='b'){paused=!paused;paused?show('snake',_T_('Pause'),_T_('B pour reprendre')):hide('snake');return}
   if(paused){if(k==='a'||k==='tap'){paused=false;hide('snake')}return}
   if(D[k])turn(k)},
- leave(){if(run&&!over&&!paused){paused=true;show('snake','Pause','B pour reprendre')}},bg(){g.leave()},
+ leave(){if(run&&!over&&!paused){paused=true;show('snake',_T_('Pause'),_T_('B pour reprendre'))}},bg(){g.leave()},
  tick(dt){pulse+=dt;if(!run||over||paused)return;acc+=dt;while(acc>=step&&!over){acc-=step;move()}},
  draw(dt){
   // terrain : damier doux + vignette
@@ -119,7 +122,7 @@ function place(){let p;do p={x:Math.random()*N|0,y:Math.random()*N|0};while(s.so
 function move(){
  if(q.length)d=q.shift();
  const h={x:s[0].x+d.x,y:s[0].y+d.y},eat=h.x===f.x&&h.y===f.y,body=eat?s:s.slice(0,-1);
- if(h.x<0||h.y<0||h.x>=N||h.y>=N||body.some(e=>e.x===h.x&&e.y===h.y)){over=true;hud();snd(220,.45,'sawtooth',.06,-170);shake(true);buzz(150);fx.burst(s[0].x*S+10,s[0].y*S+10,'#b6f7a8',24,3.5);show('snake','Perdu ! '+g.score+' pts','Touche l’écran pour rejouer');return}
+ if(h.x<0||h.y<0||h.x>=N||h.y>=N||body.some(e=>e.x===h.x&&e.y===h.y)){over=true;hud();snd(220,.45,'sawtooth',.06,-170);shake(true);buzz(150);fx.burst(s[0].x*S+10,s[0].y*S+10,'#b6f7a8',24,3.5);show('snake',_T_('Perdu ! ')+g.score+_T_(' pts'),_T_('Touche l’écran pour rejouer'));return}
  ps=s.map(e=>({x:e.x,y:e.y}));if(eat)ps.push({...ps[ps.length-1]});
  s.unshift(h);
  if(eat){g.score+=10;step=Math.max(65,step-4);fx.burst(f.x*S+10,f.y*S+10,'#ff5d5d',16,3);fx.text(f.x*S+10,f.y*S-4,'+10','#ffe066');snd(620,.07,'square',.05,380);buzz(15);if(s.length<N*N)f=place();hud()}else s.pop()}
@@ -140,11 +143,11 @@ const T=(v,r)=>({v,id:++nid,dy:r,pop:0});
 const btn=(m,t)=>'<button data-mode="'+m+'">'+t+'</button>';
 const sv2048=md=>{const s=SV.get('g2048'+md);if(s&&md==='inf'&&s.v!==2){SV.del('g2048inf');return null}return s};
 const key2048=md=>md==='inf'?'g2048i':'g2048goal';
-const g=G.g2048={score:0,ctrl:'pad',bar:[['new','Nouvelle partie']],key:'g2048i',labels:['lâcher','annuler'],
- help:'Vise une colonne en posant le doigt (ou avec la croix), relâche pour lâcher. La tuile fusionne avec les identiques à côté et en dessous, en combo. Mode Infini : à chaque palier (128, 256, 512…) les plus petites tuiles disparaissent. Mode Objectif : atteins la tuile demandée pour passer au niveau suivant. B annule le dernier coup.',
+const g=G.g2048={score:0,ctrl:'pad',bar:[['new',_T_('Nouvelle partie')]],key:'g2048i',labels:[_T_('lâcher'),_T_('annuler')],
+ help:_T_('Vise une colonne en posant le doigt (ou avec la croix), relâche pour lâcher. La tuile fusionne avec les identiques à côté et en dessous, en combo. Mode Infini : à chaque palier (128, 256, 512…) les plus petites tuiles disparaissent. Mode Objectif : atteins la tuile demandée pour passer au niveau suivant. B annule le dernier coup.'),
  reset(){clear();state='menu';updSide();
   const si=sv2048('inf'),sg=sv2048('goal');
-  show('g2048','Choisis ton mode','Infini : des paliers qui effacent les petites tuiles<br>Objectif : atteins la tuile demandée'+(si||sg?'<br><b style="color:#ffe066">Partie sauvegardée : tu peux continuer !</b>':'')+'<span class="mb">'+(si?btn('cont-inf','▶ Continuer Infini ('+nf(si.s)+' pts)'):'')+(sg?btn('cont-goal','▶ Continuer Objectif'):'')+btn('inf',si?'Nouvelle Infini':'Infini')+btn('goal','Objectif '+GOALS[Math.min(goalLvl,GOALS.length-1)])+'</span>')},
+  show('g2048',_T_('Choisis ton mode'),_T_('Infini : des paliers qui effacent les petites tuiles<br>Objectif : atteins la tuile demandée')+(si||sg?_T_('<br><b style="color:#ffe066">Partie sauvegardée : tu peux continuer !</b>'):'')+'<span class="mb">'+(si?btn('cont-inf',_T_('▶ Continuer Infini (')+nf(si.s)+' pts)'):'')+(sg?btn('cont-goal',_T_('▶ Continuer Objectif')):'')+btn('inf',si?_T_('Nouvelle Infini'):_T_('Infini'))+btn('goal',_T_('Objectif ')+GOALS[Math.min(goalLvl,GOALS.length-1)])+'</span>')},
  start(m){
   if(m==='menu'){g.reset();return}
   if(m==='next'){goalLvl++;st.set('g2048lvl',goalLvl);m='goal'}
@@ -181,8 +184,8 @@ const g=G.g2048={score:0,ctrl:'pad',bar:[['new','Nouvelle partie']],key:'g2048i'
   fx.draw(x,dt)}};
 function clear(){undos=3;grid=Array.from({length:RO},()=>Array(CO).fill(null));nid=0;g.score=0;cx=2;busy=false;fall=null;ghosts=[];focus=[];snap=null;combo=0;minV=2;nextMile=128;purgeQ=[];curV=2;nextV=2;updNext()}
 function updSide(){
- $('md').textContent=state==='menu'?'—':mode==='inf'?'INFINI':'NIV '+(goalLvl+1);
- $('gl-t').textContent=mode==='goal'?'OBJECTIF':'PALIER';
+ $('md').textContent=state==='menu'?'—':mode==='inf'?_T_('INFINI'):_T_('NIV ')+(goalLvl+1);
+ $('gl-t').textContent=mode==='goal'?_T_('OBJECTIF'):_T_('PALIER');
  $('gl').textContent=state==='menu'?'—':fmt(mode==='goal'?goal:nextMile)}
 function tile(x0,y0,v,s,a){const sz=(S-6)*s,o=(S-sz)/2;x.globalAlpha=a;ART.gem(x,x0+o,y0+o,sz,colOf(v),{r:.18,flat:v<8});
  const t=fmt(v);x.fillStyle=ink(v);x.textAlign='center';x.textBaseline='middle';x.font='800 '+Math.round((t.length<3?26:t.length<4?22:t.length<5?18:15)*s)+'px Rubik,sans-serif';x.fillText(t,x0+S/2,y0+S/2+1);x.globalAlpha=1}
@@ -220,8 +223,8 @@ function purge(m){
  const thr=m/256,gone=[];for(let v=minV;v<=thr;v*=2)gone.push(v);
  for(let r=0;r<RO;r++)for(let cc=0;cc<CO;cc++){const t=grid[r][cc];if(t&&t.v<=thr){ghosts.push({v:t.v,x:cc,y:r,tx:cc,ty:r,l:1});fx.burst(cc*S+S/2,TOP+r*S+S/2,colOf(t.v),8,2.5);grid[r][cc]=null}}
  minV=Math.max(minV,thr*2);if(curV<minV)curV=minV;if(nextV<minV)nextV=pickV();updNext();
- fx.text(150,TOP+150,'PALIER '+fmt(m)+' !','#ffe066',30);
- if(gone.length)fx.text(150,TOP+190,'Adieu les '+gone.map(fmt).join(' et '),'#cfd6e0',16);
+ fx.text(150,TOP+150,_T_('PALIER ')+fmt(m)+' !','#ffe066',30);
+ if(gone.length)fx.text(150,TOP+190,_T_('Adieu les ')+gone.map(fmt).join(' et '),'#cfd6e0',16);
  chord([523,659,784,1047],70);shake();buzz(60);
  focus=gravity()}
 function step(){
@@ -230,11 +233,11 @@ function step(){
  if(purgeQ.length){purge(purgeQ.shift());return}
  busy=false;focus=[];
  if(mode==='goal'&&maxTile()>=goal){state='win';hud();chord([523,659,784,1047,1319],90,.16);shake();buzz(100);
-  SV.del('g2048goal');show('g2048','Objectif '+goal+' atteint !','Score : '+g.score+'<span class="mb">'+btn('next','Niveau suivant')+btn('menu','Menu')+'</span>');return}
+  SV.del('g2048goal');show('g2048',_T_('Objectif ')+goal+_T_(' atteint !'),_T_('Score : ')+g.score+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+btn('menu',_T_('Menu'))+'</span>');return}
  if(grid[0].every(t=>t&&t.v!==curV)){state='over';hud();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);
-  if(!undos)SV.del('g2048'+mode);show('g2048','Plus de place ! '+g.score+' pts',(undos&&snap?'B pour annuler le dernier coup ('+undos+' restant'+(undos>1?'s':'')+')':'Plus d’annulation possible')+'<span class="mb">'+btn(mode,'Rejouer')+btn('menu','Menu')+'</span>')}
+  if(!undos)SV.del('g2048'+mode);show('g2048',_T_('Plus de place ! ')+g.score+_T_(' pts'),(undos&&snap?_T_('B pour annuler le dernier coup (')+undos+_T_(' restant')+(undos>1?'s':'')+')':_T_('Plus d’annulation possible'))+'<span class="mb">'+btn(mode,_T_('Rejouer'))+btn('menu',_T_('Menu'))+'</span>')}
  else save2048()}
-function undo(){if(!snap||busy||state==='menu'||state==='win')return;if(undos<=0){fx.text(150,TOP+150,'Plus d’annulation !','#ff8fab',22);snd(110,.15,'sawtooth',.05);return}undos--;updUndo();grid=snap.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=snap.s;curV=snap.c;nextV=snap.n;minV=snap.minV;nextMile=snap.nextMile;snap=null;state='play';hide('g2048');updNext();updSide();hud();snd(400,.1,'triangle',.05,-200);save2048()}
+function undo(){if(!snap||busy||state==='menu'||state==='win')return;if(undos<=0){fx.text(150,TOP+150,_T_('Plus d’annulation !'),'#ff8fab',22);snd(110,.15,'sawtooth',.05);return}undos--;updUndo();grid=snap.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=snap.s;curV=snap.c;nextV=snap.n;minV=snap.minV;nextMile=snap.nextMile;snap=null;state='play';hide('g2048');updNext();updSide();hud();snd(400,.1,'triangle',.05,-200);save2048()}
 msgEl.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&&cur==='g2048')g.start(b.dataset.mode)});
 }
 
@@ -244,10 +247,10 @@ const c=$('blocC'),x=c.getContext('2d'),nx=$('nextC').getContext('2d'),fx=FX(),W
 const P={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
 const C={I:'#4dd6e8',O:'#ffd84d',T:'#b57cf2',S:'#6be08a',Z:'#ff6b6b',J:'#5b8cff',L:'#ffa24d'};
 let bd,p,nxt,bag,run,over,acc,lines,lvl,flashes=[];
-const g=G.blocs={score:0,ctrl:'pad',bar:[],labels:['tourner','lâcher'],
- leave(){if(run&&!over){run=false;show('blocs','Pause','Appuie sur A ou touche l’écran pour reprendre')}},bg(){g.leave()},
- help:'Croix : déplacer, ▼ descendre plus vite. A ou toucher l’écran : tourner. B ou glisser vers le bas : lâcher la pièce. Complète des lignes pour les effacer ; ça accélère doucement toutes les 10 lignes.',
- reset(){bd=Array.from({length:H},()=>Array(W).fill(0));bag=[];nxt=pick();g.score=0;lines=0;lvl=1;run=false;over=false;acc=0;flashes=[];const sv=SV.get('blocs');if(sv&&sv.bd){bd=sv.bd;g.score=sv.s;lines=sv.l;lvl=sv.lv}spawn();upd();show('blocs',sv?'Partie sauvegardée':'Blocs',sv?'Score '+g.score+' · appuie sur A pour continuer':'Appuie sur A ou touche l’écran');hud()},
+const g=G.blocs={score:0,ctrl:'pad',bar:[],labels:[_T_('tourner'),_T_('lâcher')],
+ leave(){if(run&&!over){run=false;show('blocs',_T_('Pause'),_T_('Appuie sur A ou touche l’écran pour reprendre'))}},bg(){g.leave()},
+ help:_T_('Croix : déplacer, ▼ descendre plus vite. A ou toucher l’écran : tourner. B ou glisser vers le bas : lâcher la pièce. Complète des lignes pour les effacer ; ça accélère doucement toutes les 10 lignes.'),
+ reset(){bd=Array.from({length:H},()=>Array(W).fill(0));bag=[];nxt=pick();g.score=0;lines=0;lvl=1;run=false;over=false;acc=0;flashes=[];const sv=SV.get('blocs');if(sv&&sv.bd){bd=sv.bd;g.score=sv.s;lines=sv.l;lvl=sv.lv}spawn();upd();show('blocs',sv?_T_('Partie sauvegardée'):_T_('Blocs'),sv?_T_('Score ')+g.score+_T_(' · appuie sur A pour continuer'):_T_('Appuie sur A ou touche l’écran'));hud()},
  input(k){
   if(over||!run){if(k==='a'||k==='tap'){if(over)g.reset();run=true;hide('blocs');snd(520,.08,'square',.05,200)}return}
   if(k==='left'){if(shift(-1,0))snd(220,.03,'square',.02)}
@@ -275,7 +278,7 @@ function cell(ctx,a,b,s,col){if(col[0]==='#'&&col.length===7){ART.gem(ctx,a,b,s,
 function pick(){if(!bag.length)bag='IOTSZJL'.split('').sort(()=>Math.random()-.5);return bag.pop()}
 function hit(m,px,py){for(let r=0;r<m.length;r++)for(let cc=0;cc<m.length;cc++){if(!m[r][cc])continue;const X=px+cc,Y=py+r;if(X<0||X>=W||Y>=H)return true;if(Y>=0&&bd[Y][X])return true}return false}
 function spawn(){const t=nxt;nxt=pick();const m=P[t].map(r=>r.slice());p={t,m,x:(W-m.length)/2|0,y:t==='I'?-1:0};if(hit(p.m,p.x,p.y))end();drawNext()}
-function end(){over=true;SV.del('blocs');hud();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);show('blocs','Perdu ! '+g.score+' pts','Touche l’écran pour rejouer')}
+function end(){over=true;SV.del('blocs');hud();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);show('blocs',_T_('Perdu ! ')+g.score+_T_(' pts'),_T_('Touche l’écran pour rejouer'))}
 function shift(dx,dy){if(!hit(p.m,p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;return true}return false}
 function rot(){const m=p.m[0].map((_,i)=>p.m.map(r=>r[i]).reverse());for(const k of[0,-1,1,-2,2])if(!hit(m,p.x+k,p.y)){p.m=m;p.x+=k;snd(440,.04,'triangle',.04);return}}
 function hard(){let n=0;while(shift(0,1))n++;g.score+=n*2;if(n>2){shake();buzz(20)}lock()}
@@ -289,7 +292,7 @@ function lock(){
   bd=bd.filter(r=>r.some(v=>!v));while(bd.length<H)bd.unshift(Array(W).fill(0));
   const n=full.length,pts=[0,100,300,500,800][n]*lvl;g.score+=pts;lines+=n;
   fx.text(100,full[0]*S,'+'+pts,'#ffe066',n>3?26:18);
-  const nl=1+(lines/10|0);if(nl>lvl){lvl=nl;fx.text(100,200,'NIVEAU '+lvl,'#4dd6e8',24);chord([523,659,784,1047],80)}
+  const nl=1+(lines/10|0);if(nl>lvl){lvl=nl;fx.text(100,200,_T_('NIVEAU ')+lvl,'#4dd6e8',24);chord([523,659,784,1047],80)}
   else chord(n>3?[523,659,784,1047,1319]:[523,659,784].slice(0,n+1));
   if(n>3)shake(true);buzz(n>3?80:25);upd()}
  hud();SV.set('blocs',{bd,s:g.score,l:lines,lv:lvl});spawn()}
@@ -337,17 +340,17 @@ function gen1(seed){
  for(let t=0;t<W*H*3;t++)tryAt(rnd()*W|0,rnd()*H|0,rnd()*4|0,3+Math.floor(rnd()*(maxL-2)));
  for(let pass=0;pass<2;pass++)for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)if(occ[yy][xx]<0){const ds=[0,1,2,3].sort(()=>rnd()-.5);for(const d of ds)if(tryAt(xx,yy,d,2+Math.floor(rnd()*6)))break}
 }
-const g=G.arrows={score:0,key:'arrows',app:true,title:'Flèches',labels:['',''],ctrl:'bar',bar:[['map','🗺 Niveaux'],['new','Recommencer']],cv:c,
- hudText:()=>'Niveau '+lvl,
- help:'Touche une flèche : elle file tout droit dans le sens de sa pointe. Si une autre flèche est sur son chemin, elle rebondit et tu perds un cœur. Vide toute la grille pour passer au niveau suivant.',
+const g=G.arrows={score:0,key:'arrows',app:true,title:_T_('Flèches'),labels:['',''],ctrl:'bar',bar:[['map',_T_('🗺 Niveaux')],['new',_T_('Recommencer')]],cv:c,
+ hudText:()=>_T_('Niveau ')+lvl,
+ help:_T_('Touche une flèche : elle file tout droit dans le sens de sa pointe. Si une autre flèche est sur son chemin, elle rebondit et tu perds un cœur. Vide toute la grille pour passer au niveau suivant.'),
  reset(){gen();hearts=lvl<8?3:lvl<20?2:1;anim=null;state='play';g.score=lvl;hide('arrows');hud()},
- input(k){if(k==='new'){g.reset();snd(440,.06)}else if(k==='map')levelMap('Flèches · niveaux',lvl,st.get('arrlvl')||1,n=>{lvl=n;g.reset()})},
+ input(k){if(k==='new'){g.reset();snd(440,.06)}else if(k==='map')levelMap(_T_('Flèches · niveaux'),lvl,st.get('arrlvl')||1,n=>{lvl=n;g.reset()})},
  pd(p){if(state!=='play'||anim)return;const cx=Math.floor((p.x-ox)/S),cy=Math.floor((p.y-oy)/S);if(cx<0||cy<0||cx>=W||cy>=H)return;const id=occ[cy][cx];if(id>=0)launch(id)},
  onBtn(m){if(m==='next'){lvl++;if(lvl>(st.get('arrlvl')||1))st.set('arrlvl',lvl);g.reset();snd(520,.08)}else if(m==='retry')g.reset()},
  tick(dt){if(hitT>0)hitT-=dt;if(!anim)return;const sp=dt*.034;
   if(anim.block<0){anim.o+=sp*(1+anim.o*.06);if(anim.o>=anim.path.length-anim.L){const a=arrows[anim.id];a.gone=true;a.cells.forEach(([p,q])=>occ[q][p]=-1);
     const e=cpt(anim.exit);fx.burst(e[0],e[1],COL,12,2.5);anim=null;
-    if(arrows.every(a=>a.gone)){state='win';hud();chord([523,659,784,1047],80,.15);buzz(80);show('arrows','Niveau '+lvl+' réussi !',(hearts===(lvl<8?3:lvl<20?2:1)?'Sans faute !':'Il te restait '+hearts+' cœur'+(hearts>1?'s':''))+'<span class="mb">'+btn('next','Niveau suivant')+'</span>')}}}
+    if(arrows.every(a=>a.gone)){state='win';hud();chord([523,659,784,1047],80,.15);buzz(80);show('arrows',_T_('Niveau ')+lvl+_T_(' réussi !'),(hearts===(lvl<8?3:lvl<20?2:1)?_T_('Sans faute !'):_T_('Il te restait ')+hearts+_T_(' cœur')+(hearts>1?'s':''))+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}}}
   else if(anim.phase==='go'){anim.o+=sp;if(anim.o>=anim.block+.3){anim.o=anim.block+.3;anim.phase='back';bump()}}
   else{anim.o-=sp*.7;if(anim.o<=0)anim=null}},
  draw(dt){
@@ -366,7 +369,7 @@ function launch(id){const a=arrows[id],dx=DIRS[a.dir][0],dy=DIRS[a.dir][1],h=a.c
  while(px>=-L-1&&py>=-L-1&&px<=W+L&&py<=H+L){const inb=px>=0&&py>=0&&px<W&&py<H;if(inb){exit=[px,py];if(block<0&&occ[py][px]>=0&&occ[py][px]!==id)block=n}path.push([px,py]);px+=dx;py+=dy;n++}
  anim={id,path,L,o:0,block,phase:'go',exit};snd(block<0?520:420,.07,'triangle',.04,block<0?400:0)}
 function bump(){hearts--;hitT=350;shake();buzz(60);snd(140,.2,'sawtooth',.06,-60);
- if(hearts<=0){state='over';hud();shake(true);show('arrows','Plus de cœurs !','Le niveau '+lvl+' recommence<span class="mb">'+btn('retry','Réessayer')+'</span>')}}
+ if(hearts<=0){state='over';hud();shake(true);show('arrows',_T_('Plus de cœurs !'),_T_('Le niveau ')+lvl+_T_(' recommence<span class="mb">')+btn('retry',_T_('Réessayer'))+'</span>')}}
 function cpt(cl){return[ox+cl[0]*S+S/2,oy+cl[1]*S+S/2]}
 function ptAt(path,t){const i=Math.floor(t),f=t-i,a=cpt(path[Math.min(i,path.length-1)]),b=cpt(path[Math.min(i+1,path.length-1)]);return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
 function drawArrow(path,o,L,col,dir){const e=o+L-1,pts=[ptAt(path,o)];for(let i=Math.floor(o)+1;i<e;i++)pts.push(cpt(path[i]));pts.push(ptAt(path,e));
@@ -407,8 +410,8 @@ function layout(){const m=b.length,rows=m>7?2:1,per=Math.ceil(m/rows);
  const tot=rows*h+(rows-1)*56,y0=(CH-tot)/2+10;pos=[];
  for(let i=0;i<m;i++){const r=Math.floor(i/per),inRow=Math.min(per,m-r*per),k=i-r*per,gap=(CW-inRow*bw)/(inRow+1);pos.push({x:gap+k*(gap+bw),y:y0+r*(h+56),w:bw,h})}}
 const complete=i=>b[i].length===CAP&&b[i].every(v=>v===b[i][0])&&!hid[i].some(Boolean);
-const g=G.potions={score:0,key:'potions',app:true,title:'Fioles',hudText:()=>'Niveau '+lvl,labels:['',''],ctrl:'bar',bar:[['map','🗺'],['undo','↶ Annuler'],['add','+ Fiole'],['new','↺ Rejouer']],cv:c,
- help:'Touche une fiole, puis une autre pour verser. On ne peut verser que sur la même couleur ou dans une fiole vide. Remplis chaque fiole d’une seule couleur. À partir du niveau 5, les couleurs du fond sont cachées (?). « + Fiole » ajoute une fiole vide une fois par niveau.',
+const g=G.potions={score:0,key:'potions',app:true,title:_T_('Fioles'),hudText:()=>_T_('Niveau ')+lvl,labels:['',''],ctrl:'bar',bar:[['map','🗺'],['undo',_T_('↶ Annuler')],['add',_T_('+ Fiole')],['new',_T_('↺ Rejouer')]],cv:c,
+ help:_T_('Touche une fiole, puis une autre pour verser. On ne peut verser que sur la même couleur ou dans une fiole vide. Remplis chaque fiole d’une seule couleur. À partir du niveau 5, les couleurs du fond sont cachées (?). « + Fiole » ajoute une fiole vide une fois par niveau.'),
  reset(){genLevel();g.score=lvl;hide('potions');hud()},
  input(k){tq=[];if(k==='map'){if(!pour)levelMap('Fioles · niveaux',lvl,st.get('potlvl')||1,n=>{lvl=n;g.reset()});return}if(state!=='play'||pour)return;
   if(k==='new'){genLevel();hide('potions');snd(440,.06)}
@@ -425,7 +428,7 @@ const g=G.potions={score:0,key:'potions',app:true,title:'Fioles',hudText:()=>'Ni
    if(hid[from].length)hid[from][hid[from].length-1]=false;pour=null;
    if(complete(to)){const q=pos[to];fx.burst(q.x+q.w/2,q.y+q.h/2,COLS[b[to][0]],22,3);chord([659,784,1047],60,.1);buzz(25)}
    if(b.every((t,i)=>!t.length||complete(i))){tq=[];state='win';hud();const stars=undos===0&&!extra?3:undos<=3?2:1;chord([523,659,784,1047,1319],80,.15);buzz(80);
-    show('potions','Niveau '+lvl+' réussi !','<span style="color:#ffe066;font-size:30px;letter-spacing:4px">'+'★'.repeat(stars)+'<span style="opacity:.3">'+'★'.repeat(3-stars)+'</span></span><span class="mb">'+btn('next','Niveau suivant')+'</span>')}
+    show('potions',_T_('Niveau ')+lvl+_T_(' réussi !'),'<span style="color:#ffe066;font-size:30px;letter-spacing:4px">'+'★'.repeat(stars)+'<span style="opacity:.3">'+'★'.repeat(3-stars)+'</span></span><span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}
    while(tq.length&&!pour&&state==='play')tap(tq.shift())}},
  draw(dt){
   x.clearRect(0,0,CW,CH);
@@ -467,7 +470,7 @@ function drawBottle(i){const q=pos[i];let X=q.x,Y=q.y;const W=q.w,Hh=q.h;
 
 /* ---------- TOUCHES TACTILES + PLEIN ÉCRAN PAYSAGE (jeux en appli) ---------- */
 function touchStage(viewId,c,btns,onIn,sizeFn){const host=$(viewId),wrap=document.createElement('div');wrap.className='pwrap';host.insertBefore(wrap,c);wrap.appendChild(c);
- wrap.insertAdjacentHTML('beforeend','<div class="tc">'+btns.map(([t,l,cls])=>'<button class="tcb '+cls+'" data-t="'+t+'">'+l+'</button>').join('')+'<button class="tcx" data-t="rot" aria-label="Plein écran">⤢</button></div>');
+ wrap.insertAdjacentHTML('beforeend','<div class="tc">'+btns.map(([t,l,cls])=>'<button class="tcb '+cls+'" data-t="'+t+'">'+l+'</button>').join('')+_T_('<button class="tcx" data-t="rot" aria-label="Plein écran">⤢</button></div>'));
  const S={land:false,W:0,H:0,onfit:null};
  S.fit=()=>{const r=wrap.getBoundingClientRect(),rotd=host.classList.contains('rot'),sz=sizeFn(S.land,rotd?r.height:r.width,rotd?r.width:r.height);S.W=sz[0];S.H=sz[1];c._lw=S.W;c._lh=S.H;wrap.style.setProperty('--pa',S.W+'/'+S.H);
   const rr=c.getBoundingClientRect(),k=Math.min(4,Math.max(1,(window.devicePixelRatio||1)*(rr.width||S.W)/S.W));c.width=Math.round(S.W*k);c.height=Math.round(S.H*k);c.getContext('2d').setTransform(k,0,0,k,0,0);if(S.onfit)S.onfit()};
@@ -483,24 +486,24 @@ function touchStage(viewId,c,btns,onIn,sizeFn){const host=$(viewId),wrap=documen
 {
 const c=$('carC'),x=c.getContext('2d'),fx=FX(),R=13,DIST=58,BH=26,BL=Math.hypot(29,26);
 const STAGES=[
- {n:'Campagne',d:'Gravité normale',gr:.3,grip:1,sky:['#5fb4ea','#cdeeff'],hill:['#9cc7b0','#6fae7a'],dirt:'#8a5a33',line:'#6d4426',top:'#58b947',amp:1,fr:1},
- {n:'Lune',d:'Gravité très faible',gr:.075,grip:.85,sky:['#03050c','#18203a'],hill:['#262c44','#363d5c'],dirt:'#8e93a6',line:'#767b8f',top:'#d5d8e2',amp:1.25,fr:.85,space:true},
- {n:'Désert',d:'Dunes géantes',gr:.3,grip:.8,sky:['#f4a259','#ffe8c2'],hill:['#e9c46a','#d4a373'],dirt:'#c98a4b',line:'#a96d35',top:'#f2cc8f',amp:1.6,fr:.7},
- {n:'Arctique',d:'Ça glisse !',gr:.3,grip:.38,sky:['#8ecae6','#f1faee'],hill:['#cfe8ef','#a9c9d6'],dirt:'#7aa5b8',line:'#5f8ea3',top:'#ffffff',amp:1.1,fr:1.1}];
+ {n:'Campagne',d:_T_('Gravité normale'),gr:.3,grip:1,sky:['#5fb4ea','#cdeeff'],hill:['#9cc7b0','#6fae7a'],dirt:'#8a5a33',line:'#6d4426',top:'#58b947',amp:1,fr:1},
+ {n:'Lune',d:_T_('Gravité très faible'),gr:.075,grip:.85,sky:['#03050c','#18203a'],hill:['#262c44','#363d5c'],dirt:'#8e93a6',line:'#767b8f',top:'#d5d8e2',amp:1.25,fr:.85,space:true},
+ {n:'Désert',d:_T_('Dunes géantes'),gr:.3,grip:.8,sky:['#f4a259','#ffe8c2'],hill:['#e9c46a','#d4a373'],dirt:'#c98a4b',line:'#a96d35',top:'#f2cc8f',amp:1.6,fr:.7},
+ {n:'Arctique',d:_T_('Ça glisse !'),gr:.3,grip:.38,sky:['#8ecae6','#f1faee'],hill:['#cfe8ef','#a9c9d6'],dirt:'#7aa5b8',line:'#5f8ea3',top:'#ffffff',amp:1.1,fr:1.1}];
 let CW=400,CH=440,stg=0,SG=STAGES[0],w1,w2,bd,camX,camY,gas,brake,pg,pb,touches={},fuel,coins,dist,state='menu',crashT,items,nextCoin,nextFuel,fuelGap,acc,still,ang,lastAng,airRot,spin,dustT,bestM,why;
 const skyStars=Array.from({length:60},()=>[Math.random()*CW,Math.random()*CH*.6,Math.random()]);
 function ground(X){const e=Math.min(1,Math.max(0,(X-150)/500)),a=Math.min(1,X/9000)*SG.amp,f=SG.fr;
  return 240-e*((28+80*a)*Math.sin(X*.0034*f)*Math.sin(X*.0011*f+1)+(10+34*a)*Math.sin(X*.0093*f+2)+12*a*Math.sin(X*.021*f))}
 function slope(X){return(ground(X+1)-ground(X-1))/2}
 const P=(x0,y0)=>({x:x0,y:y0,px:x0,py:y0,g:false});
-const g=G.race={score:0,key:'race0',app:true,title:'Bolide',labels:['',''],ctrl:'bar',bar:[['rot','⤢ Plein écran']],cv:c,
- hudText:()=>state==='menu'?'Choisis ta zone':SG.n+' · record '+st.get('race'+stg)+' m',
- help:'GAZ pour accélérer, FREIN pour freiner ou reculer (ou touche la droite / la gauche de l’écran). Comme dans les vrais jeux de colline : GAZ fait basculer le bolide en arrière, FREIN en avant, au sol comme en l’air. Fais des saltos pour gagner des pièces, mais retombe sur tes roues ! Sur la Lune, la gravité est très faible.',
+const g=G.race={score:0,key:'race0',app:true,title:_T_('Bolide'),labels:['',''],ctrl:'bar',bar:[['rot',_T_('⤢ Plein écran')]],cv:c,
+ hudText:()=>state==='menu'?_T_('Choisis ta zone'):_T_(SG.n)+' · record '+st.get('race'+stg)+' m',
+ help:_T_('GAZ pour accélérer, FREIN pour freiner ou reculer (ou touche la droite / la gauche de l’écran). Comme dans les vrais jeux de colline : GAZ fait basculer le bolide en arrière, FREIN en avant, au sol comme en l’air. Fais des saltos pour gagner des pièces, mais retombe sur tes roues ! Sur la Lune, la gravité est très faible.'),
  reset(){state='menu';pg=pb=false;touches={};gas=brake=false;
-  show('race','Bolide','Choisis ta zone'+'<span class="mb">'+STAGES.map((s,i)=>btn('st'+i,s.n+'<br><small style="margin:0;font-size:12px">'+s.d+' · '+st.get('race'+i)+' m</small>')).join('')+'</span>');hud()},
+  show('race',_T_('Bolide'),_T_('Choisis ta zone')+'<span class="mb">'+STAGES.map((s,i)=>btn('st'+i,_T_(s.n)+'<br><small style="margin:0;font-size:12px">'+s.d+' · '+st.get('race'+i)+' m</small>')).join('')+'</span>');hud()},
  start(){if(!B3load){B3load=true;import('./games/bolide3d.js').then(m=>{try{B3=m.create(c)}catch(e){console.error('bolide3d',e);B3=null}}).catch(e=>console.error('bolide3d',e))}SG=STAGES[stg];g.key='race'+stg;const y=ground(100)-R;w1=P(100-DIST/2,y);w2=P(100+DIST/2,y);bd=P(100,y-BH);
   camX=0;camY=0;pg=pb=false;touches={};gas=brake=false;fuel=1;coins=0;dist=0;state='ready';crashT=0;items=[];nextCoin=420;nextFuel=1400;fuelGap=1500;acc=0;still=0;ang=0;lastAng=0;airRot=0;spin=0;dustT=0;bestM=st.get('race'+stg);
-  g.score=0;show('race',SG.n,'Appuie sur GAZ pour démarrer');hud()},
+  g.score=0;show('race',_T_(SG.n),_T_('Appuie sur GAZ pour démarrer'));hud()},
  input(k){if(k==='rot'){TS.set(!TS.land);return}if(k==='gas+'||k==='right')pg=true;else if(k==='gas-'||k==='right-')pg=false;else if(k==='brake+'||k==='left')pb=true;else if(k==='brake-'||k==='left-')pb=false;upd()},
  pd(p,e){if(state!=='ready'&&state!=='play')return;touches[e.pointerId]=p.x>CW/2?'gas':'brake';upd()},
  pu(p,e){delete touches[e.pointerId];upd()},
@@ -509,7 +512,7 @@ const g=G.race={score:0,key:'race0',app:true,title:'Bolide',labels:['',''],ctrl:
  tick(dt){if(state!=='play'&&state!=='crash')return;acc+=dt;while(acc>=16.67){acc-=16.67;phys()}},
  draw(dt){if(!w1){x.fillStyle=SG.sky[0];x.fillRect(0,0,CW,CH);return}if(B3&&st.get('bolide2d')!==1){x.clearRect(0,0,CW,CH);try{B3.render({SG,ground,camX,camY,CW,CH,w1,w2,ang,spin,items})}catch(e){console.error('bolide3d',e);B3=null}}else drawScene();fx.draw(x,dt);drawHud()}};
 let B3=null,B3load=false;
-const TS=touchStage('v-race',c,[['brake','FREIN','tl tw'],['gas','GAZ','tj tw']],k=>g.input(k),(land,w,h)=>land?[Math.max(480,Math.min(820,Math.round(360*w/Math.max(1,h)))),360]:[400,440]);TS.onfit=()=>{CW=TS.W;CH=TS.H};
+const TS=touchStage('v-race',c,[['brake',_T_('FREIN'),'tl tw'],['gas',_T_('GAZ'),'tj tw']],k=>g.input(k),(land,w,h)=>land?[Math.max(480,Math.min(820,Math.round(360*w/Math.max(1,h)))),360]:[400,440]);TS.onfit=()=>{CW=TS.W;CH=TS.H};
 function upd(){const v=Object.values(touches);gas=pg||v.includes('gas');brake=pb||v.includes('brake');if(gas&&state==='ready'){state='play';hide('race');snd(200,.3,'sawtooth',.05,200)}}
 function con(a,b,L){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d/2;a.x+=dx*k;a.y+=dy*k;b.x-=dx*k;b.y-=dy*k}
 function phys(){
@@ -528,22 +531,22 @@ function phys(){
    if(G_&&vt<10.5)vt+=.15*SG.grip;
    if(B_)vt=vt>.2?vt*(1-.09*SG.grip):Math.max(vt-.06*SG.grip,-3.5);
    vt*=.997;wh.px=wh.x-(tx*vt+nx*vn);wh.py=wh.y-(ty*vt+ny*vn)}}
- {const h=ground(bd.x),d=h-bd.y;if(d<8){if(run)crash('Aïe, la tête !');bd.y=h-8;bd.py=bd.y-(bd.y-bd.py)*.3}
-  const ux=(w2.x-w1.x)/DIST,uy=(w2.y-w1.y)/DIST;for(const sgn of [-1,1]){const kx=bd.x+ux*20*sgn,ky=bd.y+uy*20*sgn;if(ground(kx)-ky<3&&run&&!(w1.g&&w2.g))crash('Sur le toit !')}}
+ {const h=ground(bd.x),d=h-bd.y;if(d<8){if(run)crash(_T_('Aïe, la tête !'));bd.y=h-8;bd.py=bd.y-(bd.y-bd.py)*.3}
+  const ux=(w2.x-w1.x)/DIST,uy=(w2.y-w1.y)/DIST;for(const sgn of [-1,1]){const kx=bd.x+ux*20*sgn,ky=bd.y+uy*20*sgn;if(ground(kx)-ky<3&&run&&!(w1.g&&w2.g))crash(_T_('Sur le toit !'))}}
  const ncx=(w1.x+w2.x)/2,ncy=(w1.y+w2.y)/2;ang=Math.atan2(w2.y-w1.y,w2.x-w1.x);spin+=(ncx-(w1.px+w2.px)/2)/R;
  let da=ang-lastAng;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;lastAng=ang;
  const nowG=w1.g||w2.g;
- if(!nowG)airRot+=da;else{if(run&&Math.abs(airRot)>5.4){const n=Math.round(Math.abs(airRot)/6.283)||1,bon=25*n;coins+=bon;fx.text(CW/2,90,'SALTO'+(n>1?' x'+n:'')+' ! +'+bon,'#ffe066',22);chord([659,880,1175],60,.1);buzz(40)}airRot=0}
+ if(!nowG)airRot+=da;else{if(run&&Math.abs(airRot)>5.4){const n=Math.round(Math.abs(airRot)/6.283)||1,bon=25*n;coins+=bon;fx.text(CW/2,90,_T_('SALTO')+(n>1?' x'+n:'')+' ! +'+bon,'#ffe066',22);chord([659,880,1175],60,.1);buzz(40)}airRot=0}
  const sp=Math.hypot(w1.x-w1.px,w1.y-w1.py);
  if(run){
   fuel=Math.max(0,fuel-1/60/26);
   dist=Math.max(dist,Math.floor((ncx-100)/10));if(dist!==g.score){g.score=dist;hud()}
-  if(fuel<=0){if(sp<.15)still++;else still=0;if(still>100)crash('Panne d’essence !')}
+  if(fuel<=0){if(sp<.15)still++;else still=0;if(still>100)crash(_T_('Panne d’essence !'))}
   if(G_&&nowG&&++dustT%4===0)fx.burst(w1.x-camX,w1.y+R-camY,SG.top,2,1.2);
   gen(ncx+CW);
   for(const it of items){if(it.got)continue;const iy=ground(it.x)-(it.t==='f'?24:26);if(Math.hypot(it.x-ncx,iy-(ncy-10))<32){it.got=true;
    if(it.t==='c'){coins+=5;fx.text(it.x-camX,iy-camY-10,'+5','#ffe066',14);snd(988,.06,'square',.03,400)}
-   else{fuel=1;fx.text(it.x-camX,iy-camY-14,'ESSENCE !','#7cf29a',18);chord([523,784,1047],50,.1);buzz(20)}}}
+   else{fuel=1;fx.text(it.x-camX,iy-camY-14,_T_('ESSENCE !'),'#7cf29a',18);chord([523,784,1047],50,.1);buzz(20)}}}
   items=items.filter(it=>it.x>camX-60&&!it.got)}
  else if(state==='crash'){crashT+=16.67;if(crashT>1300)end()}
  camX+=(ncx-140+Math.min(70,sp*6)-camX)*.12;camY+=(ncy-CH*.58-camY)*.1}
@@ -551,7 +554,7 @@ function gen(upTo){while(nextCoin<upTo){if(Math.abs(nextCoin-nextFuel)>200)for(l
  while(nextFuel<upTo){items.push({t:'f',x:nextFuel});fuelGap*=1.13;nextFuel+=fuelGap}}
 function crash(w){state='crash';crashT=0;why=w;snd(180,.5,'sawtooth',.07,-140);shake(true);buzz(150);fx.burst(bd.x-camX,bd.y-camY,'#e63946',22,3)}
 function end(){state='over';st.set('racecoins',st.get('racecoins')+coins);hud();
- show('race',why,dist+' m · '+coins+' pièces<br>Record '+SG.n+' : '+Math.max(bestM,dist)+' m<span class="mb">'+btn('retry','Rejouer')+btn('menu','Zones')+'</span>')}
+ show('race',why,dist+' m · '+coins+_T_(' pièces<br>Record ')+_T_(SG.n)+' : '+Math.max(bestM,dist)+' m<span class="mb">'+btn('retry',_T_('Rejouer'))+btn('menu',_T_('Zones'))+'</span>')}
 function drawScene(){
  const sky=x.createLinearGradient(0,0,0,CH);sky.addColorStop(0,SG.sky[0]);sky.addColorStop(1,SG.sky[1]);x.fillStyle=sky;x.fillRect(0,0,CW,CH);
  if(SG.space){x.fillStyle='#fff';for(const [sx,sy,z] of skyStars){x.globalAlpha=.4+z*.6;x.fillRect(((sx-camX*.02*z)%CW+CW)%CW,sy,1.5,1.5)}x.globalAlpha=1;
@@ -583,23 +586,23 @@ function drawHud(){x.fillStyle='rgba(0,0,0,.35)';rr(x,8,8,132,44,8);
  x.fillStyle='#d62828';rr(x,16,15,12,14,2);x.fillStyle='#333';rr(x,34,17,96,10,4);x.fillStyle=fuel>.3?'#57cc99':fuel>.15?'#ffb703':'#e63946';rr(x,34,17,Math.max(3,96*fuel),10,4);
  x.fillStyle='#ffd43b';x.beginPath();x.arc(22,40,6,0,7);x.fill();x.fillStyle='#fff';x.font='700 13px Rubik,sans-serif';x.textAlign='left';x.textBaseline='middle';x.fillText(coins,34,41);
  x.textAlign='center';x.font='800 20px Rubik,sans-serif';x.fillStyle='#000';x.fillText(dist+' m',CW/2+1,24);x.fillStyle='#fff';x.fillText(dist+' m',CW/2,22);
- if(fuel<.15&&state==='play'&&Math.floor(performance.now()/300)%2){x.fillStyle='#e63946';x.font='800 14px Rubik,sans-serif';x.fillText('ESSENCE !',CW/2,44)}}
+ if(fuel<.15&&state==='play'&&Math.floor(performance.now()/300)%2){x.fillStyle='#e63946';x.font='800 14px Rubik,sans-serif';x.fillText(_T_('ESSENCE !'),CW/2,44)}}
 }
 
 /* ---------- ASTRO ---------- */
 {
 const c=$('spC'),x=c.getContext('2d'),fx=FX(),CW=300,CH=450;
-const SHIPS={eclair:{n:'Éclair',d:'Petit, rapide, fragile',s:.75,hit:5,lives:3,fire:115,dmg:1,col:'#4cc9f0',col2:'#caf0f8'},
- faucon:{n:'Faucon',d:'Équilibré',s:1,hit:7,lives:4,fire:150,dmg:1.2,col:'#4361ee',col2:'#e0e7ff'},
- titan:{n:'Titan',d:'Énorme, lent, costaud',s:1.45,hit:11,lives:6,fire:200,dmg:2,col:'#f77f00',col2:'#ffe8d6'}};
-const WN={blaster:'BLASTER',spread:'ÉVENTAIL',laser:'LASER',missile:'MISSILES'};
+const SHIPS={eclair:{n:_T_('Éclair'),d:_T_('Petit, rapide, fragile'),s:.75,hit:5,lives:3,fire:115,dmg:1,col:'#4cc9f0',col2:'#caf0f8'},
+ faucon:{n:_T_('Faucon'),d:_T_('Équilibré'),s:1,hit:7,lives:4,fire:150,dmg:1.2,col:'#4361ee',col2:'#e0e7ff'},
+ titan:{n:_T_('Titan'),d:_T_('Énorme, lent, costaud'),s:1.45,hit:11,lives:6,fire:200,dmg:2,col:'#f77f00',col2:'#ffe8d6'}};
+const WN={blaster:_T_('BLASTER'),spread:_T_('ÉVENTAIL'),laser:_T_('LASER'),missile:_T_('MISSILES')};
 const stars=Array.from({length:90},()=>({x:Math.random()*CW,y:Math.random()*CH,z:Math.random()}));
 let SH=SHIPS.faucon,ship,bul,ebul,mis,ens,pows,wave,waveT,spawnQ,lives,weapon,wl,shield,bombs,inv,fireT,missT,boss,flash,state='menu',paused,drag,keys={},nextT,planetY=60,beam=null,humT=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const g=G.space={score:0,key:'space',title:'Astro',labels:['',''],ctrl:'bar',bar:[['bomb','Bombe']],cv:c,
- help:'Choisis ton vaisseau, puis fais glisser ton doigt pour piloter : il tire tout seul. Bonus d’armes : S = tir en éventail, L = laser, M = missiles à tête chercheuse (reprendre la même arme la renforce, niveau 3 max). B = bouclier, X = bombe, + = vie. Les ennemis ont des tailles différentes, et un boss arrive toutes les 5 vagues.',
+const g=G.space={score:0,key:'space',title:_T_('Astro'),labels:['',''],ctrl:'bar',bar:[['bomb',_T_('Bombe')]],cv:c,
+ help:_T_('Choisis ton vaisseau, puis fais glisser ton doigt pour piloter : il tire tout seul. Bonus d’armes : S = tir en éventail, L = laser, M = missiles à tête chercheuse (reprendre la même arme la renforce, niveau 3 max). B = bouclier, X = bombe, + = vie. Les ennemis ont des tailles différentes, et un boss arrive toutes les 5 vagues.'),
  reset(){state='menu';paused=false;ens=[];ebul=[];bul=[];mis=[];pows=[];boss=null;g.score=0;
-  show('space','Choisis ton vaisseau','<span class="mb">'+Object.keys(SHIPS).map(k=>btn(k,SHIPS[k].n+'<br><small style="margin:0;font-size:12px">'+SHIPS[k].d+'</small>')).join('')+'</span>');hud()},
+  show('space',_T_('Choisis ton vaisseau'),'<span class="mb">'+Object.keys(SHIPS).map(k=>btn(k,SHIPS[k].n+'<br><small style="margin:0;font-size:12px">'+SHIPS[k].d+'</small>')).join('')+'</span>');hud()},
  start(){ship={x:150,y:390};bul=[];ebul=[];mis=[];ens=[];pows=[];wave=0;waveT=0;spawnQ=[];lives=SH.lives;weapon='blaster';wl=1;shield=0;bombs=2;inv=0;fireT=0;missT=0;boss=null;flash=0;nextT=0;drag=null;paused=false;beam=null;
   state='play';g.score=0;hide('space');hud();nextWave();snd(300,.4,'sawtooth',.05,500)},
  pd(p){if(state!=='play')return;if(paused){paused=false;hide('space')}drag={px:p.x,py:p.y,sx:ship.x,sy:ship.y}},
@@ -607,7 +610,7 @@ const g=G.space={score:0,key:'space',title:'Astro',labels:['',''],ctrl:'bar',bar
  pu(){drag=null},
  input(k){if(k==='bomb'||k==='b'){bomb();return}
   if(k.endsWith('-'))keys[k.slice(0,-1)]=false;else keys[k]=true},
- leave(){keys={};drag=null;if(state==='play'&&!paused){paused=true;show('space','Pause','Touche l’écran pour reprendre')}},bg(){g.leave()},
+ leave(){keys={};drag=null;if(state==='play'&&!paused){paused=true;show('space',_T_('Pause'),_T_('Touche l’écran pour reprendre'))}},bg(){g.leave()},
  onBtn(m){if(SHIPS[m]){SH=SHIPS[m];g.start()}else if(m==='retry')g.start();else if(m==='menu')g.reset()},
  tick(dt){const k=dt/16;planetY+=.05*k;if(planetY>CH+120)planetY=-120;
   for(const s of stars){s.y+=(.4+s.z*2.4)*k;if(s.y>CH){s.y=0;s.x=Math.random()*CW}}
@@ -653,8 +656,8 @@ const g=G.space={score:0,key:'space',title:'Astro',labels:['',''],ctrl:'bar',bar
   if(shield>0){x.strokeStyle='rgba(76,201,240,'+(shield<1500&&Math.floor(shield/120)%2?.2:.7)+')';x.lineWidth=2.5;x.beginPath();x.arc(ship.x,ship.y,16+SH.hit*1.4,0,7);x.stroke()}
   fx.draw(x,dt);
   for(let i=0;i<lives;i++)drawShip(14+i*16,18,.42,SH);
-  x.fillStyle='#ffd60a';x.font='800 12px Rubik,sans-serif';x.textAlign='right';x.textBaseline='middle';x.fillText('BOMBES '+bombs,CW-10,18);
-  x.fillStyle='#8892b0';x.textAlign='center';x.fillText(wave?'VAGUE '+wave:'',CW/2,18);
+  x.fillStyle='#ffd60a';x.font='800 12px Rubik,sans-serif';x.textAlign='right';x.textBaseline='middle';x.fillText(_T_('BOMBES ')+bombs,CW-10,18);
+  x.fillStyle='#8892b0';x.textAlign='center';x.fillText(wave?_T_('VAGUE ')+wave:'',CW/2,18);
   x.textAlign='left';x.fillStyle='#cfd6e0';x.font='800 11px Rubik,sans-serif';x.fillText(WN[weapon],10,CH-14);for(let i=0;i<3;i++){x.fillStyle=i<wl?'#ff4d6d':'#2c3240';rr(x,80+i*12,CH-19,9,9,2)}
   if(flash>0){x.fillStyle='rgba(255,255,255,'+Math.min(.8,flash)+')';x.fillRect(0,0,CW,CH)}}};
 function SHD(c,r){const g=x.createRadialGradient(-r*.35,-r*.45,r*.05,0,0,r*1.25);g.addColorStop(0,ART.hex(c,.45));g.addColorStop(.45,c);g.addColorStop(1,ART.hex(c,-.55));return g}
@@ -712,8 +715,8 @@ function homing(m,dt,k){m.life-=dt;let t=null,best=1e9;for(const e of ens){if(e.
  if(t){const ta=Math.atan2(t.y-m.y,t.x-m.x);let da=ta-a;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;a+=clamp(da,-.13*k,.13*k)}
  m.vx=Math.cos(a)*sp;m.vy=Math.sin(a)*sp;m.x+=m.vx*k;m.y+=m.vy*k}
 function nextWave(){wave++;waveT=0;spawnQ=[];
- if(wave%5===0){fx.text(CW/2,170,'BOSS !','#ff5d8f',32);chord([196,233,277,330],120,.2);spawnQ.push({t:1500,type:'boss'})}
- else{fx.text(CW/2,170,'VAGUE '+wave,'#7dd3fc',26);snd(440,.2,'triangle',.05,300);const n=6+wave*2;
+ if(wave%5===0){fx.text(CW/2,170,_T_('BOSS !'),'#ff5d8f',32);chord([196,233,277,330],120,.2);spawnQ.push({t:1500,type:'boss'})}
+ else{fx.text(CW/2,170,_T_('VAGUE ')+wave,'#7dd3fc',26);snd(440,.2,'triangle',.05,300);const n=6+wave*2;
   for(let i=0;i<n;i++){const r=Math.random();let type=r<.34?'drone':r<.54?'rock':r<.7?'fighter':r<.86?'diver':'shooter';if(wave<2&&(type==='diver'||type==='shooter'))type='drone';if(wave<3&&type==='shooter')type='fighter';
    spawnQ.push({t:500+i*Math.max(260,720-wave*35),type,x:24+Math.random()*(CW-48)})}
   if(wave>=3)for(let k=0;k<Math.min(3,Math.floor((wave-1)/3));k++)spawnQ.push({t:2500+k*4000,type:'cruiser',x:60+Math.random()*(CW-120)});
@@ -749,10 +752,10 @@ function hitBoss(d,quiet){const b=boss;if(!b)return;b.hp-=d;b.hit=quiet?30:60;if
  fx.text(b.x,b.y,'+'+pts,'#ffe066',24);flash=.7;shake(true);buzz(200);chord([523,659,784,1047,1319],90,.18);
  pows.push({x:b.x-24,y:b.y,t:['S','L','M'][Math.random()*3|0]},{x:b.x+24,y:b.y,t:'+'});boss=null;ebul=[]}
 function hurt(){if(inv>0||shield>0||state!=='play')return;lives--;inv=2000;wl=Math.max(1,wl-1);fx.burst(ship.x,ship.y,SH.col,20,3);shake(true);buzz(120);snd(120,.4,'sawtooth',.06,-80);
- if(lives<=0){state='over';beam=null;fx.burst(ship.x,ship.y,'#ff9e00',30,4);hud();show('space','Game over','Vague '+wave+' · '+g.score+' pts<span class="mb">'+btn('retry','Rejouer')+btn('menu','Vaisseaux')+'</span>')}}
+ if(lives<=0){state='over';beam=null;fx.burst(ship.x,ship.y,'#ff9e00',30,4);hud();show('space',_T_('Game over'),_T_('Vague ')+wave+' · '+g.score+_T_(' pts<span class="mb">')+btn('retry',_T_('Rejouer'))+btn('menu',_T_('Vaisseaux'))+'</span>')}}
 function getPow(t){const W2={S:'spread',L:'laser',M:'missile'}[t];
  if(W2){if(weapon===W2)wl=Math.min(3,wl+1);else weapon=W2;fx.text(ship.x,ship.y-26,WN[W2]+' '+wl,'#ff8fab',14)}
- else if(t==='B'){shield=7000;fx.text(ship.x,ship.y-26,'BOUCLIER','#4cc9f0',14)}
+ else if(t==='B'){shield=7000;fx.text(ship.x,ship.y-26,_T_('BOUCLIER'),'#4cc9f0',14)}
  else if(t==='X'){bombs++;fx.text(ship.x,ship.y-26,'+1 BOMBE','#ffd60a',14)}
  else{lives=Math.min(SH.lives+2,lives+1);fx.text(ship.x,ship.y-26,'+1 VIE','#57cc99',14)}chord([784,1047],60,.08);buzz(15)}
 function bomb(){if(state!=='play'||paused||bombs<=0){snd(140,.1,'sawtooth',.03);return}bombs--;ebul=[];flash=1;shake(true);buzz(100);snd(70,.7,'sawtooth',.08,-30);
@@ -762,7 +765,7 @@ function bomb(){if(state!=='play'||paused||bombs<=0){snd(140,.1,'sawtooth',.03);
 /* ---------- SOCIAL (Firebase : connexion, profil, amis, discussions, classements) ---------- */
 {
 const root=$('v-social');
-const GAMES=[['tong','Tongkitong','pts'],['carnage','Carnage','victoires'],['bblast','Block Blast','pts'],['lizard','Lézard','niv.'],['plat','Aventure','pts'],['snake','Snake','pts'],['g2048i','2048 infini','pts'],['g2048goal','2048 objectif','pts'],['blocs','Blocs','pts'],['space','Astro','pts'],['arrows','Flèches','niv.'],['potions','Fioles','niv.'],['race0','Bolide Campagne','m'],['race1','Bolide Lune','m'],['race2','Bolide Désert','m'],['race3','Bolide Arctique','m']];
+const GAMES=[['tong',_T_('Tongkitong'),'pts'],['carnage',_T_('Carnage'),'victoires'],['bblast',_T_('Block Blast'),'pts'],['lizard',_T_('Lézard'),'niv.'],['plat',_T_('Aventure'),'pts'],['snake',_T_('Snake'),'pts'],['g2048i','2048 infini','pts'],['g2048goal','2048 objectif','pts'],['blocs',_T_('Blocs'),'pts'],['space',_T_('Astro'),'pts'],['arrows',_T_('Flèches'),'niv.'],['potions',_T_('Fioles'),'niv.'],['race0',_T_('Bolide Campagne'),'m'],['race1',_T_('Bolide Lune'),'m'],['race2',_T_('Bolide Désert'),'m'],['race3',_T_('Bolide Arctique'),'m']];
 const CAPS={tong:20000000,carnage:100000,bblast:5000000,lizard:10000,plat:1000000,snake:4000,blocs:2000000,space:5000000,g2048i:1e7,g2048goal:1e7,arrows:10000,potions:10000,race0:200000,race1:200000,race2:200000,race3:200000};
 const STEP={arrows:3,potions:3,lizard:3};
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
@@ -783,23 +786,23 @@ function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d
 let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||'',code:qp.get('code')||''}}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.twkOpen)openFromNotif(e.data.twkOpen)});try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
 const P=id=>profs[id]||{};
-const name=id=>P(id).pseudo||'Joueur';
+const name=id=>P(id).pseudo||_T_('Joueur');
 // ---------- Modération : conditions d'utilisation, signaler un joueur, mode muet / suspension ----------
 let modSt={m:0,b:false,r:'',cgu:0,ready:false},cguChk=false;
-const FLAGR=[['ins','Insultes ou harcèlement'],['sex','Contenu sexuel ou choquant'],['hate','Haine ou menaces'],['scam','Arnaque ou spam'],['name','Pseudo, bio ou photo inappropriés'],['minor','Met un mineur en danger'],['other','Autre']];
+const FLAGR=[['ins',_T_('Insultes ou harcèlement')],['sex',_T_('Contenu sexuel ou choquant')],['hate',_T_('Haine ou menaces')],['scam',_T_('Arnaque ou spam')],['name',_T_('Pseudo, bio ou photo inappropriés')],['minor',_T_('Met un mineur en danger')],['other',_T_('Autre')]];
 function cguOk(){let v=0;try{v=+localStorage.getItem('twk_cgu')||0}catch(_){}return Math.max(v,modSt.cgu|0)>=CGU_V}
 function cguAccept(){try{localStorage.setItem('twk_cgu',String(CGU_V))}catch(_){}modSt.cgu=CGU_V;if(on&&me)on.api('cgu',{v:CGU_V})}
 function cguAsk(){if(document.querySelector('.cguv'))return;if(document.querySelector('.news,#upd,.bugv')){setTimeout(()=>{if(cur==='social'&&status==='ok'&&!cguOk())cguAsk()},1500);return}const d=document.createElement('div');d.className='bugv cguv';
- d.innerHTML='<div class="bugc"><h3>📜 Conditions d’utilisation</h3><p>Pour discuter et jouer en ligne, accepte les règles de TWIKAP Arcade :</p><ul class="cgul"><li>Pas d’insultes, de harcèlement, de haine ni de menaces.</li><li>Pas de contenu sexuel ou choquant, et rien qui mette un mineur en danger.</li><li>Pas d’arnaque, de spam ni de triche.</li></ul><p class="mut">Tu peux signaler ou bloquer un joueur depuis sa carte ou un message. En cas d’abus : mode muet, suspension ou suppression du compte.</p><div class="pickc"><button class="sbig" data-c="read">Lire les conditions</button><button class="sbig cguok" data-c="yes">J’accepte</button><button class="lnk" data-c="later">Plus tard</button></div></div>';
- document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;if(c==='read')openUrl(CGU_URL);else if(c==='yes'){cguAccept();d.remove();notify('Merci !','Bon jeu sur TWIKAP Arcade 🎮')}else if(c==='later'){d.remove();goHome()}})}
+ d.innerHTML=_T_('<div class="bugc"><h3>📜 Conditions d’utilisation</h3><p>Pour discuter et jouer en ligne, accepte les règles de TWIKAP Arcade :</p><ul class="cgul"><li>Pas d’insultes, de harcèlement, de haine ni de menaces.</li><li>Pas de contenu sexuel ou choquant, et rien qui mette un mineur en danger.</li><li>Pas d’arnaque, de spam ni de triche.</li></ul><p class="mut">Tu peux signaler ou bloquer un joueur depuis sa carte ou un message. En cas d’abus : mode muet, suspension ou suppression du compte.</p><div class="pickc"><button class="sbig" data-c="read">Lire les conditions</button><button class="sbig cguok" data-c="yes">J’accepte</button><button class="lnk" data-c="later">Plus tard</button></div></div>');
+ document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;if(c==='read')openUrl(CGU_URL);else if(c==='yes'){cguAccept();d.remove();notify(_T_('Merci !'),_T_('Bon jeu sur TWIKAP Arcade 🎮'))}else if(c==='later'){d.remove();goHome()}})}
 async function modCheck(){if(!on||!me)return;const r=await on.api('modme');if(r&&r.ok){modSt={m:+r.m||0,b:!!r.b,r:r.r||'',cgu:r.cgu|0,sr:!!r.sr,ready:true};if((r.cgu|0)>=CGU_V){try{localStorage.setItem('twk_cgu',String(CGU_V))}catch(_){}}}else modSt.ready=true;if(cur==='social')render()}
-const fmtDT=t=>{const d=new Date(t);return d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
-function modBan(){return modSt.b?'🚫 Compte suspendu pour non-respect des conditions d’utilisation':modSt.m>Date.now()?'🔇 Mode muet jusqu’au '+fmtDT(modSt.m):modSt.sr?'🏆 Records retirés pour triche : tes nouveaux scores ne sont plus publiés':''}
-function modBlock(){if(modSt.b){notify('Compte suspendu','Ton compte a été suspendu pour non-respect des conditions d’utilisation.');return true}
- if(modSt.m>Date.now()){notify('Mode muet','Suite à des signalements, tu pourras de nouveau écrire le '+fmtDT(modSt.m)+'.');return true}
+const fmtDT=t=>{const d=new Date(t);return d.toLocaleDateString(LOC,{day:'numeric',month:'long'})+_T_(' à ')+d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})};
+function modBan(){return modSt.b?_T_('🚫 Compte suspendu pour non-respect des conditions d’utilisation'):modSt.m>Date.now()?_T_('🔇 Mode muet jusqu’au ')+fmtDT(modSt.m):modSt.sr?_T_('🏆 Records retirés pour triche : tes nouveaux scores ne sont plus publiés'):''}
+function modBlock(){if(modSt.b){notify(_T_('Compte suspendu'),_T_('Ton compte a été suspendu pour non-respect des conditions d’utilisation.'));return true}
+ if(modSt.m>Date.now()){notify(_T_('Mode muet'),_T_('Suite à des signalements, tu pourras de nouveau écrire le ')+fmtDT(modSt.m)+'.');return true}
  if(!cguOk()){cguAsk();return true}return false}
-function flagAsk(to,mid,gid){chooser('<h3>🚩 Signaler '+esc(name(to))+'</h3><p class="mut">Pourquoi ? Ce joueur ne saura pas que c’est toi.</p><div class="pickc">'+FLAGR.map(([k,l])=>'<button class="sbig" data-c="'+k+'">'+l+'</button>').join('')+'</div>',async(c,d)=>{d.remove();
- const r=await on.api('flag',{to,why:c,mid:mid||'',gid:gid||''});if(r&&r.ok){buzz(12);notify('Merci, c’est envoyé','On va regarder. Tu peux aussi bloquer ce joueur depuis sa carte.')}else notify('Signalement non envoyé',(r&&r.error)||'Réessaie plus tard.')})}
+function flagAsk(to,mid,gid){chooser(_T_('<h3>🚩 Signaler ')+esc(name(to))+_T_('</h3><p class="mut">Pourquoi ? Ce joueur ne saura pas que c’est toi.</p><div class="pickc">')+FLAGR.map(([k,l])=>'<button class="sbig" data-c="'+k+'">'+l+'</button>').join('')+'</div>',async(c,d)=>{d.remove();
+ const r=await on.api('flag',{to,why:c,mid:mid||'',gid:gid||''});if(r&&r.ok){buzz(12);notify(_T_('Merci, c’est envoyé'),_T_('On va regarder. Tu peux aussi bloquer ce joueur depuis sa carte.'))}else notify(_T_('Signalement non envoyé'),(r&&r.error)||_T_('Réessaie plus tard.'))})}
 const sc=(id,k)=>((P(id).sc||{})[k])|0;
 let cos={},unsubCos=null,wal=null,walAt=0;const SHOPI=Object.fromEntries(SHOP.items.map(i=>[i.id,i]));
 // skin de console (onglet Console de la boutique) : classe cs-<id> sur <html>, gardée en local pour l'afficher dès l'ouverture
@@ -841,7 +844,7 @@ OSND.o_cofounder=OSND.o_founder;
 const playO=id=>{const f=OSND[id];if(f){f();return true}return false};
 function sentFx(){const o=cosI(me,'o');if(!(o&&playO(o.id)))snd(880,.05,'triangle',.03);const x=cosI(me,'s');if(x)playSendFx(x.id)}
 const fxLast={};window.__sndFrom=f=>{const o=cosI(f,'o');return !!(o&&playO(o.id))};
-const rar=p=>p>=20000?['Mythique','#fde047']:p>=4000?['Légendaire','#f97316']:p>=1500?['Épique','#a855f7']:p>=600?['Rare','#22d3ee']:['Commun','#94a3b8'];
+const rar=p=>p>=20000?[_T_('Mythique'),'#fde047']:p>=4000?[_T_('Légendaire'),'#f97316']:p>=1500?[_T_('Épique'),'#a855f7']:p>=600?[_T_('Rare'),'#22d3ee']:[_T_('Commun'),'#94a3b8'];
 const ttlChip=t=>t&&SHOPI[t]?'<span class="ttl '+t+'" style="--rc:'+rar(SHOPI[t].price)[1]+'">'+esc(SHOPI[t].name)+(SHOPI[t].ic?' <i class="sig '+SHOPI[t].ic+'"></i>':'')+'</span>':'';
 const ttlOf=id=>ttlChip(cos[id]&&cos[id].t);
 const outs=id=>P(id).out||[];
@@ -852,8 +855,8 @@ const isG=f=>String(f).startsWith('g:');
 let groups={},gUnsub=null;const gsubs={};
 const unread=f=>(chats[f]||[]).filter(m=>(isG(f)?m.from!==me&&!m.del:m.from===f)&&m.t>(seen[f]||0)).length;
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const ERR={'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/wrong-password':'Mot de passe incorrect.','auth/user-not-found':'Aucun compte avec cet e-mail.','auth/email-already-in-use':'Un compte existe déjà avec cet e-mail : connecte-toi.','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/invalid-email':'Adresse e-mail invalide.','auth/operation-not-allowed':'Ce mode de connexion n’est pas encore activé dans Firebase.','auth/unauthorized-domain':'Ce site n’est pas encore autorisé dans Firebase (domaines autorisés).','auth/popup-closed-by-user':'Connexion annulée.','auth/network-request-failed':'Pas de connexion internet.','UNIMPLEMENTED':'La connexion Google n’est pas encore activée dans l’appli : utilise l’e-mail pour l’instant.','permission-denied':'Action refusée par le serveur (règles de sécurité).','auth/user-disabled':'Ce compte a été suspendu pour non-respect des conditions d’utilisation.'};
-const errMsg=e=>ERR[e&&e.code]||(e&&e.message&&/not implemented/i.test(e.message)?ERR.UNIMPLEMENTED:'Erreur : '+esc((e&&(e.code||e.message))||e));
+const ERR={'auth/invalid-credential':_T_('E-mail ou mot de passe incorrect.'),'auth/wrong-password':_T_('Mot de passe incorrect.'),'auth/user-not-found':_T_('Aucun compte avec cet e-mail.'),'auth/email-already-in-use':_T_('Un compte existe déjà avec cet e-mail : connecte-toi.'),'auth/weak-password':_T_('Mot de passe trop court (6 caractères minimum).'),'auth/invalid-email':_T_('Adresse e-mail invalide.'),'auth/operation-not-allowed':_T_('Ce mode de connexion n’est pas encore activé dans Firebase.'),'auth/unauthorized-domain':_T_('Ce site n’est pas encore autorisé dans Firebase (domaines autorisés).'),'auth/popup-closed-by-user':_T_('Connexion annulée.'),'auth/network-request-failed':_T_('Pas de connexion internet.'),'UNIMPLEMENTED':_T_('La connexion Google n’est pas encore activée dans l’appli : utilise l’e-mail pour l’instant.'),'permission-denied':_T_('Action refusée par le serveur (règles de sécurité).'),'auth/user-disabled':_T_('Ce compte a été suspendu pour non-respect des conditions d’utilisation.')};
+const errMsg=e=>ERR[e&&e.code]||(e&&e.message&&/not implemented/i.test(e.message)?ERR.UNIMPLEMENTED:_T_('Erreur : ')+esc((e&&(e.code||e.message))||e));
 function save(patch){if(!on||!me)return Promise.resolve();
  myP=Object.assign({},myP||{},patch);profs[me]=myP;render();badge();
  wq=wq.then(async()=>{const w=lastWrite+2600-Date.now();if(w>0)await new Promise(r=>setTimeout(r,w));lastWrite=Date.now();await on.saveProfile(me,myP)})
@@ -864,7 +867,7 @@ function beatCheck(before){try{if(!on||!me)return;const fr=friends(),now=Date.no
   for(const f of fr){const fs=sc(f,k);if(fs>0&&fs>=old&&fs<nw){const kk=f+'|'+k;if(sent[kk]&&now-sent[kk]<6*3600e3)continue;sent[kk]=now;(per[f]=per[f]||[]).push([k,nm,nw])}}}
  const fs=Object.keys(per);if(!fs.length)return;for(const kk in sent)if(now-sent[kk]>864e5)delete sent[kk];localStorage.setItem('arc_beat',JSON.stringify(sent));
  for(const f of fs.slice(0,6)){const [k,nm,v]=per[f][0];on.push('beat',f,{key:k,game:nm,score:nfr(v),more:per[f].length-1})}
- const f0=fs[0],[,nm0]=per[f0][0];setTimeout(()=>notify('🏆 Record battu !','Tu as dépassé '+name(f0)+(fs.length>1?' et '+(fs.length-1)+' autre'+(fs.length>2?'s':''):'')+' à '+nm0+'. Ils sont prévenus 😈'),600)}catch(_){}}
+ const f0=fs[0],[,nm0]=per[f0][0];setTimeout(()=>notify(_T_('🏆 Record battu !'),_T_('Tu as dépassé ')+name(f0)+(fs.length>1?' et '+(fs.length-1)+_T_(' autre')+(fs.length>2?'s':''):'')+_T_(' à ')+nm0+_T_('. Ils sont prévenus 😈')),600)}catch(_){}}
 async function pushBests(){if(syncing||!myP)return;syncing=true;beatCheck(Object.assign({},myP.sc||{}));
  try{for(let i=0;i<300;i++){const s=Object.assign({},myP.sc||{});let ch=false;
   for(const [k] of GAMES){const tgt=Math.min(st.get(k),CAPS[k]),c=s[k]||0;if(tgt>c){s[k]=STEP[k]?Math.min(tgt,c+STEP[k]):tgt;ch=true}}
@@ -873,7 +876,7 @@ syncHook=()=>{clearTimeout(syncT);syncT=setTimeout(pushBests,1500)};
 function rankPts(ids){const pts={};for(const id of ids)pts[id]=0;for(const [k] of GAMES){const l=ids.filter(id=>sc(id,k)>0).sort((a,b)=>sc(b,k)-sc(a,k));l.forEach((id,i)=>{pts[id]+=Math.max(10,100-10*i)})}return pts}
 function badge(){const n=incoming().length+friends().reduce((a,f)=>a+unread(f),0)+Object.keys(groups).reduce((a,g)=>a+unread('g:'+g),0);const b=$('sbadge');if(b){b.textContent=n;b.style.display=n?'grid':'none'}}
 // ----- Groupes de discussion -----
-const gName=f=>(groups[String(f).slice(2)]||{}).n||'Groupe';
+const gName=f=>(groups[String(f).slice(2)]||{}).n||_T_('Groupe');
 const gAv=(f,sz=40)=>{const g=groups[String(f).slice(2)]||{m:[]};const ids=(g.m||[]).filter(u=>u!==me).slice(0,2);return '<span class="gav" style="width:'+sz+'px;height:'+sz+'px">'+(ids.length?ids.map(u=>av(u,Math.round(sz*.66))).join(''):'👥')+'</span>'};
 function subGroups(){if(gUnsub||!on||!me||!on.watchGroups)return;gUnsub=on.watchGroups(me,l=>{if(!l)return;const ids=new Set(l.map(g=>g.id));groups={};for(const g of l)groups[g.id]=g;
  for(const g of l){const k='g:'+g.id;if(!gsubs[k])gsubs[k]=on.watchChat(me,k,list=>{const prev=unread(k);chats[k]=list;if(chatWith!==k&&unread(k)>prev&&st.get('msgsnd')!==2)msgSound((list[list.length-1]||{}).from);if(chatWith===k)updMsgs();else render();badge()},()=>{})}
@@ -881,31 +884,31 @@ function subGroups(){if(gUnsub||!on||!me||!on.watchGroups)return;gUnsub=on.watch
  render();badge()})}
 // prévient le destinataire (ami) ou tous les membres (groupe)
 function notifyConv(to,text){if(isG(to)){const g=groups[to.slice(2)];if(!g)return;for(const u of g.m)if(u!==me)on.push('gmsg',u,{gid:g.id,text})}else on.push('msg',to,{text})}
-function newGroupUI(){const fr=friends();if(fr.length<2){notify('Groupe','Il te faut au moins 2 amis pour créer un groupe.');return}
- const d=chooser('<h3>👥 Nouveau groupe</h3><label class="lab">Nom du groupe<input id="g-name" maxlength="24" placeholder="Ex : Les bolides" autocomplete="off"></label><p class="mut tiny">Choisis 2 amis ou plus (11 max) :</p><div class="gpick">'+fr.slice(0,40).map(f=>'<label><input type="checkbox" value="'+f+'">'+av(f,30)+'<span>'+nmc(f)+'</span></label>').join('')+'</div><button class="sbig" data-c="mk">Créer le groupe</button>',async(c,dd)=>{if(c!=='mk')return;
+function newGroupUI(){const fr=friends();if(fr.length<2){notify(_T_('Groupe'),_T_('Il te faut au moins 2 amis pour créer un groupe.'));return}
+ const d=chooser(_T_('<h3>👥 Nouveau groupe</h3><label class="lab">Nom du groupe<input id="g-name" maxlength="24" placeholder="Ex : Les bolides" autocomplete="off"></label><p class="mut tiny">Choisis 2 amis ou plus (11 max) :</p><div class="gpick">')+fr.slice(0,40).map(f=>'<label><input type="checkbox" value="'+f+'">'+av(f,30)+'<span>'+nmc(f)+'</span></label>').join('')+_T_('</div><button class="sbig" data-c="mk">Créer le groupe</button>'),async(c,dd)=>{if(c!=='mk')return;
   const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value).slice(0,11),nm=(dd.querySelector('#g-name').value||'').trim()||sel.map(name).slice(0,3).join(', ');
-  if(sel.length<2){notify('Groupe','Coche au moins 2 amis.');return}
-  try{const ref=await on.newGroup(me,nm.slice(0,24),[me,...sel]);groups[ref.id]={id:ref.id,n:nm.slice(0,24),m:[me,...sel],o:me};dd.remove();tab='chat';chatWith='g:'+ref.id;render();for(const u of sel)on.push('gmsg',u,{gid:ref.id,text:'t’a ajouté au groupe « '+nm.slice(0,24)+' »'})}catch(x){notify('Groupe impossible',errMsg(x))}})}
+  if(sel.length<2){notify(_T_('Groupe'),_T_('Coche au moins 2 amis.'));return}
+  try{const ref=await on.newGroup(me,nm.slice(0,24),[me,...sel]);groups[ref.id]={id:ref.id,n:nm.slice(0,24),m:[me,...sel],o:me};dd.remove();tab='chat';chatWith='g:'+ref.id;render();for(const u of sel)on.push('gmsg',u,{gid:ref.id,text:_T_('t’a ajouté au groupe « ')+nm.slice(0,24)+' »'})}catch(x){notify(_T_('Groupe impossible'),errMsg(x))}})}
 function groupMenu(k){const g=groups[k.slice(2)];if(!g)return;const fr=friends().filter(f=>!g.m.includes(f));
- chooser('<h3>👥 '+esc(g.n)+'</h3><p class="mut tiny">'+g.m.length+' membres</p><div class="gmem">'+g.m.map(u=>'<div>'+av(u,30)+'<span>'+esc(u===me?'Toi':name(u))+(u===g.o?' · créateur':'')+'</span></div>').join('')+'</div>'+
-  '<label class="lab">Renommer<input id="g-ren" maxlength="24" value="'+esc(g.n)+'"></label><button class="sbig" data-c="ren">Enregistrer le nom</button>'+
-  (fr.length&&g.m.length<12?'<p class="mut tiny">Ajouter :</p><div class="gpick">'+fr.slice(0,30).map(f=>'<label><input type="checkbox" value="'+f+'">'+av(f,30)+'<span>'+nmc(f)+'</span></label>').join('')+'</div><button class="sbig" data-c="add">Ajouter au groupe</button>':'')+
-  '<button class="sbig danger" data-c="leave">🚪 Quitter le groupe</button>',async(c,dd)=>{
+ chooser('<h3>👥 '+esc(g.n)+'</h3><p class="mut tiny">'+g.m.length+_T_(' membres</p><div class="gmem">')+g.m.map(u=>'<div>'+av(u,30)+'<span>'+esc(u===me?_T_('Toi'):name(u))+(u===g.o?_T_(' · créateur'):'')+'</span></div>').join('')+'</div>'+
+  _T_('<label class="lab">Renommer<input id="g-ren" maxlength="24" value="')+esc(g.n)+_T_('"></label><button class="sbig" data-c="ren">Enregistrer le nom</button>')+
+  (fr.length&&g.m.length<12?_T_('<p class="mut tiny">Ajouter :</p><div class="gpick">')+fr.slice(0,30).map(f=>'<label><input type="checkbox" value="'+f+'">'+av(f,30)+'<span>'+nmc(f)+'</span></label>').join('')+_T_('</div><button class="sbig" data-c="add">Ajouter au groupe</button>'):'')+
+  _T_('<button class="sbig danger" data-c="leave">🚪 Quitter le groupe</button>'),async(c,dd)=>{
   try{if(c==='ren'){const n=(dd.querySelector('#g-ren').value||'').trim();if(n){await on.setGroup(g.id,{n:n.slice(0,24)});dd.remove()}}
-   else if(c==='add'){const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value);if(!sel.length)return;await on.addGroup(g.id,sel);for(const u of sel)on.push('gmsg',u,{gid:g.id,text:'t’a ajouté au groupe'});dd.remove()}
-   else if(c==='leave'){await on.setGroup(g.id,{m:g.m.filter(u=>u!==me)});dd.remove();chatWith=null;render()}}catch(x){notify('Groupe',errMsg(x))}})}
+   else if(c==='add'){const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value);if(!sel.length)return;await on.addGroup(g.id,sel);for(const u of sel)on.push('gmsg',u,{gid:g.id,text:_T_('t’a ajouté au groupe')});dd.remove()}
+   else if(c==='leave'){await on.setGroup(g.id,{m:g.m.filter(u=>u!==me)});dd.remove();chatWith=null;render()}}catch(x){notify(_T_('Groupe'),errMsg(x))}})}
 // ----- Niveau de joueur, succès et récompense du jour -----
 const XREF={tong:200000,carnage:40,bblast:50000,lizard:80,plat:40000,snake:1200,g2048i:60000,g2048goal:50000,blocs:80000,space:150000,arrows:80,potions:80,race0:4000,race1:4000,race2:4000,race3:4000};
 const stats={},statsReq={};
-const nfr=v=>Math.round(v).toLocaleString('fr-FR');
+const nfr=v=>Math.round(v).toLocaleString(LOC);
 const lvlOf=x=>Math.floor(Math.sqrt(Math.max(0,x)/40))+1,lvlXp=l=>40*(l-1)*(l-1);
 function xpOf(id){const s=P(id).sc||{},t=stats[id]||{};let x=0;for(const k in XREF){const v=Math.max(0,+s[k]||0);if(v>0)x+=100+Math.round(900*Math.min(1,Math.log10(1+v)/Math.log10(1+XREF[k])))}return x+(t.b|0)+(t.p4|0)*40}
-const BADGES=[['🐍','Charmeur','300 pts à Snake',id=>sc(id,'snake')>=300],['🧱','Maçon','10 000 pts à Blocs',id=>sc(id,'blocs')>=1e4],['🚀','As de l’espace','20 000 pts à Astro',id=>sc(id,'space')>=2e4],['🔢','Fusionneur','10 000 pts à 2048',id=>sc(id,'g2048i')>=1e4],['💥','Démolisseur','5 000 pts à Block Blast',id=>sc(id,'bblast')>=5e3],['🏹','Archer','Niveau 20 à Flèches',id=>sc(id,'arrows')>=20],['🧪','Alchimiste','Niveau 20 à Fioles',id=>sc(id,'potions')>=20],['🦎','Gecko','Niveau 20 à Lézard',id=>sc(id,'lizard')>=20],['🍄','Aventurier','5 000 pts à Aventure',id=>sc(id,'plat')>=5e3],['🏔️','Grimpeur','1 000 m à Bolide',id=>['race0','race1','race2','race3'].some(k=>sc(id,k)>=1000)],['🩴','Tueur de tong','20 000 pts à Tongkitong',id=>sc(id,'tong')>=2e4],['🔥','Premier sang','1 victoire à Carnage',id=>sc(id,'carnage')>=1],['👑','Roi du bitume','10 victoires à Carnage',id=>sc(id,'carnage')>=10],['🔴','Stratège','5 victoires à Puissance 4',id=>((stats[id]||{}).p4|0)>=5],['📅','Fidèle','7 jours d’affilée',id=>((stats[id]||{}).sm|0)>=7],['🤝','Bande de potes','3 amis',id=>(P(id).out||[]).length>=3],['⭐','Vétéran','Niveau 10',id=>lvlOf(xpOf(id))>=10]];
+const BADGES=[['🐍',_T_('Charmeur'),_T_('300 pts à Snake'),id=>sc(id,'snake')>=300],['🧱',_T_('Maçon'),_T_('10 000 pts à Blocs'),id=>sc(id,'blocs')>=1e4],['🚀',_T_('As de l’espace'),_T_('20 000 pts à Astro'),id=>sc(id,'space')>=2e4],['🔢',_T_('Fusionneur'),_T_('10 000 pts à 2048'),id=>sc(id,'g2048i')>=1e4],['💥',_T_('Démolisseur'),_T_('5 000 pts à Block Blast'),id=>sc(id,'bblast')>=5e3],['🏹',_T_('Archer'),_T_('Niveau 20 à Flèches'),id=>sc(id,'arrows')>=20],['🧪',_T_('Alchimiste'),_T_('Niveau 20 à Fioles'),id=>sc(id,'potions')>=20],['🦎',_T_('Gecko'),_T_('Niveau 20 à Lézard'),id=>sc(id,'lizard')>=20],['🍄',_T_('Aventurier'),_T_('5 000 pts à Aventure'),id=>sc(id,'plat')>=5e3],['🏔️',_T_('Grimpeur'),_T_('1 000 m à Bolide'),id=>['race0','race1','race2','race3'].some(k=>sc(id,k)>=1000)],['🩴',_T_('Tueur de tong'),_T_('20 000 pts à Tongkitong'),id=>sc(id,'tong')>=2e4],['🔥',_T_('Premier sang'),_T_('1 victoire à Carnage'),id=>sc(id,'carnage')>=1],['👑',_T_('Roi du bitume'),_T_('10 victoires à Carnage'),id=>sc(id,'carnage')>=10],['🔴',_T_('Stratège'),_T_('5 victoires à Puissance 4'),id=>((stats[id]||{}).p4|0)>=5],['📅',_T_('Fidèle'),_T_('7 jours d’affilée'),id=>((stats[id]||{}).sm|0)>=7],['🤝',_T_('Bande de potes'),'3 amis',id=>(P(id).out||[]).length>=3],['⭐',_T_('Vétéran'),'Niveau 10',id=>lvlOf(xpOf(id))>=10]];
 const lvlChip=id=>'<span class="lvl">⭐'+lvlOf(xpOf(id))+'</span>';
 function ensureStats(id){if(!on||stats[id]||statsReq[id])return;statsReq[id]=1;on.getStats(id).then(v=>{if(v)stats[id]=v;else stats[id]={};render()})}
 function xpCard(id){const x=xpOf(id),l=lvlOf(x),a=lvlXp(l),b=lvlXp(l+1),pc=Math.round((x-a)/(b-a)*100),got=BADGES.filter(bd=>bd[3](id));
- return '<div class="xpc"><div class="xph"><b>⭐ Niveau '+l+'</b><span>'+nfr(x)+' XP</span></div><div class="xpb"><i style="width:'+pc+'%"></i></div><small>Encore '+nfr(b-x)+' XP pour le niveau '+(l+1)+'</small>'+
-  '<h4>Succès · '+got.length+'/'+BADGES.length+'</h4><div class="bdgg">'+BADGES.map(bd=>{const ok=bd[3](id);return '<div class="'+(ok?'on':'')+'" title="'+esc(bd[2])+'"><i>'+bd[0]+'</i><b>'+esc(bd[1])+'</b><small>'+esc(bd[2])+'</small></div>'}).join('')+'</div></div>'}
+ return _T_('<div class="xpc"><div class="xph"><b>⭐ Niveau ')+l+'</b><span>'+nfr(x)+' XP</span></div><div class="xpb"><i style="width:'+pc+_T_('%"></i></div><small>Encore ')+nfr(b-x)+_T_(' XP pour le niveau ')+(l+1)+'</small>'+
+  _T_('<h4>Succès · ')+got.length+'/'+BADGES.length+'</h4><div class="bdgg">'+BADGES.map(bd=>{const ok=bd[3](id);return '<div class="'+(ok?'on':'')+'" title="'+esc(bd[2])+'"><i>'+bd[0]+'</i><b>'+esc(bd[1])+'</b><small>'+esc(bd[2])+'</small></div>'}).join('')+'</div></div>'}
 // récompense du jour (marche aussi sans compte ; synchronisée avec le profil quand on est connecté)
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const yday=()=>{const d=new Date(Date.now()-864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -916,15 +919,15 @@ const DREW=k=>({xp:40+10*Math.min(k,10)*(k%7===0?2:1),c3:(150+50*Math.min(k,7))*
 function addMoney(key,n,def){try{const s0=JSON.parse(localStorage.getItem(key)||'null')||{money:def|0};s0.money=(s0.money|0)+n;localStorage.setItem(key,JSON.stringify(s0))}catch(_){}}
 let dlyW=0;
 function dailyOnce(){const o=dly();let nw='';try{nw=localStorage.getItem('arc_news')||''}catch(_){}if(o.d===today()||document.querySelector('.news,.dly')||nw!==NEWS.id)return;if(on&&me&&!wal&&!dlyW){dlyW=1;walletGet(true).then(()=>dailyOnce());return}const k=o.d===yday()?o.s+1:1,r=DREW(k);
- const d=document.createElement('div');d.className='news dly';d.innerHTML='<div class="newsc"><h3>🎁 Récompense du jour</h3><p class="mut2">Série : <b>'+k+' jour'+(k>1?'s':'')+'</b>'+(k%7===0?' · <b>bonus x2 !</b>':' · reviens demain pour plus')+'</p><div class="dlyd">'+[1,2,3,4,5,6,7].map(i=>{const n=k-((k-1)%7)+i-1;return '<i class="'+(n<k?'ok':n===k?'now':'')+'">'+(i===7?'🎁':'J'+n)+'</i>'}).join('')+'</div><div class="dlyr"><span>⭐ +'+r.xp+' XP</span><span>🏎️ +'+r.c3+' $ Carnage</span><span>🩴 +'+r.tk+' $ Tongkitong</span>'+(on&&me?(wal&&wal.gd===false?'<span class="dgem">💎 +'+wal.gn+' Éclats</span>':''):'<span class="dgem off">💎 Crée ton compte pour gagner aussi des Éclats</span>')+'</div><button>Récupérer</button></div>';
+ const d=document.createElement('div');d.className='news dly';d.innerHTML=_T_('<div class="newsc"><h3>🎁 Récompense du jour</h3><p class="mut2">Série : <b>')+k+_T_(' jour')+(k>1?'s':'')+'</b>'+(k%7===0?_T_(' · <b>bonus x2 !</b>'):_T_(' · reviens demain pour plus'))+'</p><div class="dlyd">'+[1,2,3,4,5,6,7].map(i=>{const n=k-((k-1)%7)+i-1;return '<i class="'+(n<k?'ok':n===k?'now':'')+'">'+(i===7?'🎁':'J'+n)+'</i>'}).join('')+'</div><div class="dlyr"><span>⭐ +'+r.xp+' XP</span><span>🏎️ +'+r.c3+' $ Carnage</span><span>🩴 +'+r.tk+' $ Tongkitong</span>'+(on&&me?(wal&&wal.gd===false?'<span class="dgem">💎 +'+wal.gn+_T_(' Éclats</span>'):''):_T_('<span class="dgem off">💎 Crée ton compte pour gagner aussi des Éclats</span>'))+_T_('</div><button>Récupérer</button></div>');
  d.querySelector('button').onclick=()=>{const o2=dly();if(o2.d===today()){d.remove();return}o2.s=k;o2.sm=Math.max(o2.sm,k);o2.d=today();o2.b+=r.xp;dlySave(o2);addMoney('arc_c3d',r.c3,600);addMoney('arc_tong',r.tk,0);if(on&&me)giftClaim(true);chord([523,659,784,1047],70,.12);buzz(40);d.classList.add('out');setTimeout(()=>d.remove(),250);render();lvlUp()};
  document.body.appendChild(d)}
-function lvlUp(){if(!myP)return;const l=lvlOf(xpOf(me)),o=+localStorage.getItem('arc_lvl')||0;if(o&&l>o)setTimeout(()=>{notify('⭐ Niveau '+l+' !','Bravo, tu passes au niveau '+l+'. Regarde tes succès dans ton profil.');chord([659,784,1047,1319],70,.12)},400);try{localStorage.setItem('arc_lvl',l)}catch(_){}}
+function lvlUp(){if(!myP)return;const l=lvlOf(xpOf(me)),o=+localStorage.getItem('arc_lvl')||0;if(o&&l>o)setTimeout(()=>{notify(_T_('⭐ Niveau ')+l+' !',_T_('Bravo, tu passes au niveau ')+l+_T_('. Regarde tes succès dans ton profil.'));chord([659,784,1047,1319],70,.12)},400);try{localStorage.setItem('arc_lvl',l)}catch(_){}}
 window.__daily=()=>dailyOnce();window.__p4Win=()=>{try{const n=(+localStorage.getItem('arc_p4w')||0)+1;localStorage.setItem('arc_p4w',n);if(on&&me){stats[me]=Object.assign({},stats[me]||{},{p4:n});on.saveStats(me,{p4:n}).catch(()=>{})}lvlUp()}catch(_){}};
 // ----- Présence des amis : en ligne, en jeu, vu pour la dernière fois -----
 let pres={},presWs=null,presT=0,presPing=0,presAct='',presKey='';
-function agoTxt(t){const d=Date.now()-t;if(d<60e3)return 'à l’instant';if(d<3600e3)return 'il y a '+Math.floor(d/60e3)+' min';const D=new Date(t),N=new Date(),hh=D.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(D.toDateString()===N.toDateString())return 'aujourd’hui à '+hh;if(D.toDateString()===new Date(N-864e5).toDateString())return 'hier à '+hh;return 'le '+D.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}
-const presTxt=id=>{const p=pres[id];if(!p)return '';if(p.on)return p.act?'🎮 Joue à '+p.act:'En ligne';return p.seen?'Vu '+agoTxt(p.seen):''};
+function agoTxt(t){const d=Date.now()-t;if(d<60e3)return _T_('à l’instant');if(d<3600e3)return 'il y a '+Math.floor(d/60e3)+_T_(' min');const D=new Date(t),N=new Date(),hh=D.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});if(D.toDateString()===N.toDateString())return _T_('aujourd’hui à ')+hh;if(D.toDateString()===new Date(N-864e5).toDateString())return _T_('hier à ')+hh;return 'le '+D.toLocaleDateString(LOC,{day:'numeric',month:'short'})}
+const presTxt=id=>{const p=pres[id];if(!p)return '';if(p.on)return p.act?_T_('🎮 Joue à ')+p.act:_T_('En ligne');return p.seen?'Vu '+agoTxt(p.seen):''};
 const pdot=id=>'<i class="pdot'+(pres[id]&&pres[id].on?' on':'')+'" data-pdot="'+id+'"></i>';
 const ptx=(id,def)=>{const t=presTxt(id);return '<em class="ptx'+(pres[id]&&pres[id].on?' on':'')+'" data-ptx="'+id+'" data-def="'+esc(def||'')+'">'+esc(t||def||'')+'</em>'};
 function paintPres(){root.querySelectorAll('[data-pdot]').forEach(e=>{e.classList.toggle('on',!!(pres[e.dataset.pdot]&&pres[e.dataset.pdot].on))});root.querySelectorAll('[data-ptx]').forEach(e=>{const id=e.dataset.ptx;e.textContent=presTxt(id)||e.dataset.def||'';e.classList.toggle('on',!!(pres[id]&&pres[id].on))})}
@@ -961,91 +964,91 @@ calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone
   calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
   if(TN){if(u)on.push('replykey',u.uid).then(r=>{if(r&&r.key)TN.setReplyKey({key:r.key,url:on.getPushUrl()}).catch(()=>{})});else TN.setReplyKey({key:'',url:''}).catch(()=>{})}
   if(u&&natQ){const o=natQ;natQ=null;setTimeout(()=>{seenAct.clear();natAction(o)},400)}
-  if(u){on.enablePush(u.uid,openFromNotif,n=>{const d=n.data||{},snd_=d.sender||d.from;if(d.type==='call'||d.type==='callend')return;if(d.type==='msg'&&cur==='social'&&chatWith===snd_)return;notify(n.title||d.name||'TWIKAP Arcade',n.body||d.text||'')});on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
+  if(u){on.enablePush(u.uid,openFromNotif,n=>{const d=n.data||{},snd_=d.sender||d.from;if(d.type==='call'||d.type==='callend')return;if(d.type==='msg'&&cur==='social'&&chatWith===snd_)return;notify(n.title||d.name||_T_('TWIKAP Arcade'),n.body||d.text||'')});on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
   if(!u){status=navigator.onLine?'auth':'off';render();badge();return}
   status='load';render();setTimeout(()=>{if(status==='load'&&!navigator.onLine){status='off';render()}},3000);
   if(!unsubCos)unsubCos=on.watchCos(o=>{cos=o;if(me&&o[me]){consSet(o[me].c||'');uiSet(o[me].u||'')}if(status==='ok')render()});walletGet(true);
   if(!unsubPriv)unsubPriv=on.watchPriv(me,d=>{if(d===null)return;myDec=d;privOk=true;decMigrate();if(status==='ok')render()});
-  unsubUsers=on.watchUsers((o,fc)=>{if(fc&&!o[me]){if(!navigator.onLine){status='off';render()}return}profs=o;myP=o[me]?Object.assign({},o[me]):null;const wasOk=status==='ok';status=myP?'ok':'setup';if(myP&&!wasOk){dlyMerge();modCheck()}decMigrate();subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){tab='rank';render();notify('C’est parti, '+myP.pseudo+' !','Ton compte est prêt. Touche « Jouer » en bas pour lancer un jeu.')}}},
+  unsubUsers=on.watchUsers((o,fc)=>{if(fc&&!o[me]){if(!navigator.onLine){status='off';render()}return}profs=o;myP=o[me]?Object.assign({},o[me]):null;const wasOk=status==='ok';status=myP?'ok':'setup';if(myP&&!wasOk){dlyMerge();modCheck()}decMigrate();subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){tab='rank';render();notify(_T_('C’est parti, ')+myP.pseudo+' !',_T_('Ton compte est prêt. Touche « Jouer » en bas pour lancer un jeu.'))}}},
    e=>{err=errMsg(e);status='off';render()})})})();
 const ICO={rank:'<path d="M5 20V10h4v10zM10 20V4h4v16zM15 20v-7h4v7z"/>',friends:'<circle cx="9" cy="8" r="4"/><path d="M1 20c0-4 4-6 8-6s8 2 8 6z"/><path d="M17 4a4 4 0 010 8M19 14c2 .6 4 2.4 4 6h-3"/>',chat:'<path d="M3 5h18v11H8l-5 4z"/>',me:'<circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-5 4-7 9-7s9 2 9 7z"/>',play:'<path d="M7 6h10a5 5 0 015 5v2a5 5 0 01-9 3h-2a5 5 0 01-9-3v-2a5 5 0 015-5z"/><rect x="6" y="10.2" width="5" height="1.6" rx=".8" fill="#0b1d1c"/><rect x="7.7" y="8.5" width="1.6" height="5" rx=".8" fill="#0b1d1c"/><circle cx="16" cy="9.8" r="1.2" fill="#0b1d1c"/><circle cx="18" cy="12.4" r="1.2" fill="#0b1d1c"/>'};
 function tabs(){const n1=incoming().length,n2=friends().reduce((a,f)=>a+unread(f),0);
- return '<nav class="stabs">'+[['rank','Classements',0],['friends','Amis',n1],['play','Jouer',0],['chat','Discussions',n2],['me','Profil',0]].map(([k,l,n])=>'<button data-act="tab" data-v="'+k+'" class="'+(k==='play'?'play':tab===k?'on':'')+'"><svg viewBox="0 0 24 24" fill="currentColor">'+ICO[k]+'</svg>'+l+(n?'<b>'+n+'</b>':'')+'</button>').join('')+'</nav>'}
+ return '<nav class="stabs">'+[['rank',_T_('Classements'),0],['friends',_T_('Amis'),n1],['play',_T_('Jouer'),0],['chat',_T_('Discussions'),n2],['me',_T_('Profil'),0]].map(([k,l,n])=>'<button data-act="tab" data-v="'+k+'" class="'+(k==='play'?'play':tab===k?'on':'')+'"><svg viewBox="0 0 24 24" fill="currentColor">'+ICO[k]+'</svg>'+l+(n?'<b>'+n+'</b>':'')+'</button>').join('')+'</nav>'}
 const errBox=()=>err?'<p class="warn">'+err+'</p>':'';
 function pane(){
- if(status==='load')return '<div class="sbox center">Connexion…</div>';
- if(status==='off')return '<div class="sbox center"><h3>Hors ligne</h3><p class="mut">Pas de connexion pour l’instant. Tout le reste de l’appli marche : jeux, sauvegardes, paramètres. Les messages et les appels reviennent tout seuls dès que le réseau revient.</p>'+errBox()+'<button class="sbig" data-act="tab" data-v="play">▶ Jouer</button></div>';
- if(status==='auth')return '<div class="sbox"><h3>'+(G.social&&G.social.onb?'Bienvenue !':(mode==='up'?'Créer un compte':'Connexion'))+'</h3><p class="mut">'+(G.social&&G.social.onb?'Crée ton compte en 10 secondes pour jouer avec tes amis, discuter et grimper dans les classements.':'Connecte-toi pour avoir tes amis, la discussion et les classements en ligne.')+'</p>'+
-  (NOGOOGLE?'':'<button class="sbig gbtn" data-act="google"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 01-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0012 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 010-4.4v-3H1.8a11.5 11.5 0 000 10.4z"/><path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 001.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z"/></svg>Continuer avec Google</button>'+
-  '<div class="or"><span>ou</span></div>')+
-  '<form data-act="email"><label class="lab">E-mail<input id="s-em" type="email" autocomplete="email" required></label><label class="lab">Mot de passe<input id="s-pw" type="password" minlength="6" autocomplete="'+(mode==='up'?'new-password':'current-password')+'" required></label>'+errBox()+
-  '<button class="sbig">'+(mode==='up'?'Créer mon compte':'Se connecter')+'</button></form>'+
-  '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?'J’ai déjà un compte':'Pas de compte ? En créer un')+'</button>'+(mode==='in'?' · <button class="lnk" data-act="reset">Mot de passe oublié</button>':'')+'</p>'+(G.social&&G.social.onb?'<button class="lnk onb-skip" data-act="skip">Jouer sans compte pour l’instant</button>':'')+'</div>';
- if(status==='setup')return '<div class="sbox"><h3>Crée ton profil</h3><p class="mut">Choisis un pseudo et une couleur. Tes amis te trouveront avec ton pseudo ou ton code ami.</p><label class="lab">Pseudo<input id="s-ps" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label><div class="avs">'+AVC.map((c,i)=>'<button data-act="pickav" data-v="'+i+'" class="'+(i===pickAv?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><label class="cgu"><input type="checkbox" id="s-cgu"'+(cguChk?' checked':'')+'><span>J’accepte les <a href="#" data-act="cgu">conditions d’utilisation</a> (pas d’insultes, de harcèlement ni de contenu choquant)</span></label>'+errBox()+'<button class="sbig" data-act="create">Créer mon profil</button><p class="center"><button class="lnk" data-act="logout">Changer de compte</button></p></div>';
+ if(status==='load')return _T_('<div class="sbox center">Connexion…</div>');
+ if(status==='off')return _T_('<div class="sbox center"><h3>Hors ligne</h3><p class="mut">Pas de connexion pour l’instant. Tout le reste de l’appli marche : jeux, sauvegardes, paramètres. Les messages et les appels reviennent tout seuls dès que le réseau revient.</p>')+errBox()+_T_('<button class="sbig" data-act="tab" data-v="play">▶ Jouer</button></div>');
+ if(status==='auth')return '<div class="sbox"><h3>'+(G.social&&G.social.onb?_T_('Bienvenue !'):(mode==='up'?_T_('Créer un compte'):_T_('Connexion')))+'</h3><p class="mut">'+(G.social&&G.social.onb?_T_('Crée ton compte en 10 secondes pour jouer avec tes amis, discuter et grimper dans les classements.'):_T_('Connecte-toi pour avoir tes amis, la discussion et les classements en ligne.'))+'</p>'+
+  (NOGOOGLE?'':_T_('<button class="sbig gbtn" data-act="google"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 01-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0012 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 010-4.4v-3H1.8a11.5 11.5 0 000 10.4z"/><path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 001.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z"/></svg>Continuer avec Google</button>')+
+  _T_('<div class="or"><span>ou</span></div>'))+
+  _T_('<form data-act="email"><label class="lab">E-mail<input id="s-em" type="email" autocomplete="email" required></label><label class="lab">Mot de passe<input id="s-pw" type="password" minlength="6" autocomplete="')+(mode==='up'?'new-password':'current-password')+'" required></label>'+errBox()+
+  '<button class="sbig">'+(mode==='up'?_T_('Créer mon compte'):_T_('Se connecter'))+'</button></form>'+
+  '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?_T_('J’ai déjà un compte'):_T_('Pas de compte ? En créer un'))+'</button>'+(mode==='in'?_T_(' · <button class="lnk" data-act="reset">Mot de passe oublié</button>'):'')+'</p>'+(G.social&&G.social.onb?_T_('<button class="lnk onb-skip" data-act="skip">Jouer sans compte pour l’instant</button>'):'')+'</div>';
+ if(status==='setup')return _T_('<div class="sbox"><h3>Crée ton profil</h3><p class="mut">Choisis un pseudo et une couleur. Tes amis te trouveront avec ton pseudo ou ton code ami.</p><label class="lab">Pseudo<input id="s-ps" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label><div class="avs">')+AVC.map((c,i)=>'<button data-act="pickav" data-v="'+i+'" class="'+(i===pickAv?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><label class="cgu"><input type="checkbox" id="s-cgu"'+(cguChk?' checked':'')+_T_('><span>J’accepte les <a href="#" data-act="cgu">conditions d’utilisation</a> (pas d’insultes, de harcèlement ni de contenu choquant)</span></label>')+errBox()+_T_('<button class="sbig" data-act="create">Créer mon profil</button><p class="center"><button class="lnk" data-act="logout">Changer de compte</button></p></div>');
  if(tab==='rank'){const f=friends();let base=Object.keys(profs);if(rankF==='fr')base=base.filter(id=>id===me||f.includes(id));
   const gen=rankG==='all',g=GAMES.find(x=>x[0]===rankG),pts=gen?rankPts(base):null;
   let ids=gen?base.filter(id=>pts[id]>0):base.filter(id=>sc(id,rankG)>0);
   ids.sort(gen?(a,b)=>pts[b]-pts[a]:(a,b)=>sc(b,rankG)-sc(a,rankG));
-  const val=id=>gen?pts[id]+' pts':nf(sc(id,rankG))+' '+g[2];
-  return '<div class="chips"><button data-act="rg" data-v="all" class="'+(gen?'on':'')+'">🏆 Général</button>'+GAMES.map(([k,l])=>'<button data-act="rg" data-v="'+k+'" class="'+(k===rankG?'on':'')+'">'+l+'</button>').join('')+'</div>'+
-  '<div class="seg"><button data-act="rf" data-v="all" class="'+(rankF==='all'?'on':'')+'">Tout le monde</button><button data-act="rf" data-v="fr" class="'+(rankF==='fr'?'on':'')+'">Mes amis</button></div>'+
-  (gen?'<p class="mut tiny center">Dans chaque classement, le 1er gagne 100 pts, le 2e 90 pts… (10 pts minimum). On additionne tout.</p>':'')+
-  (ids.length?'<ol class="rlist">'+ids.slice(0,100).map((id,i)=>'<li data-act="card" data-v="'+id+'" class="'+(id===me?'me':'')+'"><span class="rk r'+i+'">'+(i+1)+'</span>'+av(id,34)+'<span class="nm">'+nmc(id)+(id===me?' (toi)':'')+(ttlOf(id)?'<br>'+ttlOf(id):'')+'</span><span class="pt">'+val(id)+'</span></li>').join('')+'</ol>':'<p class="mut center">Personne n’a encore de score ici. Joue une partie pour être le premier !</p>')}
+  const val=id=>gen?pts[id]+_T_(' pts'):nf(sc(id,rankG))+' '+g[2];
+  return '<div class="chips"><button data-act="rg" data-v="all" class="'+(gen?'on':'')+_T_('">🏆 Général</button>')+GAMES.map(([k,l])=>'<button data-act="rg" data-v="'+k+'" class="'+(k===rankG?'on':'')+'">'+l+'</button>').join('')+'</div>'+
+  '<div class="seg"><button data-act="rf" data-v="all" class="'+(rankF==='all'?'on':'')+_T_('">Tout le monde</button><button data-act="rf" data-v="fr" class="')+(rankF==='fr'?'on':'')+_T_('">Mes amis</button></div>')+
+  (gen?_T_('<p class="mut tiny center">Dans chaque classement, le 1er gagne 100 pts, le 2e 90 pts… (10 pts minimum). On additionne tout.</p>'):'')+
+  (ids.length?'<ol class="rlist">'+ids.slice(0,100).map((id,i)=>'<li data-act="card" data-v="'+id+'" class="'+(id===me?'me':'')+'"><span class="rk r'+i+'">'+(i+1)+'</span>'+av(id,34)+'<span class="nm">'+nmc(id)+(id===me?' (toi)':'')+(ttlOf(id)?'<br>'+ttlOf(id):'')+'</span><span class="pt">'+val(id)+'</span></li>').join('')+'</ol>':_T_('<p class="mut center">Personne n’a encore de score ici. Joue une partie pour être le premier !</p>'))}
  if(tab==='friends'){const qq=q.trim().toLowerCase(),inc=incoming(),og=outgoing(),fr=friends();
   const res=qq?Object.keys(profs).filter(id=>id!==me&&(name(id).toLowerCase().includes(qq)||('#'+(P(id).code||'')).toLowerCase()===('#'+qq.replace('#','')))).slice(0,20):[];
-  const st_=id=>fr.includes(id)?'<span class="tag">Ami</span>':og.includes(id)?'<span class="tag">Envoyée</span>':inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button>':'<button class="sb ok" data-act="add" data-v="'+id+'">Ajouter</button>';
-  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return 'Appuie pour discuter';const who=m.from===me?'Toi : ':'';return who+(m.del?'🚫 Message supprimé':m.au?'🎤 Message vocal':m.vd?'🎬 Vidéo':m.k==='call'?(m.cv?'🎥':'📞')+' Appel':m.k==='p4'?'🔴 Défi Puissance 4':m.k==='c3'?'🏁 Invitation Carnage':m.img&&!m.x?'📷 Photo':esc(m.x.slice(0,38)))};
-  let h='<div class="fhead"><h3>Mes amis <span>'+fr.length+'</span></h3><button class="fplus'+(fAdd?' on':'')+'" data-act="faddt">'+(fAdd?'✕ Fermer':'+ Ajouter')+'</button></div>';
-  if(fAdd)h+='<div class="fadd"><button class="sbig" data-act="invite">📨 Inviter par message</button>'+
-   '<label class="lab">Ajouter avec un code ami<input id="s-q" placeholder="Ex : #RJ7YNC ou pseudo" value="'+esc(q)+'" autocomplete="off"></label>'+
-   (qq?(res.length?res.map(id=>'<div class="row">'+av(id)+'<span class="nm">'+nmc(id)+'</span>'+st_(id)+'</div>').join(''):'<p class="mut">Aucun joueur trouvé.</p>'):'')+
-   '<p class="mut tiny">Ton code ami : <b class="code">#'+esc(myP&&myP.code||'')+'</b></p>'+
-   (og.length?'<h4>Demandes envoyées</h4>'+og.map(id=>'<div class="row">'+av(id,32)+'<span class="nm">'+nmc(id)+'<small>en attente</small></span><button class="sb no" data-act="cancel" data-v="'+id+'">Annuler</button></div>').join(''):'')+'</div>';
-  if(inc.length)h+='<div class="freq"><b>'+(inc.length>1?inc.length+' demandes d’ami':'1 demande d’ami')+'</b>'+inc.map(id=>'<div class="row">'+av(id,36)+'<span class="nm">'+nmc(id)+'</span><button class="sb ok" data-act="acc" data-v="'+id+'">✓</button><button class="sb no" data-act="dec" data-v="'+id+'">✕</button></div>').join('')+'</div>';
+  const st_=id=>fr.includes(id)?_T_('<span class="tag">Ami</span>'):og.includes(id)?_T_('<span class="tag">Envoyée</span>'):inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+_T_('">Accepter</button>'):'<button class="sb ok" data-act="add" data-v="'+id+_T_('">Ajouter</button>');
+  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return _T_('Appuie pour discuter');const who=m.from===me?_T_('Toi : '):'';return who+(m.del?_T_('🚫 Message supprimé'):m.au?_T_('🎤 Message vocal'):m.vd?_T_('🎬 Vidéo'):m.k==='call'?(m.cv?'🎥':'📞')+_T_(' Appel'):m.k==='p4'?_T_('🔴 Défi Puissance 4'):m.k==='c3'?_T_('🏁 Invitation Carnage'):m.img&&!m.x?_T_('📷 Photo'):esc(m.x.slice(0,38)))};
+  let h=_T_('<div class="fhead"><h3>Mes amis <span>')+fr.length+'</span></h3><button class="fplus'+(fAdd?' on':'')+'" data-act="faddt">'+(fAdd?_T_('✕ Fermer'):_T_('+ Ajouter'))+'</button></div>';
+  if(fAdd)h+=_T_('<div class="fadd"><button class="sbig" data-act="invite">📨 Inviter par message</button>')+
+   _T_('<label class="lab">Ajouter avec un code ami<input id="s-q" placeholder="Ex : #RJ7YNC ou pseudo" value="')+esc(q)+'" autocomplete="off"></label>'+
+   (qq?(res.length?res.map(id=>'<div class="row">'+av(id)+'<span class="nm">'+nmc(id)+'</span>'+st_(id)+'</div>').join(''):_T_('<p class="mut">Aucun joueur trouvé.</p>')):'')+
+   _T_('<p class="mut tiny">Ton code ami : <b class="code">#')+esc(myP&&myP.code||'')+'</b></p>'+
+   (og.length?_T_('<h4>Demandes envoyées</h4>')+og.map(id=>'<div class="row">'+av(id,32)+'<span class="nm">'+nmc(id)+_T_('<small>en attente</small></span><button class="sb no" data-act="cancel" data-v="')+id+_T_('">Annuler</button></div>')).join(''):'')+'</div>';
+  if(inc.length)h+='<div class="freq"><b>'+(inc.length>1?inc.length+_T_(' demandes d’ami'):_T_('1 demande d’ami'))+'</b>'+inc.map(id=>'<div class="row">'+av(id,36)+'<span class="nm">'+nmc(id)+'</span><button class="sb ok" data-act="acc" data-v="'+id+'">✓</button><button class="sb no" data-act="dec" data-v="'+id+'">✕</button></div>').join('')+'</div>';
   fr.forEach(ensureStats);const fro=fr.slice().sort((a,b)=>((pres[b]&&pres[b].on)|0)-((pres[a]&&pres[a].on)|0));
-  h+=fr.length?fro.map(id=>'<div class="row frow" data-act="open" data-v="'+id+'"><span class="avw">'+av(id)+pdot(id)+'</span><span class="nm"><span class="nml">'+nmc(id)+lvlChip(id)+ptx(id)+'</span><small>'+pv(id)+'</small></span>'+(unread(id)?'<b class="dot">'+unread(id)+'</b>':'')+'<button class="fdots" data-act="fmenu" data-v="'+id+'" aria-label="Options">⋯</button></div>').join(''):(fAdd?'':'<div class="fempty"><p class="mut">Pas encore d’amis.</p><button class="sbig" data-act="faddt">+ Ajouter un ami</button></div>');
+  h+=fr.length?fro.map(id=>'<div class="row frow" data-act="open" data-v="'+id+'"><span class="avw">'+av(id)+pdot(id)+'</span><span class="nm"><span class="nml">'+nmc(id)+lvlChip(id)+ptx(id)+'</span><small>'+pv(id)+'</small></span>'+(unread(id)?'<b class="dot">'+unread(id)+'</b>':'')+'<button class="fdots" data-act="fmenu" data-v="'+id+_T_('" aria-label="Options">⋯</button></div>')).join(''):(fAdd?'':_T_('<div class="fempty"><p class="mut">Pas encore d’amis.</p><button class="sbig" data-act="faddt">+ Ajouter un ami</button></div>'));
   if(fMenu&&fr.includes(fMenu)){const id=fMenu;h+='<div class="fsheet" data-act="fmclose"><div class="fsh" data-act="noop">'+av(id,56)+'<h3>'+nmc(id)+'</h3>'+
-   '<button class="fsb" data-act="open" data-v="'+id+'">💬 Envoyer un message</button><button class="fsb" data-act="card" data-v="'+id+'">👤 Voir le profil</button>'+
-   (fConf===id?'<button class="fsb red" data-act="rem" data-v="'+id+'">Confirmer : retirer '+nmc(id)+'</button>':'<button class="fsb red" data-act="fremask" data-v="'+id+'">🗑 Retirer de mes amis</button>')+
-   '<button class="fsb dim" data-act="fmclose">Annuler</button></div></div>'}
+   '<button class="fsb" data-act="open" data-v="'+id+_T_('">💬 Envoyer un message</button><button class="fsb" data-act="card" data-v="')+id+_T_('">👤 Voir le profil</button>')+
+   (fConf===id?'<button class="fsb red" data-act="rem" data-v="'+id+'">Confirmer : retirer '+nmc(id)+'</button>':'<button class="fsb red" data-act="fremask" data-v="'+id+_T_('">🗑 Retirer de mes amis</button>'))+
+   _T_('<button class="fsb dim" data-act="fmclose">Annuler</button></div></div>')}
   return h}
  if(tab==='chat'){if(chatWith){const f=chatWith;
-   const head=isG(f)?'<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="gmenu" data-v="'+f+'">'+gAv(f,38)+'<span><b>'+esc(gName(f))+'</b><small>'+esc(((groups[f.slice(2)]||{}).m||[]).map(u=>u===me?'Toi':name(u)).join(', '))+'</small></span></span><button class="cic" data-act="gmenu" data-v="'+f+'" aria-label="Options du groupe">⋯</button></div>':'';
+   const head=isG(f)?_T_('<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="gmenu" data-v="')+f+'">'+gAv(f,38)+'<span><b>'+esc(gName(f))+'</b><small>'+esc(((groups[f.slice(2)]||{}).m||[]).map(u=>u===me?_T_('Toi'):name(u)).join(', '))+'</small></span></span><button class="cic" data-act="gmenu" data-v="'+f+_T_('" aria-label="Options du groupe">⋯</button></div>'):'';
    if(head)return head+'<div class="msgs" id="s-msgs">'+msgsHtml(f)+'</div>'+sendForm();
-   return '<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="card" data-v="'+f+'"><span class="avw">'+av(f,38)+pdot(f)+'</span><span><b>'+nmc(f)+'</b><small>'+ptx(f,'Discussion privée')+'</small></span></span><button class="cic" data-act="call" data-v="a" aria-label="Appel audio"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.56 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11 11 0 00.56 3.5 1 1 0 01-.25 1z"/></svg></button><button class="cic" data-act="call" data-v="v" aria-label="Appel vidéo"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button></div><div class="msgs" id="s-msgs">'+msgsHtml(f)+'</div>'+
+   return _T_('<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="card" data-v="')+f+'"><span class="avw">'+av(f,38)+pdot(f)+'</span><span><b>'+nmc(f)+'</b><small>'+ptx(f,_T_('Discussion privée'))+_T_('</small></span></span><button class="cic" data-act="call" data-v="a" aria-label="Appel audio"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.56 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11 11 0 00.56 3.5 1 1 0 01-.25 1z"/></svg></button><button class="cic" data-act="call" data-v="v" aria-label="Appel vidéo"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button></div><div class="msgs" id="s-msgs">')+msgsHtml(f)+'</div>'+
    sendForm()}
   const fr=[...friends(),...Object.keys(groups).map(g=>'g:'+g)].map(f=>{const l=chats[f]||[];return{f,last:l[l.length-1]}}).sort((a,b)=>((b.last&&b.last.t)||0)-((a.last&&a.last.t)||0));
-  return '<div class="fhead"><h4>Discussions</h4><button class="fplus" data-act="newgrp">👥 Groupe</button></div>'+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'"><span class="avw">'+(isG(f)?gAv(f):av(f)+pdot(f))+'</span><span class="nm">'+esc(isG(f)?gName(f):name(f))+'<small>'+(last&&isG(f)&&!last.k?esc(last.from===me?'Toi':name(last.from))+' : ':'')+(last?(last.del?'🚫 Message supprimé':last.au?'🎤 Message vocal':last.k==='call'?(last.cv?'🎥':'📞')+' Appel':last.img&&!last.x?'📷 Photo':esc(last.x.slice(0,40))):'Aucun message')+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):'<p class="mut">Ajoute des amis pour discuter avec eux.</p>')}
- if(tab==='me'){const p=myP;if(Date.now()-walAt>60000)walletGet();return '<div class="pcard'+(banOf(me)?' bn':'')+'">'+(banOf(me)?'<i class="pbn '+banOf(me)+'"></i>':'')+av(me,72)+'<div><h3 data-act="cpy" data-v="ps" class="cpyt">'+nmc(me)+' '+lvlChip(me)+'</h3>'+ttlOf(me)+'<p class="mut" data-act="cpy" data-v="code">Code ami : <b class="code">#'+esc(p.code)+'</b></p><div class="cpyr"><button data-act="cpy" data-v="ps" aria-label="Copier mon pseudo">📋 Pseudo</button><button data-act="cpy" data-v="code" aria-label="Copier mon code ami">📋 Code</button></div></div></div>'+'<div class="wme"><span>💎 <b>'+(wal?nfr(wal.e):'…')+'</b> Éclats</span><button data-act="wheel">🎡 Roue</button><button data-act="shop">🛍️ Boutique</button></div>'+xpCard(me)+
-  '<div class="phrow"><label>Changer la photo<input id="s-photo" type="file" accept="image/*" hidden></label>'+(p.ph?'<button data-act="delph">Retirer la photo</button>':'')+'</div><p class="mut tiny">Ta photo n’est visible que par tes amis.</p>'+'<label class="lab">Pseudo<input id="s-ps2" maxlength="16" value="'+esc(p.pseudo)+'" autocomplete="off"></label><label class="lab">Bio (visible par tous)<textarea id="s-bio" class="bio-in" maxlength="150" placeholder="Parle un peu de toi, tes jeux préférés…">'+esc(p.bio||'')+'</textarea></label>'+'<div class="avs">'+AVC.map((c,i)=>'<button data-act="setav" data-v="'+i+'" class="'+(i===(p.av|0)?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><button class="sbig" data-act="rename">Enregistrer</button>'+errBox()+'<button class="sbig" data-act="card" data-v="'+me+'" style="background:#1f4d4a;color:#fff">Voir ma carte de profil</button>'+
-  '<h4>Mes records en ligne</h4><div class="stats">'+GAMES.map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
-  (STORE?'':'<div class="don"><b>Soutiens TWIKAP Arcade</b><span>Tes dons servent à sortir l’appli sur le Play Store et l’App Store : plus d’avertissements à l’installation, des mises à jour automatiques et une vraie version iPhone. Merci !</span><a href="https://ko-fi.com/twikap" target="_blank" rel="noopener">Faire un don sur Ko-fi</a><small>Si tu as moins de 18 ans, demande d’abord à tes parents.</small></div>')+'<button class="sbig" data-act="bug" style="background:#3b2f1d;color:#fde68a">🐞 Signaler un bug</button><p class="mut tiny">'+friends().length+' ami(s) · '+Object.keys(profs).length+' joueur(s) inscrit(s) · version '+WEB_VERSION+'</p><button class="sbig out" data-act="logout">Se déconnecter</button><button class="sbig delacc" data-act="delacc">'+(confirmDel?'⚠️ Appuie encore pour tout supprimer':'Supprimer mon compte')+'</button><p class="mut tiny"><a href="https://twistedshelf517.github.io/twikap-arcade/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html" target="_blank" rel="noopener">Suppression des données</a></p>'}
+  return _T_('<div class="fhead"><h4>Discussions</h4><button class="fplus" data-act="newgrp">👥 Groupe</button></div>')+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'"><span class="avw">'+(isG(f)?gAv(f):av(f)+pdot(f))+'</span><span class="nm">'+esc(isG(f)?gName(f):name(f))+'<small>'+(last&&isG(f)&&!last.k?esc(last.from===me?_T_('Toi'):name(last.from))+' : ':'')+(last?(last.del?_T_('🚫 Message supprimé'):last.au?_T_('🎤 Message vocal'):last.k==='call'?(last.cv?'🎥':'📞')+_T_(' Appel'):last.img&&!last.x?_T_('📷 Photo'):esc(last.x.slice(0,40))):_T_('Aucun message'))+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):_T_('<p class="mut">Ajoute des amis pour discuter avec eux.</p>'))}
+ if(tab==='me'){const p=myP;if(Date.now()-walAt>60000)walletGet();return '<div class="pcard'+(banOf(me)?' bn':'')+'">'+(banOf(me)?'<i class="pbn '+banOf(me)+'"></i>':'')+av(me,72)+'<div><h3 data-act="cpy" data-v="ps" class="cpyt">'+nmc(me)+' '+lvlChip(me)+'</h3>'+ttlOf(me)+_T_('<p class="mut" data-act="cpy" data-v="code">Code ami : <b class="code">#')+esc(p.code)+_T_('</b></p><div class="cpyr"><button data-act="cpy" data-v="ps" aria-label="Copier mon pseudo">📋 Pseudo</button><button data-act="cpy" data-v="code" aria-label="Copier mon code ami">📋 Code</button></div></div></div>')+'<div class="wme"><span>💎 <b>'+(wal?nfr(wal.e):'…')+_T_('</b> Éclats</span><button data-act="wheel">🎡 Roue</button><button data-act="shop">🛍️ Boutique</button></div>')+xpCard(me)+
+  _T_('<div class="phrow"><label>Changer la photo<input id="s-photo" type="file" accept="image/*" hidden></label>')+(p.ph?_T_('<button data-act="delph">Retirer la photo</button>'):'')+_T_('</div><p class="mut tiny">Ta photo n’est visible que par tes amis.</p>')+_T_('<label class="lab">Pseudo<input id="s-ps2" maxlength="16" value="')+esc(p.pseudo)+_T_('" autocomplete="off"></label><label class="lab">Bio (visible par tous)<textarea id="s-bio" class="bio-in" maxlength="150" placeholder="Parle un peu de toi, tes jeux préférés…">')+esc(p.bio||'')+'</textarea></label>'+'<div class="avs">'+AVC.map((c,i)=>'<button data-act="setav" data-v="'+i+'" class="'+(i===(p.av|0)?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+_T_('</div><button class="sbig" data-act="rename">Enregistrer</button>')+errBox()+'<button class="sbig" data-act="card" data-v="'+me+_T_('" style="background:#1f4d4a;color:#fff">Voir ma carte de profil</button>')+
+  _T_('<h4>Mes records en ligne</h4><div class="stats">')+GAMES.map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
+  (STORE?'':_T_('<div class="don"><b>Soutiens TWIKAP Arcade</b><span>Tes dons servent à sortir l’appli sur le Play Store et l’App Store : plus d’avertissements à l’installation, des mises à jour automatiques et une vraie version iPhone. Merci !</span><a href="https://ko-fi.com/twikap" target="_blank" rel="noopener">Faire un don sur Ko-fi</a><small>Si tu as moins de 18 ans, demande d’abord à tes parents.</small></div>'))+_T_('<button class="sbig" data-act="bug" style="background:#3b2f1d;color:#fde68a">🐞 Signaler un bug</button><p class="mut tiny">')+friends().length+' ami(s) · '+Object.keys(profs).length+' joueur(s) inscrit(s) · version '+WEB_VERSION+_T_('</p><button class="sbig out" data-act="logout">Se déconnecter</button><button class="sbig delacc" data-act="delacc">')+(confirmDel?_T_('⚠️ Appuie encore pour tout supprimer'):_T_('Supprimer mon compte'))+_T_('</button><p class="mut tiny"><a href="https://twistedshelf517.github.io/twikap-arcade/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html" target="_blank" rel="noopener">Suppression des données</a></p>')}
  return ''}
 const IMGRE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
-function dayLbl(t){const d=new Date(t),n=new Date(),k=x=>x.toDateString();if(k(d)===k(n))return 'Aujourd’hui';const y=new Date(n);y.setDate(n.getDate()-1);if(k(d)===k(y))return 'Hier';return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}
-function sendForm(){return '<form class="send" data-act="send"><button type="button" class="cam" data-act="cammenu" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 4h6l1.5 2H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3.5z"/><circle cx="12" cy="13" r="4" fill="#0b2120"/><circle cx="12" cy="13" r="2.4"/></svg></button><input id="s-msg" maxlength="300" placeholder="Message…" autocomplete="off" enterkeyhint="send"><button type="button" class="cam mic" data-act="mic" aria-label="Message vocal"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 14a3 3 0 003-3V5a3 3 0 10-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11z"/></svg></button><button class="sendb" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5V14l9-2-9-2V3.5L22 12z"/></svg></button></form>'}
-function msgsHtml(f){const all=(chats[f]||[]).filter(m=>!hidMsgs.has(m.id));if(!all.length)return '<p class="mut center hi">Dis bonjour à '+esc(isG(f)?gName(f):name(f))+' 👋</p>';let o='',ld='';
+function dayLbl(t){const d=new Date(t),n=new Date(),k=x=>x.toDateString();if(k(d)===k(n))return _T_('Aujourd’hui');const y=new Date(n);y.setDate(n.getDate()-1);if(k(d)===k(y))return _T_('Hier');return d.toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})}
+function sendForm(){return _T_('<form class="send" data-act="send"><button type="button" class="cam" data-act="cammenu" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 4h6l1.5 2H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3.5z"/><circle cx="12" cy="13" r="4" fill="#0b2120"/><circle cx="12" cy="13" r="2.4"/></svg></button><input id="s-msg" maxlength="300" placeholder="Message…" autocomplete="off" enterkeyhint="send"><button type="button" class="cam mic" data-act="mic" aria-label="Message vocal"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 14a3 3 0 003-3V5a3 3 0 10-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11z"/></svg></button><button class="sendb" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5V14l9-2-9-2V3.5L22 12z"/></svg></button></form>')}
+function msgsHtml(f){const all=(chats[f]||[]).filter(m=>!hidMsgs.has(m.id));if(!all.length)return _T_('<p class="mut center hi">Dis bonjour à ')+esc(isG(f)?gName(f):name(f))+' 👋</p>';let o='',ld='';
  all.forEach((m,i)=>{const d=dayLbl(m.t);if(d!==ld){o+='<div class="day"><span>'+d+'</span></div>';ld=d}const nx=all[i+1],grp=nx&&nx.from===m.from&&nx.t-m.t<120000&&dayLbl(nx.t)===d;
-  if(m.k==='call'){const mine=m.from===me,ic=m.cv?'🎥':'📞',mn=Math.floor(m.cd/60),sc=m.cd%60,dur=m.cd?(mn?mn+' min'+(sc?' '+sc+' s':''):sc+' s'):'';
-   const lbl=m.cs==='done'?(mine?'Appel sortant':'Appel reçu')+(dur?' · '+dur:''):m.cs==='declined'?(mine?'Appel refusé':'Tu as refusé l’appel'):mine?(m.cs==='missed'?'Appel sans réponse':'Appel annulé'):'Appel manqué',miss=!mine&&m.cs!=='done'&&m.cs!=='declined';
-   o+='<div class="clog'+(miss?' miss':'')+'"><span>'+ic+' '+lbl+' · '+hm(m.t)+'</span><button data-act="call" data-v="'+(m.cv?'v':'a')+'">Rappeler</button></div>';return}
-  if(m.k==='c3'&&m.g){const mine=m.from===me,old=Date.now()-m.t>30*60e3;o+='<div class="clog p4i c3i"><span>🏁 '+(mine?'Tu as invité '+esc(name(f))+' sur Carnage':esc(name(m.from))+' t’invite sur Carnage')+' · '+hm(m.t)+(old?' · salon fermé':'')+'</span>'+(old||mine?'':'<button data-act="c3join" data-v="'+esc(m.g)+'">Rejoindre</button>')+'</div>';return}
-  if(m.k==='p4'&&m.g){const mine=m.from===me;o+='<div class="clog p4i"><span>🔴 '+(mine?'Tu as défié '+esc(name(f))+' à Puissance 4':esc(name(m.from))+' te défie à Puissance 4')+' · '+hm(m.t)+'</span><button data-act="p4join" data-v="'+esc(m.g)+'">'+(mine?'Voir la partie':'Rejoindre')+'</button></div>';return}
+  if(m.k==='call'){const mine=m.from===me,ic=m.cv?'🎥':'📞',mn=Math.floor(m.cd/60),sc=m.cd%60,dur=m.cd?(mn?mn+_T_(' min')+(sc?' '+sc+' s':''):sc+' s'):'';
+   const lbl=m.cs==='done'?(mine?_T_('Appel sortant'):_T_('Appel reçu'))+(dur?' · '+dur:''):m.cs==='declined'?(mine?_T_('Appel refusé'):_T_('Tu as refusé l’appel')):mine?(m.cs==='missed'?_T_('Appel sans réponse'):_T_('Appel annulé')):_T_('Appel manqué'),miss=!mine&&m.cs!=='done'&&m.cs!=='declined';
+   o+='<div class="clog'+(miss?' miss':'')+'"><span>'+ic+' '+lbl+' · '+hm(m.t)+'</span><button data-act="call" data-v="'+(m.cv?'v':'a')+_T_('">Rappeler</button></div>');return}
+  if(m.k==='c3'&&m.g){const mine=m.from===me,old=Date.now()-m.t>30*60e3;o+='<div class="clog p4i c3i"><span>🏁 '+(mine?_T_('Tu as invité ')+esc(name(f))+_T_(' sur Carnage'):esc(name(m.from))+_T_(' t’invite sur Carnage'))+' · '+hm(m.t)+(old?_T_(' · salon fermé'):'')+'</span>'+(old||mine?'':'<button data-act="c3join" data-v="'+esc(m.g)+_T_('">Rejoindre</button>'))+'</div>';return}
+  if(m.k==='p4'&&m.g){const mine=m.from===me;o+='<div class="clog p4i"><span>🔴 '+(mine?_T_('Tu as défié ')+esc(name(f))+_T_(' à Puissance 4'):esc(name(m.from))+_T_(' te défie à Puissance 4'))+' · '+hm(m.t)+'</span><button data-act="p4join" data-v="'+esc(m.g)+'">'+(mine?_T_('Voir la partie'):_T_('Rejoindre'))+'</button></div>';return}
   if(hidMsgs.has(m.id))return;
-  if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?'Tu as supprimé ce message':'Message supprimé')+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
+  if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?_T_('Tu as supprimé ce message'):_T_('Message supprimé'))+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
   const voice=m.au?'<button class="vmsg" data-act="vplay" data-v="'+i+'"><i>▶</i><span class="vbars">'+'<b></b>'.repeat(18)+'</span><em>'+fmtDur(m.ad)+'</em></button>':'';
-  const rx=Object.values(m.re||{}).filter(e=>typeof e==='string'&&e.length<=8),rxh=rx.length?'<span class="reac" role="button" aria-label="Voir qui a réagi">'+[...new Set(rx)].slice(0,4).join('')+(rx.length>1?'<small>'+rx.length+'</small>':'')+'</span>':'';
+  const rx=Object.values(m.re||{}).filter(e=>typeof e==='string'&&e.length<=8),rxh=rx.length?_T_('<span class="reac" role="button" aria-label="Voir qui a réagi">')+[...new Set(rx)].slice(0,4).join('')+(rx.length>1?'<small>'+rx.length+'</small>':'')+'</span>':'';
   const vid=m.vd?'<div class="bvid"><video controls playsinline preload="none" poster="'+vEsc(vPoster(m.vd))+'"><source src="'+vEsc(v720(m.vd))+'" type="video/mp4"><source src="'+vEsc(m.vd)+'"></video>'+(m.vdur?'<em>'+fmtDur(m.vdur)+'</em>':'')+'</div>':'';
   const img=m.img&&IMGRE.test(m.img)?'<img class="bimg" data-act="viewimg" data-v="'+i+'" alt="Photo" src="'+m.img+'">':'';
   const rd=reads[f]||{},tk=m.from!==me?'':m.p?'<i class="tick">🕓</i>':rd.r>=m.t?'<i class="tick seen">✓✓</i>':rd.d>=m.t?'<i class="tick">✓✓</i>':'<i class="tick">✓</i>';
   if(isG(f)&&m.from!==me&&(!all[i-1]||all[i-1].from!==m.from||all[i-1].k==='call'))o+='<div class="gwho" style="color:'+AVC[(P(m.from).av|0)%AVC.length]+'">'+nmc(m.from)+'</div>';
   const bsI=cosI(m.from,'m');o+='<div class="bub'+(bsI?' bs '+bsI.id:'')+(m.from===me?' mine':'')+(img||vid?' hasimg':'')+(grp?' grp':'')+(rxh?' hasre':'')+'" data-mi="'+i+'">'+img+vid+voice+(m.x?'<span class="tx">'+esc(m.x)+'</span>':'')+(grp?'':'<small>'+hm(m.t)+tk+'</small>')+rxh+'</div>'});
- const lm=all[all.length-1],rd=reads[f]||{};if(lm&&lm.from===me&&lm.k!=='call'&&!lm.p)o+='<div class="seenl">'+(rd.r>=lm.t?'Vu'+(rd.r?' à '+hm(rd.r):''):rd.d>=lm.t?'Reçu':'Envoyé')+'</div>';return o}
+ const lm=all[all.length-1],rd=reads[f]||{};if(lm&&lm.from===me&&lm.k!=='call'&&!lm.p)o+='<div class="seenl">'+(rd.r>=lm.t?'Vu'+(rd.r?_T_(' à ')+hm(rd.r):''):rd.d>=lm.t?_T_('Reçu'):_T_('Envoyé'))+'</div>';return o}
 function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();if(document.visibilityState==='visible'&&on&&on.markChat){let nt=0;for(const m of chats[chatWith]||[])if(m.from===chatWith&&m.t>nt)nt=m.t;if(nt>(lastR[chatWith]||0)){lastR[chatWith]=nt;on.markChat(me,chatWith,'r')}}try{localStorage.setItem('arc_seen',JSON.stringify(seen))}catch(e){}badge()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur==='social'&&chatWith)markSeen()});
 function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith);
  {const l=(chats[chatWith]||[]).slice(-1)[0],k=chatWith;if(l&&fxLast[k]!==undefined&&fxLast[k]!==l.id&&l.from!==me&&Date.now()-l.t<20000&&!l.del){const x=cosI(l.from,'s');if(x)playSendFx(x.id);const o=cosI(l.from,'o');if(o&&!mute&&st.get('msgsnd')!==2)playO(o.id)}if(l)fxLast[k]=l.id;else fxLast[k]=null}if(m._h!==html){const stick=m._stick!==false;m.innerHTML=html;m._h=html;const l=(chats[chatWith]||[]).slice(-1)[0];if(stick||(l&&l.from===me)){m.scrollTop=m.scrollHeight;m._stick=true}}markSeen()}
-function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML='<img alt="Photo" src="'+src+'"><button aria-label="Fermer">×</button>';d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
+function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML=_T_('<img alt="Photo" src="')+src+_T_('"><button aria-label="Fermer">×</button>');d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
 window.__myName=()=>myP&&myP.pseudo;window.__myUid=()=>me;window.__socName=id=>name(id);window.__socOnline=()=>me&&on&&myP?on:null;window.__socFriends=()=>friends().map(id=>({id,name:name(id)}));
 function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  if(inChat&&root.dataset.cw===chatWith&&$('s-msgs')){updMsgs();if(cur==='social')hud();return}
@@ -1053,7 +1056,7 @@ function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  const keepVals={};root.querySelectorAll('input[id]').forEach(i=>{keepVals[i.id]=i.value});
  const sp=root.querySelector('.spane'),top=sp?sp.scrollTop:0;
  const mb=status==='ok'?modBan():'';if(status==='ok'&&cur==='social'&&modSt.ready&&!cguOk())setTimeout(cguAsk,250);
- root.innerHTML='<div class="soc'+(inChat?' chat':'')+'">'+(status==='ok'&&!navigator.onLine?'<div class="offb">Hors ligne · messages et appels en pause</div>':'')+(mb?'<div class="offb modb">'+mb+'</div>':'')+'<div class="spane">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
+ root.innerHTML='<div class="soc'+(inChat?' chat':'')+'">'+(status==='ok'&&!navigator.onLine?_T_('<div class="offb">Hors ligne · messages et appels en pause</div>'):'')+(mb?'<div class="offb modb">'+mb+'</div>':'')+'<div class="spane">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
  root.querySelector('.spane').scrollTop=top;
  for(const id in keepVals){const e=$(id);if(e&&id!=='s-q'&&id!=='s-ps2')e.value=keepVals[id]}
  if(keep){const e=$(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}
@@ -1064,18 +1067,18 @@ root.addEventListener('input',e=>{if(e.target.id==='s-q'){q=e.target.value;rende
 root.addEventListener('change',e=>{if(e.target.id==='s-cgu')cguChk=e.target.checked});
 root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dataset.act;
  if(f==='email'){const em=$('s-em').value.trim(),pw=$('s-pw').value;err='';try{mode==='up'?await on.emailUp(em,pw):await on.emailIn(em,pw)}catch(x){err=errMsg(x);render()}}
- else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify('Message non envoyé',errMsg(x))}}});
+ else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;const a=b.dataset.act,v=b.dataset.v;
  if(a==='tab'){if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
  else if(a==='rg'){rankG=v;render()}else if(a==='rf'){rankF=v;render()}
- else if(a==='google'){err='';try{await on.google()}catch(x){const m=String(x&&(x.message||x.code)||x);err=Capacitor.isNativePlatform()&&!ERR[x&&x.code]?(/cancel/i.test(m)?'Connexion annulée.':'La connexion Google n’a pas marché sur cet appareil. Utilise ton e-mail juste en dessous, ça prend 10 secondes.'):errMsg(x);render()}}
+ else if(a==='google'){err='';try{await on.google()}catch(x){const m=String(x&&(x.message||x.code)||x);err=Capacitor.isNativePlatform()&&!ERR[x&&x.code]?(/cancel/i.test(m)?_T_('Connexion annulée.'):_T_('La connexion Google n’a pas marché sur cet appareil. Utilise ton e-mail juste en dessous, ça prend 10 secondes.')):errMsg(x);render()}}
  else if(a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
- else if(a==='reset'){const em=($('s-em').value||'').trim();if(!em){err='Écris ton e-mail au-dessus, puis appuie sur « Mot de passe oublié ».';render();return}try{await on.resetPwd(em);err='E-mail de réinitialisation envoyé à '+esc(em)+'.'}catch(x){err=errMsg(x)}render()}
- else if(a==='skip'){G.social.onb=false;try{localStorage.setItem('arc_onb','skip')}catch(_){}goHome();notify('Pas de souci','Tu pourras créer ton compte plus tard dans l’appli Social.')}
- else if(a==='delacc'){if(!confirmDel){confirmDel=true;render();setTimeout(()=>{confirmDel=false;render()},6000);return}confirmDel=false;try{presClose();await on.deleteAccount(me);consSet('');uiSet('');notify('Compte supprimé','Ton profil, ta photo et tes stats ont été effacés.')}catch(x){if(x&&x.code==='auth/requires-recent-login'){notify('Reconnecte-toi','Par sécurité, déconnecte-toi puis reconnecte-toi, et recommence la suppression.')}else notify('Suppression impossible',errMsg(x))}}
+ else if(a==='reset'){const em=($('s-em').value||'').trim();if(!em){err=_T_('Écris ton e-mail au-dessus, puis appuie sur « Mot de passe oublié ».');render();return}try{await on.resetPwd(em);err=_T_('E-mail de réinitialisation envoyé à ')+esc(em)+'.'}catch(x){err=errMsg(x)}render()}
+ else if(a==='skip'){G.social.onb=false;try{localStorage.setItem('arc_onb','skip')}catch(_){}goHome();notify(_T_('Pas de souci'),_T_('Tu pourras créer ton compte plus tard dans l’appli Social.'))}
+ else if(a==='delacc'){if(!confirmDel){confirmDel=true;render();setTimeout(()=>{confirmDel=false;render()},6000);return}confirmDel=false;try{presClose();await on.deleteAccount(me);consSet('');uiSet('');notify(_T_('Compte supprimé'),_T_('Ton profil, ta photo et tes stats ont été effacés.'))}catch(x){if(x&&x.code==='auth/requires-recent-login'){notify('Reconnecte-toi',_T_('Par sécurité, déconnecte-toi puis reconnecte-toi, et recommence la suppression.'))}else notify(_T_('Suppression impossible'),errMsg(x))}}
  else if(a==='logout'){err='';tab='rank';chatWith=null;presClose();pres={};consSet('');uiSet('');await on.logout()}
  else if(a==='pickav'){pickAv=+v;render()}
- else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err='Ton pseudo doit faire au moins 2 caractères.';render();return}if(!cguChk){err='Coche « J’accepte les conditions d’utilisation » pour continuer.';render();return}err='';cguAccept();
+ else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(!cguChk){err=_T_('Coche « J’accepte les conditions d’utilisation » pour continuer.');render();return}err='';cguAccept();
   await save({pseudo:ps.slice(0,16),av:pickAv,code:code(),out:[],sc:{},created:Date.now()});chord([523,659,784],60,.1);syncHook()}
  else if(a==='add'||a==='acc'){const pr=save({out:[...new Set([...(myP.out||[]),v])].slice(-200)});if(myDec.includes(v))setDec(myDec.filter(x=>x!==v));if(a==='add')pr.then(()=>on.push('friend',v));a==='acc'?chord([659,880],60,.08):snd(660,.06,'triangle',.04);setTimeout(subFriends,300)}
  else if(a==='dec'){setDec([...myDec,v])}
@@ -1092,13 +1095,13 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='vplay'){voicePlay(b)}
  else if(a==='viewimg'){const mm=(chats[chatWith]||[])[+v];if(mm&&IMGRE.test(mm.img))showImg(mm.img)}
  else if(a==='setav'){save({av:+v})}
- else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if((ps!==myP.pseudo||bio!==(myP.bio||''))&&modBlock())return;if(ps.length<2){err='Ton pseudo doit faire au moins 2 caractères.';render();return}err='';await save({pseudo:ps.slice(0,16),bio});notify('Profil enregistré','Ta carte de profil est à jour.')}
- else if(a==='cpy'){const ps=v==='ps',txt=ps?(myP&&myP.pseudo||''):(myP&&myP.code||'');if(txt)copyTxt(txt,ps?'Ton pseudo « '+txt+' »':'Ton code ami #'+txt)}
- else if(a==='cpya'&&(isAdm()||String(v).split('|')[1]===me)){const [k,id]=String(v).split('|'),pp=P(id),ps=k==='ps',txt=ps?(pp.pseudo||''):(pp.code||'');if(txt)copyTxt(txt,ps?'Pseudo « '+txt+' »':'Code ami #'+txt)}
+ else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if((ps!==myP.pseudo||bio!==(myP.bio||''))&&modBlock())return;if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}err='';await save({pseudo:ps.slice(0,16),bio});notify(_T_('Profil enregistré'),_T_('Ta carte de profil est à jour.'))}
+ else if(a==='cpy'){const ps=v==='ps',txt=ps?(myP&&myP.pseudo||''):(myP&&myP.code||'');if(txt)copyTxt(txt,ps?_T_('Ton pseudo « ')+txt+' »':_T_('Ton code ami #')+txt)}
+ else if(a==='cpya'&&(isAdm()||String(v).split('|')[1]===me)){const [k,id]=String(v).split('|'),pp=P(id),ps=k==='ps',txt=ps?(pp.pseudo||''):(pp.code||'');if(txt)copyTxt(txt,ps?'Pseudo « '+txt+' »':_T_('Code ami #')+txt)}
  else if(a==='invite'){const code=myP&&myP.code||'',url='https://twistedshelf517.github.io/twikap-arcade/?ami='+code;
-  const text='Viens jouer avec moi sur TWIKAP Arcade ! Snake, 2048, Bolide, Astro… et on peut se défier dans les classements. Mon code ami : #'+code+'. Télécharge l’appli ici :';
-  try{const {Share}=await import('@capacitor/share');await Share.share({title:'TWIKAP Arcade',text,url,dialogTitle:'Inviter un ami'})}
-  catch(x){if(x&&/cancel|abort/i.test(String(x.message||x.name)))return;try{await navigator.clipboard.writeText(text+' '+url);notify('Invitation copiée','Colle-la dans un message à ton ami.')}catch(_){notify('Ton lien d’invitation',url)}}}
+  const text=_T_('Viens jouer avec moi sur TWIKAP Arcade ! Snake, 2048, Bolide, Astro… et on peut se défier dans les classements. Mon code ami : #')+code+_T_('. Télécharge l’appli ici :');
+  try{const {Share}=await import('@capacitor/share');await Share.share({title:_T_('TWIKAP Arcade'),text,url,dialogTitle:_T_('Inviter un ami')})}
+  catch(x){if(x&&/cancel|abort/i.test(String(x.message||x.name)))return;try{await navigator.clipboard.writeText(text+' '+url);notify(_T_('Invitation copiée'),_T_('Colle-la dans un message à ton ami.'))}catch(_){notify(_T_('Ton lien d’invitation'),url)}}}
  else if(a==='card'){fMenu=null;cardId=v;render()}
  else if(a==='faddt'){fAdd=!fAdd;q='';render();if(fAdd){const i=$('s-q');if(i)i.focus()}}
  else if(a==='fmenu'){fMenu=v;fConf=null;render()}
@@ -1112,34 +1115,34 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='p4join'){openP4(v)}
  else if(a==='c3join'){openRace(v)}
  else if(a==='cgu'){e.preventDefault();openUrl(CGU_URL)}
- else if(a==='block'){if(!confirmBlock){confirmBlock=v;render();return}confirmBlock=null;save({out:(myP.out||[]).filter(x=>x!==v)});setDec([...myDec,v]);cardId=null;notify('Joueur bloqué','Il ne peut plus t’envoyer de demande.');setTimeout(subFriends,300)}
+ else if(a==='block'){if(!confirmBlock){confirmBlock=v;render();return}confirmBlock=null;save({out:(myP.out||[]).filter(x=>x!==v)});setDec([...myDec,v]);cardId=null;notify(_T_('Joueur bloqué'),_T_('Il ne peut plus t’envoyer de demande.'));setTimeout(subFriends,300)}
  else if(a==='delph'){try{await on.delPhoto(me);phKeep('');await save({ph:false});delete photos[me]}catch(x){err=errMsg(x);render()}}});
 let confirmBlock=null,confirmDel=false;
 async function sendPhoto(file,quiet){if(!file||!chatWith)return false;if(modBlock())return false;const to=chatWith;
- try{const d=await shrinkChat(file);sentFx();await on.sendMsg(me,to,'',d);if(!quiet)notifyConv(to,'📷 Photo');return true}catch(x){notify('Photo non envoyée',x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x));return false}}
+ try{const d=await shrinkChat(file);sentFx();await on.sendMsg(me,to,'',d);if(!quiet)notifyConv(to,_T_('📷 Photo'));return true}catch(x){notify(_T_('Photo non envoyée'),x&&x.message&&/Image/.test(x.message)?x.message+'.':errMsg(x));return false}}
 // plusieurs photos d'un coup (10 max), envoyées l'une après l'autre, une seule notif pour l'ami
 async function sendPhotos(files){const l=[...(files||[])].filter(f=>/^image\//.test(f.type||'image/')).slice(0,10);if(!l.length)return;if(l.length===1){sendPhoto(l[0]);return}
- const to=chatWith;let n=0;notify('📷 Envoi de '+l.length+' photos…','Garde la discussion ouverte quelques secondes.');
+ const to=chatWith;let n=0;notify(_T_('📷 Envoi de ')+l.length+_T_(' photos…'),_T_('Garde la discussion ouverte quelques secondes.'));
  for(const f of l){if(chatWith!==to)break;if(await sendPhoto(f,true))n++}
- if(n)notifyConv(to,'📷 '+n+' photo'+(n>1?'s':''));if((files||[]).length>10)notify('10 photos maximum','Les suivantes n’ont pas été envoyées.')}
+ if(n)notifyConv(to,'📷 '+n+_T_(' photo')+(n>1?'s':''));if((files||[]).length>10)notify(_T_('10 photos maximum'),_T_('Les suivantes n’ont pas été envoyées.'))}
 // ----- Messages vocaux -----
 const fmtDur=s=>{s=s|0;return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 let vrec=null;
 async function voiceStart(){if(vrec||!chatWith)return;const to=chatWith;
- if(!navigator.mediaDevices||!window.MediaRecorder){notify('Micro indisponible','Ton téléphone ne permet pas d’enregistrer ici.');return}
- let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(x){notify('Micro refusé','Autorise le micro pour TWIKAP Arcade dans les réglages du téléphone.');return}
+ if(!navigator.mediaDevices||!window.MediaRecorder){notify(_T_('Micro indisponible'),_T_('Ton téléphone ne permet pas d’enregistrer ici.'));return}
+ let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(x){notify(_T_('Micro refusé'),_T_('Autorise le micro pour TWIKAP Arcade dans les réglages du téléphone.'));return}
  const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
  let mr;try{mr=new MediaRecorder(stream,mt?{mimeType:mt,audioBitsPerSecond:24000}:{audioBitsPerSecond:24000})}catch(_){mr=new MediaRecorder(stream)}
- const parts=[],t0=Date.now(),bar=document.createElement('div');bar.className='vrec';bar.innerHTML='<button class="vx" aria-label="Annuler">✕</button><i class="vdot"></i><span>0:00</span><small>Enregistrement… (45 s max)</small><button class="vs" aria-label="Envoyer">➤</button>';
+ const parts=[],t0=Date.now(),bar=document.createElement('div');bar.className='vrec';bar.innerHTML=_T_('<button class="vx" aria-label="Annuler">✕</button><i class="vdot"></i><span>0:00</span><small>Enregistrement… (45 s max)</small><button class="vs" aria-label="Envoyer">➤</button>');
  document.body.appendChild(bar);let cancel=false;const tm=setInterval(()=>{const d=(Date.now()-t0)/1000;bar.querySelector('span').textContent=fmtDur(d);if(d>=45)stop()},250);
  const stop=()=>{try{if(mr.state!=='inactive')mr.stop()}catch(_){}};
  vrec={stop};bar.querySelector('.vx').onclick=()=>{cancel=true;stop()};bar.querySelector('.vs').onclick=stop;
  mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
- mr.onstop=async()=>{clearInterval(tm);stream.getTracks().forEach(t=>t.stop());bar.remove();vrec=null;const ad=Math.round((Date.now()-t0)/1000);if(cancel)return;if(ad<1){notify('Trop court','Garde l’enregistrement au moins une seconde.');return}
-  const blob=new Blob(parts,{type:(mr.mimeType||mt||'audio/webm').split(';')[0]});if(blob.size>215000){notify('Trop long','Le message vocal est trop lourd, fais plus court.');return}
+ mr.onstop=async()=>{clearInterval(tm);stream.getTracks().forEach(t=>t.stop());bar.remove();vrec=null;const ad=Math.round((Date.now()-t0)/1000);if(cancel)return;if(ad<1){notify(_T_('Trop court'),_T_('Garde l’enregistrement au moins une seconde.'));return}
+  const blob=new Blob(parts,{type:(mr.mimeType||mt||'audio/webm').split(';')[0]});if(blob.size>215000){notify(_T_('Trop long'),_T_('Le message vocal est trop lourd, fais plus court.'));return}
   const au=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result));fr.readAsDataURL(blob)});
-  if(modBlock())return;try{sentFx();await on.sendVoice(me,to,au,Math.max(1,Math.min(120,ad)));notifyConv(to,'🎤 Message vocal')}catch(x){notify('Vocal non envoyé',errMsg(x))}};
- try{mr.start(250);buzz(20)}catch(x){clearInterval(tm);bar.remove();vrec=null;stream.getTracks().forEach(t=>t.stop());notify('Micro indisponible',String(x&&x.message||x))}}
+  if(modBlock())return;try{sentFx();await on.sendVoice(me,to,au,Math.max(1,Math.min(120,ad)));notifyConv(to,_T_('🎤 Message vocal'))}catch(x){notify(_T_('Vocal non envoyé'),errMsg(x))}};
+ try{mr.start(250);buzz(20)}catch(x){clearInterval(tm);bar.remove();vrec=null;stream.getTracks().forEach(t=>t.stop());notify(_T_('Micro indisponible'),String(x&&x.message||x))}}
 let vAudio=null,vBtn=null;
 function voicePlay(b){const m=(chats[chatWith]||[])[+b.dataset.v];if(!m||!m.au)return;
  if(vAudio&&vBtn===b){if(vAudio.paused){vAudio.play().catch(()=>{})}else vAudio.pause();return}
@@ -1147,9 +1150,9 @@ function voicePlay(b){const m=(chats[chatWith]||[])[+b.dataset.v];if(!m||!m.au)r
  const a=new Audio(m.au);vAudio=a;vBtn=b;b.classList.add('on');const ic=b.querySelector('i'),em=b.querySelector('em');
  a.onplay=()=>{ic.textContent='❚❚'};a.onpause=()=>{ic.textContent='▶'};a.onended=()=>{ic.textContent='▶';b.classList.remove('on');b.style.setProperty('--vp','0%');em.textContent=fmtDur(m.ad);vAudio=null;vBtn=null};
  a.ontimeupdate=()=>{const d=a.duration&&isFinite(a.duration)?a.duration:m.ad||1;b.style.setProperty('--vp',Math.min(100,a.currentTime/d*100)+'%');em.textContent=fmtDur(a.currentTime)};
- a.play().catch(()=>notify('Lecture impossible','Ce format audio n’est pas lu par ton téléphone.'))}
+ a.play().catch(()=>notify(_T_('Lecture impossible'),_T_('Ce format audio n’est pas lu par ton téléphone.')))}
 // Menu photo : appareil photo directement ou galerie
-function camMenu(){chooser('<h3>📷 Photo ou vidéo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir des photos<input type="file" accept="image/*" multiple hidden></label><label class="sbig">🎬 Filmer une vidéo<input type="file" accept="video/*" capture="environment" hidden></label><label class="sbig">🎞️ Choisir une vidéo<input type="file" accept="video/*" hidden></label><p class="mut tiny center">Jusqu’à 10 photos d’un coup · vidéos de 2 min max</p></div>',()=>{},(e,d)=>{const fs=e.target.files;d.remove();const v=[...(fs||[])].find(f=>/^video\//.test(f.type||''));if(v)sendVideo(v);else sendPhotos(fs)})}
+function camMenu(){chooser(_T_('<h3>📷 Photo ou vidéo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir des photos<input type="file" accept="image/*" multiple hidden></label><label class="sbig">🎬 Filmer une vidéo<input type="file" accept="video/*" capture="environment" hidden></label><label class="sbig">🎞️ Choisir une vidéo<input type="file" accept="video/*" hidden></label><p class="mut tiny center">Jusqu’à 10 photos d’un coup · vidéos de 2 min max</p></div>'),()=>{},(e,d)=>{const fs=e.target.files;d.remove();const v=[...(fs||[])].find(f=>/^video\//.test(f.type||''));if(v)sendVideo(v);else sendPhotos(fs)})}
 // Vidéos : le serveur signe l'envoi, la vidéo part directement chez Cloudinary (réduite en 720p), le message garde son adresse
 const vEsc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // aperçu = image tirée de la vidéo ; lecture = version 720p si elle est prête, sinon l'original
@@ -1157,25 +1160,25 @@ const vPoster=u=>String(u).replace(/\.[a-z0-9]+$/i,'.jpg');
 const v720=u=>String(u).replace('/video/upload/','/video/upload/c_limit,w_720,h_720/q_auto:good,vc_h264/').replace(/\.[a-z0-9]+$/i,'.mp4');
 function vidDur(file){return new Promise(r=>{try{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);r(isFinite(d)?d:0)};v.onerror=()=>r(0);v.src=URL.createObjectURL(file)}catch(_){r(0)}})}
 async function sendVideo(file){if(!file||!chatWith)return;if(modBlock())return;const to=chatWith;
- if(file.size>95e6){notify('Vidéo trop lourde','100 Mo maximum. Filme une vidéo plus courte.');return}
- const dur=await vidDur(file);if(dur>125){notify('Vidéo trop longue','2 minutes maximum.');return}
- const s=await on.api('vsign');if(!s||!s.ok){notify('Vidéo non envoyée',(s&&s.error)||'Réessaie dans un instant.');return}
- const bar=document.createElement('div');bar.className='vup';bar.innerHTML='<b>🎬 Envoi de la vidéo…</b><i><u style="width:0%"></u></i><small>0 %</small>';document.body.appendChild(bar);
+ if(file.size>95e6){notify(_T_('Vidéo trop lourde'),_T_('100 Mo maximum. Filme une vidéo plus courte.'));return}
+ const dur=await vidDur(file);if(dur>125){notify(_T_('Vidéo trop longue'),_T_('2 minutes maximum.'));return}
+ const s=await on.api('vsign');if(!s||!s.ok){notify(_T_('Vidéo non envoyée'),(s&&s.error)||_T_('Réessaie dans un instant.'));return}
+ const bar=document.createElement('div');bar.className='vup';bar.innerHTML=_T_('<b>🎬 Envoi de la vidéo…</b><i><u style="width:0%"></u></i><small>0 %</small>');document.body.appendChild(bar);
  const fd=new FormData();fd.append('file',file);fd.append('api_key',s.key);fd.append('timestamp',String(s.ts));fd.append('signature',s.sig);fd.append('folder',s.folder);fd.append('eager',s.tr);fd.append('eager_async','true');
  try{const r=await new Promise((ok,ko)=>{const x=new XMLHttpRequest();x.open('POST','https://api.cloudinary.com/v1_1/'+s.cloud+'/video/upload');
-   x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':'Préparation…'}};
-   x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(_){}if(x.status<300&&j&&j.secure_url)ok(j);else ko(new Error((j&&j.error&&j.error.message)||'envoi refusé'))};x.onerror=()=>ko(new Error('pas de connexion'));x.send(fd)});
-  await on.sendVideo(me,to,r.secure_url,r.duration||dur);sentFx();notifyConv(to,'🎬 Vidéo')}
- catch(x){notify('Vidéo non envoyée',x&&x.message?x.message:'Réessaie.')}
+   x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':_T_('Préparation…')}};
+   x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(_){}if(x.status<300&&j&&j.secure_url)ok(j);else ko(new Error((j&&j.error&&j.error.message)||_T_('envoi refusé')))};x.onerror=()=>ko(new Error(_T_('pas de connexion')));x.send(fd)});
+  await on.sendVideo(me,to,r.secure_url,r.duration||dur);sentFx();notifyConv(to,_T_('🎬 Vidéo'))}
+ catch(x){notify(_T_('Vidéo non envoyée'),x&&x.message?x.message:_T_('Réessaie.'))}
  finally{bar.remove()}}
 // Appui long sur un message : supprimer pour tout le monde / masquer pour moi / copier
 function hideMsg(id){hidMsgs.add(id);try{localStorage.setItem('arc_hidmsg',JSON.stringify([...hidMsgs].slice(-500)))}catch(_){}}
 const RXL=['👍','❤️','😂','😮','😢','🔥'];
-async function reactTo(m,e){const f=chatWith,myR=(m.re||{})[me]||'';try{await on.reactMsg(me,f,m.id,myR===e?'':e);buzz(10)}catch(x){notify('Réaction impossible',errMsg(x))}}
+async function reactTo(m,e){const f=chatWith,myR=(m.re||{})[me]||'';try{await on.reactMsg(me,f,m.id,myR===e?'':e);buzz(10)}catch(x){notify(_T_('Réaction impossible'),errMsg(x))}}
 // appui long : barre d'emojis juste au-dessus du message + bouton ⋯ pour le reste (copier, supprimer, signaler)
 function rxPop(m,el){if(!m||m.p)return;if(m.del||!el){msgMenu(m);return}buzz(15);const myR=(m.re||{})[me]||'';
  const ov=document.createElement('div');ov.className='rxov';const bar=document.createElement('div');bar.className='rxpop';
- bar.innerHTML=RXL.map((e,i)=>'<button data-e="'+e+'" style="animation-delay:'+(i*28)+'ms"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'<button class="rxmore" data-more="1" aria-label="Plus d’options">⋯</button>';
+ bar.innerHTML=RXL.map((e,i)=>'<button data-e="'+e+'" style="animation-delay:'+(i*28)+'ms"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+_T_('<button class="rxmore" data-more="1" aria-label="Plus d’options">⋯</button>');
  const r=el.getBoundingClientRect(),cl=el.cloneNode(true);cl.classList.add('rxclone');cl.querySelectorAll('video,audio').forEach(v=>v.remove());cl.style.cssText+=';position:fixed;margin:0;top:'+r.top+'px;left:'+r.left+'px;width:'+r.width+'px;max-width:none';
  ov.append(cl,bar);document.body.appendChild(ov);el.classList.add('rxsel');
  const bw=Math.min(bar.offsetWidth||330,innerWidth-16);let top=r.top-bar.offsetHeight-10;if(top<60)top=r.bottom+10;
@@ -1184,15 +1187,15 @@ function rxPop(m,el){if(!m||m.p)return;if(m.del||!el){msgMenu(m);return}buzz(15)
  ov.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){close();return}e.stopPropagation();close();if(b.dataset.more)msgMenu(m,true);else reactTo(m,b.dataset.e)})}
 // appui sur la réaction : qui a réagi avec quoi (et retirer la sienne)
 function rxWho(m){const re=m&&m.re||{},l=Object.entries(re).filter(([,e])=>typeof e==='string'&&e.length<=8);if(!l.length)return;
- chooser('<h3>Réactions</h3><div class="rxwho">'+l.map(([u,e])=>'<div class="rxw">'+av(u,34)+'<b>'+esc(u===me?'Toi':name(u))+'</b><span>'+e+'</span>'+(u===me?'<button class="wlink" data-c="rm">Retirer</button>':'')+'</div>').join('')+'</div>',async(c,d)=>{if(c==='rm'){d.remove();try{await on.reactMsg(me,chatWith,m.id,'')}catch(x){notify('Réaction impossible',errMsg(x))}}})}
+ chooser(_T_('<h3>Réactions</h3><div class="rxwho">')+l.map(([u,e])=>'<div class="rxw">'+av(u,34)+'<b>'+esc(u===me?_T_('Toi'):name(u))+'</b><span>'+e+'</span>'+(u===me?_T_('<button class="wlink" data-c="rm">Retirer</button>'):'')+'</div>').join('')+'</div>',async(c,d)=>{if(c==='rm'){d.remove();try{await on.reactMsg(me,chatWith,m.id,'')}catch(x){notify(_T_('Réaction impossible'),errMsg(x))}}})}
 function msgMenu(m,noRx){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=chatWith;
  const myR=(m.re||{})[me]||'';
- chooser('<h3>Message</h3>'+(m.del||noRx?'':'<div class="rxrow">'+RXL.map(e=>'<button data-c="rx:'+e+'"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>')+'<div class="pickc">'+(m.x?'<button class="sbig" data-c="copy">📋 Copier le texte</button>':'')+(mine&&!m.del?'<button class="sbig danger" data-c="delall">🗑️ Supprimer pour tout le monde</button>':'')+'<button class="sbig" data-c="hide">🙈 Supprimer pour moi</button>'+(!mine&&!m.del&&!m.k?'<button class="sbig" data-c="flag">🚩 Signaler ce message</button>':'')+'</div>',async(c,d)=>{d.remove();
+ chooser(_T_('<h3>Message</h3>')+(m.del||noRx?'':'<div class="rxrow">'+RXL.map(e=>'<button data-c="rx:'+e+'"'+(myR===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>')+'<div class="pickc">'+(m.x?_T_('<button class="sbig" data-c="copy">📋 Copier le texte</button>'):'')+(mine&&!m.del?_T_('<button class="sbig danger" data-c="delall">🗑️ Supprimer pour tout le monde</button>'):'')+_T_('<button class="sbig" data-c="hide">🙈 Supprimer pour moi</button>')+(!mine&&!m.del&&!m.k?_T_('<button class="sbig" data-c="flag">🚩 Signaler ce message</button>'):'')+'</div>',async(c,d)=>{d.remove();
   if(c==='flag'){const g=String(f).startsWith('g:');flagAsk(m.from,m.id,g?String(f).slice(2):'');return}
   if(c.startsWith('rx:')){await reactTo(m,c.slice(3));return}
-  if(c==='copy'){try{await navigator.clipboard.writeText(m.x);notify('Copié','Le texte est dans le presse-papiers.',1800)}catch(_){}}
+  if(c==='copy'){try{await navigator.clipboard.writeText(m.x);notify(_T_('Copié'),_T_('Le texte est dans le presse-papiers.'),1800)}catch(_){}}
   else if(c==='hide'){hideMsg(m.id);render()}
-  else if(c==='delall'){try{await on.delMsg(me,f,m.id);snd(300,.08,'triangle',.04,-120)}catch(x){notify('Suppression impossible',errMsg(x))}}})}
+  else if(c==='delall'){try{await on.delMsg(me,f,m.id);snd(300,.08,'triangle',.04,-120)}catch(x){notify(_T_('Suppression impossible'),errMsg(x))}}})}
 {let lpT=0,lpX=0,lpY=0,lpDone=false,tapT=0,tapId='';const at=e=>{const el=e.target.closest('.bub[data-mi]');return el&&chatWith?(chats[chatWith]||[])[+el.dataset.mi]:null};
  root.addEventListener('pointerdown',e=>{const m=at(e);lpDone=false;clearTimeout(lpT);if(!m)return;lpX=e.clientX;lpY=e.clientY;const el=e.target.closest('.bub');lpT=setTimeout(()=>{lpDone=true;rxPop(m,el)},480)});
  root.addEventListener('click',e=>{if(lpDone)return;const rc=e.target.closest('.bub .reac');if(rc){const m=at(e);if(m){e.stopPropagation();rxWho(m)}return}
@@ -1207,33 +1210,33 @@ function msgMenu(m,noRx){if(!m||m.p)return;buzz(15);const mine=m.from===me,f=cha
 function shrinkChat(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
  img.onload=()=>{URL.revokeObjectURL(u);let s=Math.min(1,900/Math.max(img.width,img.height)),q=.72,d='';
   for(let t=0;t<6;t++){const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);if(d.length<280000)break;s*=.8;q=Math.max(.5,q-.06)}
-  d.length<280000?res(d):rej({message:'Image trop lourde'})};
- img.onerror=()=>{URL.revokeObjectURL(u);rej({message:'Image illisible'})};img.src=u})}
+  d.length<280000?res(d):rej({message:_T_('Image trop lourde')})};
+ img.onerror=()=>{URL.revokeObjectURL(u);rej({message:_T_('Image illisible')})};img.src=u})}
 root.addEventListener('scroll',e=>{const m=e.target;if(m.id==='s-msgs')m._stick=m.scrollHeight-m.scrollTop-m.clientHeight<120},true);
 root.addEventListener('load',e=>{const t=e.target;if(t.classList&&t.classList.contains('bimg')){const m=$('s-msgs');if(m&&m._stick!==false)m.scrollTop=m.scrollHeight}},true);
 root.addEventListener('pointerdown',e=>{if(e.target.closest('.sendb'))e.preventDefault()});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const m=$('s-msgs');if(m&&m._stick!==false)m.scrollTop=m.scrollHeight});
 root.addEventListener('change',async e=>{if(e.target.id!=='s-photo'||!e.target.files||!e.target.files[0])return;
- try{const d=await shrink(e.target.files[0]);await on.savePhoto(me,d);photos[me]=d;phKeep(d);await save({ph:true});notify('Photo enregistrée','Tes amis verront ta nouvelle photo.')}catch(x){err=errMsg(x);render()}});
+ try{const d=await shrink(e.target.files[0]);await on.savePhoto(me,d);photos[me]=d;phKeep(d);await save({ph:true});notify(_T_('Photo enregistrée'),_T_('Tes amis verront ta nouvelle photo.'))}catch(x){err=errMsg(x);render()}});
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
  img.onload=()=>{const s=192,c=document.createElement('canvas');c.width=c.height=s;const k=Math.max(s/img.width,s/img.height),w=img.width*k,h=img.height*k;
   c.getContext('2d').drawImage(img,(s-w)/2,(s-h)/2,w,h);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};
- img.onerror=()=>{URL.revokeObjectURL(u);rej({message:'Image illisible'})};img.src=u})}
+ img.onerror=()=>{URL.revokeObjectURL(u);rej({message:_T_('Image illisible')})};img.src=u})}
 // copie dans le presse-papiers (boutons 📋), avec une solution de secours pour les vieux navigateurs
-async function copyTxt(txt,label){const done=()=>{notify('Copié 📋',label+' est copié : colle-le où tu veux.');buzz(15)};
- try{await navigator.clipboard.writeText(txt);done()}catch(_){try{const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done()}catch(__){notify('Copie impossible',txt)}}}
+async function copyTxt(txt,label){const done=()=>{notify(_T_('Copié 📋'),label+_T_(' est copié : colle-le où tu veux.'));buzz(15)};
+ try{await navigator.clipboard.writeText(txt);done()}catch(_){try{const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done()}catch(__){notify(_T_('Copie impossible'),txt)}}}
 // admin (clé admin sur ce téléphone) : copier le pseudo ou le code de n'importe quel joueur depuis sa carte
 const isAdm=()=>{try{return !!localStorage.getItem('twk_admin')}catch(_){return false}};
 function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),isMe=id===me;ensureStats(id);const bdg=BADGES.filter(bd=>bd[3](id));
  const recs=GAMES.filter(([k])=>sc(id,k)>0).map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(id,k))+' '+u+'</b></div>').join('');
  let acts='';
- if(isMe)acts='<span class="tag">C’est ta carte : c’est ce que voient les autres joueurs.</span>';
- else if(fr.includes(id))acts='<button class="sb ok" data-act="open" data-v="'+id+'">Message</button><button class="sb no" data-act="rem" data-v="'+id+'">Retirer</button>';
- else if(inc.includes(id))acts='<button class="sb ok" data-act="acc" data-v="'+id+'">Accepter</button><button class="sb no" data-act="dec" data-v="'+id+'">Refuser</button>';
- else if(og.includes(id))acts='<span class="tag">Demande envoyée</span>';
- else acts='<span class="tag">Pour l’ajouter, demande-lui son code ami (onglet Amis).</span>';
- if(!isMe)acts+='<button class="sb no" data-act="block" data-v="'+id+'">'+(confirmBlock===id?'Confirmer le blocage':'Bloquer')+'</button><button class="sb no" data-act="flag" data-v="'+id+'">Signaler</button>';
- return '<div class="pc-ov" data-act="closecard"><div class="pc'+(banOf(id)?' hasban':'')+'" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>'+(banOf(id)?'<div class="pban '+banOf(id)+'"></div>':'')+av(id,96)+(isAdm()||isMe?'<h3 class="cpyt" data-act="cpya" data-v="ps|'+id+'">':'<h3>')+nmc(id)+' '+lvlChip(id)+'</h3>'+(ttlOf(id)?'<p class="pttl">'+ttlOf(id)+'</p>':'')+(isAdm()||isMe?'<p class="mut cpyt" data-act="cpya" data-v="code|'+id+'">#'+esc(p.code||'')+'</p><div class="cpyr cpyc"><button data-act="cpya" data-v="ps|'+id+'">📋 Pseudo</button><button data-act="cpya" data-v="code|'+id+'">📋 Code</button></div>':'<p class="mut">#'+esc(p.code||'')+'</p>')+(bdg.length?'<div class="bdgs">'+bdg.map(bd=>'<i title="'+esc(bd[1]+' : '+bd[2])+'">'+bd[0]+'</i>').join('')+'</div>':'')+'<p class="bio">'+(p.bio?esc(p.bio):'<span class="mut">Pas encore de bio.</span>')+'</p>'+(recs?'<h4>Records</h4><div class="stats">'+recs+'</div>':'<p class="mut">Pas encore de record.</p>')+'<div class="acts">'+acts+'</div></div></div>'}
+ if(isMe)acts=_T_('<span class="tag">C’est ta carte : c’est ce que voient les autres joueurs.</span>');
+ else if(fr.includes(id))acts='<button class="sb ok" data-act="open" data-v="'+id+_T_('">Message</button><button class="sb no" data-act="rem" data-v="')+id+_T_('">Retirer</button>');
+ else if(inc.includes(id))acts='<button class="sb ok" data-act="acc" data-v="'+id+_T_('">Accepter</button><button class="sb no" data-act="dec" data-v="')+id+_T_('">Refuser</button>');
+ else if(og.includes(id))acts=_T_('<span class="tag">Demande envoyée</span>');
+ else acts=_T_('<span class="tag">Pour l’ajouter, demande-lui son code ami (onglet Amis).</span>');
+ if(!isMe)acts+='<button class="sb no" data-act="block" data-v="'+id+'">'+(confirmBlock===id?_T_('Confirmer le blocage'):_T_('Bloquer'))+'</button><button class="sb no" data-act="flag" data-v="'+id+_T_('">Signaler</button>');
+ return '<div class="pc-ov" data-act="closecard"><div class="pc'+(banOf(id)?' hasban':'')+_T_('" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>')+(banOf(id)?'<div class="pban '+banOf(id)+'"></div>':'')+av(id,96)+(isAdm()||isMe?'<h3 class="cpyt" data-act="cpya" data-v="ps|'+id+'">':'<h3>')+nmc(id)+' '+lvlChip(id)+'</h3>'+(ttlOf(id)?'<p class="pttl">'+ttlOf(id)+'</p>':'')+(isAdm()||isMe?'<p class="mut cpyt" data-act="cpya" data-v="code|'+id+'">#'+esc(p.code||'')+'</p><div class="cpyr cpyc"><button data-act="cpya" data-v="ps|'+id+_T_('">📋 Pseudo</button><button data-act="cpya" data-v="code|')+id+_T_('">📋 Code</button></div>'):'<p class="mut">#'+esc(p.code||'')+'</p>')+(bdg.length?'<div class="bdgs">'+bdg.map(bd=>'<i title="'+esc(bd[1]+' : '+bd[2])+'">'+bd[0]+'</i>').join('')+'</div>':'')+'<p class="bio">'+(p.bio?esc(p.bio):_T_('<span class="mut">Pas encore de bio.</span>'))+'</p>'+(recs?_T_('<h4>Records</h4><div class="stats">')+recs+'</div>':_T_('<p class="mut">Pas encore de record.</p>'))+'<div class="acts">'+acts+'</div></div></div>'}
 /* ---------- ROUE DE LA FORTUNE + BOUTIQUE DE COSMÉTIQUES ---------- */
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
 let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
@@ -1243,11 +1246,11 @@ function wheelBadge(){const b=$('wbadge');if(!b)return;let n=wal?wal.left+(wal.s
  if(!n&&wal&&!wal.rc&&window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android')n='🔋';b.textContent=n;b.style.display=n?'grid':'none'}
 let walP=null;
 // Éclats offerts par l'admin (concours) : petite annonce une seule fois, puis le serveur l'efface
-let gmBusy=false;function gmNotice(){if(gmBusy||!wal||!(wal.gm>0)||!on)return;const sp=$('splash');if(sp&&!sp.classList.contains('hide')){setTimeout(gmNotice,1500);return}gmBusy=true;const n=wal.gm,why=wal.gr||'Cadeau TWIKAP';notify('🎁 +'+n+' Éclats !',why+' : ils sont déjà sur ton compte 💎');chord([523,659,784,1047],70,.12);buzz(40);on.api('gmack',{n}).then(x=>{if(x&&x.ok&&wal)wal.gm=Math.max(0,(wal.gm||0)-n)}).catch(()=>{}).finally(()=>{gmBusy=false})}
+let gmBusy=false;function gmNotice(){if(gmBusy||!wal||!(wal.gm>0)||!on)return;const sp=$('splash');if(sp&&!sp.classList.contains('hide')){setTimeout(gmNotice,1500);return}gmBusy=true;const n=wal.gm,why=wal.gr||_T_('Cadeau TWIKAP');notify('🎁 +'+n+_T_(' Éclats !'),why+_T_(' : ils sont déjà sur ton compte 💎'));chord([523,659,784,1047],70,.12);buzz(40);on.api('gmack',{n}).then(x=>{if(x&&x.ok&&wal)wal.gm=Math.max(0,(wal.gm||0)-n)}).catch(()=>{}).finally(()=>{gmBusy=false})}
 function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();walP=(async()=>{try{const r=await on.api('wheel');if(r&&r.w){wal=r.w;if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{walP=null}return wal})();return walP}
 // au retour dans l'appli : nouveaux tours (midi / minuit) et nouveau cadeau du jour
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wal&&Date.now()>wal.next)walletGet(true)});
-const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0'):m+' min'};
+const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0'):m+_T_(' min')};
 const wVals=mode=>mode==='super'?WH.super:mode==='free'?WH.free:mode==='ad'?WH.ad:wAds?WH.ad:WH.free;
 function wSegs(nt){let o='';for(let i=0;i<5;i++){const a0=(i*72-126)*Math.PI/180,a1=(i*72-54)*Math.PI/180,r=100,P_=a=>(r*Math.cos(a)).toFixed(2)+' '+(r*Math.sin(a)).toFixed(2);
  o+='<path class="wsg" d="M0 0L'+P_(a0)+'A100 100 0 0 1 '+P_(a1)+'Z" fill="'+WCOL[i]+'" style="fill:var(--w'+i+','+WCOL[i]+')" stroke="#0b0b14" stroke-width="2"/>'+(nt?'':'<g transform="rotate('+i*72+')"><text class="wt" x="0" y="-60" text-anchor="middle">'+WH.ad[i]+'</text><text class="wd" x="0" y="-38" text-anchor="middle">💎</text></g>')}
@@ -1257,19 +1260,19 @@ const wSvg=(nt,pv)=>'<svg viewBox="-104 -104 208 208"><circle class="wrim" r="10
 function wThApply(){const W_=wOv&&wOv.querySelector('.wwrap');if(W_)W_.className='wwrap'+(wTh()?' '+wTh():'')}
 function wLabels(mode){if(!wOv)return;const v=wVals(mode);wOv.querySelectorAll('.wt').forEach((t,i)=>{t.textContent=v[i]});wOv.querySelector('.whl').classList.toggle('super',mode==='super')}
 function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup'),GO=$('w-go'),SP=$('w-super'),O=$('w-odds'),PV=$('w-priv');if(E)E.textContent=w?nfr(w.e):'…';
- const GF=$('w-gift');if(GF){GF.hidden=!w||w.gd===undefined;if(w&&w.gd!==undefined)GF.innerHTML=w.gd?'<span>✅ Cadeau du jour récupéré<small>Série de '+w.gs+' jour'+(w.gs>1?'s':'')+' · demain : +'+w.gn+' 💎</small></span>':'<span>🎁 Cadeau du jour<small>Série de '+w.gs+' jour'+(w.gs>1?'s':'')+(w.gs%7===0?' · gros cadeau !':'')+'</small></span><button id="w-gb"'+(giftBusy?' disabled':'')+'>+'+w.gn+' 💎</button>';GF.classList.toggle('on',!!(w&&w.gd===false))}
+ const GF=$('w-gift');if(GF){GF.hidden=!w||w.gd===undefined;if(w&&w.gd!==undefined)GF.innerHTML=w.gd?_T_('<span>✅ Cadeau du jour récupéré<small>Série de ')+w.gs+_T_(' jour')+(w.gs>1?'s':'')+' · demain : +'+w.gn+' 💎</small></span>':_T_('<span>🎁 Cadeau du jour<small>Série de ')+w.gs+_T_(' jour')+(w.gs>1?'s':'')+(w.gs%7===0?_T_(' · gros cadeau !'):'')+'</small></span><button id="w-gb"'+(giftBusy?' disabled':'')+'>+'+w.gn+' 💎</button>';GF.classList.toggle('on',!!(w&&w.gd===false))}
  if(w&&Date.now()>w.next&&Date.now()-walAt>15000)walletGet(true);
- if(!w){L.textContent='Chargement…';GO.disabled=true;GO.textContent='🎡 Tourner';return}
- L.innerHTML='Tours : <b>'+w.left+'/'+w.per+'</b>'+(w.left<w.per?' · +'+w.per+' tours dans '+fmtLeft(w.next-Date.now()):'');
- S.innerHTML='<span>⚡ Super Twist</span><div class="wbar"><i style="width:'+Math.min(100,w.ads/w.need*100)+'%"></i></div><small>'+(w.superUsed?'utilisé, reviens demain':Math.min(w.ads,w.need)+'/'+w.need+' pubs')+'</small>';
+ if(!w){L.textContent=_T_('Chargement…');GO.disabled=true;GO.textContent=_T_('🎡 Tourner');return}
+ L.innerHTML=_T_('Tours : <b>')+w.left+'/'+w.per+'</b>'+(w.left<w.per?' · +'+w.per+_T_(' tours dans ')+fmtLeft(w.next-Date.now()):'');
+ S.innerHTML=_T_('<span>⚡ Super Twist</span><div class="wbar"><i style="width:')+Math.min(100,w.ads/w.need*100)+'%"></i></div><small>'+(w.superUsed?_T_('utilisé, reviens demain'):Math.min(w.ads,w.need)+'/'+w.need+_T_(' pubs'))+'</small>';
  SP.hidden=!w.superReady||wBusy;const paid=isPaid(),need=wAds&&wReady!==true&&!paid;GO.disabled=wBusy||!w.left||need;GO.classList.toggle('paid',paid&&!!w.left&&!wBusy);const FR=$('w-free');if(FR)FR.hidden=!(wAds&&w.left&&!wBusy&&!paid);
- const RC=$('w-rch');if(RC){const can=wAds&&!w.left&&!w.rc&&!paid;RC.hidden=!can;RC.disabled=wBusy||wReady!==true;RC.innerHTML=wBusy?'Recharge en cours…':wReady===true?'🔋 Recharger '+w.per+' tours · pub '+((w.ra||0)+1)+'/'+(w.rn||3):'Chargement de la pub…'}
- GO.textContent=!w.left?'Plus de tours · reviens dans '+fmtLeft(w.next-Date.now()):paid?(wBusy?'La roue tourne…':'🎡 Lancer la roue !'):wAds?(wReady===true?'🎬 Regarder une pub et tourner':wReady===false?'Aucune pub dispo · nouvel essai…':'Chargement de la pub…'):'🎡 Tourner (sans pub : gains ÷3)';
- O.textContent='Chances : '+wVals().map((v,i)=>v+' ('+WH.odds[i]+' %)').join(' · ')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?' — Pub : '+adsMod.adError():''):' — Avec l’appli Android à jour, une pub regardée = gains ×3.');
+ const RC=$('w-rch');if(RC){const can=wAds&&!w.left&&!w.rc&&!paid;RC.hidden=!can;RC.disabled=wBusy||wReady!==true;RC.innerHTML=wBusy?_T_('Recharge en cours…'):wReady===true?_T_('🔋 Recharger ')+w.per+' tours · pub '+((w.ra||0)+1)+'/'+(w.rn||3):_T_('Chargement de la pub…')}
+ GO.textContent=!w.left?_T_('Plus de tours · reviens dans ')+fmtLeft(w.next-Date.now()):paid?(wBusy?_T_('La roue tourne…'):_T_('🎡 Lancer la roue !')):wAds?(wReady===true?_T_('🎬 Regarder une pub et tourner'):wReady===false?_T_('Aucune pub dispo · nouvel essai…'):_T_('Chargement de la pub…')):_T_('🎡 Tourner (sans pub : gains ÷3)');
+ O.textContent=_T_('Chances : ')+wVals().map((v,i)=>v+' ('+WH.odds[i]+' %)').join(' · ')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?_T_(' — Pub : ')+adsMod.adError():''):_T_(' — Avec l’appli Android à jour, une pub regardée = gains ×3.'));
  PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
-function wheelOpen(){if(wOv)return;if(!me||!myP){notify('Roue TWIKAP','Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.');openApp('social');return}trkScreen('wheel');
+function wheelOpen(){if(wOv)return;if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}trkScreen('wheel');
  wOv=document.createElement('div');wOv.className='whl-ov';
- wOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap'+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+'<b class="wlogo">T</b></div><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><p class="wodds" id="w-odds"></p><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>';
+ wOv.innerHTML=_T_('<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><p class="wodds" id="w-odds"></p><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>');
  document.body.appendChild(wOv);
  const close=()=>{if(wBusy)return;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null};
  wOv.addEventListener('click',e=>{if(e.target===wOv)close()});wOv.querySelector('.wx').onclick=close;
@@ -1286,34 +1289,34 @@ function wLoad(){clearTimeout(wRetry);if(!wAds||!wOv||!adsMod)return;wReady=null
 // Recharge des tours : 3 pubs → les tours reviennent (1 fois par période de 12 h), ensuite chaque tour demande sa pub comme d'habitude
 async function wRecharge(){if(wBusy||!wal||!wAds||wReady!==true)return;wBusy=true;wUpd();let prov='';
  try{const r=await (await ads()).showRewarded(me);
-  if(r==='cancel'){toast('Pub fermée avant la fin : elle ne compte pas.');return}
-  if(r!=='ok'){toast('La pub n’a pas pu se lancer, réessaie.');return}
+  if(r==='cancel'){toast(_T_('Pub fermée avant la fin : elle ne compte pas.'));return}
+  if(r!=='ok'){toast(_T_('La pub n’a pas pu se lancer, réessaie.'));return}
   prov=adsMod&&adsMod.adProvider?adsMod.adProvider():'';
   let res=null;for(let k=0;k<7;k++){res=await on.api('recharge',{last:k===6,p:prov});if(!(res&&res.wait))break;await new Promise(r=>setTimeout(r,1500))}
-  if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.error)||'Erreur, réessaie.');return}
+  if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.error)||_T_('Erreur, réessaie.'));return}
   wal=res.w;walAt=Date.now();
-  if(res.done){toast('🔋 '+wal.per+' tours rechargés ! (une pub par tour, comme d’habitude)');chord([523,659,784,1047],70,.09);buzz([30,40,30])}
-  else{toast('🔋 Pub '+res.ra+'/'+(wal.rn||3)+' — encore '+((wal.rn||3)-res.ra)+' pour recharger');chord([660,880],60,.06)}
- }catch(x){toast('Erreur, réessaie.')}
+  if(res.done){toast('🔋 '+wal.per+_T_(' tours rechargés ! (une pub par tour, comme d’habitude)'));chord([523,659,784,1047],70,.09);buzz([30,40,30])}
+  else{toast(_T_('🔋 Pub ')+res.ra+'/'+(wal.rn||3)+' — encore '+((wal.rn||3)-res.ra)+_T_(' pour recharger'));chord([660,880],60,.06)}
+ }catch(x){toast(_T_('Erreur, réessaie.'))}
  finally{wBusy=false;wheelBadge();wUpd();wLoad()}}
 async function wSpin(sup,free){if(wBusy||!wal)return;const paid=!sup&&!free&&isPaid();if(!sup&&wAds&&!free&&!paid&&wReady!==true)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='',prov='';
  try{
   if(paid){mode='ad';prov=wPaid.p||''}
   else if(!sup&&wAds&&!free){const r=await (await ads()).showRewarded(me);
-   if(r==='cancel'){toast('Pub fermée avant la fin : pas de tour cette fois.');return}
-   if(r!=='ok'){toast('La pub n’a pas pu se lancer, réessaie.');return}
+   if(r==='cancel'){toast(_T_('Pub fermée avant la fin : pas de tour cette fois.'));return}
+   if(r!=='ok'){toast(_T_('La pub n’a pas pu se lancer, réessaie.'));return}
    // pas de lancement automatique : le joueur lance la roue quand il est revenu dessus
    setPaid({p:adsMod&&adsMod.adProvider?adsMod.adProvider():'',t:Date.now(),u:me});chord([660,880,1047],60,.08);buzz(30);return}
-  else if(!sup)note='Tour sans pub : gains ÷3.'
-  let res=null;for(let k=0;k<7;k++){res=await on.api('spin',{mode,last:k===6,p:prov});if(!(res&&res.wait))break;if(k===1&&$('w-go'))$('w-go').textContent='Vérification de la pub…';await new Promise(r=>setTimeout(r,1500))}
-  if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.wait)?'La pub n’est pas encore confirmée, réessaie dans un instant.':(res&&res.error)||'Erreur, réessaie.');return}
+  else if(!sup)note=_T_('Tour sans pub : gains ÷3.')
+  let res=null;for(let k=0;k<7;k++){res=await on.api('spin',{mode,last:k===6,p:prov});if(!(res&&res.wait))break;if(k===1&&$('w-go'))$('w-go').textContent=_T_('Vérification de la pub…');await new Promise(r=>setTimeout(r,1500))}
+  if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.wait)?_T_('La pub n’est pas encore confirmée, réessaie dans un instant.'):(res&&res.error)||_T_('Erreur, réessaie.'));return}
   if(paid)setPaid(null);
-  if(!wOv)return;if(res.unverified)note='Pub pas confirmée à temps : gains ÷3.';mode=res.mode||mode;wLabels(mode);if($('w-go'))$('w-go').textContent='La roue tourne…';$('w-super').hidden=true;const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
+  if(!wOv)return;if(res.unverified)note=_T_('Pub pas confirmée à temps : gains ÷3.');mode=res.mode||mode;wLabels(mode);if($('w-go'))$('w-go').textContent=_T_('La roue tourne…');$('w-super').hidden=true;const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
   wRot=wRot+1800+(((target-wRot)%360)+360)%360;g.style.transition='transform 4.6s cubic-bezier(.12,.72,.08,1)';g.style.transform='rotate('+wRot+'deg)';
   [0,90,180,270,360,460,570,690,820,960,1110,1280,1470,1690,1940,2230,2570,2960,3420,3950].forEach(t=>setTimeout(()=>snd(900,.02,'square',.025),t));
   await new Promise(r=>setTimeout(r,4700));
   wal=res.w;walAt=Date.now();wheelBadge();chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
-  if(wOv){const d=document.createElement('div');d.className='wwin';d.innerHTML=(mode==='super'?'<em>⚡ SUPER TWIST ⚡</em>':'')+'<b>+'+res.win+'</b><span>Éclats 💎</span>'+(note?'<small>'+note+'</small>':'')+'<small>Touche pour continuer</small>';d.onclick=()=>d.remove();wOv.querySelector('.whl').appendChild(d);setTimeout(()=>d.remove(),3500);if(res.win>=200||mode==='super')confetti(wOv.querySelector('.whl'),mode==='super'||res.win>=500?150:90)}
+  if(wOv){const d=document.createElement('div');d.className='wwin';d.innerHTML=(mode==='super'?_T_('<em>⚡ SUPER TWIST ⚡</em>'):'')+'<b>+'+res.win+_T_('</b><span>Éclats 💎</span>')+(note?'<small>'+note+'</small>':'')+_T_('<small>Touche pour continuer</small>');d.onclick=()=>d.remove();wOv.querySelector('.whl').appendChild(d);setTimeout(()=>d.remove(),3500);if(res.win>=200||mode==='super')confetti(wOv.querySelector('.whl'),mode==='super'||res.win>=500?150:90)}
   if(cur==='social'&&tab==='me')render()
  }finally{wBusy=false;wLabels();wUpd();wLoad()}}
 // confettis (gros gains, cadeau du jour)
@@ -1322,43 +1325,43 @@ function confetti(host,n){if(!host||document.hidden)return;const c=document.crea
  let t0=performance.now();const f=t=>{const e=t-t0;x.clearRect(0,0,c.width,c.height);for(const p of P){p.vy+=.45*k;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.globalAlpha=Math.max(0,1-e/2200);x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.a*2)));x.restore()}if(e<2200&&c.isConnected)requestAnimationFrame(f);else c.remove()};requestAnimationFrame(f)}
 let giftBusy=false;
 async function giftClaim(quiet){if(giftBusy||!on||!me)return;giftBusy=true;wUpd();try{const r=await on.api('gift');if(r&&r.w){wal=r.w;walAt=Date.now();wheelBadge()}
- if(r&&r.ok&&r.win){if(!quiet){chord([523,659,784,1047,1319],70,.12);buzz([30,30,60])}toast('🎁 +'+r.win+' Éclats ajoutés'+(quiet?'':' · série de '+r.streak+' jour'+(r.streak>1?'s':'')));if(wOv)confetti(wOv.querySelector('.whl'),r.streak%7===0?150:80)}
+ if(r&&r.ok&&r.win){if(!quiet){chord([523,659,784,1047,1319],70,.12);buzz([30,30,60])}toast('🎁 +'+r.win+_T_(' Éclats ajoutés')+(quiet?'':_T_(' · série de ')+r.streak+_T_(' jour')+(r.streak>1?'s':'')));if(wOv)confetti(wOv.querySelector('.whl'),r.streak%7===0?150:80)}
  else if(r&&r.error&&!quiet)toast(r.error)}finally{giftBusy=false;wUpd();shDraw();if(status==='ok'&&cur==='social'&&tab==='me')render()}}
 /* boutique */
 const SH0=()=>({b:null,f:null,n:null,t:null,m:null,s:null,o:null,g:null,c:null,r:null,u:null});let shPv=SH0();
-const SHT=[['b','🖼️','Bannières'],['f','✨','Effets photo'],['n','🎨','Pseudo'],['t','🏷️','Titres'],['m','💬','Bulles'],['s','🚀','Envoi'],['o','🔊','Sons'],['g','😎','Badges'],['c','🎮','Console'],['r','🎡','Roue'],['u','🖌️','Thème appli']];
+const SHT=[['b','🖼️',_T_('Bannières')],['f','✨',_T_('Effets photo')],['n','🎨',_T_('Pseudo')],['t','🏷️',_T_('Titres')],['m','💬',_T_('Bulles')],['s','🚀',_T_('Envoi')],['o','🔊',_T_('Sons')],['g','😎',_T_('Badges')],['c','🎮',_T_('Console')],['r','🎡',_T_('Roue')],['u','🖌️',_T_('Thème appli')]];
 const shPrice=(it,w)=>w&&w.deal===it.id&&w.dp?w.dp:it.price;
 const shSync=w=>{cos[me]=Object.assign({},cos[me],{b:w.b,f:w.f,n:w.n,t:w.t,m:w.m,s:w.s,o:w.o,g:w.g,c:w.c,r:w.r,u:w.u});consSet(w.c||'');uiSet(w.u||'');wThApply()};
-function shopOpen(){if(!me||!myP){notify('Boutique','Connecte-toi d’abord.');openApp('social');return}if(shOv)return;trkScreen('shop');shPv=SH0();shConf='';
- shOv=document.createElement('div');shOv.className='whl-ov shp';shOv.innerHTML='<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🛍️ Boutique</h3><div class="wbal">💎 <b id="sh-e">…</b> Éclats</div><div class="scol" id="sh-col"></div><div id="sh-pc"></div><div id="sh-deal"></div><div class="stabs2 s4">'+SHT.map(([k,ic,l])=>'<button data-t="'+k+'"><i>'+ic+'</i>'+l+'<u data-tc="'+k+'"></u></button>').join('')+'</div><div class="sgrid" id="sh-g"></div><div class="sbar" id="sh-bar"></div></div>';
+function shopOpen(){if(!me||!myP){notify(_T_('Boutique'),_T_('Connecte-toi d’abord.'));openApp('social');return}if(shOv)return;trkScreen('shop');shPv=SH0();shConf='';
+ shOv=document.createElement('div');shOv.className='whl-ov shp';shOv.innerHTML=_T_('<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🛍️ Boutique</h3><div class="wbal">💎 <b id="sh-e">…</b> Éclats</div><div class="scol" id="sh-col"></div><div id="sh-pc"></div><div id="sh-deal"></div><div class="stabs2 s4">')+SHT.map(([k,ic,l])=>'<button data-t="'+k+'"><i>'+ic+'</i>'+l+'<u data-tc="'+k+'"></u></button>').join('')+'</div><div class="sgrid" id="sh-g"></div><div class="sbar" id="sh-bar"></div></div>';
  document.body.appendChild(shOv);const close=()=>{shOv.remove();shOv=null;shConf=''};
  shOv.addEventListener('click',async e=>{if(e.target===shOv||e.target.classList.contains('wx')){close();return}const t=e.target.closest('[data-t]');if(t){shTab=t.dataset.t;shConf='';shDraw();return}
   const sl=e.target.closest('[data-sel]');if(sl){const it=SHOPI[sl.dataset.sel];if(!it)return;shTab=it.slot;shPv[shTab]=it.id;shConf='';if(it.slot==='o')playO(it.id);else snd(700,.04,'triangle',.03);if(it.slot==='s')playSendFx(it.id);shDraw();if(sl.classList.contains('sdeal'))$('sh-bar').scrollIntoView({block:'nearest',behavior:'smooth'});return}
   if(e.target.closest('[data-roue]')){close();wheelOpen();return}
   const b=e.target.closest('[data-buy],[data-eq]');if(!b||shBusy)return;
   if(b.dataset.buy){const id=b.dataset.buy;if(shConf!==id){shConf=id;shDraw();return}shBusy=true;b.textContent='…';const r=await on.api('shop',{op:'buy',item:id});shBusy=false;shConf='';
-   if(r&&r.ok){wal=r.w;shSync(r.w);shPv=SH0();chord([659,784,988,1319],60,.1);buzz(40);toast((SHOPI[id]||{}).name+' débloqué et équipé !')}else toast((r&&r.error)||'Erreur, réessaie.')}
-  else{const sl2=b.dataset.sl,id=b.dataset.eq;shBusy=true;const r=await on.api('shop',{op:'equip',slot:sl2,item:id});shBusy=false;if(r&&r.ok){wal=r.w;shSync(r.w);shPv[sl2]=null;snd(700,.05,'triangle',.04)}else toast((r&&r.error)||'Erreur, réessaie.')}
+   if(r&&r.ok){wal=r.w;shSync(r.w);shPv=SH0();chord([659,784,988,1319],60,.1);buzz(40);toast((SHOPI[id]||{}).name+_T_(' débloqué et équipé !'))}else toast((r&&r.error)||_T_('Erreur, réessaie.'))}
+  else{const sl2=b.dataset.sl,id=b.dataset.eq;shBusy=true;const r=await on.api('shop',{op:'equip',slot:sl2,item:id});shBusy=false;if(r&&r.ok){wal=r.w;shSync(r.w);shPv[sl2]=null;snd(700,.05,'triangle',.04)}else toast((r&&r.error)||_T_('Erreur, réessaie.'))}
   shDraw();wUpd();if(status==='ok'&&cur==='social')render()});
  shDraw();if(!wal||Date.now()-walAt>20000)walletGet(true)}
 const SHMS={m:'Salut ! 👋',s:'GG 🔥'};
 const cskH=(id,big)=>'<div class="csk'+(big?' big':'')+(id?' '+id:'')+'"><i class="cs-s"></i><i class="cs-d"></i><i class="cs-b"></i><i class="cs-a"></i></div>';
-function shTile(i,sm){if(i.slot==='u')return '<div class="spv uiw"><div class="uip ui-'+i.id+'"><i></i><i></i><i></i></div></div>';if(i.slot==='r')return '<div class="spv wtp"><svg class="wmini '+i.id+'" viewBox="-104 -104 208 208"><circle class="wrim" r="103" fill="#0b0b14"/>'+wSegs(1)+'<circle class="wcen" r="21" fill="#0b0b14" stroke="#fff" stroke-width="3"/></svg></div>';if(i.slot==='c')return '<div class="spv csp">'+cskH(i.id)+'</div>';if(i.slot==='m')return '<div class="spv mbp"><span class="bub bs mine '+i.id+'">Salut ! 👋</span></div>';if(i.slot==='s'||i.slot==='o'||i.slot==='g')return '<div class="spv emp'+(i.slot==='o'?' snd':'')+'">'+icH(i)+'</div>';return i.slot==='b'?'<div class="spv ban '+i.id+'"></div>':i.slot==='f'?'<div class="spv fxp">'+avFx(me,sm,i.id)+'</div>':i.slot==='n'?'<div class="spv ncp"><span class="nc '+i.id+'">'+esc(name(me))+'</span></div>':'<div class="spv ttp">'+ttlChip(i.id)+'</div>'}
+function shTile(i,sm){if(i.slot==='u')return '<div class="spv uiw"><div class="uip ui-'+i.id+'"><i></i><i></i><i></i></div></div>';if(i.slot==='r')return '<div class="spv wtp"><svg class="wmini '+i.id+'" viewBox="-104 -104 208 208"><circle class="wrim" r="103" fill="#0b0b14"/>'+wSegs(1)+'<circle class="wcen" r="21" fill="#0b0b14" stroke="#fff" stroke-width="3"/></svg></div>';if(i.slot==='c')return '<div class="spv csp">'+cskH(i.id)+'</div>';if(i.slot==='m')return '<div class="spv mbp"><span class="bub bs mine '+i.id+_T_('">Salut ! 👋</span></div>');if(i.slot==='s'||i.slot==='o'||i.slot==='g')return '<div class="spv emp'+(i.slot==='o'?' snd':'')+'">'+icH(i)+'</div>';return i.slot==='b'?'<div class="spv ban '+i.id+'"></div>':i.slot==='f'?'<div class="spv fxp">'+avFx(me,sm,i.id)+'</div>':i.slot==='n'?'<div class="spv ncp"><span class="nc '+i.id+'">'+esc(name(me))+'</span></div>':'<div class="spv ttp">'+ttlChip(i.id)+'</div>'}
 // objets Fondateur : 10 000 tours de roue, ou droit gagné lors d'un événement (le serveur vérifie aussi)
 const exN=w=>(w&&w.exn)||SHOP.exSpins||10000,exLock=(i,w)=>!!(i&&i.ex)&&!(w&&(w.fx||(w.ns||0)>=exN(w)));
-function shDraw(){if(!shOv)return;const w=wal,e=$('sh-e');if(e)e.textContent=w?nfr(w.e):'…';{const nO=w?SHOP.items.filter(i=>w.own.includes(i.id)&&!i.adm).length:0,nT=SHOP.items.filter(i=>!i.adm).length,cl=$('sh-col');if(cl)cl.innerHTML=w?'<span>Collection '+nO+'/'+nT+'</span><i><b style="width:'+Math.round(nO/nT*100)+'%"></b></i>':''}shOv.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===shTab));shOv.querySelectorAll('[data-tc]').forEach(u=>{const l=SHOP.items.filter(i=>i.slot===u.dataset.tc),o=w?l.filter(i=>w.own.includes(i.id)).length:0;u.textContent=w?o+'/'+l.length:''});
+function shDraw(){if(!shOv)return;const w=wal,e=$('sh-e');if(e)e.textContent=w?nfr(w.e):'…';{const nO=w?SHOP.items.filter(i=>w.own.includes(i.id)&&!i.adm).length:0,nT=SHOP.items.filter(i=>!i.adm).length,cl=$('sh-col');if(cl)cl.innerHTML=w?_T_('<span>Collection ')+nO+'/'+nT+'</span><i><b style="width:'+Math.round(nO/nT*100)+'%"></b></i>':''}shOv.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===shTab));shOv.querySelectorAll('[data-tc]').forEach(u=>{const l=SHOP.items.filter(i=>i.slot===u.dataset.tc),o=w?l.filter(i=>w.own.includes(i.id)).length:0;u.textContent=w?o+'/'+l.length:''});
  const own=w?w.own:[],cur_=k=>shPv[k]===null?(w&&w[k])||'':shPv[k],pb=cur_('b'),pf=cur_('f'),pn=cur_('n'),pt=cur_('t'),pm=cur_('m'),pe=cur_('g');
- $('sh-pc').innerHTML=shTab==='r'?'<div class="spc csv"><div class="wwrap wpv'+(cur_('r')?' '+cur_('r'):'')+'"><i class="wptr"></i>'+wSvg(0,1).replace('id="w-g" ','')+'<b class="wlogo">T</b></div><small>Aperçu de ta roue</small></div>':shTab==='u'?'<div class="spc csv"><div class="uip big'+(cur_('u')?' ui-'+cur_('u'):' ui-none')+'"><i></i><i></i><i></i></div><small>Aperçu · change les couleurs de Social et des fenêtres (en mode sombre)</small></div>':shTab==='c'?'<div class="spc csv">'+cskH(cur_('c'),1)+'<small>Aperçu de ta console · elle change les couleurs de l’accueil et des manettes</small></div>':'<div class="spc"><div class="spb '+(pb||'none')+'"></div><div class="spa">'+avFx(me,68,pf)+'</div><b>'+(pn?'<span class="nc '+pn+'">'+esc(name(me))+'</span>':esc(name(me)))+(pe&&SHOPI[pe]?' '+icH(SHOPI[pe]):'')+'</b>'+(pt?'<div>'+ttlChip(pt)+'</div>':'')+(shTab==='m'||shTab==='s'||shTab==='o'?'<div class="spm"><span class="bub '+(pm?'bs '+pm+' ':'')+'mine">Salut ! 👋</span></div>':'')+'<small>'+(shTab==='s'?'Touche un effet pour le voir':shTab==='o'?'Touche un son pour l’écouter · tes potes l’entendent quand tu leur écris':shTab==='g'?'Ton badge s’affiche après ton pseudo, même dans les notifs de tes potes':'Aperçu de ton profil')+'</small></div>';
+ $('sh-pc').innerHTML=shTab==='r'?'<div class="spc csv"><div class="wwrap wpv'+(cur_('r')?' '+cur_('r'):'')+'"><i class="wptr"></i>'+wSvg(0,1).replace('id="w-g" ','')+_T_('<b class="wlogo">T</b></div><small>Aperçu de ta roue</small></div>'):shTab==='u'?'<div class="spc csv"><div class="uip big'+(cur_('u')?' ui-'+cur_('u'):' ui-none')+_T_('"><i></i><i></i><i></i></div><small>Aperçu · change les couleurs de Social et des fenêtres (en mode sombre)</small></div>'):shTab==='c'?'<div class="spc csv">'+cskH(cur_('c'),1)+_T_('<small>Aperçu de ta console · elle change les couleurs de l’accueil et des manettes</small></div>'):'<div class="spc"><div class="spb '+(pb||'none')+'"></div><div class="spa">'+avFx(me,68,pf)+'</div><b>'+(pn?'<span class="nc '+pn+'">'+esc(name(me))+'</span>':esc(name(me)))+(pe&&SHOPI[pe]?' '+icH(SHOPI[pe]):'')+'</b>'+(pt?'<div>'+ttlChip(pt)+'</div>':'')+(shTab==='m'||shTab==='s'||shTab==='o'?'<div class="spm"><span class="bub '+(pm?'bs '+pm+' ':'')+_T_('mine">Salut ! 👋</span></div>'):'')+'<small>'+(shTab==='s'?_T_('Touche un effet pour le voir'):shTab==='o'?_T_('Touche un son pour l’écouter · tes potes l’entendent quand tu leur écris'):shTab==='g'?_T_('Ton badge s’affiche après ton pseudo, même dans les notifs de tes potes'):_T_('Aperçu de ton profil'))+'</small></div>';
  const dl=w&&w.deal&&SHOPI[w.deal];
- $('sh-deal').innerHTML=dl&&!own.includes(dl.id)?'<button class="sdeal" data-sel="'+dl.id+'"><span class="sdl">⭐ OFFRE DU JOUR<small>-'+(SHOP.deal||40)+' % · encore '+fmtLeft((()=>{const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);return m-n})())+'</small></span>'+shTile(dl,34)+'<span class="sdp"><s>'+nfr(dl.price)+'</s><b>💎 '+nfr(w.dp)+'</b></span></button>':'';
+ $('sh-deal').innerHTML=dl&&!own.includes(dl.id)?'<button class="sdeal" data-sel="'+dl.id+_T_('"><span class="sdl">⭐ OFFRE DU JOUR<small>-')+(SHOP.deal||40)+' % · encore '+fmtLeft((()=>{const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);return m-n})())+'</small></span>'+shTile(dl,34)+'<span class="sdp"><s>'+nfr(dl.price)+'</s><b>💎 '+nfr(w.dp)+'</b></span></button>':'';
  const eq=w?w[shTab]:'',sel=shPv[shTab]===null?'':shPv[shTab];
  const items=SHOP.items.filter(i=>i.slot===shTab&&(!i.adm||own.includes(i.id))).sort((x,y)=>x.price-y.price);
  $('sh-g').innerHTML=items.map(i=>{const has=own.includes(i.id),q=eq===i.id,pr=shPrice(i,w);
-  return '<button class="sit'+(i.slot==='t'?' tt':'')+(sel===i.id?' sel':'')+(q?' eq':'')+'" data-sel="'+i.id+'" style="--rc:'+rar(i.price)[1]+'">'+(pr<i.price&&!has?'<em class="sdb">-'+(SHOP.deal||40)+' %</em>':'')+shTile(i,40)+'<b>'+esc(i.name)+'</b><small>'+(q?'✓ Équipé':has?'Possédé':i.adm?'👑 Offert':(exLock(i,w)?'🔒 ':'')+'💎 '+(pr>=1e6?(pr/1e6).toLocaleString('fr-FR')+' M':nfr(pr)))+'</small></button>'}).join('');
+  return '<button class="sit'+(i.slot==='t'?' tt':'')+(sel===i.id?' sel':'')+(q?' eq':'')+'" data-sel="'+i.id+'" style="--rc:'+rar(i.price)[1]+'">'+(pr<i.price&&!has?'<em class="sdb">-'+(SHOP.deal||40)+' %</em>':'')+shTile(i,40)+'<b>'+esc(i.name)+'</b><small>'+(q?_T_('✓ Équipé'):has?_T_('Possédé'):i.adm?_T_('👑 Offert'):(exLock(i,w)?'🔒 ':'')+'💎 '+(pr>=1e6?(pr/1e6).toLocaleString(LOC)+' M':nfr(pr)))+'</small></button>'}).join('');
  const it=sel&&SHOPI[sel],bar=$('sh-bar');
- if(!it){const no=items.filter(i=>!own.includes(i.id)).length;bar.innerHTML='<p class="wodds">Touche un objet pour l’essayer sur ton profil. '+(no?no+' objet'+(no>1?'s':'')+' à débloquer ici.':'Tu as tout débloqué ici 🔥')+'</p>';return}
+ if(!it){const no=items.filter(i=>!own.includes(i.id)).length;bar.innerHTML=_T_('<p class="wodds">Touche un objet pour l’essayer sur ton profil. ')+(no?no+_T_(' objet')+(no>1?'s':'')+_T_(' à débloquer ici.'):_T_('Tu as tout débloqué ici 🔥'))+'</p>';return}
  const has=own.includes(it.id),q=eq===it.id,r=rar(it.price),pr=shPrice(it,w),can=w&&w.e>=pr;
- const lk=!has&&exLock(it,w),act=!has&&it.adm?'<button class="wbig alt" disabled>👑 Réservé aux Co-fondateurs</button><p class="wodds">Cette collection ne s’achète pas : elle est offerte par TWIKAP à ses Co-fondateurs.</p>':lk?'<button class="wbig alt" disabled>🔒 '+nfr(w?w.ns||0:0)+' / '+nfr(exN(w))+' tours de roue</button><p class="wodds">Objet Fondateur : achetable après '+nfr(exN(w))+' tours de roue, ou si tu gagnes le droit lors d’un événement TWIKAP.</p>':q?'<button class="wbig alt" data-eq="" data-sl="'+it.slot+'">Retirer</button>':has?'<button class="wbig" data-eq="'+it.id+'" data-sl="'+it.slot+'">Équiper</button>':can?'<button class="wbig '+(shConf===it.id?'cf':'')+'" data-buy="'+it.id+'">'+(shConf===it.id?'Confirmer l’achat ?':'Acheter · 💎 '+nfr(pr))+'</button>':'<button class="wbig alt" data-roue="1">🎡 Il te manque '+nfr(pr-(w?w.e:0))+' 💎 · va à la roue</button>';
+ const lk=!has&&exLock(it,w),act=!has&&it.adm?_T_('<button class="wbig alt" disabled>👑 Réservé aux Co-fondateurs</button><p class="wodds">Cette collection ne s’achète pas : elle est offerte par TWIKAP à ses Co-fondateurs.</p>'):lk?'<button class="wbig alt" disabled>🔒 '+nfr(w?w.ns||0:0)+' / '+nfr(exN(w))+_T_(' tours de roue</button><p class="wodds">Objet Fondateur : achetable après ')+nfr(exN(w))+_T_(' tours de roue, ou si tu gagnes le droit lors d’un événement TWIKAP.</p>'):q?'<button class="wbig alt" data-eq="" data-sl="'+it.slot+_T_('">Retirer</button>'):has?'<button class="wbig" data-eq="'+it.id+'" data-sl="'+it.slot+_T_('">Équiper</button>'):can?'<button class="wbig '+(shConf===it.id?'cf':'')+'" data-buy="'+it.id+'">'+(shConf===it.id?_T_('Confirmer l’achat ?'):'Acheter · 💎 '+nfr(pr))+'</button>':_T_('<button class="wbig alt" data-roue="1">🎡 Il te manque ')+nfr(pr-(w?w.e:0))+_T_(' 💎 · va à la roue</button>');
  bar.innerHTML='<div class="sinfo"><b>'+esc(it.name)+'</b><span style="color:'+r[1]+'">'+r[0]+'</span></div>'+act}
 // ----- Achat d'Éclats avec Google Play (appli installée depuis le Play Store) : le serveur vérifie chaque achat chez Google -----
 const IAPL=SHOP.iap||[];let iapSt=null,iapProds=[],iapMod=null,iapRec=false,iapBusy=false;
@@ -1368,23 +1371,23 @@ async function iapLoad(){if(iapSt==='ok'||iapSt==='load')return;if(!(Capacitor.g
   const r=await P.getProducts({productIdentifiers:IAPL.map(x=>x.id),productType:iapMod.PURCHASE_TYPE.INAPP});iapProds=(r&&r.products)||[];iapSt=iapProds.length?'ok':'none';iapRecover()}catch(_){iapSt='off'}finally{bubRender()}}
 async function iapSend(id,token,quiet){const r=await on.api('iap',{product:id,token});
  if(r&&r.ok){if(r.w){wal=r.w;wheelBadge()}if(!r.consumed)try{await iapMod.NativePurchases.consumePurchase({purchaseToken:token})}catch(_){}
-  if(r.got){toast('💎 +'+nfr(r.got)+' Éclats ! Merci pour ton soutien ❤️');chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])}return true}
- if(!quiet)toast((r&&r.error)||'Achat pas encore vérifié, réessaie dans un instant.');return false}
+  if(r.got){toast('💎 +'+nfr(r.got)+_T_(' Éclats ! Merci pour ton soutien ❤️'));chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])}return true}
+ if(!quiet)toast((r&&r.error)||_T_('Achat pas encore vérifié, réessaie dans un instant.'));return false}
 // achats payés mais pas encore crédités (appli fermée pendant l'achat, pas de réseau…) : on les renvoie au serveur
 async function iapRecover(){if(iapRec||!iapMod||!me)return;iapRec=true;try{const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.INAPP});
  for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&IAPL.some(x=>x.id===p.productIdentifier)&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
 async function iapBuy(id){if(iapBusy||!iapMod||!me)return;iapBusy=true;bubRender();
  try{const a=await on.api('iapacct');const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:id,productType:iapMod.PURCHASE_TYPE.INAPP,isConsumable:true,autoAcknowledgePurchases:false,appAccountToken:a&&a.acct||undefined});
-  if(!tr||!tr.purchaseToken){toast('Achat non terminé.');return}
-  if(String(tr.purchaseState)==='2'){toast('Paiement en attente : tes Éclats arriveront dès que Google l’aura validé.');return}
+  if(!tr||!tr.purchaseToken){toast(_T_('Achat non terminé.'));return}
+  if(String(tr.purchaseState)==='2'){toast(_T_('Paiement en attente : tes Éclats arriveront dès que Google l’aura validé.'));return}
   let ok=false;for(let k=0;k<3&&!ok;k++){ok=await iapSend(id,tr.purchaseToken,k<2);if(!ok)await new Promise(z=>setTimeout(z,2000))}}
- catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?'Achat annulé.':'Achat impossible : '+m.slice(0,80))}
+ catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
  finally{iapBusy=false;bubRender()}}
-function iapHtml(){const L=iapSt;if(L==='web')return '';let h='<h4>💳 Acheter des Éclats</h4>';
- if(L==='old')return h+'<p class="mut tiny">Mets à jour l’appli depuis le Play Store pour pouvoir acheter des Éclats.</p>';
- if(L==='none'||L==='off')return h+'<p class="mut tiny">Bientôt disponible.</p>';
- if(L!=='ok')return h+'<p class="mut tiny">Chargement…</p>';
- return h+'<div class="biap">'+IAPL.map(x=>{const pr=iapProds.find(p=>p.identifier===x.id);return pr?'<button class="wlink" data-b="iap" data-p="'+x.id+'"'+(iapBusy?' disabled':'')+'><b>💎 '+nfr(x.e)+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+'</div><p class="mut tiny">Paiement sécurisé par Google Play. Les Éclats servent seulement dans TWIKAP.</p>'}
+function iapHtml(){const L=iapSt;if(L==='web')return '';let h=_T_('<h4>💳 Acheter des Éclats</h4>');
+ if(L==='old')return h+_T_('<p class="mut tiny">Mets à jour l’appli depuis le Play Store pour pouvoir acheter des Éclats.</p>');
+ if(L==='none'||L==='off')return h+_T_('<p class="mut tiny">Bientôt disponible.</p>');
+ if(L!=='ok')return h+_T_('<p class="mut tiny">Chargement…</p>');
+ return h+'<div class="biap">'+IAPL.map(x=>{const pr=iapProds.find(p=>p.identifier===x.id);return pr?'<button class="wlink" data-b="iap" data-p="'+x.id+'"'+(iapBusy?' disabled':'')+'><b>💎 '+nfr(x.e)+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+_T_('</div><p class="mut tiny">Paiement sécurisé par Google Play. Les Éclats servent seulement dans TWIKAP.</p>')}
 // ----- Bulle TWIKAP+ (façon Messenger) : défis de la semaine, concours, échange des monnaies des jeux, boutique -----
 // petite bulle ronde qu'on déplace où on veut (elle se colle au bord), un appui ouvre le panneau
 let wkD=null,wkAt=0,wkP=null,bubOv=null,bubEl=null,bubHide=true;const XG=SHOP.xchg||{cap:0,g:{}};
@@ -1393,26 +1396,26 @@ function xTake(g,n){try{const k=XG.g[g].key,s=JSON.parse(localStorage.getItem(k)
 function weekGet(force){if(!on||!me)return Promise.resolve(wkD);if(wkP)return wkP;if(!force&&wkD&&Date.now()-wkAt<60e3)return Promise.resolve(wkD);
  wkP=(async()=>{try{const r=await on.api('week');if(r&&r.ok&&r.week){wkD=r.week;wkD.e=r.e;wkAt=Date.now();bubBadge()}}catch(_){}finally{wkP=null}return wkD})();return wkP}
 function bubBadge(){if(!bubEl)return;const n=wkD?wkD.list.filter(c=>c.ok&&!c.got).length:0,i=bubEl.querySelector('i');i.textContent=n||'';i.style.display=n?'grid':'none';bubEl.classList.toggle('glow',!!n)}
-const dFr=d=>{try{return new Date(d+'T12:00:00Z').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}catch(_){return d}};
+const dFr=d=>{try{return new Date(d+'T12:00:00Z').toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})}catch(_){return d}};
 function bubRender(){if(!bubOv)return;const w=wkD,P=bubOv.querySelector('.bubb');const e=wal?wal.e:w&&w.e;
- const ch=!w?'<p class="mut center">Chargement…</p>':w.list.map((c,i)=>'<div class="wch'+(c.got?' got':c.ok?' ok':'')+'"><div class="wcht"><b>'+esc(c.label)+'</b><span>+'+nfr(c.r)+' 💎</span></div><div class="wcbar"><u style="width:'+Math.round(c.v/c.n*100)+'%"></u></div><div class="wcft"><small>'+nfr(c.v)+' / '+nfr(c.n)+'</small>'+(c.got?'<em>✅ Récupéré</em>':c.ok?'<button class="wbig sm" data-b="claim" data-i="'+i+'">Récupérer +'+nfr(c.r)+' 💎</button>':'')+'</div></div>').join('')+'<p class="mut tiny center">Nouveaux défis '+dFr(w.next)+' à minuit</p>';
- const ct=w&&w.contest?'<h4>📣 Concours</h4><div class="bctst"><b>'+esc(w.contest.ti)+'</b>'+(w.contest.tx?'<p>'+esc(w.contest.tx)+'</p>':'')+'<small>Jusqu’au '+new Date(w.contest.un).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+'</small></div>':'';
+ const ch=!w?_T_('<p class="mut center">Chargement…</p>'):w.list.map((c,i)=>'<div class="wch'+(c.got?' got':c.ok?' ok':'')+'"><div class="wcht"><b>'+esc(_TR_(c.label))+'</b><span>+'+nfr(c.r)+' 💎</span></div><div class="wcbar"><u style="width:'+Math.round(c.v/c.n*100)+'%"></u></div><div class="wcft"><small>'+nfr(c.v)+' / '+nfr(c.n)+'</small>'+(c.got?_T_('<em>✅ Récupéré</em>'):c.ok?'<button class="wbig sm" data-b="claim" data-i="'+i+_T_('">Récupérer +')+nfr(c.r)+' 💎</button>':'')+'</div></div>').join('')+_T_('<p class="mut tiny center">Nouveaux défis ')+dFr(w.next)+_T_(' à minuit</p>');
+ const ct=w&&w.contest?_T_('<h4>📣 Concours</h4><div class="bctst"><b>')+esc(w.contest.ti)+'</b>'+(w.contest.tx?'<p>'+esc(w.contest.tx)+'</p>':'')+_T_('<small>Jusqu’au ')+new Date(w.contest.un).toLocaleDateString(LOC,{day:'numeric',month:'long'})+'</small></div>':'';
  const xl=w?w.x.left:0,xs=Object.entries(XG.g).map(([g,X])=>{const h=xHave(g),can=w&&h>=X.r&&xl>=X.e,pk=w?Math.min(Math.floor(h/X.r),Math.floor(xl/X.e)):0;
-  return '<div class="bxg"><span><b>'+esc(X.n)+'</b><small>Tu as '+nfr(h)+' '+X.u+' · '+nfr(X.r)+' '+X.u+' = '+X.e+' 💎</small></span><button class="wlink" data-b="xchg" data-g="'+g+'"'+(can?'':' disabled')+'>'+(can?'→ '+nfr(pk*X.e)+' 💎':'—')+'</button></div>'}).join('');
+  return '<div class="bxg"><span><b>'+esc(X.n)+_T_('</b><small>Tu as ')+nfr(h)+' '+X.u+' · '+nfr(X.r)+' '+X.u+' = '+X.e+' 💎</small></span><button class="wlink" data-b="xchg" data-g="'+g+'"'+(can?'':' disabled')+'>'+(can?'→ '+nfr(pk*X.e)+' 💎':'—')+'</button></div>'}).join('');
  P.innerHTML='<div class="bubh"><b>TWIKAP+</b><span>💎 '+(e!=null?nfr(e):'…')+'</span></div>'+
-  '<h4>🏆 Défis de la semaine</h4>'+ch+ct+
-  '<h4>💱 Échanger contre des Éclats</h4>'+xs+'<p class="mut tiny">Jusqu’à '+nfr(XG.cap)+' 💎 par jour avec les échanges'+(w?' · reste aujourd’hui : '+nfr(xl)+' 💎':'')+'</p>'+
-  iapHtml()+'<div class="bubr"><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>'+(window.__bubMore?window.__bubMore():'')+'</div>'}
-function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML='<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>';document.body.appendChild(bubOv);
+  _T_('<h4>🏆 Défis de la semaine</h4>')+ch+ct+
+  _T_('<h4>💱 Échanger contre des Éclats</h4>')+xs+_T_('<p class="mut tiny">Jusqu’à ')+nfr(XG.cap)+_T_(' 💎 par jour avec les échanges')+(w?_T_(' · reste aujourd’hui : ')+nfr(xl)+' 💎':'')+'</p>'+
+  iapHtml()+_T_('<div class="bubr"><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>')+(window.__bubMore?window.__bubMore():'')+'</div>'}
+function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML=_T_('<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>');document.body.appendChild(bubOv);
  const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null};
  bubOv.addEventListener('click',async e=>{if(e.target===bubOv||e.target.closest('.x')){close();return}const b=e.target.closest('[data-b]');if(!b||b.disabled)return;const a=b.dataset.b;
   if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(window.__bubAct&&window.__bubAct(a,close))return;
   b.disabled=true;try{
-   if(a==='claim'){const r=await on.api('wclaim',{i:+b.dataset.i});if(!r||!r.ok){toast((r&&r.error)||'Erreur, réessaie.');return}wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('🏆 +'+nfr(r.win)+' Éclats !');chord([523,659,784,1047],70,.09);buzz([30,40,30])}
-   if(a==='xchg'){const g=b.dataset.g,r=await on.api('xchg',{g,n:xHave(g)});if(!r||!r.ok){toast((r&&r.error)||'Erreur, réessaie.');return}xTake(g,r.used);wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('💱 '+nfr(r.used)+' '+XG.g[g].u+' → +'+nfr(r.win)+' Éclats');chord([660,880],60,.07)}
-  }catch(x){toast('Erreur, réessaie.')}finally{b.disabled=false;bubBadge();wheelBadge();bubRender()}});
+   if(a==='claim'){const r=await on.api('wclaim',{i:+b.dataset.i});if(!r||!r.ok){toast((r&&r.error)||_T_('Erreur, réessaie.'));return}wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('🏆 +'+nfr(r.win)+_T_(' Éclats !'));chord([523,659,784,1047],70,.09);buzz([30,40,30])}
+   if(a==='xchg'){const g=b.dataset.g,r=await on.api('xchg',{g,n:xHave(g)});if(!r||!r.ok){toast((r&&r.error)||_T_('Erreur, réessaie.'));return}xTake(g,r.used);wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('💱 '+nfr(r.used)+' '+XG.g[g].u+' → +'+nfr(r.win)+_T_(' Éclats'));chord([660,880],60,.07)}
+  }catch(x){toast(_T_('Erreur, réessaie.'))}finally{b.disabled=false;bubBadge();wheelBadge();bubRender()}});
  bubRender();iapLoad();weekGet(true).then(bubRender)}
-{bubEl=document.createElement('button');bubEl.className='tbub';bubEl.setAttribute('aria-label','TWIKAP+ : défis, concours, échanges');bubEl.innerHTML='<b>T</b><i></i>';bubEl.hidden=true;document.body.appendChild(bubEl);
+{bubEl=document.createElement('button');bubEl.className='tbub';bubEl.setAttribute('aria-label',_T_('TWIKAP+ : défis, concours, échanges'));bubEl.innerHTML='<b>T</b><i></i>';bubEl.hidden=true;document.body.appendChild(bubEl);
  let pos={s:'r',y:.58};try{pos=Object.assign(pos,JSON.parse(localStorage.getItem('twk_bub')||'{}'))}catch(_){}
  const SZ=54,place=()=>{const y=Math.max(70,Math.min(innerHeight-SZ-90,pos.y*innerHeight));bubEl.style.top=y+'px';bubEl.style.left=(pos.s==='l'?8:innerWidth-SZ-8)+'px'};place();addEventListener('resize',place);
  let sx=0,sy=0,ox=0,oy=0,drag=false,down=false;
@@ -1432,104 +1435,104 @@ const TMB=[['🛖','🩴','🌴','⛱️','🚤'],['🏠','⚓','🗼','🛳️'
 let tmOv=null,tmD=null,tmBet=1,tmBusy=false,tmTick=null;
 const tmKey=()=>{try{return localStorage.getItem('twk_admin')||''}catch(_){return ''}},tmApi=(op,x)=>on.api('tm',Object.assign({op},tmKey()?{admin:tmKey()}:{},x||{}));
 function tmDraw(){if(!tmOv||!tmD)return;const d=tmD,q=id=>tmOv.querySelector('#'+id);
- q('tm-c').textContent=nfr(d.c);q('tm-s').textContent=d.s;q('tm-sh').textContent=d.sh;q('tm-e').textContent=wal?nfr(wal.e):'…';q('tm-vn').textContent='🏝️ '+d.vname+' · niveau '+d.lv;
- const set=TMB[(d.lv-1)%TMB.length];q('tm-bl').innerHTML=d.b.map((k,i)=>'<button class="tmb'+(k>=3?' done':'')+(k<3&&d.c>=d.costs[i]?' can':'')+'" data-tb="'+i+'"'+(k>=3?' disabled':'')+'><i style="opacity:'+(k?1:.3)+';transform:scale('+(.75+k*.12)+')">'+set[i]+'</i><small>'+'★'.repeat(k)+'☆'.repeat(3-k)+'</small><em>'+(k>=3?'Fini':'🪙 '+nfr(d.costs[i]))+'</em></button>').join('');
- q('tm-bet').textContent='×'+tmBet;const go=q('tm-go');go.disabled=tmBusy||d.s<tmBet;go.textContent=d.s<tmBet?(d.s?'Mise trop haute':'Plus de tours'):'TOURNER';
- q('tm-xl').textContent='reste '+nfr(d.xleft)+' 💎 aujourd’hui'}
+ q('tm-c').textContent=nfr(d.c);q('tm-s').textContent=d.s;q('tm-sh').textContent=d.sh;q('tm-e').textContent=wal?nfr(wal.e):'…';q('tm-vn').textContent='🏝️ '+_TR_(d.vname)+' · niveau '+d.lv;
+ const set=TMB[(d.lv-1)%TMB.length];q('tm-bl').innerHTML=d.b.map((k,i)=>'<button class="tmb'+(k>=3?' done':'')+(k<3&&d.c>=d.costs[i]?' can':'')+'" data-tb="'+i+'"'+(k>=3?' disabled':'')+'><i style="opacity:'+(k?1:.3)+';transform:scale('+(.75+k*.12)+')">'+set[i]+'</i><small>'+'★'.repeat(k)+'☆'.repeat(3-k)+'</small><em>'+(k>=3?_T_('Fini'):'🪙 '+nfr(d.costs[i]))+'</em></button>').join('');
+ q('tm-bet').textContent='×'+tmBet;const go=q('tm-go');go.disabled=tmBusy||d.s<tmBet;go.textContent=d.s<tmBet?(d.s?_T_('Mise trop haute'):_T_('Plus de tours')):_T_('TOURNER');
+ q('tm-xl').textContent=_T_('reste ')+nfr(d.xleft)+_T_(' 💎 aujourd’hui')}
 function tmClock(){if(!tmOv||!tmD)return;const n=tmOv.querySelector('#tm-n');if(!tmD.next){n.textContent='plein';return}let ms=tmD.next-Date.now();if(ms<=0){tmApi('state').then(r=>{if(r&&r.ok){tmD=r.tm;tmDraw()}});tmD.next=Date.now()+5000;ms=0}const m=Math.floor(ms/60000),s_=Math.floor(ms/1000)%60;n.textContent='+1 dans '+m+':'+String(s_).padStart(2,'0')}
 function tmMsg(h,cls){const m=tmOv&&tmOv.querySelector('#tm-msg');if(!m)return;m.className='tmmsg'+(cls?' '+cls:'');m.innerHTML=h}
 function tmReelsSpin(on_){tmOv.querySelectorAll('.tmr').forEach(r=>{r.classList.toggle('spin',on_);if(on_)r.querySelector('b').textContent=TMS[TMK[Math.floor(Math.random()*TMK.length)]]})}
 async function tmSpin(){if(tmBusy||!tmD||tmD.s<tmBet)return;tmBusy=true;tmDraw();tmMsg('');buzz(15);snd(300,.05,'square',.03,200);tmReelsSpin(true);
  const roll=setInterval(()=>tmOv&&tmOv.querySelectorAll('.tmr.spin b').forEach(b=>b.textContent=TMS[TMK[Math.floor(Math.random()*TMK.length)]]),70);
  let r=null;try{[r]=await Promise.all([tmApi('spin',{bet:tmBet}),new Promise(z=>setTimeout(z,650))])}catch(_){}
- if(!r||!r.ok){clearInterval(roll);tmReelsSpin(false);tmBusy=false;if(r&&r.tm)tmD=r.tm;tmDraw();toast((r&&r.error)||'Erreur, réessaie.');return}
+ if(!r||!r.ok){clearInterval(roll);tmReelsSpin(false);tmBusy=false;if(r&&r.tm)tmD=r.tm;tmDraw();toast((r&&r.error)||_T_('Erreur, réessaie.'));return}
  const R=[...tmOv.querySelectorAll('.tmr')];for(let i=0;i<3;i++){await new Promise(z=>setTimeout(z,i?380:120));const el=R[i];el.classList.remove('spin');el.querySelector('b').textContent=TMS[r.reels[i]];el.classList.remove('land');void el.offsetWidth;el.classList.add('land');snd(520+i*90,.05,'triangle',.04)}
  clearInterval(roll);tmD=r.tm;
  if(r.ev==='jackpot'){tmMsg('JACKPOT ! +'+nfr(r.gain)+' 🪙','big');chord([523,659,784,1047,1319],60,.1);buzz([40,40,40,40,80])}
- else if(r.ev==='attaque'){tmMsg('🔨 Tu as attaqué le village de <b>'+esc(r.foe)+'</b> : +'+nfr(r.gain)+' 🪙','big');tmOv.querySelector('.tm').classList.add('shake');setTimeout(()=>tmOv&&tmOv.querySelector('.tm').classList.remove('shake'),500);snd(90,.25,'sawtooth',.08,-40);buzz([80,30,80])}
+ else if(r.ev==='attaque'){tmMsg(_T_('🔨 Tu as attaqué le village de <b>')+esc(_TR_(r.foe))+'</b> : +'+nfr(r.gain)+' 🪙','big');tmOv.querySelector('.tm').classList.add('shake');setTimeout(()=>tmOv&&tmOv.querySelector('.tm').classList.remove('shake'),500);snd(90,.25,'sawtooth',.08,-40);buzz([80,30,80])}
  else if(r.ev==='pillage'){tmRaid(r)}
- else if(r.ev==='bouclier')tmMsg(tmD.sh>=3&&r.gain?'🛡️ Boucliers au max : +'+nfr(r.gain)+' 🪙':'🛡️ Bouclier gagné ('+tmD.sh+'/3)','big');
- else if(r.ev==='tours'){tmMsg('⚡ +'+r.spins+' tours !','big');chord([660,880,1100],60,.08)}
- else tmMsg(r.gain?'+'+nfr(r.gain)+' 🪙':'Pas de chance…');
+ else if(r.ev==='bouclier')tmMsg(tmD.sh>=3&&r.gain?_T_('🛡️ Boucliers au max : +')+nfr(r.gain)+' 🪙':_T_('🛡️ Bouclier gagné (')+tmD.sh+'/3)','big');
+ else if(r.ev==='tours'){tmMsg('⚡ +'+r.spins+_T_(' tours !'),'big');chord([660,880,1100],60,.08)}
+ else tmMsg(r.gain?'+'+nfr(r.gain)+' 🪙':_T_('Pas de chance…'));
  tmBusy=false;tmDraw()}
-function tmRaid(r){const vals=r.holes.slice(),ov=document.createElement('div');ov.className='tmraid';ov.innerHTML='<div><h3>🦝 Pillage !</h3><p>Choisis où creuser dans le village de '+esc(TMB.length?'ton voisin':'')+'</p><div class="tmh">'+[0,1,2].map(i=>'<button data-h="'+i+'">🕳️</button>').join('')+'</div></div>';tmOv.appendChild(ov);snd(440,.08,'triangle',.05,200);
+function tmRaid(r){const vals=r.holes.slice(),ov=document.createElement('div');ov.className='tmraid';ov.innerHTML=_T_('<div><h3>🦝 Pillage !</h3><p>Choisis où creuser dans le village de ')+esc(TMB.length?_T_('ton voisin'):'')+'</p><div class="tmh">'+[0,1,2].map(i=>'<button data-h="'+i+'">🕳️</button>').join('')+'</div></div>';tmOv.appendChild(ov);snd(440,.08,'triangle',.05,200);
  ov.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b||ov.dataset.done)return;ov.dataset.done=1;const pickI=+b.dataset.h,others=vals.slice(1);let k=0;
   ov.querySelectorAll('[data-h]').forEach(x=>{const mine=+x.dataset.h===pickI;x.innerHTML=mine?'💰<small>+'+nfr(vals[0])+'</small>':'<small>'+nfr(others[k++])+'</small>';x.classList.add(mine?'win':'dim')});
   tmMsg('🦝 Pillage : +'+nfr(r.gain)+' 🪙','big');chord([523,659,784],70,.09);buzz([30,40,30]);setTimeout(()=>ov.remove(),1600)})}
-async function tmBuild(i){if(tmBusy)return;tmBusy=true;try{const r=await tmApi('build',{i});if(!r||!r.ok){if(r&&r.tm)tmD=r.tm;toast((r&&r.error)||'Erreur, réessaie.');return}tmD=r.tm;if(r.e!=null&&wal)wal.e=r.e;
-  if(r.village){tmMsg('🎉 Village terminé ! +10 ⚡ et +'+nfr(r.bonus||0)+' 💎 — bienvenue à '+esc(tmD.vname),'big');chord([523,659,784,1047,1319,1568],70,.1);buzz([40,40,40,40,120])}else{snd(700,.06,'triangle',.05,300);buzz(20)}}
- catch(_){toast('Erreur, réessaie.')}finally{tmBusy=false;tmDraw()}}
+async function tmBuild(i){if(tmBusy)return;tmBusy=true;try{const r=await tmApi('build',{i});if(!r||!r.ok){if(r&&r.tm)tmD=r.tm;toast((r&&r.error)||_T_('Erreur, réessaie.'));return}tmD=r.tm;if(r.e!=null&&wal)wal.e=r.e;
+  if(r.village){tmMsg(_T_('🎉 Village terminé ! +10 ⚡ et +')+nfr(r.bonus||0)+_T_(' 💎 — bienvenue à ')+esc(_TR_(tmD.vname)),'big');chord([523,659,784,1047,1319,1568],70,.1);buzz([40,40,40,40,120])}else{snd(700,.06,'triangle',.05,300);buzz(20)}}
+ catch(_){toast(_T_('Erreur, réessaie.'))}finally{tmBusy=false;tmDraw()}}
 async function tmConv(op){if(tmBusy||!tmD)return;const conv=op==='conv';
  const n=conv?Math.min(Math.floor(tmD.c/100),Math.floor(tmD.xleft/tmD.rate)):Math.min(100,Math.floor((wal?wal.e:0)/tmD.rate));
- if(n<1){toast(conv?(tmD.xleft<tmD.rate?'Limite du jour atteinte':'Il faut au moins 100 pièces'):'Il faut au moins '+tmD.rate+' Éclats');return}
+ if(n<1){toast(conv?(tmD.xleft<tmD.rate?_T_('Limite du jour atteinte'):_T_('Il faut au moins 100 pièces')):_T_('Il faut au moins ')+tmD.rate+_T_(' Éclats'));return}
  const how=conv?nfr(n*100)+' 🪙 → '+nfr(n*tmD.rate)+' 💎':nfr(n*tmD.rate)+' 💎 → '+nfr(n*100)+' 🪙';
- chooser('<h3>'+(conv?'🪙 → 💎 Convertir':'💎 → 🪙 Acheter des pièces')+'</h3><p class="center">100 pièces = '+tmD.rate+' Éclats</p><div class="pickc">'+[1,Math.ceil(n/2),n].filter((v,i,a)=>v>=1&&a.indexOf(v)===i).map(v=>'<button class="sbig" data-c="'+v+'">'+(conv?nfr(v*100)+' 🪙 → '+nfr(v*tmD.rate)+' 💎':nfr(v*tmD.rate)+' 💎 → '+nfr(v*100)+' 🪙')+'</button>').join('')+'</div><p class="mut tiny center">Max : '+how+'</p>',async(c,d)=>{d.remove();const k=+c;if(!(k>=1))return;tmBusy=true;
-  try{const r=await tmApi(op,{n:k});if(!r||!r.ok){if(r&&r.tm)tmD=r.tm;toast((r&&r.error)||'Erreur, réessaie.');return}tmD=r.tm;if(wal&&r.e!=null)wal.e=r.e;toast(conv?'+'+nfr(r.got)+' 💎':'+'+nfr(r.got)+' 🪙');chord([660,880],60,.07)}catch(_){toast('Erreur, réessaie.')}finally{tmBusy=false;tmDraw()}})}
-function tmOpen(){if(tmOv||!me)return;if(!window.__tmRole()){toast('TwikapMaster est en test : réservé au Fondateur et aux Co-fondateurs.');return}
+ chooser('<h3>'+(conv?'🪙 → 💎 Convertir':_T_('💎 → 🪙 Acheter des pièces'))+_T_('</h3><p class="center">100 pièces = ')+tmD.rate+_T_(' Éclats</p><div class="pickc">')+[1,Math.ceil(n/2),n].filter((v,i,a)=>v>=1&&a.indexOf(v)===i).map(v=>'<button class="sbig" data-c="'+v+'">'+(conv?nfr(v*100)+' 🪙 → '+nfr(v*tmD.rate)+' 💎':nfr(v*tmD.rate)+' 💎 → '+nfr(v*100)+' 🪙')+'</button>').join('')+_T_('</div><p class="mut tiny center">Max : ')+how+'</p>',async(c,d)=>{d.remove();const k=+c;if(!(k>=1))return;tmBusy=true;
+  try{const r=await tmApi(op,{n:k});if(!r||!r.ok){if(r&&r.tm)tmD=r.tm;toast((r&&r.error)||_T_('Erreur, réessaie.'));return}tmD=r.tm;if(wal&&r.e!=null)wal.e=r.e;toast(conv?'+'+nfr(r.got)+' 💎':'+'+nfr(r.got)+' 🪙');chord([660,880],60,.07)}catch(_){toast(_T_('Erreur, réessaie.'))}finally{tmBusy=false;tmDraw()}})}
+function tmOpen(){if(tmOv||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : réservé au Fondateur et aux Co-fondateurs.'));return}
  tmOv=document.createElement('div');tmOv.className='tmov';
- tmOv.innerHTML='<div class="tm"><div class="tmhd"><button class="tmq" aria-label="Fermer">‹</button><b>Twikap<span>Master</span></b><em>TEST</em><span class="tmcn">🪙 <b id="tm-c">…</b></span></div>'+
+ tmOv.innerHTML=_T_('<div class="tm"><div class="tmhd"><button class="tmq" aria-label="Fermer">‹</button><b>Twikap<span>Master</span></b><em>TEST</em><span class="tmcn">🪙 <b id="tm-c">…</b></span></div>')+
   '<div class="tmst"><span>⚡ <b id="tm-s">…</b><small id="tm-n"></small></span><span>🛡️ <b id="tm-sh">…</b>/3</span><span>💎 <b id="tm-e">…</b></span></div>'+
-  '<div class="tmv"><h4 id="tm-vn">Chargement…</h4><div class="tmbl" id="tm-bl"></div></div>'+
-  '<div class="tmm"><div class="tmrs"><div class="tmr"><b>🪙</b></div><div class="tmr"><b>💰</b></div><div class="tmr"><b>⚡</b></div></div><div class="tmmsg" id="tm-msg">Aligne 3 symboles !</div>'+
-  '<div class="tmctl"><button class="tmbet" id="tm-bet">×1</button><button class="tmgo" id="tm-go">TOURNER</button></div></div>'+
-  '<div class="tmxs"><button class="wlink" data-tx="conv">🪙 → 💎 Convertir</button><button class="wlink" data-tx="buyc">💎 → 🪙 Acheter</button></div><p class="mut tiny center" id="tm-xl"></p>'+
-  '<details class="tmhelp"><summary>Comment ça marche ?</summary><p>3 × 🪙 💰 🎁 : jackpot de pièces · 3 × 🔨 : attaque un village voisin · 3 × 🦝 : pillage, choisis où creuser · 3 × 🛡️ : un bouclier · 3 × ⚡ : des tours en plus. Construis les 5 bâtiments (3 étoiles chacun) pour passer au village suivant et gagner 100 💎. 1 tour revient toutes les 12 minutes (50 max).</p></details></div>';
+  _T_('<div class="tmv"><h4 id="tm-vn">Chargement…</h4><div class="tmbl" id="tm-bl"></div></div>')+
+  _T_('<div class="tmm"><div class="tmrs"><div class="tmr"><b>🪙</b></div><div class="tmr"><b>💰</b></div><div class="tmr"><b>⚡</b></div></div><div class="tmmsg" id="tm-msg">Aligne 3 symboles !</div>')+
+  _T_('<div class="tmctl"><button class="tmbet" id="tm-bet">×1</button><button class="tmgo" id="tm-go">TOURNER</button></div></div>')+
+  _T_('<div class="tmxs"><button class="wlink" data-tx="conv">🪙 → 💎 Convertir</button><button class="wlink" data-tx="buyc">💎 → 🪙 Acheter</button></div><p class="mut tiny center" id="tm-xl"></p>')+
+  _T_('<details class="tmhelp"><summary>Comment ça marche ?</summary><p>3 × 🪙 💰 🎁 : jackpot de pièces · 3 × 🔨 : attaque un village voisin · 3 × 🦝 : pillage, choisis où creuser · 3 × 🛡️ : un bouclier · 3 × ⚡ : des tours en plus. Construis les 5 bâtiments (3 étoiles chacun) pour passer au village suivant et gagner 100 💎. 1 tour revient toutes les 12 minutes (50 max).</p></details></div>');
  document.body.appendChild(tmOv);
  const close=()=>{if(tmBusy)return;clearInterval(tmTick);tmOv.remove();tmOv=null};
  tmOv.addEventListener('click',e=>{if(e.target.closest('.tmq')){close();return}if(e.target.closest('#tm-go')){tmSpin();return}
   if(e.target.closest('#tm-bet')){const B=(tmD&&tmD.bets)||[1,2,3,5];tmBet=B[(B.indexOf(tmBet)+1)%B.length];snd(500,.04,'triangle',.03);tmDraw();return}
   const b=e.target.closest('[data-tb]');if(b){tmBuild(+b.dataset.tb);return}const x=e.target.closest('[data-tx]');if(x)tmConv(x.dataset.tx)});
  tmTick=setInterval(tmClock,1000);walletGet(true).then(tmDraw);
- tmApi('state').then(r=>{if(!tmOv)return;if(!r||!r.ok){tmMsg((r&&r.error)||'Erreur de chargement');return}tmD=r.tm;tmDraw();tmClock()})}
+ tmApi('state').then(r=>{if(!tmOv)return;if(!r||!r.ok){tmMsg((r&&r.error)||_T_('Erreur de chargement'));return}tmD=r.tm;tmDraw();tmClock()})}
 window.__tmOpen=tmOpen;
-window.__bubMore=()=>st.get('tm')===1&&window.__tmRole()?'<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>':'';
+window.__bubMore=()=>st.get('tm')===1&&window.__tmRole()?_T_('<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>'):'';
 window.__bubAct=(a,close)=>{if(a!=='tm')return false;close();tmOpen();return true};
 window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;
-G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:'Social',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
+G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
 
 /* ---------- accueil + commandes ---------- */
 
 /* ---------- PERSONNALISATION : fonds et sons ---------- */
-function themeName(){const t=localStorage.getItem('arc_theme')||'system';return t==='light'?'Clair':t==='dark'?'Sombre':'Comme le téléphone'}
+function themeName(){const t=localStorage.getItem('arc_theme')||'system';return t==='light'?_T_('Clair'):t==='dark'?_T_('Sombre'):_T_('Comme le téléphone')}
 function applyTheme(){let t='system';try{t=localStorage.getItem('arc_theme')||'system'}catch(_){}const light=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.classList.toggle('th-light',light);if(window.__uiRe)window.__uiRe()}
 applyTheme();try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{applyTheme();if(cur==='social'&&G.social)G.social.reset()})}catch(_){}
 const idb=(()=>{let p=null;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('twikap',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
  return{get:k=>db().then(d=>new Promise(res=>{const q=d.transaction('files').objectStore('files').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})).catch(()=>null),
   set:(k,v)=>db().then(d=>new Promise(res=>{const t=d.transaction('files','readwrite'),o=t.objectStore('files');v==null?o.delete(k):o.put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})).catch(()=>false)}})();
-const BGS=[['none','Par défaut','#0b1d1c'],['nuit','Nuit','linear-gradient(160deg,#0f172a,#1e1b4b)'],['ocean','Océan','linear-gradient(160deg,#083344,#0c4a6e)'],['foret','Forêt','linear-gradient(160deg,#052e16,#14532d)'],['neon','Néon','linear-gradient(160deg,#2e1065,#701a75)'],['sunset','Soleil couchant','linear-gradient(160deg,#431407,#7c2d12 60%,#4c0519)'],['manette','Manettes','url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2760%27 height=%2760%27%3E%3Cpath d=%27M18 22h24a8 8 0 018 8v2a8 8 0 01-14 5h-12a8 8 0 01-14-5v-2a8 8 0 018-8z%27 fill=%27none%27 stroke=%27%23ffffff14%27 stroke-width=%272%27/%3E%3C/svg%3E") #0b1d1c']];
+const BGS=[['none',_T_('Par défaut'),'#0b1d1c'],['nuit',_T_('Nuit'),'linear-gradient(160deg,#0f172a,#1e1b4b)'],['ocean',_T_('Océan'),'linear-gradient(160deg,#083344,#0c4a6e)'],['foret',_T_('Forêt'),'linear-gradient(160deg,#052e16,#14532d)'],['neon',_T_('Néon'),'linear-gradient(160deg,#2e1065,#701a75)'],['sunset',_T_('Soleil couchant'),'linear-gradient(160deg,#431407,#7c2d12 60%,#4c0519)'],['manette',_T_('Manettes'),'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2760%27 height=%2760%27%3E%3Cpath d=%27M18 22h24a8 8 0 018 8v2a8 8 0 01-14 5h-12a8 8 0 01-14-5v-2a8 8 0 018-8z%27 fill=%27none%27 stroke=%27%23ffffff14%27 stroke-width=%272%27/%3E%3C/svg%3E") #0b1d1c']];
 function chatBg(){if(document.documentElement.classList.contains('th-light')&&(localStorage.getItem('arc_chatbg')||'none')==='none')return '#e6f0ee';let k='none';try{k=localStorage.getItem('arc_chatbg')||'none'}catch(_){}if(k==='photo'){try{const im=localStorage.getItem('arc_chatbgimg');if(im)return 'linear-gradient(#0008,#0008),url('+im+') center/cover'}catch(_){}}const b=BGS.find(x=>x[0]===k);return b?b[2]:BGS[0][2]}
 const SNDU={};async function toneUrl(k){if(k in SNDU)return SNDU[k];const v=await idb.get(k);SNDU[k]=v&&v.blob?URL.createObjectURL(v.blob):null;return SNDU[k]}
 let toneA=null;async function startTone(){stopTone();if(mute)return false;const u=await toneUrl('ring');if(!u)return false;toneA=new Audio(u);toneA.loop=true;try{await toneA.play();return true}catch(_){toneA=null;return false}}
 function stopTone(){if(toneA){try{toneA.pause()}catch(_){}toneA=null}}
 let chime=null;async function msgSound(from){if(mute)return;const u=await toneUrl('msg');if(!u&&from&&window.__sndFrom&&window.__sndFrom(from))return;try{const a=u?new Audio(u):(chime=chime||new Audio('twikap.wav'));a.currentTime=0;a.play().catch(()=>{});if(u)setTimeout(()=>{try{a.pause()}catch(_){}},6000)}catch(_){}}
-function chooser(html,onClick,onChange){const d=document.createElement('div');d.className='bugv';d.innerHTML='<div class="bugc"><button class="x" data-c="x" aria-label="Fermer">×</button>'+html+'</div>';document.body.appendChild(d);
+function chooser(html,onClick,onChange){const d=document.createElement('div');d.className='bugv';d.innerHTML=_T_('<div class="bugc"><button class="x" data-c="x" aria-label="Fermer">×</button>')+html+'</div>';document.body.appendChild(d);
  d.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(e.target===d||(b&&b.dataset.c==='x')){d.remove();return}if(b)onClick(b.dataset.c,d,b)});if(onChange)d.addEventListener('change',e=>onChange(e,d));return d}
 function openBgChooser(done){let k='none';try{k=localStorage.getItem('arc_chatbg')||'none'}catch(_){}
- chooser('<h3>🖼 Fond des discussions</h3><div class="bgg">'+BGS.map(([id,n,css])=>'<button data-c="bg:'+id+'" class="bgs'+(k===id?' on':'')+'" style="background:'+css.replace(/"/g,'&quot;')+'"><span>'+n+'</span></button>').join('')+'<label class="bgs ph'+(k==='photo'?' on':'')+'"><span>📷 Ma photo</span><input id="bg-i" type="file" accept="image/*" hidden></label></div>',
-  (c,d)=>{if(c.startsWith('bg:')){try{localStorage.setItem('arc_chatbg',c.slice(3))}catch(_){}d.remove();notify('Fond changé','Il s’affiche dans tes discussions.');done&&done()}},
-  async(e,d)=>{if(e.target.id!=='bg-i'||!e.target.files[0])return;try{const im=await shrinkImg(e.target.files[0],1080,700000);localStorage.setItem('arc_chatbgimg',im);localStorage.setItem('arc_chatbg','photo');d.remove();notify('Fond changé','Ta photo est maintenant le fond de tes discussions.');done&&done()}catch(_){notify('Image trop lourde','Choisis une autre photo.')}})}
-function openToneChooser(k,done){const lab=k==='ring'?'Sonnerie d’appel':'Son des messages',ch=k==='ring'?'ring2':'msgs2';let nm='';try{nm=localStorage.getItem('arc_'+k+'name')||''}catch(_){}
- chooser('<h3>'+(k==='ring'?'🔔 ':'💬 ')+lab+'</h3><p class="mut">Actuel : <b>'+(nm?esc_(nm):'son TWIKAP par défaut')+'</b></p><div class="tones"><label class="sbig tb">🎵 Choisir un fichier audio…<input id="tone-i" type="file" accept="audio/*" hidden></label><button class="sbig tb2" data-c="play">▶ Écouter</button><button class="sbig tb2" data-c="def">Remettre le son par défaut</button>'+(TN?'<hr><p class="mut tiny">Quand l’appli est <b>fermée</b>, c’est Android qui fait sonner : choisis le son dans les réglages du téléphone (n’importe quel son ou fichier).</p><button class="sbig tb2" data-c="sys">⚙ Son quand l’appli est fermée</button>':'')+'</div><p class="mut tiny">Dans l’appli : marche avec n’importe quel fichier audio du téléphone (mp3, m4a…).</p>',
-  async(c,d)=>{if(c==='def'){await idb.set(k,null);delete SNDU[k];try{localStorage.removeItem('arc_'+k+'name')}catch(_){}d.remove();notify(lab,'Son par défaut remis.');done&&done()}
+ chooser(_T_('<h3>🖼 Fond des discussions</h3><div class="bgg">')+BGS.map(([id,n,css])=>'<button data-c="bg:'+id+'" class="bgs'+(k===id?' on':'')+'" style="background:'+css.replace(/"/g,'&quot;')+'"><span>'+n+'</span></button>').join('')+'<label class="bgs ph'+(k==='photo'?' on':'')+_T_('"><span>📷 Ma photo</span><input id="bg-i" type="file" accept="image/*" hidden></label></div>'),
+  (c,d)=>{if(c.startsWith('bg:')){try{localStorage.setItem('arc_chatbg',c.slice(3))}catch(_){}d.remove();notify(_T_('Fond changé'),_T_('Il s’affiche dans tes discussions.'));done&&done()}},
+  async(e,d)=>{if(e.target.id!=='bg-i'||!e.target.files[0])return;try{const im=await shrinkImg(e.target.files[0],1080,700000);localStorage.setItem('arc_chatbgimg',im);localStorage.setItem('arc_chatbg','photo');d.remove();notify(_T_('Fond changé'),_T_('Ta photo est maintenant le fond de tes discussions.'));done&&done()}catch(_){notify(_T_('Image trop lourde'),_T_('Choisis une autre photo.'))}})}
+function openToneChooser(k,done){const lab=k==='ring'?_T_('Sonnerie d’appel'):_T_('Son des messages'),ch=k==='ring'?'ring2':'msgs2';let nm='';try{nm=localStorage.getItem('arc_'+k+'name')||''}catch(_){}
+ chooser('<h3>'+(k==='ring'?'🔔 ':'💬 ')+lab+_T_('</h3><p class="mut">Actuel : <b>')+(nm?esc_(nm):_T_('son TWIKAP par défaut'))+_T_('</b></p><div class="tones"><label class="sbig tb">🎵 Choisir un fichier audio…<input id="tone-i" type="file" accept="audio/*" hidden></label><button class="sbig tb2" data-c="play">▶ Écouter</button><button class="sbig tb2" data-c="def">Remettre le son par défaut</button>')+(TN?_T_('<hr><p class="mut tiny">Quand l’appli est <b>fermée</b>, c’est Android qui fait sonner : choisis le son dans les réglages du téléphone (n’importe quel son ou fichier).</p><button class="sbig tb2" data-c="sys">⚙ Son quand l’appli est fermée</button>'):'')+_T_('</div><p class="mut tiny">Dans l’appli : marche avec n’importe quel fichier audio du téléphone (mp3, m4a…).</p>'),
+  async(c,d)=>{if(c==='def'){await idb.set(k,null);delete SNDU[k];try{localStorage.removeItem('arc_'+k+'name')}catch(_){}d.remove();notify(lab,_T_('Son par défaut remis.'));done&&done()}
    else if(c==='play'){if(k==='ring'){const ok=await startTone();if(!ok){snd(880,.25,'sine',.06);setTimeout(()=>snd(660,.3,'sine',.06),300)}setTimeout(stopTone,4000)}else msgSound()}
-   else if(c==='sys'&&TN){TN.openChannel({id:ch}).catch(()=>notify('Mise à jour requise','Installe l’appli 1.8 pour cette option.'))}},
-  async(e,d)=>{const f=e.target.files&&e.target.files[0];if(e.target.id!=='tone-i'||!f)return;if(f.size>15e6){notify('Fichier trop gros','Choisis un son de moins de 15 Mo.');return}
-   await idb.set(k,{blob:f,name:f.name});delete SNDU[k];try{localStorage.setItem('arc_'+k+'name',f.name)}catch(_){}d.remove();notify(lab,'« '+f.name+' » est ton nouveau son.');done&&done()})}
+   else if(c==='sys'&&TN){TN.openChannel({id:ch}).catch(()=>notify(_T_('Mise à jour requise'),_T_('Installe l’appli 1.8 pour cette option.')))}},
+  async(e,d)=>{const f=e.target.files&&e.target.files[0];if(e.target.id!=='tone-i'||!f)return;if(f.size>15e6){notify(_T_('Fichier trop gros'),_T_('Choisis un son de moins de 15 Mo.'));return}
+   await idb.set(k,{blob:f,name:f.name});delete SNDU[k];try{localStorage.setItem('arc_'+k+'name',f.name)}catch(_){}d.remove();notify(lab,'« '+f.name+_T_(' » est ton nouveau son.'));done&&done()})}
 const esc_=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- SIGNALER UN BUG ---------- */
 async function openBugReport(){if(document.querySelector('.bugv'))return;const d=document.createElement('div');d.className='bugv';let img='';
- d.innerHTML='<div class="bugc"><button class="x" data-b="x" aria-label="Fermer">×</button><h3>🐞 Signaler un bug</h3><p class="mut">Explique ce qui ne marche pas : ce que tu faisais, ce qui s’est passé. Une capture d’écran aide beaucoup !</p><textarea id="bug-t" maxlength="3000" placeholder="Ex : dans Bolide, la voiture traverse le sol au niveau 3…"></textarea><div class="bugr"><label class="bugph">📷 Ajouter une capture<input id="bug-i" type="file" accept="image/*" hidden></label><span id="bug-n" class="mut tiny"></span></div><button class="sbig" data-b="send">Envoyer</button><p class="mut tiny">La version de l’appli et le modèle du téléphone sont ajoutés automatiquement.</p></div>';
+ d.innerHTML=_T_('<div class="bugc"><button class="x" data-b="x" aria-label="Fermer">×</button><h3>🐞 Signaler un bug</h3><p class="mut">Explique ce qui ne marche pas : ce que tu faisais, ce qui s’est passé. Une capture d’écran aide beaucoup !</p><textarea id="bug-t" maxlength="3000" placeholder="Ex : dans Bolide, la voiture traverse le sol au niveau 3…"></textarea><div class="bugr"><label class="bugph">📷 Ajouter une capture<input id="bug-i" type="file" accept="image/*" hidden></label><span id="bug-n" class="mut tiny"></span></div><button class="sbig" data-b="send">Envoyer</button><p class="mut tiny">La version de l’appli et le modèle du téléphone sont ajoutés automatiquement.</p></div>');
  document.body.appendChild(d);setTimeout(()=>{const t=$('bug-t');if(t)t.focus()},100);
- d.addEventListener('change',async e=>{if(e.target.id!=='bug-i'||!e.target.files[0])return;$('bug-n').textContent='Préparation…';try{img=await shrinkImg(e.target.files[0],1280,850000);$('bug-n').textContent='Capture ajoutée ✓'}catch(_){img='';$('bug-n').textContent='Image illisible'}});
+ d.addEventListener('change',async e=>{if(e.target.id!=='bug-i'||!e.target.files[0])return;$('bug-n').textContent=_T_('Préparation…');try{img=await shrinkImg(e.target.files[0],1280,850000);$('bug-n').textContent=_T_('Capture ajoutée ✓')}catch(_){img='';$('bug-n').textContent=_T_('Image illisible')}});
  d.addEventListener('click',async e=>{const b=e.target.closest('[data-b]');if(e.target===d||(b&&b.dataset.b==='x')){d.remove();return}if(!b||b.dataset.b!=='send')return;
-  const text=($('bug-t').value||'').trim();if(text.length<3){notify('Signaler un bug','Écris quelques mots pour expliquer le problème.');return}
-  b.disabled=true;b.textContent='Envoi…';
-  const info={version:WEB_VERSION,ecran:screen.width+'x'+screen.height,navigateur:navigator.userAgent,page:cur||'jeux',heure:new Date().toLocaleString('fr-FR')};
+  const text=($('bug-t').value||'').trim();if(text.length<3){notify(_T_('Signaler un bug'),_T_('Écris quelques mots pour expliquer le problème.'));return}
+  b.disabled=true;b.textContent=_T_('Envoi…');
+  const info={version:WEB_VERSION,ecran:screen.width+'x'+screen.height,navigateur:navigator.userAgent,page:cur||'jeux',heure:new Date().toLocaleString(LOC)};
   try{if(window.Capacitor&&Capacitor.isNativePlatform()){const {App}=await import('@capacitor/app');const i=await App.getInfo();info.appli=i.version+' ('+i.build+')'}}catch(_){}
   const on=await import('./online.js');const r=await on.reportBug(text,info,img);
-  if(r&&r.ok){d.remove();notify('Merci !','Ton signalement a bien été envoyé. On s’en occupe.')}else{b.disabled=false;b.textContent='Envoyer';notify('Envoi impossible',(r&&r.error)||'Réessaie plus tard.')}});}
+  if(r&&r.ok){d.remove();notify(_T_('Merci !'),_T_('Ton signalement a bien été envoyé. On s’en occupe.'))}else{b.disabled=false;b.textContent=_T_('Envoyer');notify(_T_('Envoi impossible'),(r&&r.error)||_T_('Réessaie plus tard.'))}});}
 function shrinkImg(file,max,lim){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);let s=Math.min(1,max/Math.max(im.width,im.height)),q=.75,o='';for(let t=0;t<6;t++){const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',q);if(o.length<lim)break;s*=.8;q=Math.max(.5,q-.07)}o.length<lim?res(o):rej()};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
 
 /* ---------- PARAMÈTRES ---------- */
@@ -1537,107 +1540,107 @@ function shrinkImg(file,max,lim){return new Promise((res,rej)=>{const im=new Ima
 const root=$('v-settings');let confirmWipe=0;
 // Admin (Luca) : 7 appuis sur la ligne « version » pour entrer la clé, puis « Offrir des Éclats » (concours)
 let verTaps=0,verT=0;const admKey=()=>{try{return localStorage.getItem('twk_admin')||''}catch(_){return ''}};const escA=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-function admApi(type,extra){const o=G.social.online&&G.social.online();if(!o)return Promise.resolve({error:'Connecte-toi dans Social d’abord.'});return o.api(type,Object.assign({admin:admKey()},extra||{}))}
+function admApi(type,extra){const o=G.social.online&&G.social.online();if(!o)return Promise.resolve({error:_T_('Connecte-toi dans Social d’abord.')});return o.api(type,Object.assign({admin:admKey()},extra||{}))}
 function admBox(html){if(document.querySelector('.adm'))return null;const d=document.createElement('div');d.className='news adm';d.innerHTML='<div class="newsc">'+html+'</div>';document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-x]'))d.remove()});return d}
-function admLogin(){const d=admBox('<h3>🔐 Accès admin</h3><p>Colle ta clé admin (une seule fois sur ce téléphone).</p><label>Clé admin<input id="adm-k" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-ok">Valider</button></div>');if(!d)return;
- const m=$('adm-m'),ok=$('adm-ok');ok.onclick=async()=>{const k=$('adm-k').value.trim();if(!k)return;ok.disabled=true;m.textContent='Vérification…';const o=G.social.online&&G.social.online();const r=o?await o.api('admcheck',{admin:k}):{error:'Connecte-toi dans Social d’abord.'};ok.disabled=false;
-  if(r&&r.ok){try{localStorage.setItem('twk_admin',k)}catch(_){}d.remove();render();notify('Admin activé','« Offrir des Éclats » est dans Paramètres › Admin.')}else m.textContent='❌ '+((r&&r.error)||'Erreur')};setTimeout(()=>{const k=$('adm-k');if(k)k.focus()},100)}
-const SLOTN={b:'Bannière',f:'Effet photo',m:'Bulle',s:'Envoi',o:'Son',g:'Badge',n:'Pseudo',t:'Titre',c:'Console',r:'Roue',u:'Thème appli'},ITM=Object.fromEntries(SHOP.items.map(x=>[x.id,x])),nf=n=>n==null?'–':Number(n).toLocaleString('fr-FR');
-function admItem(){const d=admBox('<h3>🗑️ Retirer un objet</h3><p>Tape le code ami du joueur pour voir ses objets.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div id="adm-l" class="aitl"></div><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Voir ses objets</button></div>');if(!d)return;
+function admLogin(){const d=admBox(_T_('<h3>🔐 Accès admin</h3><p>Colle ta clé admin (une seule fois sur ce téléphone).</p><label>Clé admin<input id="adm-k" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-ok">Valider</button></div>'));if(!d)return;
+ const m=$('adm-m'),ok=$('adm-ok');ok.onclick=async()=>{const k=$('adm-k').value.trim();if(!k)return;ok.disabled=true;m.textContent=_T_('Vérification…');const o=G.social.online&&G.social.online();const r=o?await o.api('admcheck',{admin:k}):{error:_T_('Connecte-toi dans Social d’abord.')};ok.disabled=false;
+  if(r&&r.ok){try{localStorage.setItem('twk_admin',k)}catch(_){}d.remove();render();notify(_T_('Admin activé'),_T_('« Offrir des Éclats » est dans Paramètres › Admin.'))}else m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))};setTimeout(()=>{const k=$('adm-k');if(k)k.focus()},100)}
+const SLOTN={b:_T_('Bannière'),f:_T_('Effet photo'),m:_T_('Bulle'),s:_T_('Envoi'),o:_T_('Son'),g:_T_('Badge'),n:_T_('Pseudo'),t:_T_('Titre'),c:_T_('Console'),r:_T_('Roue'),u:_T_('Thème appli')},ITM=Object.fromEntries(SHOP.items.map(x=>[x.id,x])),nf=n=>n==null?'–':Number(n).toLocaleString(LOC);
+function admItem(){const d=admBox(_T_('<h3>🗑️ Retirer un objet</h3><p>Tape le code ami du joueur pour voir ses objets.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div id="adm-l" class="aitl"></div><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Voir ses objets</button></div>'));if(!d)return;
  const m=$('adm-m'),go=$('adm-go'),L=$('adm-l');let code='';
- go.onclick=async()=>{code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}
-  go.disabled=true;m.textContent='Recherche du joueur…';L.innerHTML='';const r=await admApi('admitem',{code,dry:1});go.disabled=false;
-  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');return}
+ go.onclick=async()=>{code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent=_T_('⚠️ Le code ami fait 6 caractères.');return}
+  go.disabled=true;m.textContent=_T_('Recherche du joueur…');L.innerHTML='';const r=await admApi('admitem',{code,dry:1});go.disabled=false;
+  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));return}
   const ids=[...new Set([...(r.own||[]),...Object.values(r.eq||{})])].filter(id=>ITM[id]).sort((x,y)=>(ITM[x].slot+ITM[x].name).localeCompare(ITM[y].slot+ITM[y].name));
-  m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') : '+ids.length+' objet'+(ids.length>1?'s':'');
-  L.innerHTML=ids.map(id=>{const it=ITM[id],on=(r.eq||{})[it.slot]===id;return '<div class="ait"><span><small>'+(SLOTN[it.slot]||it.slot)+'</small>'+escA(it.name)+(on?' <em>équipé</em>':'')+'</span><button data-id="'+id+'">Retirer</button></div>'}).join('')||'<p>Aucun objet acheté.</p>'};
+  m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') : '+ids.length+_T_(' objet')+(ids.length>1?'s':'');
+  L.innerHTML=ids.map(id=>{const it=ITM[id],on=(r.eq||{})[it.slot]===id;return '<div class="ait"><span><small>'+(SLOTN[it.slot]||it.slot)+'</small>'+escA(it.name)+(on?_T_(' <em>équipé</em>'):'')+'</span><button data-id="'+id+_T_('">Retirer</button></div>')}).join('')||_T_('<p>Aucun objet acheté.</p>')};
  L.addEventListener('click',async e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;
-  if(!b.dataset.ok){b.dataset.ok='1';b.textContent='Sûr ?';b.classList.add('warn');return}
+  if(!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');b.classList.add('warn');return}
   b.disabled=true;b.textContent='…';const r=await admApi('admitem',{code,item:b.dataset.id});
-  if(r&&r.ok){b.closest('.ait').remove();m.innerHTML='✅ <b>'+escA(r.name)+'</b> retiré à <b>'+escA(r.pseudo)+'</b>.'}else{b.disabled=false;b.textContent='Retirer';delete b.dataset.ok;b.classList.remove('warn');m.textContent='❌ '+((r&&r.error)||'Erreur')}});
+  if(r&&r.ok){b.closest('.ait').remove();m.innerHTML='✅ <b>'+escA(r.name)+_T_('</b> retiré à <b>')+escA(r.pseudo)+'</b>.'}else{b.disabled=false;b.textContent=_T_('Retirer');delete b.dataset.ok;b.classList.remove('warn');m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))}});
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
-function admStats(){const d=admBox('<h3>📊 Joueurs TWIKAP</h3><div id="adm-s" class="ast"><p>Chargement…</p></div><p class="mut2" style="font-size:12.5px">Seuls les joueurs avec un compte sont comptés ici. Les visiteurs sans compte sont dans Google Analytics.</p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>');if(!d)return;
+function admStats(){const d=admBox(_T_('<h3>📊 Joueurs TWIKAP</h3><div id="adm-s" class="ast"><p>Chargement…</p></div><p class="mut2" style="font-size:12.5px">Seuls les joueurs avec un compte sont comptés ici. Les visiteurs sans compte sont dans Google Analytics.</p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>'));if(!d)return;
  const S=$('adm-s'),go=$('adm-go');
- const load=async()=>{go.disabled=true;S.innerHTML='<p>Chargement…</p>';const r=await admApi('admstats');go.disabled=false;
-  if(!r||!r.ok){S.innerHTML='<p>❌ '+escA((r&&r.error)||'Erreur')+'</p>';return}
+ const load=async()=>{go.disabled=true;S.innerHTML=_T_('<p>Chargement…</p>');const r=await admApi('admstats');go.disabled=false;
+  if(!r||!r.ok){S.innerHTML='<p>❌ '+escA((r&&r.error)||_T_('Erreur'))+'</p>';return}
   const p=r.pres||{},acts=Object.entries(p.acts||{}).sort((x,y)=>y[1]-x[1]).map(([g,n])=>escA(g)+' '+n).join(', ');
   const row=(i,l,v,sub)=>'<div class="asr"><i>'+i+'</i><span>'+l+(sub?'<small>'+sub+'</small>':'')+'</span><b>'+v+'</b></div>';
-  S.innerHTML=row('👥','Comptes créés',nf(r.users))+row('🆕','Nouveaux aujourd’hui',nf(r.newDay),nf(r.newWeek)+' sur 7 jours')+row('🟢','En ligne maintenant',nf(p.online),acts?'En jeu : '+acts:'')+row('📅','Venus aujourd’hui',nf(p.today),nf(p.week)+' sur 7 jours')+row('🔔','Appareils avec notifs',nf(r.tokens))};
+  S.innerHTML=row('👥',_T_('Comptes créés'),nf(r.users))+row('🆕',_T_('Nouveaux aujourd’hui'),nf(r.newDay),nf(r.newWeek)+' sur 7 jours')+row('🟢',_T_('En ligne maintenant'),nf(p.online),acts?_T_('En jeu : ')+acts:'')+row('📅',_T_('Venus aujourd’hui'),nf(p.today),nf(p.week)+' sur 7 jours')+row('🔔',_T_('Appareils avec notifs'),nf(r.tokens))};
  go.onclick=load;load()}
 // Modération : signalements à traiter et sanctions (muet 24 h / 7 j, bannir, lever)
-const fdt=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-function admFlags(){const d=admBox('<h3>🚩 Signalements</h3><div id="adm-l" class="afl"><p>Chargement…</p></div><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>');if(!d)return;
- const L=$('adm-l'),m=$('adm-m'),go=$('adm-go'),none='<p>Aucun signalement en attente 👍</p>';
- const card=f=>'<div class="afi" data-id="'+escA(f.id)+'"><b>'+escA(f.toPseudo)+' <small>#'+escA(f.toCode)+'</small></b><span class="afw">'+escA(f.why)+' · '+(f.ctx==='profil'?'profil':f.ctx==='groupe'?'message de groupe':'message')+'</span>'+(f.x?'<q>'+escA(f.x)+'</q>':'')+(f.ctx==='profil'&&f.bio?'<q>Bio : '+escA(f.bio)+'</q>':'')+(f.img||f.au?'<button class="afm" data-a="media">'+(f.img?'📷 Voir la photo':'🎤 Écouter le vocal')+'</button><div class="afmd"></div>':'')+'<small>Signalé par '+escA(f.byPseudo)+(f.at?' · '+fdt(f.at):'')+'</small><div class="afb"><button data-a="ok" class="out">Classer</button><button data-a="m1">Muet 24 h</button><button data-a="m7">Muet 7 j</button><button data-a="ban" class="warn">Bannir</button></div></div>';
- const load=async()=>{go.disabled=true;L.innerHTML='<p>Chargement…</p>';const r=await admApi('admflags');go.disabled=false;if(!r||!r.ok){L.innerHTML='<p>❌ '+escA((r&&r.error)||'Erreur')+'</p>';return}L.innerHTML=r.items.length?r.items.map(card).join(''):none};
+const fdt=t=>new Date(t).toLocaleString(LOC,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+function admFlags(){const d=admBox(_T_('<h3>🚩 Signalements</h3><div id="adm-l" class="afl"><p>Chargement…</p></div><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>'));if(!d)return;
+ const L=$('adm-l'),m=$('adm-m'),go=$('adm-go'),none=_T_('<p>Aucun signalement en attente 👍</p>');
+ const card=f=>'<div class="afi" data-id="'+escA(f.id)+'"><b>'+escA(f.toPseudo)+' <small>#'+escA(f.toCode)+'</small></b><span class="afw">'+escA(f.why)+' · '+(f.ctx==='profil'?'profil':f.ctx==='groupe'?_T_('message de groupe'):'message')+'</span>'+(f.x?'<q>'+escA(f.x)+'</q>':'')+(f.ctx==='profil'&&f.bio?_T_('<q>Bio : ')+escA(f.bio)+'</q>':'')+(f.img||f.au?'<button class="afm" data-a="media">'+(f.img?_T_('📷 Voir la photo'):_T_('🎤 Écouter le vocal'))+'</button><div class="afmd"></div>':'')+_T_('<small>Signalé par ')+escA(f.byPseudo)+(f.at?' · '+fdt(f.at):'')+_T_('</small><div class="afb"><button data-a="ok" class="out">Classer</button><button data-a="m1">Muet 24 h</button><button data-a="m7">Muet 7 j</button><button data-a="ban" class="warn">Bannir</button></div></div>');
+ const load=async()=>{go.disabled=true;L.innerHTML=_T_('<p>Chargement…</p>');const r=await admApi('admflags');go.disabled=false;if(!r||!r.ok){L.innerHTML='<p>❌ '+escA((r&&r.error)||_T_('Erreur'))+'</p>';return}L.innerHTML=r.items.length?r.items.map(card).join(''):none};
  L.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;const it=b.closest('.afi'),id=it.dataset.id,a=b.dataset.a;
-  if(a==='media'){b.disabled=true;const r=await admApi('admmedia',{id});if(r&&r.ok){it.querySelector('.afmd').innerHTML=(r.img?'<img src="'+escA(r.img)+'" alt="">':'')+(r.au?'<audio controls src="'+escA(r.au)+'"></audio>':'');b.remove()}else{b.disabled=false;m.textContent='❌ '+((r&&r.error)||'Erreur')}return}
-  if(a==='ban'&&!b.dataset.ok){b.dataset.ok='1';b.textContent='Sûr ?';return}
+  if(a==='media'){b.disabled=true;const r=await admApi('admmedia',{id});if(r&&r.ok){it.querySelector('.afmd').innerHTML=(r.img?'<img src="'+escA(r.img)+'" alt="">':'')+(r.au?'<audio controls src="'+escA(r.au)+'"></audio>':'');b.remove()}else{b.disabled=false;m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))}return}
+  if(a==='ban'&&!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');return}
   const bs=it.querySelectorAll('.afb button');bs.forEach(x=>x.disabled=true);const r=await admApi('admmod',{flag:id,do:a});
-  if(r&&r.ok){it.remove();m.innerHTML=a==='ok'?'✅ Signalement classé.':'✅ <b>'+escA(r.pseudo)+'</b> '+(a==='ban'?'banni'+(r.auth==='ok'?' (compte désactivé)':''):'en mode muet '+(a==='m1'?'24 h':'7 jours'))+'.';if(!L.querySelector('.afi'))L.innerHTML=none}
-  else{bs.forEach(x=>x.disabled=false);m.textContent='❌ '+((r&&r.error)||'Erreur')}});
+  if(r&&r.ok){it.remove();m.innerHTML=a==='ok'?_T_('✅ Signalement classé.'):'✅ <b>'+escA(r.pseudo)+'</b> '+(a==='ban'?'banni'+(r.auth==='ok'?_T_(' (compte désactivé)'):''):_T_('en mode muet ')+(a==='m1'?'24 h':'7 jours'))+'.';if(!L.querySelector('.afi'))L.innerHTML=none}
+  else{bs.forEach(x=>x.disabled=false);m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))}});
  go.onclick=load;load()}
-function admBans(){const d=admBox('<h3>🚫 Sanctions</h3><p>Tape le code ami du joueur.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div id="adm-a" class="afb"></div><h4 class="afh">En cours</h4><div id="adm-l" class="aitl"><p>Chargement…</p></div><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>');if(!d)return;
+function admBans(){const d=admBox(_T_('<h3>🚫 Sanctions</h3><p>Tape le code ami du joueur.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div id="adm-a" class="afb"></div><h4 class="afh">En cours</h4><div id="adm-l" class="aitl"><p>Chargement…</p></div><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
  const m=$('adm-m'),go=$('adm-go'),A=$('adm-a'),L=$('adm-l');let code='';
- const st=r=>r.b?'🚫 banni':r.m>Date.now()?'🔇 muet jusqu’au '+fdt(r.m):'✅ aucune sanction';
- const list=async()=>{const r=await admApi('admbans');if(!r||!r.ok){L.innerHTML='<p>❌ '+escA((r&&r.error)||'Erreur')+'</p>';return}L.innerHTML=r.items.length?r.items.map(x=>'<div class="ait"><span><small>'+escA(st(x))+'</small>'+escA(x.pseudo)+(x.code?' #'+escA(x.code):'')+'</span>'+(x.code?'<button data-code="'+escA(x.code)+'">Lever</button>':'')+'</div>').join(''):'<p>Personne n’est sanctionné.</p>'};
- const act=async(c,a)=>{const r=await admApi('admmod',{code:c,do:a});if(r&&r.ok){m.innerHTML='✅ <b>'+escA(r.pseudo)+'</b> : '+(a==='lift'?'sanction levée':a==='ban'?'banni'+(r.auth==='ok'?' (compte désactivé)':''):'muet '+(a==='m1'?'24 h':'7 jours'))+'.';A.innerHTML='';list()}else{m.textContent='❌ '+((r&&r.error)||'Erreur');A.querySelectorAll('button').forEach(x=>x.disabled=false)}};
- go.onclick=async()=>{code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}go.disabled=true;m.textContent='Recherche du joueur…';A.innerHTML='';const r=await admApi('admmod',{code,do:'look'});go.disabled=false;
-  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');return}m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') : '+escA(st(r));A.innerHTML='<button data-a="m1">Muet 24 h</button><button data-a="m7">Muet 7 j</button><button data-a="ban" class="warn">Bannir</button>'+(r.b||r.m>Date.now()?'<button data-a="lift" class="out">Lever</button>':'')};
- A.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;if(b.dataset.a==='ban'&&!b.dataset.ok){b.dataset.ok='1';b.textContent='Sûr ?';return}A.querySelectorAll('button').forEach(x=>x.disabled=true);act(code,b.dataset.a)});
- L.addEventListener('click',e=>{const b=e.target.closest('button[data-code]');if(!b||b.disabled)return;if(!b.dataset.ok){b.dataset.ok='1';b.textContent='Sûr ?';return}b.disabled=true;act(b.dataset.code,'lift')});
+ const st=r=>r.b?'🚫 banni':r.m>Date.now()?_T_('🔇 muet jusqu’au ')+fdt(r.m):_T_('✅ aucune sanction');
+ const list=async()=>{const r=await admApi('admbans');if(!r||!r.ok){L.innerHTML='<p>❌ '+escA((r&&r.error)||_T_('Erreur'))+'</p>';return}L.innerHTML=r.items.length?r.items.map(x=>'<div class="ait"><span><small>'+escA(st(x))+'</small>'+escA(x.pseudo)+(x.code?' #'+escA(x.code):'')+'</span>'+(x.code?'<button data-code="'+escA(x.code)+_T_('">Lever</button>'):'')+'</div>').join(''):_T_('<p>Personne n’est sanctionné.</p>')};
+ const act=async(c,a)=>{const r=await admApi('admmod',{code:c,do:a});if(r&&r.ok){m.innerHTML='✅ <b>'+escA(r.pseudo)+'</b> : '+(a==='lift'?_T_('sanction levée'):a==='ban'?'banni'+(r.auth==='ok'?_T_(' (compte désactivé)'):''):_T_('muet ')+(a==='m1'?'24 h':'7 jours'))+'.';A.innerHTML='';list()}else{m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));A.querySelectorAll('button').forEach(x=>x.disabled=false)}};
+ go.onclick=async()=>{code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent=_T_('⚠️ Le code ami fait 6 caractères.');return}go.disabled=true;m.textContent=_T_('Recherche du joueur…');A.innerHTML='';const r=await admApi('admmod',{code,do:'look'});go.disabled=false;
+  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));return}m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') : '+escA(st(r));A.innerHTML=_T_('<button data-a="m1">Muet 24 h</button><button data-a="m7">Muet 7 j</button><button data-a="ban" class="warn">Bannir</button>')+(r.b||r.m>Date.now()?_T_('<button data-a="lift" class="out">Lever</button>'):'')};
+ A.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;if(b.dataset.a==='ban'&&!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');return}A.querySelectorAll('button').forEach(x=>x.disabled=true);act(code,b.dataset.a)});
+ L.addEventListener('click',e=>{const b=e.target.closest('button[data-code]');if(!b||b.disabled)return;if(!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');return}b.disabled=true;act(b.dataset.code,'lift')});
  list();setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
-function admReset(rec){const d=admBox((rec?'<h3>🏆 Effacer les records d’un tricheur</h3><p>Ses records et ses victoires Puissance 4 repartent à zéro, et il ne peut plus en publier (ni au défi du jour). « Lever la sanction » dans les signalements annule ce blocage.</p>':'<h3>🧹 Réinitialiser un joueur</h3><p>Ses Éclats, ses achats et ses objets équipés repartent à zéro. Il garde son compte, ses amis et ses scores.</p>')+'<label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>');if(!d)return;
- let step=0;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent='Vérifier'};$('adm-c').addEventListener('input',reset);
- go.onclick=async()=>{const code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}
-  go.disabled=true;m.textContent=step?'Réinitialisation…':'Recherche du joueur…';const r=await admApi(rec?'admrec':'admreset',{code,dry:step?0:1});go.disabled=false;
-  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');reset();return}
-  if(!step){step=1;m.innerHTML=(rec?'Effacer les records de ':'Tout remettre à zéro pour ')+'<b>'+escA(r.pseudo)+'</b> (#'+code+') ? Impossible d’annuler.';go.textContent=rec?'Effacer les records':'Réinitialiser';return}
-  m.innerHTML='✅ <b>'+escA(r.pseudo)+'</b> '+(rec?'n’a plus de records.':'repart de zéro.');$('adm-c').value='';reset()};
+function admReset(rec){const d=admBox((rec?_T_('<h3>🏆 Effacer les records d’un tricheur</h3><p>Ses records et ses victoires Puissance 4 repartent à zéro, et il ne peut plus en publier (ni au défi du jour). « Lever la sanction » dans les signalements annule ce blocage.</p>'):_T_('<h3>🧹 Réinitialiser un joueur</h3><p>Ses Éclats, ses achats et ses objets équipés repartent à zéro. Il garde son compte, ses amis et ses scores.</p>'))+_T_('<label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
+ let step=0;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent=_T_('Vérifier')};$('adm-c').addEventListener('input',reset);
+ go.onclick=async()=>{const code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6){m.textContent=_T_('⚠️ Le code ami fait 6 caractères.');return}
+  go.disabled=true;m.textContent=step?_T_('Réinitialisation…'):_T_('Recherche du joueur…');const r=await admApi(rec?'admrec':'admreset',{code,dry:step?0:1});go.disabled=false;
+  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));reset();return}
+  if(!step){step=1;m.innerHTML=(rec?_T_('Effacer les records de '):_T_('Tout remettre à zéro pour '))+'<b>'+escA(r.pseudo)+'</b> (#'+code+_T_(') ? Impossible d’annuler.');go.textContent=rec?_T_('Effacer les records'):_T_('Réinitialiser');return}
+  m.innerHTML='✅ <b>'+escA(r.pseudo)+'</b> '+(rec?_T_('n’a plus de records.'):_T_('repart de zéro.'));$('adm-c').value='';reset()};
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
-function admCofoModal(){const d=admBox('<h3>👑 Co-fondateur</h3><p>Le joueur reçoit les 8 objets Co-fondateur d’un coup. Ils n’apparaissent dans la boutique que pour lui.</p><label>Pseudo ou code ami<input id="adm-c" maxlength="30" placeholder="Pseudo exact ou ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>');if(!d)return;
- let step=0,off=false;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent='Vérifier'};$('adm-c').addEventListener('input',reset);
- go.onclick=async()=>{const q=$('adm-c').value.trim();if(q.length<2){m.textContent='⚠️ Écris son pseudo ou son code ami.';return}
-  go.disabled=true;m.textContent=step?'Envoi…':'Recherche du joueur…';const r=await admApi('admcofo',{q,off:off?1:0,dry:step?0:1});const code=r&&r.code||'';go.disabled=false;
-  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');reset();return}
-  if(!step){step=1;off=!!r.has;m.innerHTML=off?'<b>'+escA(r.pseudo)+'</b> (#'+code+') est déjà Co-fondateur. Lui <b>retirer</b> la collection ?':'Faire de <b>'+escA(r.pseudo)+'</b> (#'+code+') un Co-fondateur ?';go.textContent=off?'Retirer':'Donner';return}
-  m.innerHTML=r.on?'✅ <b>'+escA(r.pseudo)+'</b> est Co-fondateur'+(r.push&&r.push.sent?' · notif envoyée':'')+' !':'Collection retirée à <b>'+escA(r.pseudo)+'</b>.';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
+function admCofoModal(){const d=admBox(_T_('<h3>👑 Co-fondateur</h3><p>Le joueur reçoit les 8 objets Co-fondateur d’un coup. Ils n’apparaissent dans la boutique que pour lui.</p><label>Pseudo ou code ami<input id="adm-c" maxlength="30" placeholder="Pseudo exact ou ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
+ let step=0,off=false;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent=_T_('Vérifier')};$('adm-c').addEventListener('input',reset);
+ go.onclick=async()=>{const q=$('adm-c').value.trim();if(q.length<2){m.textContent=_T_('⚠️ Écris son pseudo ou son code ami.');return}
+  go.disabled=true;m.textContent=step?_T_('Envoi…'):_T_('Recherche du joueur…');const r=await admApi('admcofo',{q,off:off?1:0,dry:step?0:1});const code=r&&r.code||'';go.disabled=false;
+  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));reset();return}
+  if(!step){step=1;off=!!r.has;m.innerHTML=off?'<b>'+escA(r.pseudo)+'</b> (#'+code+_T_(') est déjà Co-fondateur. Lui <b>retirer</b> la collection ?'):_T_('Faire de <b>')+escA(r.pseudo)+'</b> (#'+code+_T_(') un Co-fondateur ?');go.textContent=off?_T_('Retirer'):_T_('Donner');return}
+  m.innerHTML=r.on?'✅ <b>'+escA(r.pseudo)+_T_('</b> est Co-fondateur')+(r.push&&r.push.sent?_T_(' · notif envoyée'):'')+' !':_T_('Collection retirée à <b>')+escA(r.pseudo)+'</b>.';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
-function admFxModal(){const d=admBox('<h3>⚜️ Droit Fondateur</h3><p>Le gagnant de l’événement pourra acheter les objets Fondateur sans avoir fait tous les tours de roue demandés.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>Événement (pour ton historique)<input id="adm-r" maxlength="60" value="Événement TWIKAP"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>');if(!d)return;
- let step=0,off=false;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent='Vérifier'};['adm-c','adm-r'].forEach(id=>$(id).addEventListener('input',reset));
+function admFxModal(){const d=admBox(_T_('<h3>⚜️ Droit Fondateur</h3><p>Le gagnant de l’événement pourra acheter les objets Fondateur sans avoir fait tous les tours de roue demandés.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>Événement (pour ton historique)<input id="adm-r" maxlength="60" value="Événement TWIKAP"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
+ let step=0,off=false;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent=_T_('Vérifier')};['adm-c','adm-r'].forEach(id=>$(id).addEventListener('input',reset));
  go.onclick=async()=>{const code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,''),why=$('adm-r').value.trim();
-  if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}
-  go.disabled=true;m.textContent=step?'Envoi…':'Recherche du joueur…';const r=await admApi('admfx',{code,r:why,off:off?1:0,dry:step?0:1});go.disabled=false;
-  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');reset();return}
-  if(!step){step=1;off=!!r.had;m.innerHTML=(off?'<b>'+escA(r.pseudo)+'</b> (#'+code+') a déjà le droit Fondateur. Le lui <b>retirer</b> ?':'Donner le droit Fondateur à <b>'+escA(r.pseudo)+'</b> (#'+code+') ? <small>('+(r.ns||0)+' tours de roue)</small>');go.textContent=off?'Retirer':'Donner';return}
-  m.innerHTML=r.on?'✅ <b>'+escA(r.pseudo)+'</b> a le droit Fondateur'+(r.push&&r.push.sent?' · notif envoyée':'')+' !':'Droit retiré à <b>'+escA(r.pseudo)+'</b>.';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
+  if(code.length!==6){m.textContent=_T_('⚠️ Le code ami fait 6 caractères.');return}
+  go.disabled=true;m.textContent=step?_T_('Envoi…'):_T_('Recherche du joueur…');const r=await admApi('admfx',{code,r:why,off:off?1:0,dry:step?0:1});go.disabled=false;
+  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));reset();return}
+  if(!step){step=1;off=!!r.had;m.innerHTML=(off?'<b>'+escA(r.pseudo)+'</b> (#'+code+_T_(') a déjà le droit Fondateur. Le lui <b>retirer</b> ?'):_T_('Donner le droit Fondateur à <b>')+escA(r.pseudo)+'</b> (#'+code+') ? <small>('+(r.ns||0)+_T_(' tours de roue)</small>'));go.textContent=off?_T_('Retirer'):_T_('Donner');return}
+  m.innerHTML=r.on?'✅ <b>'+escA(r.pseudo)+_T_('</b> a le droit Fondateur')+(r.push&&r.push.sent?_T_(' · notif envoyée'):'')+' !':_T_('Droit retiré à <b>')+escA(r.pseudo)+'</b>.';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
-function admContest(){const d=admBox('<h3>📣 Concours</h3><p>Affiché dans la bulle TWIKAP+ de tous les joueurs. Laisse le titre vide pour retirer le concours.</p><label>Titre<input id="adm-ti" maxlength="60" placeholder="Concours de Noël"></label><label>Règles / lot<textarea id="adm-tx" maxlength="400" rows="4" placeholder="Le meilleur score sur Carnage gagne 5 000 Éclats"></textarea></label><label>Durée (jours)<input id="adm-d" type="number" inputmode="numeric" value="7" min="1" max="31"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Publier</button></div>');if(!d)return;
- const m=$('adm-m'),go=$('adm-go');go.onclick=async()=>{go.disabled=true;m.textContent='Envoi…';const r=await admApi('admcontest',{ti:$('adm-ti').value,tx:$('adm-tx').value,days:+$('adm-d').value||7});go.disabled=false;
-  if(r&&r.ok){m.textContent=r.off?'✅ Concours retiré.':'✅ Concours publié dans la bulle de tout le monde.'}else m.textContent='❌ '+((r&&r.error)||'Erreur')}}
-function admModal(){const d=admBox('<h3>🎁 Offrir des Éclats</h3><p>Le gagnant te donne son code ami (Social › Profil).</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>Éclats<input id="adm-n" type="number" inputmode="numeric" value="500" min="1"></label><label>Raison (écrite dans sa notif)<input id="adm-r" maxlength="60" value="Concours TikTok"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>');if(!d)return;
- let step=0;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent='Vérifier'};['adm-c','adm-n','adm-r'].forEach(id=>$(id).addEventListener('input',reset));
- go.onclick=async()=>{const code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,''),n=Math.floor(+$('adm-n').value||0),why=$('adm-r').value.trim()||'Cadeau TWIKAP';
-  if(code.length!==6){m.textContent='⚠️ Le code ami fait 6 caractères.';return}if(!(n>=1&&n<=1e9)){m.textContent='⚠️ Entre 1 et 1 milliard d’Éclats.';return}
-  go.disabled=true;m.textContent=step?'Envoi…':'Recherche du joueur…';const r=await admApi('admgift',{code,n,r:why,dry:step?0:1});go.disabled=false;
-  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||'Erreur');reset();return}
-  if(!step){step=1;m.innerHTML='Envoyer <b>'+n.toLocaleString('fr-FR')+' 💎</b> à <b>'+escA(r.pseudo)+'</b> (#'+code+') ?';go.textContent='Envoyer';return}
-  m.innerHTML='✅ <b>'+n.toLocaleString('fr-FR')+' 💎</b> envoyés à <b>'+escA(r.pseudo)+'</b>'+(r.push&&r.push.sent?' · notif envoyée':'')+' !';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
+function admContest(){const d=admBox(_T_('<h3>📣 Concours</h3><p>Affiché dans la bulle TWIKAP+ de tous les joueurs. Laisse le titre vide pour retirer le concours.</p><label>Titre<input id="adm-ti" maxlength="60" placeholder="Concours de Noël"></label><label>Règles / lot<textarea id="adm-tx" maxlength="400" rows="4" placeholder="Le meilleur score sur Carnage gagne 5 000 Éclats"></textarea></label><label>Durée (jours)<input id="adm-d" type="number" inputmode="numeric" value="7" min="1" max="31"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Publier</button></div>'));if(!d)return;
+ const m=$('adm-m'),go=$('adm-go');go.onclick=async()=>{go.disabled=true;m.textContent=_T_('Envoi…');const r=await admApi('admcontest',{ti:$('adm-ti').value,tx:$('adm-tx').value,days:+$('adm-d').value||7});go.disabled=false;
+  if(r&&r.ok){m.textContent=r.off?_T_('✅ Concours retiré.'):_T_('✅ Concours publié dans la bulle de tout le monde.')}else m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))}}
+function admModal(){const d=admBox(_T_('<h3>🎁 Offrir des Éclats</h3><p>Le gagnant te donne son code ami (Social › Profil).</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>Éclats<input id="adm-n" type="number" inputmode="numeric" value="500" min="1"></label><label>Raison (écrite dans sa notif)<input id="adm-r" maxlength="60" value="Concours TikTok"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
+ let step=0;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent=_T_('Vérifier')};['adm-c','adm-n','adm-r'].forEach(id=>$(id).addEventListener('input',reset));
+ go.onclick=async()=>{const code=$('adm-c').value.toUpperCase().replace(/[^A-Z0-9]/g,''),n=Math.floor(+$('adm-n').value||0),why=$('adm-r').value.trim()||_T_('Cadeau TWIKAP');
+  if(code.length!==6){m.textContent=_T_('⚠️ Le code ami fait 6 caractères.');return}if(!(n>=1&&n<=1e9)){m.textContent=_T_('⚠️ Entre 1 et 1 milliard d’Éclats.');return}
+  go.disabled=true;m.textContent=step?_T_('Envoi…'):_T_('Recherche du joueur…');const r=await admApi('admgift',{code,n,r:why,dry:step?0:1});go.disabled=false;
+  if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));reset();return}
+  if(!step){step=1;m.innerHTML=_T_('Envoyer <b>')+n.toLocaleString(LOC)+_T_(' 💎</b> à <b>')+escA(r.pseudo)+'</b> (#'+code+') ?';go.textContent=_T_('Envoyer');return}
+  m.innerHTML='✅ <b>'+n.toLocaleString(LOC)+_T_(' 💎</b> envoyés à <b>')+escA(r.pseudo)+'</b>'+(r.push&&r.push.sent?_T_(' · notif envoyée'):'')+' !';$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 const row=(k,l,d,on)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><i class="tg'+(on?' on':'')+'"></i></button>';
 const link=(k,l,d)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><em>›</em></button>';
 function render(){root.innerHTML='<div class="setp">'+
- '<h4>Son et sensations</h4>'+row('mute','Son','Bruitages des jeux et de l’accueil',!mute)+row('msgsnd','Son des messages','Petit bip quand un ami t’écrit',st.get('msgsnd')!==2)+row('novib','Vibrations','Le téléphone vibre aux moments forts',st.get('novib')!==1)+row('noshake','Tremblements d’écran','L’écran tremble lors des chocs et explosions',st.get('noshake')!==1)+
- '<h4>Personnalisation</h4>'+link('theme','🌗 Thème',themeName())+row('nobout','Contours des boutons','Un liseré autour de chaque bouton pour mieux les voir',st.get('nobout')!==1)+row('nobub','Bulle TWIKAP+','La petite bulle déplaçable : défis de la semaine, concours, échanges',st.get('nobub')!==1)+link('chatbg','🖼 Fond des discussions',(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['','Ma photo'])[1])+link('ringtone','🔔 Sonnerie d’appel',localStorage.getItem('arc_ringname')||'Son par défaut')+link('msgtone','💬 Son des messages',localStorage.getItem('arc_msgname')||'Son TWIKAP par défaut')+
- '<h4>Compte et amis</h4>'+link('account','Mon compte','Profil, photo, bio, déconnexion')+row('hideon','Statut en ligne','Tes amis voient quand tu es en ligne et à quoi tu joues',st.get('hideon')!==1)+link('invite','Inviter un ami','Partage le lien de l’appli')+(TN?link('fullscreen','Appels en plein écran','Autorise la sonnerie sur l’écran verrouillé, comme un vrai appel'):'')+link('testpush',(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())?'Tester les notifications':'Activer et tester les notifications','T’envoie une notif pour vérifier que tout marche')+
- (window.__tmRole&&window.__tmRole()?'<h4>🧪 Tests (Fondateur / Co-fondateur)</h4>'+row('tm','TwikapMaster (version test)','Ajoute le jeu dans la bulle TWIKAP+ · visible seulement par toi',st.get('tm')===1)+(st.get('tm')===1?link('tmopen','🎰 Ouvrir TwikapMaster','Machine à sous et village à construire'):''):'')+'<h4>Appli</h4>'+link('update','Rechercher une mise à jour','Version installée : '+WEB_VERSION)+link('tips','Réafficher les astuces','Les petites explications au lancement des jeux')+link('bug','🐞 Signaler un bug','Quelque chose ne marche pas ? Dis-le-nous')+(STORE?'':link('site','Site de TWIKAP Arcade','Télécharger, installer, questions fréquentes'))+row('stats','Statistiques anonymes','Compte les visites et les jeux lancés (Google Analytics)',!!(window.TWKStats&&window.TWKStats.choice()==='oui'))+link('cgu','Conditions d’utilisation','Règles de conduite, signalements et sanctions')+link('privacy','Confidentialité','Données utilisées et suppression du compte')+(STORE?'':link('kofi','Soutenir le projet','Faire un don sur Ko-fi'))+
- (admKey()?'<h4>Admin</h4>'+link('admflags','🚩 Signalements','Messages et joueurs signalés : classer, rendre muet, bannir')+link('admbans','🚫 Sanctions','Rendre muet ou bannir avec un code ami, lever une sanction')+link('admgift','🎁 Offrir des Éclats','Concours : envoie des Éclats à un joueur avec son code ami')+link('admcontest','📣 Annoncer un concours','Affiché à tout le monde dans la bulle TWIKAP+')+link('admfx','⚜️ Droit Fondateur','Événement : autorise un joueur à acheter les objets Fondateur')+link('admcofo','👑 Co-fondateur','Donne (ou retire) toute la collection Co-fondateur à un joueur')+link('admstats','📊 Statistiques des joueurs','Comptes créés, nouveaux, en ligne, venus aujourd’hui')+link('admitem','🗑️ Retirer un objet','Enlève un seul objet de la boutique à un joueur')+link('admreset','🧹 Réinitialiser un joueur','Remet à zéro ses Éclats et ses achats de la boutique')+link('admrec','🏆 Effacer les records d’un tricheur','Records et victoires à zéro, il ne peut plus en publier')+link('admoff','Retirer l’accès admin','Sur ce téléphone seulement'):'')+'<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>'+(confirmWipe?'Appuie encore pour confirmer':'Effacer mes records sur ce téléphone')+'</b><small>Les scores en ligne restent dans les classements</small></span></button>'+
- '<p class="mut tiny center" data-set="ver">TWIKAP Arcade · version '+WEB_VERSION+'</p></div>'}
+ _T_('<h4>Son et sensations</h4>')+row('mute',_T_('Son'),_T_('Bruitages des jeux et de l’accueil'),!mute)+row('msgsnd',_T_('Son des messages'),_T_('Petit bip quand un ami t’écrit'),st.get('msgsnd')!==2)+row('novib',_T_('Vibrations'),_T_('Le téléphone vibre aux moments forts'),st.get('novib')!==1)+row('noshake',_T_('Tremblements d’écran'),_T_('L’écran tremble lors des chocs et explosions'),st.get('noshake')!==1)+
+ _T_('<h4>Personnalisation</h4>')+link('lang','🌐 Langue · Language',langName())+link('theme',_T_('🌗 Thème'),themeName())+row('nobout',_T_('Contours des boutons'),_T_('Un liseré autour de chaque bouton pour mieux les voir'),st.get('nobout')!==1)+row('nobub',_T_('Bulle TWIKAP+'),_T_('La petite bulle déplaçable : défis de la semaine, concours, échanges'),st.get('nobub')!==1)+link('chatbg',_T_('🖼 Fond des discussions'),(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['',_T_('Ma photo')])[1])+link('ringtone',_T_('🔔 Sonnerie d’appel'),localStorage.getItem('arc_ringname')||_T_('Son par défaut'))+link('msgtone',_T_('💬 Son des messages'),localStorage.getItem('arc_msgname')||_T_('Son TWIKAP par défaut'))+
+ _T_('<h4>Compte et amis</h4>')+link('account',_T_('Mon compte'),_T_('Profil, photo, bio, déconnexion'))+row('hideon',_T_('Statut en ligne'),_T_('Tes amis voient quand tu es en ligne et à quoi tu joues'),st.get('hideon')!==1)+link('invite',_T_('Inviter un ami'),_T_('Partage le lien de l’appli'))+(TN?link('fullscreen',_T_('Appels en plein écran'),_T_('Autorise la sonnerie sur l’écran verrouillé, comme un vrai appel')):'')+link('testpush',(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())?_T_('Tester les notifications'):_T_('Activer et tester les notifications'),_T_('T’envoie une notif pour vérifier que tout marche'))+
+ (window.__tmRole&&window.__tmRole()?_T_('<h4>🧪 Tests (Fondateur / Co-fondateur)</h4>')+row('tm',_T_('TwikapMaster (version test)'),_T_('Ajoute le jeu dans la bulle TWIKAP+ · visible seulement par toi'),st.get('tm')===1)+(st.get('tm')===1?link('tmopen',_T_('🎰 Ouvrir TwikapMaster'),_T_('Machine à sous et village à construire')):''):'')+_T_('<h4>Appli</h4>')+link('update',_T_('Rechercher une mise à jour'),_T_('Version installée : ')+WEB_VERSION)+link('tips',_T_('Réafficher les astuces'),_T_('Les petites explications au lancement des jeux'))+link('bug',_T_('🐞 Signaler un bug'),_T_('Quelque chose ne marche pas ? Dis-le-nous'))+(STORE?'':link('site',_T_('Site de TWIKAP Arcade'),_T_('Télécharger, installer, questions fréquentes')))+row('stats',_T_('Statistiques anonymes'),_T_('Compte les visites et les jeux lancés (Google Analytics)'),!!(window.TWKStats&&window.TWKStats.choice()==='oui'))+link('cgu',_T_('Conditions d’utilisation'),_T_('Règles de conduite, signalements et sanctions'))+link('privacy',_T_('Confidentialité'),_T_('Données utilisées et suppression du compte'))+(STORE?'':link('kofi',_T_('Soutenir le projet'),_T_('Faire un don sur Ko-fi')))+
+ (admKey()?_T_('<h4>Admin</h4>')+link('admflags',_T_('🚩 Signalements'),_T_('Messages et joueurs signalés : classer, rendre muet, bannir'))+link('admbans',_T_('🚫 Sanctions'),_T_('Rendre muet ou bannir avec un code ami, lever une sanction'))+link('admgift',_T_('🎁 Offrir des Éclats'),_T_('Concours : envoie des Éclats à un joueur avec son code ami'))+link('admcontest',_T_('📣 Annoncer un concours'),_T_('Affiché à tout le monde dans la bulle TWIKAP+'))+link('admfx',_T_('⚜️ Droit Fondateur'),_T_('Événement : autorise un joueur à acheter les objets Fondateur'))+link('admcofo','👑 Co-fondateur',_T_('Donne (ou retire) toute la collection Co-fondateur à un joueur'))+link('admstats',_T_('📊 Statistiques des joueurs'),_T_('Comptes créés, nouveaux, en ligne, venus aujourd’hui'))+link('admitem',_T_('🗑️ Retirer un objet'),_T_('Enlève un seul objet de la boutique à un joueur'))+link('admreset',_T_('🧹 Réinitialiser un joueur'),_T_('Remet à zéro ses Éclats et ses achats de la boutique'))+link('admrec',_T_('🏆 Effacer les records d’un tricheur'),_T_('Records et victoires à zéro, il ne peut plus en publier'))+link('admoff',_T_('Retirer l’accès admin'),_T_('Sur ce téléphone seulement')):'')+_T_('<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>')+(confirmWipe?_T_('Appuie encore pour confirmer'):_T_('Effacer mes records sur ce téléphone'))+_T_('</b><small>Les scores en ligne restent dans les classements</small></span></button>')+
+ _T_('<p class="mut tiny center" data-set="ver">TWIKAP Arcade · version ')+WEB_VERSION+'</p></div>'}
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b)return;const k=b.dataset.set;snd(500,.03,'triangle',.03);
  if(k!=='wipe')confirmWipe=0;
- if(k==='mute'){mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?'SON OFF':'SON ON';if(!mute)snd(660,.08)}
+ if(k==='mute'){mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?_T_('SON OFF'):_T_('SON ON');if(!mute)snd(660,.08)}
  else if(k==='msgsnd')st.set('msgsnd',st.get('msgsnd')===2?0:2);
- else if(k==='tm'){st.set('tm',st.get('tm')===1?0:1);if(st.get('tm')===1)notify('TwikapMaster','Activé : il est dans la bulle TWIKAP+ et ici dans Paramètres.')}
+ else if(k==='tm'){st.set('tm',st.get('tm')===1?0:1);if(st.get('tm')===1)notify('TwikapMaster',_T_('Activé : il est dans la bulle TWIKAP+ et ici dans Paramètres.'))}
  else if(k==='tmopen'){if(window.__tmOpen)window.__tmOpen();return}
  else if(k==='nobub')st.set('nobub',st.get('nobub')===1?0:1);
  else if(k==='nobout'){st.set('nobout',st.get('nobout')===1?0:1);document.documentElement.classList.toggle('nobout',st.get('nobout')===1)}
@@ -1646,13 +1649,14 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='hideon'){st.set('hideon',st.get('hideon')===1?0:1);window.__presReconnect&&window.__presReconnect()}
  else if(k==='account'){openApp('social');G.social.goTab&&G.social.goTab('me');return}
  else if(k==='invite'){openApp('social');G.social.goTab&&G.social.goTab('friends');return}
- else if(k==='update'){if(window.__twkCheck){notify('Mise à jour','Recherche en cours…');window.__twkCheck()}else location.reload();return}
- else if(k==='fullscreen'){if(!TN)return;try{const r=await TN.canFullScreen();if(r&&r.value)notify('Déjà activé','Les appels s’affichent en plein écran, même téléphone verrouillé.');else{notify('Une seule fois','Active l’interrupteur pour TWIKAP Arcade, puis reviens.');TN.openFullScreenSettings()}}catch(_){notify('Mise à jour requise','Installe l’appli 1.7 pour cette option.')}return}
- else if(k==='testpush'){if(!G.social.online){notify('Connexion requise','Connecte-toi dans Social d’abord.');return}const o=G.social.online(),stt=o.pushStatus();if(stt.startsWith('web')){const iosNoInstall=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone;if(iosNoInstall){notify('Installe l’appli d’abord','Sur iPhone, les notifications ne marchent que si TWIKAP est ajouté à l’écran d’accueil (Partager › Sur l’écran d’accueil), puis ouvert depuis son icône.');return}const w=await o.enableWebPush(o.uid(),true);if(w.error){notify('Notifications non activées',w.error==='denied'?'Tu as refusé les notifications. Réautorise-les dans les réglages du téléphone (Notifications › TWIKAP).':w.error==='ios-install'?'Ton navigateur ne gère pas les notifications. Sur iPhone : iOS 16.4 minimum et appli ajoutée à l’écran d’accueil.':'Raison : '+w.error);return}}if(stt==='nogms'||(FIRE&&!stt.startsWith('web'))){notify('Notifications indisponibles','Cet appareil n’a pas les services Google : les notifications ne peuvent pas arriver quand l’appli est fermée. Messages et appels marchent quand l’appli est ouverte.');return}if(stt==='regerr'&&IOSAPP){notify('Bientôt sur iPhone','Les notifications de l’appli iPhone arrivent dans une prochaine version. En attendant, garde l’appli ouverte pour recevoir messages et appels.');return}if(stt==='regerr'){notify('Notifications pas prêtes','Le téléphone n’a pas réussi à s’inscrire aux notifications. Ferme et rouvre l’appli, puis réessaie.');return}if(stt==='absent'){notify('Mise à jour requise','Installe l’appli 1.6 pour avoir les notifications.');return}if(stt!=='granted'&&!stt.startsWith('web')){notify('Notifications bloquées','Autorise les notifications pour TWIKAP Arcade dans les paramètres du téléphone (état : '+stt+').');return}const r=await o.push('test',o.uid(),{delay:1});if(r&&r.ok)notify('Test lancé','Ferme l’appli maintenant (ou va sur l’écran d’accueil) : la notif arrive dans 10 secondes.');if(r&&r.notoken)notify('Pas encore prêt','Ton téléphone n’a pas encore enregistré son jeton. Ferme et rouvre l’appli, puis réessaie.');else if(r&&r.error)notify('Échec du test','Raison : '+r.error);return}
+ else if(k==='update'){if(window.__twkCheck){notify(_T_('Mise à jour'),_T_('Recherche en cours…'));window.__twkCheck()}else location.reload();return}
+ else if(k==='fullscreen'){if(!TN)return;try{const r=await TN.canFullScreen();if(r&&r.value)notify(_T_('Déjà activé'),_T_('Les appels s’affichent en plein écran, même téléphone verrouillé.'));else{notify(_T_('Une seule fois'),_T_('Active l’interrupteur pour TWIKAP Arcade, puis reviens.'));TN.openFullScreenSettings()}}catch(_){notify(_T_('Mise à jour requise'),_T_('Installe l’appli 1.7 pour cette option.'))}return}
+ else if(k==='testpush'){if(!G.social.online){notify(_T_('Connexion requise'),_T_('Connecte-toi dans Social d’abord.'));return}const o=G.social.online(),stt=o.pushStatus();if(stt.startsWith('web')){const iosNoInstall=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone;if(iosNoInstall){notify(_T_('Installe l’appli d’abord'),_T_('Sur iPhone, les notifications ne marchent que si TWIKAP est ajouté à l’écran d’accueil (Partager › Sur l’écran d’accueil), puis ouvert depuis son icône.'));return}const w=await o.enableWebPush(o.uid(),true);if(w.error){notify(_T_('Notifications non activées'),w.error==='denied'?_T_('Tu as refusé les notifications. Réautorise-les dans les réglages du téléphone (Notifications › TWIKAP).'):w.error==='ios-install'?_T_('Ton navigateur ne gère pas les notifications. Sur iPhone : iOS 16.4 minimum et appli ajoutée à l’écran d’accueil.'):_T_('Raison : ')+w.error);return}}if(stt==='nogms'||(FIRE&&!stt.startsWith('web'))){notify(_T_('Notifications indisponibles'),_T_('Cet appareil n’a pas les services Google : les notifications ne peuvent pas arriver quand l’appli est fermée. Messages et appels marchent quand l’appli est ouverte.'));return}if(stt==='regerr'&&IOSAPP){notify(_T_('Bientôt sur iPhone'),_T_('Les notifications de l’appli iPhone arrivent dans une prochaine version. En attendant, garde l’appli ouverte pour recevoir messages et appels.'));return}if(stt==='regerr'){notify(_T_('Notifications pas prêtes'),_T_('Le téléphone n’a pas réussi à s’inscrire aux notifications. Ferme et rouvre l’appli, puis réessaie.'));return}if(stt==='absent'){notify(_T_('Mise à jour requise'),_T_('Installe l’appli 1.6 pour avoir les notifications.'));return}if(stt!=='granted'&&!stt.startsWith('web')){notify(_T_('Notifications bloquées'),_T_('Autorise les notifications pour TWIKAP Arcade dans les paramètres du téléphone (état : ')+stt+').');return}const r=await o.push('test',o.uid(),{delay:1});if(r&&r.ok)notify(_T_('Test lancé'),_T_('Ferme l’appli maintenant (ou va sur l’écran d’accueil) : la notif arrive dans 10 secondes.'));if(r&&r.notoken)notify(_T_('Pas encore prêt'),_T_('Ton téléphone n’a pas encore enregistré son jeton. Ferme et rouvre l’appli, puis réessaie.'));else if(r&&r.error)notify(_T_('Échec du test'),_T_('Raison : ')+r.error);return}
  else if(k==='bug'){openBugReport();return}
- else if(k==='theme'){const o=['system','light','dark'],t=localStorage.getItem('arc_theme')||'system';localStorage.setItem('arc_theme',o[(o.indexOf(t)+1)%3]);applyTheme();notify('Thème',themeName()+(themeName()==='Comme le téléphone'?' (clair ou sombre selon ton téléphone)':'')+'. Les jeux gardent leur style.')}
+ else if(k==='theme'){const o=['system','light','dark'],t=localStorage.getItem('arc_theme')||'system';localStorage.setItem('arc_theme',o[(o.indexOf(t)+1)%3]);applyTheme();notify(_T_('Thème'),themeName()+(!/^(light|dark)$/.test(localStorage.getItem('arc_theme')||'')?_T_(' (clair ou sombre selon ton téléphone)'):'')+_T_('. Les jeux gardent leur style.'))}
+ else if(k==='lang'){chooser('<h3>🌐 Langue · Language</h3><div class="langl">'+LANGS.map(([c,n])=>'<button class="sbig'+(c===LANG?' on':'')+'" data-c="'+c+'">'+(c===LANG?'✓ ':'')+n+'</button>').join('')+'</div>',(c,d)=>{d.remove();if(c!==LANG)setLang(c)});return}
  else if(k==='chatbg'){openBgChooser(render);return}else if(k==='ringtone'){openToneChooser('ring',render);return}else if(k==='msgtone'){openToneChooser('msg',render);return}
- else if(k==='tips'){try{Object.keys(localStorage).filter(x=>x.startsWith('arc_help_')).forEach(x=>localStorage.removeItem(x))}catch(_){}notify('C’est fait','Les astuces s’afficheront à nouveau.');return}
+ else if(k==='tips'){try{Object.keys(localStorage).filter(x=>x.startsWith('arc_help_')).forEach(x=>localStorage.removeItem(x))}catch(_){}notify(_T_('C’est fait'),_T_('Les astuces s’afficheront à nouveau.'));return}
  else if(k==='site'){openUrl('https://twistedshelf517.github.io/twikap-arcade/');return}
  else if(k==='ver'){const t=Date.now();verTaps=t-verT<1500?verTaps+1:1;verT=t;if(verTaps>=7){verTaps=0;admLogin()}return}
  else if(k==='admgift'){admModal();return}
@@ -1666,34 +1670,34 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='admflags'){admFlags();return}
  else if(k==='admbans'){admBans();return}
  else if(k==='cgu'){openUrl(CGU_URL);return}
- else if(k==='admoff'){try{localStorage.removeItem('twk_admin')}catch(_){}notify('Admin','Accès admin retiré de ce téléphone.')}
+ else if(k==='admoff'){try{localStorage.removeItem('twk_admin')}catch(_){}notify(_T_('Admin'),_T_('Accès admin retiré de ce téléphone.'))}
  else if(k==='stats'){if(window.TWKStats)window.TWKStats.set(window.TWKStats.choice()==='oui'?'non':'oui')}
  else if(k==='privacy'){openUrl('https://twistedshelf517.github.io/twikap-arcade/confidentialite.html');return}
  else if(k==='kofi'){openUrl(KOFI);return}
- else if(k==='wipe'){if(!confirmWipe){confirmWipe=1;render();return}confirmWipe=0;try{Object.keys(localStorage).filter(x=>x.startsWith('arc_')&&!/^arc_(onb|seen|help_|pending|set_try|mute|novib|noshake|msgsnd)/.test(x)).forEach(x=>localStorage.removeItem(x))}catch(_){}notify('Records effacés','Tes records sur ce téléphone repartent de zéro.')}
+ else if(k==='wipe'){if(!confirmWipe){confirmWipe=1;render();return}confirmWipe=0;try{Object.keys(localStorage).filter(x=>x.startsWith('arc_')&&!/^arc_(onb|seen|help_|pending|set_try|mute|novib|noshake|msgsnd)/.test(x)).forEach(x=>localStorage.removeItem(x))}catch(_){}notify(_T_('Records effacés'),_T_('Tes records sur ce téléphone repartent de zéro.'))}
  render()});
 window.addEventListener('twkstats',()=>{try{render()}catch(_){}});
-G.settings={score:0,key:'settings',app:true,dom:true,title:'Paramètres',labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>'',reset(){render()},input(){},tick(){},draw(){},leave(){confirmWipe=0}};
+G.settings={score:0,key:'settings',app:true,dom:true,title:_T_('Paramètres'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>'',reset(){render()},input(){},tick(){},draw(){},leave(){confirmWipe=0}};
 }
 const ICONS={
- snake:['Snake','#1b4332','<path d="M14 40 q0-10 10-10 h10 q8 0 8-8 t-8-8 h-6" fill="none" stroke="#74c69d" stroke-width="7" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#ff6b6b"/>'],
+ snake:[_T_('Snake'),'#1b4332','<path d="M14 40 q0-10 10-10 h10 q8 0 8-8 t-8-8 h-6" fill="none" stroke="#74c69d" stroke-width="7" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#ff6b6b"/>'],
  g2048:['2048','#f59157','<text x="29" y="36" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="800" font-size="17" fill="#fff">2048</text>'],
- blocs:['Blocs','#5a189a','<g fill="#4dd6e8"><rect x="10" y="34" width="10" height="10" rx="2"/><rect x="21" y="34" width="10" height="10" rx="2"/><rect x="21" y="23" width="10" height="10" rx="2"/></g><g fill="#ffd84d"><rect x="32" y="34" width="10" height="10" rx="2"/><rect x="32" y="23" width="10" height="10" rx="2"/><rect x="32" y="12" width="10" height="10" rx="2"/><rect x="43" y="34" width="10" height="10" rx="2"/></g>'],
- space:['Astro','#10153a','<circle cx="12" cy="12" r="1.2" fill="#fff"/><circle cx="46" cy="18" r="1" fill="#fff"/><circle cx="40" cy="46" r="1.2" fill="#fff"/><path d="M29 10 L41 42 L29 37 L17 42Z" fill="#4cc9f0"/><path d="M26 42 L29 51 L32 42Z" fill="#ff9e00"/>'],
- arrows:['Flèches','#1c1f2b','<path d="M14 44 V22 H32" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M40 22 L31 16 V28Z" fill="#aab4f8"/><path d="M26 34 H44 V46" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M44 52 L38 44 H50Z" fill="#aab4f8"/>'],
- potions:['Fioles','#5b21b6','<rect x="17" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="14" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="16" y="34" width="12" height="13" rx="5" fill="#ec4899"/><rect x="16" y="25" width="12" height="9" fill="#facc15"/><rect x="34" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="31" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="33" y="30" width="12" height="17" rx="5" fill="#22c55e"/>'],
- social:['Social','#0f766e','<circle cx="22" cy="22" r="8" fill="#fff"/><path d="M8 46c0-9 6-13 14-13s14 4 14 13z" fill="#fff"/><circle cx="40" cy="20" r="6" fill="#99f6e4"/><path d="M33 31c8 0 15 3 15 12H38" fill="#99f6e4"/>'],
- settings:['Paramètres','#334155','<circle cx="29" cy="29" r="13" fill="none" stroke="#e2e8f0" stroke-width="7" stroke-dasharray="6 4.2"/><circle cx="29" cy="29" r="9" fill="none" stroke="#e2e8f0" stroke-width="4"/>'],
- bblast:['Block Blast','#312e81','<g><rect x="9" y="9" width="12" height="12" rx="3" fill="#f43f5e"/><rect x="23" y="9" width="12" height="12" rx="3" fill="#f43f5e"/><rect x="23" y="23" width="12" height="12" rx="3" fill="#facc15"/><rect x="37" y="23" width="12" height="12" rx="3" fill="#facc15"/><rect x="9" y="37" width="12" height="12" rx="3" fill="#22c55e"/><rect x="23" y="37" width="12" height="12" rx="3" fill="#06b6d4"/><rect x="37" y="37" width="12" height="12" rx="3" fill="#06b6d4"/></g>'],
- p4:['Puissance 4','#1d3fb8','<rect x="8" y="12" width="48" height="40" rx="7" fill="#2f6bff"/><circle cx="20" cy="24" r="5" fill="#0b1020"/><circle cx="32" cy="24" r="5" fill="#ffe066"/><circle cx="44" cy="24" r="5" fill="#0b1020"/><circle cx="20" cy="38" r="5" fill="#ff5a5f"/><circle cx="32" cy="38" r="5" fill="#ff5a5f"/><circle cx="44" cy="38" r="5" fill="#ffe066"/>'],
- lizard:['Lézard','#4d7c0f','<path d="M12 44 Q14 30 26 30 T40 18" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round"/><path d="M12 44 L7 50" stroke="#15803d" stroke-width="4" stroke-linecap="round"/><ellipse cx="42" cy="16" rx="8" ry="6" fill="#16a34a" transform="rotate(-35 42 16)"/><circle cx="44" cy="12" r="2.4" fill="#fff"/><circle cx="44.6" cy="11.6" r="1.2" fill="#111"/><circle cx="47" cy="40" r="3" fill="#1c1917"/>'],
- plat:['Aventure','#38bdf8','<rect y="42" width="58" height="16" fill="#854d0e"/><rect y="40" width="58" height="5" fill="#65a30d"/><rect x="36" y="24" width="10" height="10" fill="#b45309"/><circle cx="20" cy="22" r="6" fill="#fed7aa"/><path d="M14 21a6 6 0 0112 0z" fill="#14b8a6"/><rect x="15" y="28" width="11" height="9" rx="2" fill="#2563eb"/><rect x="15" y="36" width="4" height="4" fill="#1e3a8a"/><rect x="22" y="36" width="4" height="4" fill="#1e3a8a"/><circle cx="44" cy="12" r="4" fill="#facc15"/>'],
- wheel:['Roue','#2e1065','<circle cx="29" cy="30" r="21" fill="#0b0b14"/><path d="M29 30L29 9A21 21 0 0 1 49 23.5Z" fill="#ff2e88"/><path d="M29 30L49 23.5A21 21 0 0 1 41.3 47Z" fill="#06b6d4"/><path d="M29 30L41.3 47A21 21 0 0 1 16.7 47Z" fill="#eab308"/><path d="M29 30L16.7 47A21 21 0 0 1 9 23.5Z" fill="#9333ea"/><path d="M29 30L9 23.5A21 21 0 0 1 29 9Z" fill="#16a34a"/><circle cx="29" cy="30" r="5" fill="#fff"/><path d="M23 3h12l-6 9z" fill="#fff"/>'],
- kofi:['Dons','#ff5e5b','<path d="M14 22h26v14a10 10 0 0 1-10 10h-6a10 10 0 0 1-10-10z" fill="#fff"/><path d="M40 25h3a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M27 41c-6-4-8-7-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 3-2 6-8 10z" fill="#ff5e5b"/>'],
- tong:['Tongkitong','#0ea5e9','<rect y="40" width="58" height="18" fill="#f1d39a"/><path d="M29 8c9 0 12 9 10 18s4 14 2 20-20 6-24 0 3-12 2-20S20 8 29 8z" fill="#ff3d7f"/><path d="M29 16 L20 30 M29 16 L38 30" stroke="#00d1ff" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="34" r="3.4" fill="#fff"/><circle cx="34" cy="34" r="3.4" fill="#fff"/><circle cx="24.5" cy="34.5" r="1.6" fill="#111"/><circle cx="34.5" cy="34.5" r="1.6" fill="#111"/><path d="M23 41q6 4 12 0" stroke="#5a0020" stroke-width="2" fill="none"/>'],
- carnage:['Carnage','#1c0a0a','<defs><linearGradient id="cg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs><path d="M10 40 Q14 18 22 28 Q24 12 32 24 Q38 10 44 30 Q50 22 48 40Z" fill="url(#cg1)" opacity=".9"/><path d="M8 44 L14 36 H40 L50 42 V48 H8Z" fill="#111"/><path d="M18 37 L22 31 H34 L38 37Z" fill="#333"/><circle cx="17" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/><circle cx="42" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/>'],
- race:['Bolide','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
-const ORDER=[['Bonus',['wheel']],['Arcade',['snake','g2048','blocs','space']],['Jeux',['bblast','arrows','potions','lizard','race','plat','p4']],['3D',['carnage','tong']]];
+ blocs:[_T_('Blocs'),'#5a189a','<g fill="#4dd6e8"><rect x="10" y="34" width="10" height="10" rx="2"/><rect x="21" y="34" width="10" height="10" rx="2"/><rect x="21" y="23" width="10" height="10" rx="2"/></g><g fill="#ffd84d"><rect x="32" y="34" width="10" height="10" rx="2"/><rect x="32" y="23" width="10" height="10" rx="2"/><rect x="32" y="12" width="10" height="10" rx="2"/><rect x="43" y="34" width="10" height="10" rx="2"/></g>'],
+ space:[_T_('Astro'),'#10153a','<circle cx="12" cy="12" r="1.2" fill="#fff"/><circle cx="46" cy="18" r="1" fill="#fff"/><circle cx="40" cy="46" r="1.2" fill="#fff"/><path d="M29 10 L41 42 L29 37 L17 42Z" fill="#4cc9f0"/><path d="M26 42 L29 51 L32 42Z" fill="#ff9e00"/>'],
+ arrows:[_T_('Flèches'),'#1c1f2b','<path d="M14 44 V22 H32" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M40 22 L31 16 V28Z" fill="#aab4f8"/><path d="M26 34 H44 V46" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M44 52 L38 44 H50Z" fill="#aab4f8"/>'],
+ potions:[_T_('Fioles'),'#5b21b6','<rect x="17" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="14" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="16" y="34" width="12" height="13" rx="5" fill="#ec4899"/><rect x="16" y="25" width="12" height="9" fill="#facc15"/><rect x="34" y="10" width="10" height="6" rx="2" fill="#c4b5fd"/><rect x="31" y="15" width="16" height="34" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="33" y="30" width="12" height="17" rx="5" fill="#22c55e"/>'],
+ social:[_T_('Social'),'#0f766e','<circle cx="22" cy="22" r="8" fill="#fff"/><path d="M8 46c0-9 6-13 14-13s14 4 14 13z" fill="#fff"/><circle cx="40" cy="20" r="6" fill="#99f6e4"/><path d="M33 31c8 0 15 3 15 12H38" fill="#99f6e4"/>'],
+ settings:[_T_('Paramètres'),'#334155','<circle cx="29" cy="29" r="13" fill="none" stroke="#e2e8f0" stroke-width="7" stroke-dasharray="6 4.2"/><circle cx="29" cy="29" r="9" fill="none" stroke="#e2e8f0" stroke-width="4"/>'],
+ bblast:[_T_('Block Blast'),'#312e81','<g><rect x="9" y="9" width="12" height="12" rx="3" fill="#f43f5e"/><rect x="23" y="9" width="12" height="12" rx="3" fill="#f43f5e"/><rect x="23" y="23" width="12" height="12" rx="3" fill="#facc15"/><rect x="37" y="23" width="12" height="12" rx="3" fill="#facc15"/><rect x="9" y="37" width="12" height="12" rx="3" fill="#22c55e"/><rect x="23" y="37" width="12" height="12" rx="3" fill="#06b6d4"/><rect x="37" y="37" width="12" height="12" rx="3" fill="#06b6d4"/></g>'],
+ p4:[_T_('Puissance 4'),'#1d3fb8','<rect x="8" y="12" width="48" height="40" rx="7" fill="#2f6bff"/><circle cx="20" cy="24" r="5" fill="#0b1020"/><circle cx="32" cy="24" r="5" fill="#ffe066"/><circle cx="44" cy="24" r="5" fill="#0b1020"/><circle cx="20" cy="38" r="5" fill="#ff5a5f"/><circle cx="32" cy="38" r="5" fill="#ff5a5f"/><circle cx="44" cy="38" r="5" fill="#ffe066"/>'],
+ lizard:[_T_('Lézard'),'#4d7c0f','<path d="M12 44 Q14 30 26 30 T40 18" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round"/><path d="M12 44 L7 50" stroke="#15803d" stroke-width="4" stroke-linecap="round"/><ellipse cx="42" cy="16" rx="8" ry="6" fill="#16a34a" transform="rotate(-35 42 16)"/><circle cx="44" cy="12" r="2.4" fill="#fff"/><circle cx="44.6" cy="11.6" r="1.2" fill="#111"/><circle cx="47" cy="40" r="3" fill="#1c1917"/>'],
+ plat:[_T_('Aventure'),'#38bdf8','<rect y="42" width="58" height="16" fill="#854d0e"/><rect y="40" width="58" height="5" fill="#65a30d"/><rect x="36" y="24" width="10" height="10" fill="#b45309"/><circle cx="20" cy="22" r="6" fill="#fed7aa"/><path d="M14 21a6 6 0 0112 0z" fill="#14b8a6"/><rect x="15" y="28" width="11" height="9" rx="2" fill="#2563eb"/><rect x="15" y="36" width="4" height="4" fill="#1e3a8a"/><rect x="22" y="36" width="4" height="4" fill="#1e3a8a"/><circle cx="44" cy="12" r="4" fill="#facc15"/>'],
+ wheel:[_T_('Roue'),'#2e1065','<circle cx="29" cy="30" r="21" fill="#0b0b14"/><path d="M29 30L29 9A21 21 0 0 1 49 23.5Z" fill="#ff2e88"/><path d="M29 30L49 23.5A21 21 0 0 1 41.3 47Z" fill="#06b6d4"/><path d="M29 30L41.3 47A21 21 0 0 1 16.7 47Z" fill="#eab308"/><path d="M29 30L16.7 47A21 21 0 0 1 9 23.5Z" fill="#9333ea"/><path d="M29 30L9 23.5A21 21 0 0 1 29 9Z" fill="#16a34a"/><circle cx="29" cy="30" r="5" fill="#fff"/><path d="M23 3h12l-6 9z" fill="#fff"/>'],
+ kofi:[_T_('Dons'),'#ff5e5b','<path d="M14 22h26v14a10 10 0 0 1-10 10h-6a10 10 0 0 1-10-10z" fill="#fff"/><path d="M40 25h3a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M27 41c-6-4-8-7-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 3-2 6-8 10z" fill="#ff5e5b"/>'],
+ tong:[_T_('Tongkitong'),'#0ea5e9','<rect y="40" width="58" height="18" fill="#f1d39a"/><path d="M29 8c9 0 12 9 10 18s4 14 2 20-20 6-24 0 3-12 2-20S20 8 29 8z" fill="#ff3d7f"/><path d="M29 16 L20 30 M29 16 L38 30" stroke="#00d1ff" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="34" r="3.4" fill="#fff"/><circle cx="34" cy="34" r="3.4" fill="#fff"/><circle cx="24.5" cy="34.5" r="1.6" fill="#111"/><circle cx="34.5" cy="34.5" r="1.6" fill="#111"/><path d="M23 41q6 4 12 0" stroke="#5a0020" stroke-width="2" fill="none"/>'],
+ carnage:[_T_('Carnage'),'#1c0a0a','<defs><linearGradient id="cg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs><path d="M10 40 Q14 18 22 28 Q24 12 32 24 Q38 10 44 30 Q50 22 48 40Z" fill="url(#cg1)" opacity=".9"/><path d="M8 44 L14 36 H40 L50 42 V48 H8Z" fill="#111"/><path d="M18 37 L22 31 H34 L38 37Z" fill="#333"/><circle cx="17" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/><circle cx="42" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/>'],
+ race:[_T_('Bolide'),'#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
+const ORDER=[[_T_('Bonus'),['wheel']],[_T_('Arcade'),['snake','g2048','blocs','space']],[_T_('Jeux'),['bblast','arrows','potions','lizard','race','plat','p4']],['3D',['carnage','tong']]];
 const FLAT=ORDER.flatMap(o=>o[1]);let hsel=0;
 const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[1].slice(i,i+4));return r});
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
@@ -1739,9 +1743,9 @@ if(STORE)$('a-don').style.display='none';$('a-don').addEventListener('click',()=
 function webFS(on,land){try{if(on){const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(()=>{if(land&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}).catch(()=>{})}else{try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}catch(e){}}
 window.__gameMode=(on,land)=>gameMode(on,land);
 function gameMode(on,land){if(TN){TN.gameMode({on,landscape:!!land}).catch(()=>webFS(on,land))}else webFS(on,land)}
-function openC3d(join){if(window.__c3dBack&&!join)return;snd(520,.06,'triangle',.04,200);gameMode(true,true);window.__presAct&&window.__presAct('Carnage');const so=window.__socOnline&&window.__socOnline();import('./games/carnage/index.js').then(m=>{if(window.__c3dBack&&join){/* déjà ouvert */}m.launch({name:(window.__myName&&window.__myName())||'Moi',sound:!mute,join,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:w=>{if(w>(st.get('carnage')||0)){st.set('carnage',w);if(syncHook)syncHook('carnage',w)}},net:so?{token:()=>so.idToken(),url:()=>so.pushBase()}:null,friends:()=>window.__socFriends?window.__socFriends():[],invite:(id,code)=>{if(!so)return;so.push('race',id,{code});if(so.sendInvite&&window.__myUid)so.sendInvite(window.__myUid(),id,'c3',code,'🏁 Je t’invite sur Carnage ! Salon '+code).catch(()=>{})},daily:so?{me:()=>window.__myUid&&window.__myUid(),get:day=>so.getDaily(day),put:(day,t)=>so.putDaily(day,window.__myUid(),(window.__myName&&window.__myName())||'Moi',t)}:null})}).catch(e=>{gameMode(false);notify('Carnage','Chargement impossible : '+(e&&e.message||e))})}
-function openTong(){if(window.__tkBack)return;snd(520,.06,'triangle',.04,200);gameMode(true,false);window.__presAct&&window.__presAct('Tongkitong');import('./games/tong/index.js').then(m=>m.launch({sound:!mute,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:v=>{if(v>(st.get('tong')||0)){st.set('tong',v);if(syncHook)syncHook('tong',v)}}})).catch(e=>{gameMode(false);notify('Tongkitong','Chargement impossible : '+(e&&e.message||e))})}
-const SCN={wheel:'Roue',shop:'Boutique',carnage:'Carnage',tong:'Tongkitong',social:'Social',settings:'Paramètres'};
+function openC3d(join){if(window.__c3dBack&&!join)return;snd(520,.06,'triangle',.04,200);gameMode(true,true);window.__presAct&&window.__presAct(_T_('Carnage'));const so=window.__socOnline&&window.__socOnline();import('./games/carnage/index.js').then(m=>{if(window.__c3dBack&&join){/* déjà ouvert */}m.launch({name:(window.__myName&&window.__myName())||_T_('Moi'),sound:!mute,join,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:w=>{if(w>(st.get('carnage')||0)){st.set('carnage',w);if(syncHook)syncHook('carnage',w)}},net:so?{token:()=>so.idToken(),url:()=>so.pushBase()}:null,friends:()=>window.__socFriends?window.__socFriends():[],invite:(id,code)=>{if(!so)return;so.push('race',id,{code});if(so.sendInvite&&window.__myUid)so.sendInvite(window.__myUid(),id,'c3',code,_T_('🏁 Je t’invite sur Carnage ! Salon ')+code).catch(()=>{})},daily:so?{me:()=>window.__myUid&&window.__myUid(),get:day=>so.getDaily(day),put:(day,t)=>so.putDaily(day,window.__myUid(),(window.__myName&&window.__myName())||_T_('Moi'),t)}:null})}).catch(e=>{gameMode(false);notify(_T_('Carnage'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
+function openTong(){if(window.__tkBack)return;snd(520,.06,'triangle',.04,200);gameMode(true,false);window.__presAct&&window.__presAct(_T_('Tongkitong'));import('./games/tong/index.js').then(m=>m.launch({sound:!mute,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:v=>{if(v>(st.get('tong')||0)){st.set('tong',v);if(syncHook)syncHook('tong',v)}}})).catch(e=>{gameMode(false);notify(_T_('Tongkitong'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
+const SCN={wheel:_T_('Roue'),shop:_T_('Boutique'),carnage:_T_('Carnage'),tong:_T_('Tongkitong'),social:_T_('Social'),settings:_T_('Paramètres')};
 function trkScreen(id){try{window.TWKStats.screen(SCN[id]||(G[id]&&G[id].title)||id,id)}catch(_){}}
 function openApp(id){if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
@@ -1753,13 +1757,13 @@ function openApp(id){if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel')
  paint();hud();helpOnce(id,g.title,g.help)}
 function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('accueil');if(cur&&G[cur].leave)G[cur].leave();cur=null;$('appv').hidden=true;document.body.style.overflow='';
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));msgHome=scr;scr.appendChild(msgEl);paint();
- $('app').classList.add('homeM');$('app').classList.remove('nopad');$('ctitle').textContent='Jeux';$('back1').textContent='◀ Social';$('xb').innerHTML='';$('al').textContent='jouer';$('bl').textContent='social';
- markSel();snd(330,.06,'triangle',.04);if(started)helpOnce('home','Choisis un jeu',HOME_HELP)}
+ $('app').classList.add('homeM');$('app').classList.remove('nopad');$('ctitle').textContent=_T_('Jeux');$('back1').textContent=_T_('◀ Social');$('xb').innerHTML='';$('al').textContent=_T_('jouer');$('bl').textContent=_T_('social');
+ markSel();snd(330,.06,'triangle',.04);if(started)helpOnce('home',_T_('Choisis un jeu'),HOME_HELP)}
 let started=false;setTimeout(()=>{started=true},5000);
 // Bouton 🎡 en haut de l'écran (à gauche du pseudo dans les applis, à droite de TWIKAP à l'accueil) : Roue et Boutique depuis partout sauf en partie
-{const mk=cls=>{const b=document.createElement('button');b.className='awh '+cls;b.setAttribute('aria-label','Roue et boutique');b.innerHTML='🎡<i></i>';return b};
- const bA=mk('inapp'),bH=mk('inhome'),gH=document.createElement('button'),menu=document.createElement('div');gH.className='awh gear';gH.setAttribute('aria-label','Paramètres');gH.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';gH.addEventListener('click',e=>{e.stopPropagation();snd(500,.04,'triangle',.03);openApp('settings')});menu.className='awm';menu.hidden=true;
- menu.innerHTML='<button data-f="w">🎡 Roue <b></b></button><button data-f="s">🛍️ Boutique</button>';document.body.appendChild(menu);
+{const mk=cls=>{const b=document.createElement('button');b.className='awh '+cls;b.setAttribute('aria-label',_T_('Roue et boutique'));b.innerHTML='🎡<i></i>';return b};
+ const bA=mk('inapp'),bH=mk('inhome'),gH=document.createElement('button'),menu=document.createElement('div');gH.className='awh gear';gH.setAttribute('aria-label',_T_('Paramètres'));gH.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';gH.addEventListener('click',e=>{e.stopPropagation();snd(500,.04,'triangle',.03);openApp('settings')});menu.className='awm';menu.hidden=true;
+ menu.innerHTML=_T_('<button data-f="w">🎡 Roue <b></b></button><button data-f="s">🛍️ Boutique</button>');document.body.appendChild(menu);
  const asc=$('asc');if(asc)asc.parentNode.insertBefore(bA,asc);
  const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,bH,gH)}};putHome();
  const close=()=>{menu.hidden=true};
@@ -1773,11 +1777,11 @@ let started=false;setTimeout(()=>{started=true},5000);
  setInterval(upd,700);setTimeout(upd,1500)}
 
 /* ---------- notifications, aide, écran net (HiDPI), chargement, premier lancement ---------- */
-const HOME_HELP='Choisis une appli avec la croix, puis appuie sur A pour l’ouvrir. Les jeux « Arcade » se jouent dans la console, les autres s’ouvrent comme une appli.';
+const HOME_HELP=_T_('Choisis une appli avec la croix, puis appuie sur A pour l’ouvrir. Les jeux « Arcade » se jouent dans la console, les autres s’ouvrent comme une appli.');
 let notifEl=null,notifT=null;
 function notify(title,text,ms){if(notifEl){notifEl.remove();clearTimeout(notifT)}
  const n=document.createElement('div');n.className='notif';n.setAttribute('role','status');
- n.innerHTML='<img src="icon.png" alt=""><div><b></b><span></span></div>';n.querySelector('b').textContent=title;n.querySelector('span').textContent=text;
+ n.innerHTML='<img src="icon.png" alt=""><div><b></b><span></span></div>';n.querySelector('b').textContent=_TR_(title);n.querySelector('span').textContent=_TR_(text);
  const close=()=>{if(!n.isConnected)return;n.classList.add('out');setTimeout(()=>n.remove(),300)};
  // glisser à gauche, à droite ou vers le haut pour la faire disparaître
  let sx=0,sy=0,dx=0,dy=0,drag=false,moved=false;
@@ -1789,15 +1793,15 @@ function notify(title,text,ms){if(notifEl){notifEl.remove();clearTimeout(notifT)
  n.addEventListener('pointerup',up);n.addEventListener('pointercancel',up);
  document.body.appendChild(n);notifEl=n;notifT=setTimeout(close,ms||Math.min(9000,3500+text.length*35))}
 function helpOnce(id,title,text){if(!text)return;let c=0;try{c=+localStorage.getItem('arc_help_'+id)||0}catch(e){}if(c>=1)return;try{localStorage.setItem('arc_help_'+id,1)}catch(e){}setTimeout(()=>notify(title,text,1000),300)}
-$('q1').addEventListener('click',()=>{const g=cur&&G[cur];notify(g?g.title:'Accueil',g?g.help:HOME_HELP)});
-$('q2').addEventListener('click',()=>{const g=cur&&G[cur];if(g&&g.help)notify(g.title,g.help);else if(g)notify(g.title,'Classements, amis et discussions : tout se passe ici.')});
+$('q1').addEventListener('click',()=>{const g=cur&&G[cur];notify(g?g.title:_T_('Accueil'),g?g.help:HOME_HELP)});
+$('q2').addEventListener('click',()=>{const g=cur&&G[cur];if(g&&g.help)notify(g.title,g.help);else if(g)notify(g.title,_T_('Classements, amis et discussions : tout se passe ici.'))});
 function hiDPI(c){const W=+c.getAttribute('width'),H=+c.getAttribute('height');c._lw=W;c._lh=H;
  const fit=()=>{const r=c.getBoundingClientRect();if(!r.width)return;const k=Math.min(4,Math.max(1,Math.ceil((window.devicePixelRatio||1)*r.width/W*4)/4));if(c._k===k)return;c._k=k;c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').setTransform(k,0,0,k,0,0)};
  fit();try{new ResizeObserver(fit).observe(c)}catch(e){window.addEventListener('resize',fit)}}
 {const ctx={G,$,st,snd,chord,buzz,shake,FX,show,hide,btn,hud,rng,levelMap};bblast(ctx);lizard(ctx);plat(ctx);p4(ctx)}
 document.querySelectorAll('canvas:not([data-own])').forEach(hiDPI);
 for(const id in G){cur=id;G[id].reset()}cur=null;
-G.snake.title='Snake';G.g2048.title='2048';G.blocs.title='Blocs';
+G.snake.title=_T_('Snake');G.g2048.title='2048';G.blocs.title=_T_('Blocs');
 goHome();
 let updBusy=false;function endSplash(){if(updBusy&&performance.now()<20000){setTimeout(endSplash,300);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,3000);
 let bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e});
@@ -1805,15 +1809,15 @@ function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)
  const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
  if(standalone||(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))return false;
  if(!ios){if(!/Android/.test(ua))return false;try{if(sessionStorage.getItem('arc_and'))return false;sessionStorage.setItem('arc_and','1')}catch(e){}
-  const d=document.createElement('div');d.id='ios';d.className='top';d.innerHTML='<button class="x" aria-label="Fermer">×</button><h3>Installe l’appli Android</h3>Pour jouer en plein écran avec les mises à jour automatiques :<p style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0"><a href="../" style="background:#ffd60a;color:#111;font-weight:800;border-radius:14px;padding:10px 14px;text-decoration:none">Télécharger l’appli</a><button id="ios-pwa" style="border:0;border-radius:14px;padding:10px 14px;font:700 14px Rubik,sans-serif;background:#eee;cursor:pointer">Ajouter la version web</button></p>';
-  d.querySelector('.x').onclick=()=>d.remove();d.querySelector('#ios-pwa').onclick=async()=>{if(bip){bip.prompt();bip=null;d.remove()}else notify('Version web','Dans Chrome : menu ⋮ puis « Ajouter à l’écran d’accueil ».')};document.body.appendChild(d);return true}
+  const d=document.createElement('div');d.id='ios';d.className='top';d.innerHTML=_T_('<button class="x" aria-label="Fermer">×</button><h3>Installe l’appli Android</h3>Pour jouer en plein écran avec les mises à jour automatiques :<p style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0"><a href="../" style="background:#ffd60a;color:#111;font-weight:800;border-radius:14px;padding:10px 14px;text-decoration:none">Télécharger l’appli</a><button id="ios-pwa" style="border:0;border-radius:14px;padding:10px 14px;font:700 14px Rubik,sans-serif;background:#eee;cursor:pointer">Ajouter la version web</button></p>');
+  d.querySelector('.x').onclick=()=>d.remove();d.querySelector('#ios-pwa').onclick=async()=>{if(bip){bip.prompt();bip=null;d.remove()}else notify(_T_('Version web'),_T_('Dans Chrome : menu ⋮ puis « Ajouter à l’écran d’accueil ».'))};document.body.appendChild(d);return true}
  const other=/CriOS|FxiOS|EdgiOS/.test(ua);
  try{if(sessionStorage.getItem('arc_ios'))return false;sessionStorage.setItem('arc_ios','1')}catch(e){}
  const share='<svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="#0a84ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14V2M4.5 6.5 9 2l4.5 4.5M5 9H3v11h12V9h-2"/></svg>';
- const d=document.createElement('div');d.id='ios';d.innerHTML='<button class="x" aria-label="Fermer">×</button><h3>Installe TWIKAP Arcade</h3>Pour l’avoir comme une vraie appli sur ton iPhone :<ol><li>Appuie sur '+share+' <b>Partager</b>, '+(other?'en haut à droite dans la barre d’adresse (ou menu ··· puis Partager)':'en bas de Safari')+'</li><li>Choisis <b>« Sur l’écran d’accueil »</b></li><li>Appuie sur <b>Ajouter</b></li></ol>';
+ const d=document.createElement('div');d.id='ios';d.innerHTML=_T_('<button class="x" aria-label="Fermer">×</button><h3>Installe TWIKAP Arcade</h3>Pour l’avoir comme une vraie appli sur ton iPhone :<ol><li>Appuie sur ')+share+_T_(' <b>Partager</b>, ')+(other?_T_('en haut à droite dans la barre d’adresse (ou menu ··· puis Partager)'):_T_('en bas de Safari'))+_T_('</li><li>Choisis <b>« Sur l’écran d’accueil »</b></li><li>Appuie sur <b>Ajouter</b></li></ol>');
  if(other)d.className='top';d.querySelector('.x').onclick=()=>d.remove();document.body.appendChild(d);return true}
 function newsOnce(force){let s0='';try{s0=localStorage.getItem('arc_news')||''}catch(e){}if(s0===NEWS.id&&!force)return;if(document.querySelector('.news'))return;try{localStorage.setItem('arc_news',NEWS.id)}catch(e){}
- const d=document.createElement('div');d.className='news';d.innerHTML='<div class="newsc"><h3>'+NEWS.title+'</h3>'+NEWS.items.map(([i,t])=>'<p><i>'+i+'</i><span>'+t+'</span></p>').join('')+'<button>C’est parti !</button></div>';
+ const d=document.createElement('div');d.className='news';d.innerHTML='<div class="newsc"><h3>'+_T_(NEWS.title)+'</h3>'+NEWS.items.map(([i,t])=>'<p><i>'+i+'</i><span>'+_T_(t)+'</span></p>').join('')+_T_('<button>C’est parti !</button></div>');
  const close=()=>{d.classList.add('out');setTimeout(()=>{d.remove();window.__daily&&window.__daily()},260)};d.querySelector('button').onclick=close;d.onclick=e=>{if(e.target===d)close()};document.body.appendChild(d)}
 function startOnboarding(){iosGuide();let st0='';try{st0=localStorage.getItem('arc_onb')||''}catch(e){}
  if(!cur||cur==='social')openApp('social');
@@ -1824,13 +1828,13 @@ function startOnboarding(){iosGuide();let st0='';try{st0=localStorage.getItem('a
   else if(s==='ok'){try{localStorage.setItem('arc_onb','done')}catch(e){}}};wait()}
 
 /* ---------- appli Android : retour, mises à jour ---------- */
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),5000)}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=_TR_(t);document.body.appendChild(d);setTimeout(()=>d.remove(),5000)}
 function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElement('div');b.id='upd';document.body.appendChild(b)}
  b.className=force?'upd force':'upd';
- b.innerHTML='<div><b>'+(force?'Mise à jour obligatoire':'Nouvelle version de l’appli')+'</b><span>Version '+String(nm||'').replace(/[<>&"]/g,'')+' disponible'+(force?' : installe-la pour continuer à jouer.':'.')+'</span></div><button id="upd-go">Mettre à jour</button>'+(force?'':'<button id="upd-x" aria-label="Fermer">×</button>');
+ b.innerHTML='<div><b>'+(force?_T_('Mise à jour obligatoire'):_T_('Nouvelle version de l’appli'))+_T_('</b><span>Version ')+String(nm||'').replace(/[<>&"]/g,'')+_T_(' disponible')+(force?_T_(' : installe-la pour continuer à jouer.'):'.')+_T_('</span></div><button id="upd-go">Mettre à jour</button>')+(force?'':_T_('<button id="upd-x" aria-label="Fermer">×</button>'));
  $('upd-go').onclick=go;const x=$('upd-x');if(x)x.onclick=()=>b.remove()}
 if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent='Mise à jour en cours… l’appli va redémarrer toute seule.'}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?'Installation…':'Téléchargement '+p+' %';b.classList.add('prog')}},back(){if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
+initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&G[cur]&&G[cur].bg)try{G[cur].bg()}catch(_){}});
 // bandeau « statistiques anonymes » : une seule fois, hors des jeux, quand aucune fenêtre n'est ouverte
 setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);

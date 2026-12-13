@@ -1,3 +1,4 @@
+import { t as _T_ } from '../i18n.js';
 // Puissance 4 : contre l'ordi (3 niveaux) ou contre un ami en ligne, au tour par tour (notif quand c'est ton tour)
 export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud }) {
   const c = $('p4C'), x = c.getContext('2d'), fx = FX(), CW = 360, CH = 520, COLS = 7, ROWS = 6;
@@ -7,7 +8,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
   let bd, turn = 1, mode = 'menu', ai = 1, over = null, drop = null, hover = -1, duel = null, unsub = null, listUnsub = null, duels = [], line = null, busy = false, pending = null;
   const on = () => window.__socOnline && window.__socOnline();
   const myId = () => window.__myUid && window.__myUid();
-  const nm = id => (window.__socName && window.__socName(id)) || 'Ami';
+  const nm = id => (window.__socName && window.__socName(id)) || _T_('Ami');
   const empty = () => Array(COLS * ROWS).fill(0);
   const at = (b, cc, r) => b[r * COLS + cc];
   const top = (b, cc) => { for (let r = ROWS - 1; r >= 0; r--) if (!at(b, cc, r)) return r; return -1; };
@@ -108,15 +109,15 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
       });
     } else if (mode === 'duel' && duel) {
       const me = myId(), mine = duel.a === me ? 1 : 2;
-      if (over || duel.w || duel.tn !== me) { if (!over && !duel.w) { snd(160, .08, 'sawtooth', .03); G.p4.toast = 'Pas ton tour !'; G.p4.toastT = 900; } return; }
+      if (over || duel.w || duel.tn !== me) { if (!over && !duel.w) { snd(160, .08, 'sawtooth', .03); G.p4.toast = _T_('Pas ton tour !'); G.p4.toastT = 900; } return; }
       busy = true;
       place(cc, mine, async () => {
         const w = winner(bd), other = duel.a === me ? duel.b : duel.a;
         const upd = { bd: bd.join(''), tn: other, n: duel.n + 1, lc: cc, w: w ? (w.v === 0 ? 'nul' : me) : '' };
         if (w) { over = w; line = w.L; }
         pending = upd.bd;
-        try { await on().playDuel(duel.id, cc); on().push('duel', other, { id: duel.id, k: w ? 'end' : 'turn', text: w ? (w.v === 0 ? 'Match nul !' : nm(me) + ' a gagné. Revanche ?') : '' }); }
-        catch (e) { bd = duel.bd.split('').map(Number); over = null; line = null; G.p4.toast = 'Coup non envoyé (réseau ?)'; G.p4.toastT = 2000; }
+        try { await on().playDuel(duel.id, cc); on().push('duel', other, { id: duel.id, k: w ? 'end' : 'turn', text: w ? (w.v === 0 ? _T_('Match nul !') : nm(me) + _T_(' a gagné. Revanche ?')) : '' }); }
+        catch (e) { bd = duel.bd.split('').map(Number); over = null; line = null; G.p4.toast = _T_('Coup non envoyé (réseau ?)'); G.p4.toastT = 2000; }
         busy = false;
         if (w) finishDuel();
       });
@@ -126,7 +127,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
     const w = over;
     if (w.v === 1) { chord([523, 659, 784, 1047], 80, .14); buzz(60); if (ai === 2 && window.__p4Win) window.__p4Win(); st.set('p4ai' + ai, st.get('p4ai' + ai) + 1); }
     else if (w.v === 2) { snd(200, .4, 'sawtooth', .05, -120); shake(); }
-    setTimeout(() => show('p4', w.v === 1 ? 'Tu as gagné ! 🎉' : w.v === 2 ? 'L’ordi a gagné' : 'Match nul', (w.v === 1 && ai < 2 ? 'Essaie le niveau supérieur !' : '') + '<span class="mb">' + btn('ai' + ai, 'Rejouer') + (w.v === 1 && ai < 2 ? btn('ai' + (ai + 1), 'Niveau ' + ['moyen', 'difficile'][ai]) : '') + btn('menu', 'Menu') + '</span>'), 900);
+    setTimeout(() => show('p4', w.v === 1 ? _T_('Tu as gagné ! 🎉') : w.v === 2 ? _T_('L’ordi a gagné') : _T_('Match nul'), (w.v === 1 && ai < 2 ? _T_('Essaie le niveau supérieur !') : '') + '<span class="mb">' + btn('ai' + ai, _T_('Rejouer')) + (w.v === 1 && ai < 2 ? btn('ai' + (ai + 1), _T_('Niveau ') + [_T_('moyen'), _T_('difficile')][ai]) : '') + btn('menu', _T_('Menu')) + '</span>'), 900);
   }
   function finishDuel() {
     const me = myId(), w = duel && duel.w;
@@ -135,14 +136,14 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
     const key = 'arc_p4done_' + duel.id;
     if (w === me && !localStorage.getItem(key)) { try { localStorage.setItem(key, '1'); } catch (e) {} window.__p4Win && window.__p4Win(); }
     const other = duel.a === me ? duel.b : duel.a;
-    setTimeout(() => show('p4', w === 'nul' ? 'Match nul' : w === me ? 'Victoire ! 🏆' : nm(other) + ' a gagné', '<span class="mb">' + btn('dare:' + other, 'Revanche') + btn('list', 'Mes parties') + btn('menu', 'Menu') + '</span>'), 900);
+    setTimeout(() => show('p4', w === 'nul' ? _T_('Match nul') : w === me ? 'Victoire ! 🏆' : nm(other) + _T_(' a gagné'), '<span class="mb">' + btn('dare:' + other, _T_('Revanche')) + btn('list', _T_('Mes parties')) + btn('menu', _T_('Menu')) + '</span>'), 900);
   }
   function stopDuel() { if (unsub) { try { unsub(); } catch (e) {} } unsub = null; duel = null; }
   function openDuel(id) {
     const o = on(); if (!o) { menu(); return; }
     stopDuel(); mode = 'duel'; bd = empty(); over = null; line = null; drop = null; hide('p4');
     unsub = o.watchDuel(id, d => {
-      if (!d) { if (mode === 'duel') { stopDuel(); G.p4.toast = 'Partie introuvable'; G.p4.toastT = 1500; menu(); } return; }
+      if (!d) { if (mode === 'duel') { stopDuel(); G.p4.toast = _T_('Partie introuvable'); G.p4.toastT = 1500; menu(); } return; }
       const prev = duel; duel = d;
       const nb = d.bd.split('').map(Number);
       if (pending && d.bd === pending) { pending = null; }
@@ -163,26 +164,26 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
   async function dare(fid) {
     const o = on(), me = myId(); if (!o || !me) return;
     hide('p4');
-    try { const ref = await o.newDuel(me, fid); o.push('duel', fid, { id: ref.id, k: 'new' }); if (o.sendInvite) o.sendInvite(me, fid, 'p4', ref.id, '🔴 Je te défie à Puissance 4 ! À toi de commencer.').catch(() => {}); openDuel(ref.id); G.p4.toast = 'Défi envoyé à ' + nm(fid) + ' : il commence'; G.p4.toastT = 2600; }
-    catch (e) { show('p4', 'Défi impossible', 'Vérifie ta connexion. (Si ça persiste, les règles Firebase doivent être mises à jour.)<span class="mb">' + btn('menu', 'Menu') + '</span>'); }
+    try { const ref = await o.newDuel(me, fid); o.push('duel', fid, { id: ref.id, k: 'new' }); if (o.sendInvite) o.sendInvite(me, fid, 'p4', ref.id, _T_('🔴 Je te défie à Puissance 4 ! À toi de commencer.')).catch(() => {}); openDuel(ref.id); G.p4.toast = _T_('Défi envoyé à ') + nm(fid) + _T_(' : il commence'); G.p4.toastT = 2600; }
+    catch (e) { show('p4', _T_('Défi impossible'), _T_('Vérifie ta connexion. (Si ça persiste, les règles Firebase doivent être mises à jour.)<span class="mb">') + btn('menu', _T_('Menu')) + '</span>'); }
   }
   function friendsPick() {
     const fr = (window.__socFriends && window.__socFriends()) || [];
-    if (!on()) { show('p4', 'Connexion requise', 'Connecte-toi dans Social pour défier tes amis.<span class="mb">' + btn('menu', 'Menu') + '</span>'); return; }
-    if (!fr.length) { show('p4', 'Pas encore d’amis', 'Ajoute des amis dans Social, puis reviens les défier.<span class="mb">' + btn('menu', 'Menu') + '</span>'); return; }
-    show('p4', 'Défier un ami', '<span class="mb col">' + fr.slice(0, 12).map(f => btn('dare:' + f.id, '🔴 ' + f.name)).join('') + btn('menu', '◀ Retour') + '</span>');
+    if (!on()) { show('p4', _T_('Connexion requise'), _T_('Connecte-toi dans Social pour défier tes amis.<span class="mb">') + btn('menu', _T_('Menu')) + '</span>'); return; }
+    if (!fr.length) { show('p4', _T_('Pas encore d’amis'), _T_('Ajoute des amis dans Social, puis reviens les défier.<span class="mb">') + btn('menu', _T_('Menu')) + '</span>'); return; }
+    show('p4', _T_('Défier un ami'), '<span class="mb col">' + fr.slice(0, 12).map(f => btn('dare:' + f.id, '🔴 ' + f.name)).join('') + btn('menu', _T_('◀ Retour')) + '</span>');
   }
   function listView() {
     const me = myId();
     if (!on() || !me) { friendsPick(); return; }
     const L = duels.slice(0, 10);
-    const lab = d => { const o = d.a === me ? d.b : d.a; return (d.w ? (d.w === me ? '🏆 ' : d.w === 'nul' ? '🤝 ' : '❌ ') : d.tn === me ? '🔴 ' : '⏳ ') + nm(o) + ' · ' + (d.w ? (d.w === me ? 'gagné' : d.w === 'nul' ? 'nul' : 'perdu') : d.tn === me ? 'à toi' : 'son tour'); };
-    show('p4', 'Mes parties', L.length ? '<span class="mb col">' + L.map(d => btn('open:' + d.id, lab(d))).join('') + btn('menu', '◀ Retour') + '</span>' : 'Aucune partie en cours.<span class="mb">' + btn('friends', 'Défier un ami') + btn('menu', 'Menu') + '</span>');
+    const lab = d => { const o = d.a === me ? d.b : d.a; return (d.w ? (d.w === me ? '🏆 ' : d.w === 'nul' ? '🤝 ' : '❌ ') : d.tn === me ? '🔴 ' : '⏳ ') + nm(o) + ' · ' + (d.w ? (d.w === me ? _T_('gagné') : d.w === 'nul' ? 'nul' : 'perdu') : d.tn === me ? _T_('à toi') : _T_('son tour')); };
+    show('p4', _T_('Mes parties'), L.length ? '<span class="mb col">' + L.map(d => btn('open:' + d.id, lab(d))).join('') + btn('menu', _T_('◀ Retour')) + '</span>' : _T_('Aucune partie en cours.<span class="mb">') + btn('friends', _T_('Défier un ami')) + btn('menu', _T_('Menu')) + '</span>');
   }
   function menu() {
     stopDuel(); mode = 'menu'; bd = bd || empty(); over = null; line = null;
     const me = myId(), mine = duels.filter(d => !d.w && d.tn === me).length;
-    show('p4', 'Puissance 4', 'Aligne 4 jetons avant l’adversaire !<span class="mb col">' + btn('ai0', '🤖 Ordi facile') + btn('ai1', '🤖 Ordi moyen') + btn('ai2', '🤖 Ordi difficile') + btn('friends', '🔴 Défier un ami') + btn('list', '📋 Mes parties' + (mine ? ' (' + mine + ' à toi)' : '')) + '</span>');
+    show('p4', _T_('Puissance 4'), _T_('Aligne 4 jetons avant l’adversaire !<span class="mb col">') + btn('ai0', _T_('🤖 Ordi facile')) + btn('ai1', _T_('🤖 Ordi moyen')) + btn('ai2', _T_('🤖 Ordi difficile')) + btn('friends', _T_('🔴 Défier un ami')) + btn('list', _T_('📋 Mes parties') + (mine ? ' (' + mine + _T_(' à toi)') : '')) + '</span>');
   }
   function watchList() {
     const o = on(), me = myId();
@@ -198,9 +199,9 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
     x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, R - 5, 0, 7); x.stroke(); x.globalAlpha = 1;
   }
   const g = G.p4 = {
-    score: 0, key: 'p4', app: true, title: 'Puissance 4', labels: ['', ''], ctrl: 'bar', bar: [['menu', '☰ Menu'], ['again', '↺ Rejouer']], cv: c, toast: '', toastT: 0,
-    hudText: () => mode === 'ai' ? 'Ordi ' + ['facile', 'moyen', 'difficile'][ai] : mode === 'duel' && duel ? 'contre ' + nm(duel.a === myId() ? duel.b : duel.a) : 'Duel',
-    help: 'Touche une colonne pour lâcher ton jeton. Le premier qui aligne 4 jetons (ligne, colonne ou diagonale) gagne. Contre un ami, la partie se joue à ton rythme : tu reçois une notif quand c’est ton tour.',
+    score: 0, key: 'p4', app: true, title: _T_('Puissance 4'), labels: ['', ''], ctrl: 'bar', bar: [['menu', _T_('☰ Menu')], ['again', _T_('↺ Rejouer')]], cv: c, toast: '', toastT: 0,
+    hudText: () => mode === 'ai' ? _T_('Ordi ') + [_T_('facile'), _T_('moyen'), _T_('difficile')][ai] : mode === 'duel' && duel ? _T_('contre ') + nm(duel.a === myId() ? duel.b : duel.a) : _T_('Duel'),
+    help: _T_('Touche une colonne pour lâcher ton jeton. Le premier qui aligne 4 jetons (ligne, colonne ou diagonale) gagne. Contre un ami, la partie se joue à ton rythme : tu reçois une notif quand c’est ton tour.'),
     reset() { bd = empty(); watchList(); menu(); },
     leave() { },
     input(k) { if (k === 'menu') menu(); else if (k === 'again') { if (mode === 'ai') startAI(ai); else if (mode === 'duel' && duel) dare(duel.a === myId() ? duel.b : duel.a); else menu(); } },
@@ -223,14 +224,14 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
       if (!bd) bd = empty();
       // bandeau joueurs
       const me = myId();
-      let n1 = 'Toi', n2 = mode === 'ai' ? 'Ordi' : 'Ami', t1 = turn === 1, t2 = turn === 2;
-      if (mode === 'duel' && duel) { const iA = duel.a === me; n1 = iA ? 'Toi' : nm(duel.a); n2 = iA ? nm(duel.b) : 'Toi'; t1 = !duel.w && duel.tn === duel.a; t2 = !duel.w && duel.tn === duel.b; }
+      let n1 = _T_('Toi'), n2 = mode === 'ai' ? _T_('Ordi') : _T_('Ami'), t1 = turn === 1, t2 = turn === 2;
+      if (mode === 'duel' && duel) { const iA = duel.a === me; n1 = iA ? _T_('Toi') : nm(duel.a); n2 = iA ? nm(duel.b) : _T_('Toi'); t1 = !duel.w && duel.tn === duel.a; t2 = !duel.w && duel.tn === duel.b; }
       const pill = (X, who, name, act) => { x.fillStyle = act ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.05)'; x.beginPath(); x.roundRect ? x.roundRect(X, 22, 160, 46, 23) : x.rect(X, 22, 160, 46); x.fill(); if (act) { x.strokeStyle = who === 1 ? RED[0] : YEL[0]; x.lineWidth = 2; x.stroke(); } disc(X + 24, 45, who); x.fillStyle = '#fff'; x.font = '700 15px Rubik,sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(String(name).slice(0, 12), X + 50, 45); };
       pill(14, 1, n1, t1); pill(186, 2, n2, t2);
       // statut
       let msg = '';
-      if (mode === 'ai') msg = over ? '' : turn === 1 ? 'À toi de jouer' : 'L’ordi réfléchit…';
-      else if (mode === 'duel' && duel) msg = duel.w ? '' : duel.tn === me ? 'À toi de jouer !' : 'En attente de ' + nm(duel.tn) + '…';
+      if (mode === 'ai') msg = over ? '' : turn === 1 ? _T_('À toi de jouer') : _T_('L’ordi réfléchit…');
+      else if (mode === 'duel' && duel) msg = duel.w ? '' : duel.tn === me ? _T_('À toi de jouer !') : _T_('En attente de ') + nm(duel.tn) + '…';
       x.fillStyle = '#cbd5e1'; x.font = '600 14px Rubik,sans-serif'; x.textAlign = 'center'; x.fillText(g.toastT > 0 ? g.toast : msg, CW / 2, 98);
       // aperçu du jeton au-dessus de la colonne
       const myColor = mode === 'duel' && duel ? (duel.a === me ? 1 : 2) : 1;

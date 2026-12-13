@@ -1,3 +1,4 @@
+import { t as _T_ } from '../../i18n.js';
 // CARNAGE — voitures détaillées construites en code (carrosserie arrondie, vitres, phares, jantes…)
 // Même repère que les anciens modèles : avant vers +z, haut +y, roues nommées « wheel-front-left »…, nœud « body ».
 import * as THREE from 'three';
@@ -36,13 +37,13 @@ function plateTex() { return canvas(128, 32, (x, w, h) => { x.fillStyle = '#f2f2
 function decalTex(kind, col) {
   return canvas(512, 128, (x, w, h) => {
     x.clearRect(0, 0, w, h);
-    if (kind === 'police') { x.fillStyle = '#f8fafc'; x.beginPath(); x.moveTo(w * .22, 0); x.lineTo(w * .78, 0); x.lineTo(w * .74, h); x.lineTo(w * .26, h); x.fill(); x.fillStyle = '#0f172a'; x.font = '900 46px Arial'; x.textAlign = 'center'; x.fillText('POLICE', w / 2, h * .62); x.fillStyle = '#1d4ed8'; x.fillRect(0, h * .78, w, 10); }
+    if (kind === 'police') { x.fillStyle = '#f8fafc'; x.beginPath(); x.moveTo(w * .22, 0); x.lineTo(w * .78, 0); x.lineTo(w * .74, h); x.lineTo(w * .26, h); x.fill(); x.fillStyle = '#0f172a'; x.font = '900 46px Arial'; x.textAlign = 'center'; x.fillText(_T_('POLICE'), w / 2, h * .62); x.fillStyle = '#1d4ed8'; x.fillRect(0, h * .78, w, 10); }
     if (kind === 'taxi') { for (let i = 0; i < 32; i++) { x.fillStyle = (i % 2) ? '#111' : '#fafafa'; x.fillRect(i * 16, h * .42, 16, 10); x.fillStyle = (i % 2) ? '#fafafa' : '#111'; x.fillRect(i * 16, h * .42 + 10, 16, 10); } }
     if (kind === 'amb') { x.fillStyle = '#dc2626'; x.fillRect(0, h * .4, w, 20); x.fillStyle = '#1d4ed8'; x.fillRect(0, h * .4 + 22, w, 6); x.fillStyle = '#dc2626'; x.fillRect(w * .62, 10, 22, 70); x.fillRect(w * .62 - 24, 34, 70, 22); }
     if (kind === 'stripe') { x.fillStyle = col || '#fafafa'; x.fillRect(0, h * .55, w, 14); x.fillRect(0, h * .55 + 20, w, 5); x.fillStyle = '#fafafa'; x.beginPath(); x.arc(w * .55, h * .38, 30, 0, 7); x.fill(); x.fillStyle = '#111'; x.font = '900 38px Arial'; x.textAlign = 'center'; x.fillText('17', w * .55, h * .38 + 13); }
     if (kind === 'neon') { x.strokeStyle = '#22d3ee'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, h * .7); x.lineTo(w * .7, h * .55); x.lineTo(w, h * .55); x.stroke(); }
-    if (kind === 'garbage') { x.fillStyle = '#16a34a'; x.fillRect(0, h * .55, w, 30); x.fillStyle = '#fafafa'; x.font = '900 34px Arial'; x.fillText('PROPRETÉ', 30, h * .5); }
-    if (kind === 'delivery') { x.fillStyle = '#f97316'; x.fillRect(0, h * .62, w, 18); x.fillStyle = '#1f2937'; x.font = '900 40px Arial'; x.fillText('TWIKAP EXPRESS', 24, h * .5); }
+    if (kind === 'garbage') { x.fillStyle = '#16a34a'; x.fillRect(0, h * .55, w, 30); x.fillStyle = '#fafafa'; x.font = '900 34px Arial'; x.fillText(_T_('PROPRETÉ'), 30, h * .5); }
+    if (kind === 'delivery') { x.fillStyle = '#f97316'; x.fillRect(0, h * .62, w, 18); x.fillStyle = '#1f2937'; x.font = '900 40px Arial'; x.fillText(_T_('TWIKAP EXPRESS'), 24, h * .5); }
   });
 }
 

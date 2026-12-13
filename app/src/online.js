@@ -1,3 +1,4 @@
+import { t as _T_ } from './i18n.js';
 // Couche en ligne : Firebase (connexion, profils, amis, discussions privées)
 import { initializeApp } from 'firebase/app';
 import {
@@ -76,10 +77,10 @@ export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', 
 export const delMsg = (a, b, id) => updateDoc(msgDoc(a, b, id), { x: '', del: true, img: deleteField(), au: deleteField(), vd: deleteField(), vdur: deleteField() });
 // Groupes de discussion : groups/{id} = { n: nom, m: [membres], o: créateur }
 // création et ajout de membres : passent par le serveur, qui vérifie qu'on n'ajoute que ses amis
-const okOr = r => { if (!r || !r.ok) throw new Error((r && r.error) || 'Erreur, réessaie'); return r; };
+const okOr = r => { if (!r || !r.ok) throw new Error((r && r.error) || _T_('Erreur, réessaie')); return r; };
 export const newGroup = async (o, n, m) => { const r = okOr(await api('grp', { op: 'create', n: String(n).slice(0, 24), m: m.filter(x => x !== o) })); return { id: r.id }; };
 export const addGroup = async (id, m) => okOr(await api('grp', { op: 'add', g: id, m }));
-export const watchGroups = (uid, cb) => onSnapshot(query(collection(db, 'groups'), where('m', 'array-contains', uid), limit(30)), s => cb(s.docs.map(d => { const v = d.data(); return { id: d.id, n: String(v.n || 'Groupe'), m: Array.isArray(v.m) ? v.m : [], o: v.o }; })), () => cb(null));
+export const watchGroups = (uid, cb) => onSnapshot(query(collection(db, 'groups'), where('m', 'array-contains', uid), limit(30)), s => cb(s.docs.map(d => { const v = d.data(); return { id: d.id, n: String(v.n || _T_('Groupe')), m: Array.isArray(v.m) ? v.m : [], o: v.o }; })), () => cb(null));
 export const setGroup = (id, o) => updateDoc(doc(db, 'groups', id), Object.assign({}, o, { t: serverTimestamp() }));
 // Statistiques publiques (niveau, série, victoires Puissance 4)
 export const getStats = async uid => { try { const d = await getDoc(doc(db, 'stats', uid)); return d.exists() ? d.data() : null; } catch (e) { return null; } };
@@ -93,8 +94,8 @@ export const myDuels = (uid, cb) => onSnapshot(query(collection(db, 'duels'), wh
 export const playDuel = async (id, col) => okOr(await api('p4', { id, col }));
 export const delDuel = id => deleteDoc(doc(db, 'duels', id));
 // Course du jour de Carnage : daily/{AAAAMMJJ} = { t: { uid: { t: temps en ms, n: pseudo } } }
-export const getDaily = async day => { try { const d = await getDoc(doc(db, 'daily', day)); const t = d.exists() ? d.data().t || {} : {}; return Object.entries(t).map(([u, v]) => ({ u, t: v.t | 0, n: String(v.n || 'Joueur') })).filter(x => x.t > 0).sort((a, b) => a.t - b.t); } catch (e) { return null; } };
-export const putDaily = (day, uid, n, t) => setDoc(doc(db, 'daily', day), { t: { [uid]: { t: Math.round(t), n: String(n || 'Joueur').slice(0, 16) } } }, { merge: true });
+export const getDaily = async day => { try { const d = await getDoc(doc(db, 'daily', day)); const t = d.exists() ? d.data().t || {} : {}; return Object.entries(t).map(([u, v]) => ({ u, t: v.t | 0, n: String(v.n || _T_('Joueur')) })).filter(x => x.t > 0).sort((a, b) => a.t - b.t); } catch (e) { return null; } };
+export const putDaily = (day, uid, n, t) => setDoc(doc(db, 'daily', day), { t: { [uid]: { t: Math.round(t), n: String(n || _T_('Joueur')).slice(0, 16) } } }, { merge: true });
 // vidéo : déjà envoyée sur Cloudinary, le message ne garde que son adresse et sa durée
 export const sendVideo = (a, b, vd, vdur) => addDoc(msgCol(a, b), { from: a, x: '', vd, vdur: Math.max(0, Math.min(180, Math.round(vdur) || 0)), t: serverTimestamp() });
 export const sendVoice = (a, b, au, ad) => addDoc(msgCol(a, b), { from: a, x: '', au, ad, t: serverTimestamp() });
@@ -144,22 +145,22 @@ export async function pushBase() {
 export async function push(type, to, extra = {}) {
   try {
     if (pushUrl === null) { const r = await fetch('https://twistedshelf517.github.io/twikap-arcade/push.json?t=' + Date.now(), { cache: 'no-store' }); pushUrl = r.ok ? ((await r.json()).url || '') : ''; }
-    if (!pushUrl) return { error: 'serveur introuvable' };
-    if (!auth.currentUser) return { error: 'pas connecté' };
+    if (!pushUrl) return { error: _T_('serveur introuvable') };
+    if (!auth.currentUser) return { error: _T_('pas connecté') };
     const tok = await auth.currentUser.getIdToken();
     const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type, to }, extra)) });
-    return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
-  } catch (e) { return { error: 'réseau' }; }
+    return await r.json().catch(() => ({ error: _T_('réponse ') + r.status }));
+  } catch (e) { return { error: _T_('réseau') }; }
 }
 // Roue de la fortune et boutique (tout est calculé par le serveur)
 export async function api(type, extra = {}) {
   try {
-    if (!(await pushBase())) return { error: 'serveur introuvable' };
-    if (!auth.currentUser) return { error: 'pas connecté' };
+    if (!(await pushBase())) return { error: _T_('serveur introuvable') };
+    if (!auth.currentUser) return { error: _T_('pas connecté') };
     const tok = await auth.currentUser.getIdToken();
     const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type }, extra)) });
-    return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
-  } catch (e) { return { error: 'pas de connexion internet' }; }
+    return await r.json().catch(() => ({ error: _T_('réponse ') + r.status }));
+  } catch (e) { return { error: _T_('pas de connexion internet') }; }
 }
 // Bannières et effets équipés par tous les joueurs (écrits seulement par le serveur)
 export function watchCos(cb) {
@@ -178,10 +179,10 @@ export async function enablePush(uid, onTap, onFg) {
     PushNotifications.addListener('pushNotificationReceived', n => { try { onFg && onFg(n); } catch (e) {} });
     PushNotifications.addListener('pushNotificationActionPerformed', a => { try { onTap(a.notification.data || {}); } catch (e) {} });
     for (const ch of [
-      { id: 'calls', name: 'Appels', description: 'Appels audio et vidéo de tes amis', importance: 5, visibility: 1, vibration: true },
-      { id: 'msgs', name: 'Messages', description: 'Nouveaux messages de tes amis', importance: 4, visibility: 0, vibration: true },
-      { id: 'social', name: 'Amis', description: 'Demandes d’ami', importance: 3, visibility: 0 },
-      { id: 'social3', name: 'Amis et défis', description: 'Demandes d’ami, records battus, Puissance 4, nouveautés', importance: 4, visibility: 0, vibration: true, sound: 'twikap.wav' }
+      { id: 'calls', name: _T_('Appels'), description: _T_('Appels audio et vidéo de tes amis'), importance: 5, visibility: 1, vibration: true },
+      { id: 'msgs', name: _T_('Messages'), description: _T_('Nouveaux messages de tes amis'), importance: 4, visibility: 0, vibration: true },
+      { id: 'social', name: _T_('Amis'), description: _T_('Demandes d’ami'), importance: 3, visibility: 0 },
+      { id: 'social3', name: _T_('Amis et défis'), description: _T_('Demandes d’ami, records battus, Puissance 4, nouveautés'), importance: 4, visibility: 0, vibration: true, sound: 'twikap.wav' }
     ]) await PushNotifications.createChannel(ch).catch(() => {});
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();
@@ -193,7 +194,7 @@ export async function enablePush(uid, onTap, onFg) {
 // Notifications sur iPhone / navigateur (appli ajoutée à l'écran d'accueil)
 export async function enableWebPush(uid, ask) {
   if (native) return { error: 'android' };
-  if (!vapidKey) return { error: 'pas encore configuré' };
+  if (!vapidKey) return { error: _T_('pas encore configuré') };
   if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return { error: 'ios-install' };
   try {
     let p = Notification.permission;
@@ -214,10 +215,10 @@ export async function enableWebPush(uid, ask) {
 export async function reportBug(text, info, img) {
   try {
     if (pushUrl === null) { const r = await fetch('https://twistedshelf517.github.io/twikap-arcade/push.json?t=' + Date.now(), { cache: 'no-store' }); pushUrl = r.ok ? ((await r.json()).url || '') : ''; }
-    if (!pushUrl) return { error: 'serveur introuvable' };
+    if (!pushUrl) return { error: _T_('serveur introuvable') };
     const h = { 'Content-Type': 'application/json' };
     if (auth.currentUser) h.Authorization = 'Bearer ' + await auth.currentUser.getIdToken();
     const r = await fetch(pushUrl, { method: 'POST', headers: h, body: JSON.stringify({ type: 'bug', text, info, img }) });
-    return await r.json().catch(() => ({ error: 'réponse ' + r.status }));
-  } catch (e) { return { error: 'pas de connexion internet' }; }
+    return await r.json().catch(() => ({ error: _T_('réponse ') + r.status }));
+  } catch (e) { return { error: _T_('pas de connexion internet') }; }
 }

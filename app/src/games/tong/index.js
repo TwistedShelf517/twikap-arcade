@@ -1,3 +1,4 @@
+import { t as _T_ } from '../../i18n.js';
 // TONGKITONG — plateformes 3D : grimpe jusqu'à la Tong d'or en évitant les tonneaux de tongs
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -9,11 +10,11 @@ import { makeMusic } from '../music.js';
 
 const KEY = 'arc_tong';
 const UP = [
-  { id: 'life', name: '+1 vie au départ', cost: [800, 2200], desc: 'Commence avec plus de vies' },
-  { id: 'swat', name: 'Tapette longue durée', cost: [500, 1300], desc: '+3 s de tapette par niveau' },
-  { id: 'magnet', name: 'Aimant à pièces', cost: [1500], desc: 'Attire les pièces proches' },
+  { id: 'life', name: _T_('+1 vie au départ'), cost: [800, 2200], desc: _T_('Commence avec plus de vies') },
+  { id: 'swat', name: _T_('Tapette longue durée'), cost: [500, 1300], desc: _T_('+3 s de tapette par niveau') },
+  { id: 'magnet', name: _T_('Aimant à pièces'), cost: [1500], desc: _T_('Attire les pièces proches') },
 ];
-const fmt = n => Math.round(n).toLocaleString('fr-FR');
+const fmt = n => Math.round(n).toLocaleString((window.__loc||'fr-FR'));
 function load() { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} return Object.assign({ money: 0, skin: 'base', skins: ['base'], up: {}, best: 0, maxLvl: 1 }, s || {}); }
 function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 
@@ -179,7 +180,7 @@ export function launch(ctx = {}) {
     if (scene) { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     buildScene(); resetRun();
     bonus = L.type === 'rivets' ? 6000 : 5000; bonusT = 0; throwT = 2.2; flipT = L.flip || 0;
-    mode = 'play'; t = 0; banner((inf ? '♾ ' : '') + TYPE_NAMES[L.type] + ' · Niveau ' + lvl + (L.type !== 'rivets' && L.bossV ? ' · ' + BOSSES[L.bossV].n : ''), 2000);
+    mode = 'play'; t = 0; banner((inf ? '♾ ' : '') + TYPE_NAMES[L.type] + _T_(' · Niveau ') + lvl + (L.type !== 'rivets' && L.bossV ? ' · ' + BOSSES[L.bossV].n : ''), 2000);
     music.play(L.type === 'rivets' ? 'tongboss' : lvl % 2 ? 'tong0' : 'tong1');
     hudBuild();
   }
@@ -248,7 +249,7 @@ export function launch(ctx = {}) {
       if (Math.abs(dx) < .7 && Math.abs(dy) < 1.2) {
         it.on = false; it.m.visible = false;
         if (it.k === 'coin') { coinsRun++; score += 50; sfx.coin(); burst(it.x, it.y, [1, .85, .2], 12); }
-        else if (it.k === 'swat') { h.swat = swatMax; sfx.coin(); banner('TAPETTE ! Écrase les tonneaux', 1300); burst(it.x, it.y, [.3, 1, .4], 18); }
+        else if (it.k === 'swat') { h.swat = swatMax; sfx.coin(); banner(_T_('TAPETTE ! Écrase les tonneaux'), 1300); burst(it.x, it.y, [.3, 1, .4], 18); }
         else { score += 800; sfx.win(); popText('+800', it.x, it.y + 1); burst(it.x, it.y, [1, .5, .8], 22); }
       }
     }
@@ -264,7 +265,7 @@ export function launch(ctx = {}) {
     if (mode !== 'play') return; mode = 'win'; winT = 3.2; sfx.win(); buzz(80);
     const b = Math.round(bonus); score += b; popText('BONUS +' + b, H.x, H.y + 2.5);
     for (let k = 0; k < 40; k++) fx.add.add(H.x + (Math.random() - .5) * 4, H.y + 2 + Math.random() * 3, .5, (Math.random() - .5) * 4, Math.random() * 4, 0, 1.4, .8, .2, 1, .4 + Math.random() * .5, .7, 1, -1, .5);
-    banner('NIVEAU RÉUSSI !', 2600);
+    banner(_T_('NIVEAU RÉUSSI !'), 2600);
   }
 
   // ---------- tonneaux / ressorts / crabes ----------
@@ -418,7 +419,7 @@ export function launch(ctx = {}) {
       }
       if (mode !== 'menuplay') { updBarrels(dt); updCrabs(dt); }
       updBoss(dt);
-      if (mode === 'dead') { deadT -= dt; if (deadT <= 0) { lives--; if (lives <= 0) gameOver(); else { resetRun(); mode = 'play'; banner('Encore ' + lives + ' vie' + (lives > 1 ? 's' : ''), 1200); } } }
+      if (mode === 'dead') { deadT -= dt; if (deadT <= 0) { lives--; if (lives <= 0) gameOver(); else { resetRun(); mode = 'play'; banner(_T_('Encore ') + lives + _T_(' vie') + (lives > 1 ? 's' : ''), 1200); } } }
       if (mode === 'win') { winT -= dt; if (winT <= 0) { if (!inf) { save.maxLvl = Math.max(save.maxLvl, lvl + 1); store(save); } startLevel(lvl + 1); } }
       if (mode !== 'menuplay') animHero(dt);
       for (const it of items) if (it.on) { it.m.rotation.y += dt * 3; if (it.k !== 'coin') it.m.position.y = it.y + Math.sin(t * 3 + it.x) * .15; }
@@ -437,8 +438,8 @@ export function launch(ctx = {}) {
 
   // ---------- HUD + contrôles ----------
   function hudBuild() {
-    hudEl.innerHTML = '<div class="tktop"><div><b class="tksc">0</b><small>SCORE</small></div><div><b class="tklv">' + lvl + '</b><small>NIVEAU</small></div><div><b class="tkbo">5000</b><small>BONUS</small></div><div><b class="tkli">♥♥♥</b><small>VIES</small></div></div><div class="tkban"></div><button class="tkpause" data-a="pause">❚❚</button>';
-    pad.innerHTML = '<div class="tkdpad"><button data-k="u" class="u">▲</button><button data-k="l" class="l">◀</button><button data-k="r" class="r">▶</button><button data-k="d" class="d">▼</button></div><div class="tkmoney">' + fmt(save.money) + ' $</div><button class="tkjump" data-k="j">SAUT</button>';
+    hudEl.innerHTML = _T_('<div class="tktop"><div><b class="tksc">0</b><small>SCORE</small></div><div><b class="tklv">') + lvl + _T_('</b><small>NIVEAU</small></div><div><b class="tkbo">5000</b><small>BONUS</small></div><div><b class="tkli">♥♥♥</b><small>VIES</small></div></div><div class="tkban"></div><button class="tkpause" data-a="pause">❚❚</button>');
+    pad.innerHTML = '<div class="tkdpad"><button data-k="u" class="u">▲</button><button data-k="l" class="l">◀</button><button data-k="r" class="r">▶</button><button data-k="d" class="d">▼</button></div><div class="tkmoney">' + fmt(save.money) + _T_(' $</div><button class="tkjump" data-k="j">SAUT</button>');
     pad.querySelectorAll('[data-k]').forEach(b => {
       const k = b.dataset.k;
       const dn = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('on'); input[k] = 1; if (k === 'j') jumpEdge = true; };
@@ -462,14 +463,14 @@ export function launch(ctx = {}) {
     mode = 'menu'; root.classList.add('inmenu');
     if (!scene || !L || L.lvl !== 1) { L = genLevel(1); if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); buildScene(); resetRun(); }
     mode = 'menuplay'; resize(); updCam(0, true); cam.y = 18; music.play('tongmenu');
-    ui.innerHTML = '<div class="tkmenu"><div class="tklogo">TONGKITONG<small>la tong géante attaque</small></div><div class="tkcoin">' + fmt(save.money) + ' $ · record ' + fmt(save.best) + '</div>' +
-      '<button class="tkbig" data-a="play">▶ Jouer</button>' + (save.maxLvl > 1 ? '<button class="tkbig" data-a="cont">⏩ Continuer · niveau ' + save.maxLvl + '</button>' : '') +
-      '<button class="tkbig" data-a="inf">♾ Mode infini' + (save.bestInf ? ' · record ' + fmt(save.bestInf) : '') + '</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="quit">✕ Quitter</button></div>';
+    ui.innerHTML = _T_('<div class="tkmenu"><div class="tklogo">TONGKITONG<small>la tong géante attaque</small></div><div class="tkcoin">') + fmt(save.money) + ' $ · record ' + fmt(save.best) + '</div>' +
+      _T_('<button class="tkbig" data-a="play">▶ Jouer</button>') + (save.maxLvl > 1 ? _T_('<button class="tkbig" data-a="cont">⏩ Continuer · niveau ') + save.maxLvl + '</button>' : '') +
+      _T_('<button class="tkbig" data-a="inf">♾ Mode infini') + (save.bestInf ? ' · record ' + fmt(save.bestInf) : '') + _T_('</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="quit">✕ Quitter</button></div>');
   }
   function shop() {
-    ui.innerHTML = '<div class="tkmenu tkshop"><div class="tkst"><button class="tkb" data-a="menu">◀</button><b>Boutique</b><span class="tkcoin">' + fmt(save.money) + ' $</span></div><h4>Tenues</h4><div class="tkskins">' +
-      SKINS.map(s => { const own = save.skins.includes(s.id); return '<div class="tkskin' + (save.skin === s.id ? ' on' : '') + '"><i style="background:linear-gradient(' + s.cap + ' 0 25%,' + s.skin + ' 25% 45%,' + s.shirt + ' 45% 72%,' + s.pants + ' 72%)"></i><b>' + s.name + '</b>' + (save.skin === s.id ? '<span>Portée</span>' : own ? '<button class="tkb" data-a="wear" data-v="' + s.id + '">Porter</button>' : '<button class="tkb buy" data-a="buys" data-v="' + s.id + '"' + (save.money < s.price ? ' disabled' : '') + '>' + fmt(s.price) + ' $</button>') + '</div>'; }).join('') +
-      '</div><h4>Bonus</h4>' + UP.map(u => { const l = save.up[u.id] || 0, c = u.cost[l]; return '<div class="tkrow"><div><b>' + u.name + '</b><small>' + u.desc + ' · niv ' + l + '/' + u.cost.length + '</small></div>' + (c == null ? '<span>MAX</span>' : '<button class="tkb buy" data-a="buyu" data-v="' + u.id + '"' + (save.money < c ? ' disabled' : '') + '>' + fmt(c) + ' $</button>') + '</div>'; }).join('') + '</div>';
+    ui.innerHTML = _T_('<div class="tkmenu tkshop"><div class="tkst"><button class="tkb" data-a="menu">◀</button><b>Boutique</b><span class="tkcoin">') + fmt(save.money) + _T_(' $</span></div><h4>Tenues</h4><div class="tkskins">') +
+      SKINS.map(s => { const own = save.skins.includes(s.id); return '<div class="tkskin' + (save.skin === s.id ? ' on' : '') + '"><i style="background:linear-gradient(' + s.cap + ' 0 25%,' + s.skin + ' 25% 45%,' + s.shirt + ' 45% 72%,' + s.pants + ' 72%)"></i><b>' + s.name + '</b>' + (save.skin === s.id ? _T_('<span>Portée</span>') : own ? '<button class="tkb" data-a="wear" data-v="' + s.id + _T_('">Porter</button>') : '<button class="tkb buy" data-a="buys" data-v="' + s.id + '"' + (save.money < s.price ? ' disabled' : '') + '>' + fmt(s.price) + ' $</button>') + '</div>'; }).join('') +
+      _T_('</div><h4>Bonus</h4>') + UP.map(u => { const l = save.up[u.id] || 0, c = u.cost[l]; return '<div class="tkrow"><div><b>' + u.name + '</b><small>' + u.desc + ' · niv ' + l + '/' + u.cost.length + '</small></div>' + (c == null ? _T_('<span>MAX</span>') : '<button class="tkb buy" data-a="buyu" data-v="' + u.id + '"' + (save.money < c ? ' disabled' : '') + '>' + fmt(c) + ' $</button>') + '</div>'; }).join('') + '</div>';
   }
   function play(from) {
     root.classList.remove('inmenu'); ui.innerHTML = '';
@@ -481,11 +482,11 @@ export function launch(ctx = {}) {
     const newInf = inf && score > (save.bestInf || 0); if (inf) save.bestInf = Math.max(save.bestInf || 0, score);
     save.money += earned; save.best = Math.max(save.best, score); store(save);
     ctx.onScore && ctx.onScore(score);
-    ui.innerHTML = '<div class="tkover"><h2>' + (inf ? '♾ MODE INFINI' : 'PARTIE TERMINÉE') + '</h2><p>Score <b>' + fmt(score) + '</b> · niveau ' + lvl + (newInf ? ' · <b>nouveau record !</b>' : inf ? ' · record ' + fmt(save.bestInf) : '') + '</p><div class="tkgain">+ ' + fmt(earned) + ' $<small>' + coinsRun + ' pièces · bonus de score</small></div><div class="tkrow2"><button class="tkbig" data-a="' + (inf ? 'inf' : 'play') + '">↻ Rejouer</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="menu">Menu</button></div></div>';
+    ui.innerHTML = '<div class="tkover"><h2>' + (inf ? _T_('♾ MODE INFINI') : _T_('PARTIE TERMINÉE')) + _T_('</h2><p>Score <b>') + fmt(score) + _T_('</b> · niveau ') + lvl + (newInf ? _T_(' · <b>nouveau record !</b>') : inf ? ' · record ' + fmt(save.bestInf) : '') + '</p><div class="tkgain">+ ' + fmt(earned) + ' $<small>' + coinsRun + _T_(' pièces · bonus de score</small></div><div class="tkrow2"><button class="tkbig" data-a="') + (inf ? 'inf' : 'play') + _T_('">↻ Rejouer</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="menu">Menu</button></div></div>');
   }
   function pause() {
     if (mode !== 'play') return; mode = 'paused'; try { ac && ac.suspend(); } catch (e) {}
-    ui.innerHTML = '<div class="tkover"><h2>PAUSE</h2><div class="tkrow2"><button class="tkbig" data-a="resume">▶ Reprendre</button><button class="tkbig dim" data-a="abandon">Abandonner</button></div></div>';
+    ui.innerHTML = _T_('<div class="tkover"><h2>PAUSE</h2><div class="tkrow2"><button class="tkbig" data-a="resume">▶ Reprendre</button><button class="tkbig dim" data-a="abandon">Abandonner</button></div></div>');
   }
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, v = b.dataset.v;

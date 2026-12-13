@@ -1,3 +1,4 @@
+import { t as _T_ } from './i18n.js';
 // Fonctions propres à l'appli Android : bouton retour, mises à jour automatiques
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
@@ -35,16 +36,16 @@ export async function initNative(api) {
   const Apk = registerPlugin('ApkUpdater');
   try { Apk.addListener('progress', p => api.progress && api.progress(p.percent)); } catch (e) {}
   const openApk = async url => {
-    if (/SM-|Samsung/i.test(navigator.userAgent)) api.notify('Téléphone Samsung', 'Si l’installation est bloquée : Paramètres › Sécurité et confidentialité › Blocage automatique, désactive-le le temps de la mise à jour, puis réactive-le.');
+    if (/SM-|Samsung/i.test(navigator.userAgent)) api.notify(_T_('Téléphone Samsung'), _T_('Si l’installation est bloquée : Paramètres › Sécurité et confidentialité › Blocage automatique, désactive-le le temps de la mise à jour, puis réactive-le.'));
     try {
       const r = await Apk.install({ url });
       if (r && r.needsPermission) {
-        api.notify('Une seule fois', 'Autorise TWIKAP Arcade à installer ses mises à jour (active l’interrupteur), puis reviens et appuie encore sur « Mettre à jour ».');
+        api.notify(_T_('Une seule fois'), _T_('Autorise TWIKAP Arcade à installer ses mises à jour (active l’interrupteur), puis reviens et appuie encore sur « Mettre à jour ».'));
         await Apk.openSettings();
       }
     } catch (e) {
       if (e && /not implemented|UNIMPLEMENTED/i.test(String(e.code || e.message))) Browser.open({ url });
-      else api.notify('Mise à jour', String((e && e.message) || e));
+      else api.notify(_T_('Mise à jour'), String((e && e.message) || e));
     }
   };
   let checking = false, first = true, told = '';
@@ -62,10 +63,10 @@ export async function initNative(api) {
       const store = !Capacitor.isPluginAvailable('ApkUpdater');
       if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
       if (!store && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
-      if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify('Tout est à jour', 'Tu as la dernière version (' + api.webVersion + ').'); return; }
+      if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify(_T_('Tout est à jour'), _T_('Tu as la dernière version (') + api.webVersion + ').'); return; }
       // jamais de retour à une version plus ancienne, et seulement des mises à jour signées par TWIKAP
       if (v.bt && v.bt <= BUILD_T) return;
-      if (!(await signedOk(v))) { if (manual === true) api.notify('Mise à jour', 'Mise à jour refusée : signature invalide.'); return; }
+      if (!(await signedOk(v))) { if (manual === true) api.notify(_T_('Mise à jour'), _T_('Mise à jour refusée : signature invalide.')); return; }
       // Bundle déjà téléchargé ? sinon on le télécharge
       let b = null, all = [];
       try { all = (await CapacitorUpdater.list()).bundles || []; b = all.find(x => x.version === v.web && x.status !== 'error') || null; } catch (e) {}
@@ -84,7 +85,7 @@ export async function initNative(api) {
           try { b = await CapacitorUpdater.download({ url: SITE + v.zip + '?t=' + Date.now(), version: v.web + (i ? '-' + Date.now() % 100000 : ''), checksum: v.cs || '' }); }
           catch (e) { lastErr = e; }
         }
-        if (!b) { api.updating(false); if (told !== 'err') { told = 'err'; api.notify('Mise à jour', 'Téléchargement impossible (' + String((lastErr && (lastErr.message || lastErr.code)) || lastErr).slice(0, 80) + '). Si ça continue, réinstalle l’appli depuis le site.'); } return; }
+        if (!b) { api.updating(false); if (told !== 'err') { told = 'err'; api.notify(_T_('Mise à jour'), _T_('Téléchargement impossible (') + String((lastErr && (lastErr.message || lastErr.code)) || lastErr).slice(0, 80) + _T_('). Si ça continue, réinstalle l’appli depuis le site.')); } return; }
       }
       // Au démarrage : on installe tout de suite (l'appli redémarre toute seule)
       let tried = ''; try { tried = localStorage.getItem('arc_set_try') || ''; } catch (e) {}
@@ -95,7 +96,7 @@ export async function initNative(api) {
       }
       api.updating(false);
       await CapacitorUpdater.next({ id: b.id });
-      if (told !== v.web) { told = v.web; api.notify('Mise à jour prête', 'Ferme et rouvre l’appli pour avoir la nouvelle version.'); }
+      if (told !== v.web) { told = v.web; api.notify(_T_('Mise à jour prête'), _T_('Ferme et rouvre l’appli pour avoir la nouvelle version.')); }
     } catch (e) { api.updating(false); /* hors ligne : on réessaiera plus tard */ }
     finally { checking = false; }
   }

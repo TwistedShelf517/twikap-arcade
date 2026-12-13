@@ -1,3 +1,4 @@
+import { t as _T_ } from '../../i18n.js';
 // TONGKITONG — modèles 3D faits en code (héros, tong géante, tonneaux, décor de plage)
 import * as THREE from 'three';
 
@@ -32,10 +33,10 @@ export function flipflop(col = '#ec4899', strap = '#22d3ee', scale = 1) {
 // ---------- la tong géante (le boss) ----------
 // Variantes du boss : couleur de la semelle / des bras / de la bride
 export const BOSSES = [
-  { n: 'Tong Rose', sole: '#ff3d7f', strap: '#00d1ff', arm: '#ff3d7f' },
-  { n: 'Tong Glacée', sole: '#60a5fa', strap: '#e0f2fe', arm: '#3b82f6' },
-  { n: 'Tong de Feu', sole: '#f97316', strap: '#fde047', arm: '#dc2626' },
-  { n: 'Tong Dorée', sole: '#facc15', strap: '#7c3aed', arm: '#eab308' },
+  { n: _T_('Tong Rose'), sole: '#ff3d7f', strap: '#00d1ff', arm: '#ff3d7f' },
+  { n: _T_('Tong Glacée'), sole: '#60a5fa', strap: '#e0f2fe', arm: '#3b82f6' },
+  { n: _T_('Tong de Feu'), sole: '#f97316', strap: '#fde047', arm: '#dc2626' },
+  { n: _T_('Tong Dorée'), sole: '#facc15', strap: '#7c3aed', arm: '#eab308' },
 ];
 export function makeBoss(v = 0) {
   const B = BOSSES[v % BOSSES.length];
@@ -76,12 +77,12 @@ export function makeBoss(v = 0) {
 
 // ---------- le héros ----------
 export const SKINS = [
-  { id: 'base', name: 'Twiko', price: 0, shirt: '#3b82f6', pants: '#1e3a8a', cap: '#ef4444', skin: '#f2c09b' },
-  { id: 'surf', name: 'Surfeur', price: 400, shirt: '#f97316', pants: '#0ea5e9', cap: '#facc15', skin: '#d6a07a' },
-  { id: 'nuit', name: 'Ninja', price: 900, shirt: '#111827', pants: '#111827', cap: '#dc2626', skin: '#f2c09b' },
-  { id: 'gold', name: 'Doré', price: 2500, shirt: '#eab308', pants: '#a16207', cap: '#fde047', skin: '#f5d0a8' },
-  { id: 'neon', name: 'Néon TM', price: 1600, shirt: '#ec4899', pants: '#22d3ee', cap: '#a855f7', skin: '#e9b48f' },
-  { id: 'mika', name: 'Mika', price: 1200, shirt: '#a78bfa', pants: '#4c1d95', cap: '#f472b6', skin: '#f6caa8' },
+  { id: 'base', name: _T_('Twiko'), price: 0, shirt: '#3b82f6', pants: '#1e3a8a', cap: '#ef4444', skin: '#f2c09b' },
+  { id: 'surf', name: _T_('Surfeur'), price: 400, shirt: '#f97316', pants: '#0ea5e9', cap: '#facc15', skin: '#d6a07a' },
+  { id: 'nuit', name: _T_('Ninja'), price: 900, shirt: '#111827', pants: '#111827', cap: '#dc2626', skin: '#f2c09b' },
+  { id: 'gold', name: _T_('Doré'), price: 2500, shirt: '#eab308', pants: '#a16207', cap: '#fde047', skin: '#f5d0a8' },
+  { id: 'neon', name: _T_('Néon TM'), price: 1600, shirt: '#ec4899', pants: '#22d3ee', cap: '#a855f7', skin: '#e9b48f' },
+  { id: 'mika', name: _T_('Mika'), price: 1200, shirt: '#a78bfa', pants: '#4c1d95', cap: '#f472b6', skin: '#f6caa8' },
 ];
 export function makeHero(skin) {
   const s = SKINS.find(k => k.id === skin) || SKINS[0];

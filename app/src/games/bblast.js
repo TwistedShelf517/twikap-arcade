@@ -1,3 +1,4 @@
+import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
 // Block Blast : place les pièces sur la grille 8x8, complète lignes et colonnes
 // Style « bonbons dans l'espace » : fond violet étoilé, blocs brillants, gros score, explosions en vague
@@ -19,7 +20,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
   const fits = (sh, gx, gy) => sh.every(([a, b]) => { const X = gx + a, Y = gy + b; return X >= 0 && Y >= 0 && X < N && Y < N && bd[Y][X] < 0; });
   const anyFit = sh => { for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) if (fits(sh, xx, y)) return true; return false; };
   const dims = sh => [Math.max(...sh.map(p => p[0])) + 1, Math.max(...sh.map(p => p[1])) + 1];
-  const fmt = n => Math.round(n).toLocaleString('fr-FR');
+  const fmt = n => Math.round(n).toLocaleString((window.__loc||'fr-FR'));
   function newTray() {
     tray = [];
     for (let i = 0; i < 3; i++) {
@@ -33,7 +34,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     if (tray.every(p => !p)) return;
     if (!tray.some(p => p && anyFit(p.sh))) {
       over = true; svSet(null); hud(); buzz(120); snd(160, .4, 'sawtooth', .05, -100);
-      show('bblast', 'Plus de place !', 'Score : ' + fmt(G.bblast.score) + '<span class="mb">' + btn('retry', 'Rejouer') + '</span>');
+      show('bblast', _T_('Plus de place !'), _T_('Score : ') + fmt(G.bblast.score) + '<span class="mb">' + btn('retry', _T_('Rejouer')) + '</span>');
     }
   }
   function lines(gx, gy, sh) {
@@ -42,7 +43,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     for (let i = 0; i < N; i++) { if (tmp[i].every(v => v >= 0)) rows.push(i); if (tmp.every(r => r[i] >= 0)) cols.push(i); }
     return { rows, cols };
   }
-  const WOW = ['', '', 'Super !', 'Génial !', 'Incroyable !', 'Légendaire !'];
+  const WOW = ['', '', _T_('Super !'), _T_('Génial !'), _T_('Incroyable !'), _T_('Légendaire !')];
   function place(p, gx, gy) {
     const ci = COLS.indexOf(p.col);
     p.sh.forEach(([a, b]) => { bd[gy + b][gx + a] = ci; pops[(gy + b) * N + gx + a] = 1; });
@@ -68,7 +69,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       if (n > 1) fx.text(CW / 2, GY + 140, WOW[Math.min(5, n)], '#ffe066', 30);
       fx.text(Math.max(40, Math.min(CW - 40, GX + ox * CS)), GY + oy * CS, '+' + fmt(pts), '#ffffff', n > 1 ? 24 : 20);
       if (combo > 1) fx.text(CW / 2, GY + (n > 1 ? 210 : 192), 'Combo x' + combo, '#7dd3fc', 18);
-      if (empty) fx.text(CW / 2, GY + 250, 'Grille nette ! +200', '#a7f3d0', 20);
+      if (empty) fx.text(CW / 2, GY + 250, _T_('Grille nette ! +200'), '#a7f3d0', 20);
     } else combo = 0;
     G.bblast.score += pts; hud();
     if (tray.every(q => !q)) newTray();
@@ -76,9 +77,9 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     if (!over) svSet({ bd, tray, s: G.bblast.score, combo });
   }
   const g = G.bblast = {
-    score: 0, key: 'bblast', app: true, title: 'Block Blast', labels: ['', ''], ctrl: 'bar', bar: [['new', 'Nouvelle partie']], cv: c,
+    score: 0, key: 'bblast', app: true, title: _T_('Block Blast'), labels: ['', ''], ctrl: 'bar', bar: [['new', _T_('Nouvelle partie')]], cv: c,
     hudText: () => fmt(G.bblast.score) + ' pts · record ' + fmt(Math.max(st.get('bblast'), G.bblast.score)),
-    help: 'Fais glisser les pièces sur la grille. Remplis une ligne ou une colonne entière pour la faire exploser. Enchaîne les lignes pour des combos, et vide toute la grille pour un bonus ! La partie s’arrête quand plus aucune pièce ne rentre.',
+    help: _T_('Fais glisser les pièces sur la grille. Remplis une ligne ou une colonne entière pour la faire exploser. Enchaîne les lignes pour des combos, et vide toute la grille pour un bonus ! La partie s’arrête quand plus aucune pièce ne rentre.'),
     reset() { bd = Array.from({ length: N }, () => Array(N).fill(-1)); combo = 0; over = false; drag = null; ghost = null; pops = {}; bursts = []; g.score = 0; const sv = svGet(); if (sv && sv.bd) { bd = sv.bd; tray = sv.tray; g.score = sv.s; combo = sv.combo || 0; trayIn = 1; } else newTray(); shown = g.score; hide('bblast'); hud(); },
     input(k) { if (k === 'new') { svSet(null); g.reset(); snd(440, .06); } },
     onBtn(m) { if (m === 'retry') { svSet(null); g.reset(); snd(520, .08); } },

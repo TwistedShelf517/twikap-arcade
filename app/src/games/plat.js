@@ -1,3 +1,4 @@
+import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
 // Aventure : plateformer original. Kap traverse les mondes pour retrouver la princesse Lumi.
 export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
@@ -5,7 +6,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   let CW = 384, CH = 460, OY = CH - ROWS * T - 104, land = false;
   // Taille du canvas gérée ici (portrait / plein écran paysage) + touches tactiles transparentes
   const host = $('v-plat'), wrap = document.createElement('div'); wrap.className = 'pwrap'; host.insertBefore(wrap, c); wrap.appendChild(c);
-  wrap.insertAdjacentHTML('beforeend', '<div class="tc"><button class="tcb tl" data-t="left" aria-label="Gauche">◀</button><button class="tcb tr" data-t="right" aria-label="Droite">▶</button><button class="tcb tj" data-t="jump" aria-label="Sauter">⤒</button><button class="tcx" data-t="rot" aria-label="Plein écran">⤢</button></div>');
+  wrap.insertAdjacentHTML('beforeend', _T_('<div class="tc"><button class="tcb tl" data-t="left" aria-label="Gauche">◀</button><button class="tcb tr" data-t="right" aria-label="Droite">▶</button><button class="tcb tj" data-t="jump" aria-label="Sauter">⤒</button><button class="tcx" data-t="rot" aria-label="Plein écran">⤢</button></div>'));
   function fit() {
     if (land) { const r = wrap.getBoundingClientRect(), rotd = host.classList.contains('rot'), w = rotd ? r.height : r.width, h = rotd ? r.width : r.height; CH = 360; CW = Math.max(480, Math.min(820, Math.round(360 * (w / Math.max(1, h))))); }
     else { CW = 384; CH = 460; }
@@ -111,7 +112,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     fx.burst(p.x + 7 - cam, p.y + 10 + OY, '#ef4444', 18, 3);
     if (lives <= 0) {
       state = 'over'; hud();
-      show('plat', 'Game over', 'Score : ' + g.score + '<span class="mb">' + btn('retry', 'Réessayer le niveau') + '</span>');
+      show('plat', _T_('Game over'), _T_('Score : ') + g.score + '<span class="mb">' + btn('retry', _T_('Réessayer le niveau')) + '</span>');
       return;
     }
     spawn();
@@ -119,8 +120,8 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   function win() {
     state = 'win'; const bonus = 500 + Math.max(0, Math.round((200 - time / 1000) * 5));
     g.score += bonus; hud(); chord([523, 659, 784, 1047, 1319], 90, .15); buzz(80);
-    show('plat', princess ? 'Lumi est sauvée !' : 'Niveau ' + lvl + ' terminé !',
-      (princess ? 'Bravo Kap ! Mais une nouvelle aventure commence…<br>' : 'La princesse est dans un autre château… continue !<br>') + '+' + bonus + ' points<span class="mb">' + btn('next', 'Niveau suivant') + '</span>');
+    show('plat', princess ? _T_('Lumi est sauvée !') : _T_('Niveau ') + lvl + _T_(' terminé !'),
+      (princess ? _T_('Bravo Kap ! Mais une nouvelle aventure commence…<br>') : _T_('La princesse est dans un autre château… continue !<br>')) + '+' + bonus + _T_(' points<span class="mb">') + btn('next', _T_('Niveau suivant')) + '</span>');
   }
   function moveX(o, dx) {
     o.x += dx;
@@ -154,12 +155,12 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   }
   window.__platDbg = { get p() { return p; }, get map() { return map; }, get coins() { return coins; }, get score() { return g.score; } };
   const g = G.plat = {
-    score: 0, key: 'plat', app: true, title: 'Aventure', labels: ['', ''], ctrl: 'bar',
-    bar: [['map', '🗺 Niveaux'], ['rot', '⤢ Plein écran']], cv: c,
-    hudText: () => 'Niveau ' + lvl,
+    score: 0, key: 'plat', app: true, title: _T_('Aventure'), labels: ['', ''], ctrl: 'bar',
+    bar: [['map', _T_('🗺 Niveaux')], ['rot', _T_('⤢ Plein écran')]], cv: c,
+    hudText: () => _T_('Niveau ') + lvl,
     leave() { if (land) setLand(false); keys = { l: false, r: false, j: false }; },
     bg() { keys = { l: false, r: false, j: false }; },
-    help: 'Aide Kap à retrouver la princesse Lumi ! Touches ◀ ▶ et ⤒ sur l’écran (reste appuyé pour sauter plus haut). « Plein écran » pour jouer en paysage. Saute sur les gluants pour les écraser, évite les piques et les trous. Ramasse les pièces et atteins le drapeau.',
+    help: _T_('Aide Kap à retrouver la princesse Lumi ! Touches ◀ ▶ et ⤒ sur l’écran (reste appuyé pour sauter plus haut). « Plein écran » pour jouer en paysage. Saute sur les gluants pour les écraser, évite les piques et les trous. Ramasse les pièces et atteins le drapeau.'),
     reset() { lives = 3; g.score = 0; runCoins = 0; start(); },
     input(k) {
       if (k === 'rot') { setLand(!land); return; }
@@ -215,7 +216,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
       }
       foes = foes.filter(f => !f.gone);
       // checkpoint et drapeau
-      if (midCheck && check !== midCheck && p.x > midCheck.x && p.on) { check = midCheck; chord([784, 988], 60, .08); fx.text(p.x + 7 - cam, p.y + OY - 10, 'Point de passage !', '#fff', 15); }
+      if (midCheck && check !== midCheck && p.x > midCheck.x && p.on) { check = midCheck; chord([784, 988], 60, .08); fx.text(p.x + 7 - cam, p.y + OY - 10, _T_('Point de passage !'), '#fff', 15); }
       if (p.x >= endX) { win(); return; }
       cam += ((p.x - CW * .4) - cam) * Math.min(1, .15 * k); cam = Math.max(0, Math.min(cols * T - CW, cam));
     },
@@ -287,7 +288,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
       x.restore();
       fx.draw(x, dt);
       // barre de progression
-      x.font = '800 15px Rubik,sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#0006'; x.fillText('Niv. ' + lvl + ' · ' + theme.n, 13, 31); x.fillStyle = '#fff'; x.fillText('Niv. ' + lvl + ' · ' + theme.n, 12, 30);
+      x.font = '800 15px Rubik,sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#0006'; x.fillText(_T_('Niv. ') + lvl + ' · ' + _T_(theme.n), 13, 31); x.fillStyle = '#fff'; x.fillText(_T_('Niv. ') + lvl + ' · ' + theme.n, 12, 30);
       x.textAlign = 'right'; const hs = '♥'.repeat(Math.max(0, lives)) + '  ' + g.score; x.fillStyle = '#0006'; x.fillText(hs, CW - 59, 31); x.fillStyle = '#fff'; x.fillText(hs, CW - 60, 30); x.fillStyle = '#ef4444'; x.fillText('♥'.repeat(Math.max(0, lives)), CW - 60 - x.measureText('  ' + g.score).width, 30);
       x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(12, 10, CW - 24, 6); x.fillStyle = '#facc15'; x.fillRect(12, 10, (CW - 24) * Math.min(1, p.x / endX), 6);
     }
