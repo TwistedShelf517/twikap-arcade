@@ -1418,8 +1418,10 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
  let sx=0,sy=0,ox=0,oy=0,drag=false,down=false;
  bubEl.addEventListener('pointerdown',e=>{down=true;drag=false;sx=e.clientX;sy=e.clientY;const r=bubEl.getBoundingClientRect();ox=sx-r.left;oy=sy-r.top;bubEl.setPointerCapture(e.pointerId)});
  bubEl.addEventListener('pointermove',e=>{if(!down)return;if(!drag&&Math.hypot(e.clientX-sx,e.clientY-sy)>7){drag=true;bubEl.classList.add('drag')}if(drag){bubEl.style.left=(e.clientX-ox)+'px';bubEl.style.top=(e.clientY-oy)+'px'}});
- const up=e=>{if(!down)return;down=false;bubEl.classList.remove('drag');if(drag){pos={s:e.clientX<innerWidth/2?'l':'r',y:Math.max(0,Math.min(1,(e.clientY-oy)/innerHeight))};try{localStorage.setItem('twk_bub',JSON.stringify(pos))}catch(_){}place()}else if(e.type==='pointerup')bubOpen()};
+ const up=e=>{if(!down)return;down=false;bubEl.classList.remove('drag');if(drag){pos={s:e.clientX<innerWidth/2?'l':'r',y:Math.max(0,Math.min(1,(e.clientY-oy)/innerHeight))};try{localStorage.setItem('twk_bub',JSON.stringify(pos))}catch(_){}place()}};
  bubEl.addEventListener('pointerup',up);bubEl.addEventListener('pointercancel',up);
+ // ouverture sur « click » (et pas pointerup) : sinon, sur téléphone, le clic du même appui tombe sur le fond et referme aussitôt
+ bubEl.addEventListener('click',()=>{if(!drag)bubOpen()});
  window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk())iapLoad();const h=hide||!me||st.get('nobub')===1;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h){place();weekGet()}}if(h&&bubOv){bubOv.remove();bubOv=null}};
  setInterval(()=>{if(!bubHide)weekGet()},5*60e3)}
 // ----- TwikapMaster (version test, Fondateur / Co-fondateur) : machine à sous + village, tout est calculé par le serveur -----
