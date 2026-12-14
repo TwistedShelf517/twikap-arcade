@@ -90,6 +90,8 @@ const EVD = {
   build: ['🏗️', 'Chantier en promo', 'Bâtiments et réparations à −25 %.', '#22c55e'],
   cards: ['🃏', 'Pluie de cartes', 'Une carte en plus dans chaque coffre.', '#8b5cf6'],
 };
+for (const k in EVD) EVD[k][0] = '<img class="t2ei" src="tm/ev-' + k + '.webp" alt="" draggable="false">';
+const GIFT = '<img class="t2ei" src="tm/gift.webp" alt="" draggable="false">', CHIMG = k => '<img class="t2chi" src="tm/ch-' + k + '.webp" alt="" draggable="false">';
 const wait = ms => new Promise(z => setTimeout(z, ms));
 const hms = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600e3), m = Math.floor(ms / 60e3) % 60, s = Math.floor(ms / 1e3) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 
@@ -211,7 +213,7 @@ function css() {
 @keyframes t2in{from{transform:scale(.6);opacity:0}}
 .t2pop h3{margin:0 auto 10px;width:max-content;max-width:100%;padding:6px 22px;border-radius:12px;background:linear-gradient(#60a5fa,#1d4ed8);border:3px solid #1e3a8a;color:#fff;font-weight:400;font-size:22px}
 .t2pop p{font-family:Rubik,sans-serif;font-size:14px;margin:6px 0}
-.t2pop .big{font-size:56px;line-height:1.2}
+.t2pop .big{font-size:56px;line-height:1.2}.t2ei{width:78%;height:78%;object-fit:contain;vertical-align:middle;filter:drop-shadow(0 2px 1px #0005)}.t2pop .big .t2ei{width:110px;height:110px}.t2chi{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 2px #0004)}
 .t2ok{margin-top:10px;min-width:150px;border-radius:14px;border:3px solid #14532d;background:linear-gradient(#86ef5b,#2f9e1b);box-shadow:0 3px 0 ${O};color:#fff;font-size:20px;padding:8px 18px}
 .t2x{position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:50%;border:3px solid #7f1d1d;background:linear-gradient(#f87171,#dc2626);color:#fff;font-size:20px;line-height:24px;box-shadow:0 3px 0 ${O}}
 .t2foe{position:relative;height:200px;margin:6px 0;border-radius:16px;overflow:hidden}
@@ -369,7 +371,7 @@ export function tmMake(ctx) {
     const e = EVD[D.ev.id], n = EVD[D.ev.next];
     return '<div class="t2side' + (lo ? ' lo' : '') + '"><button class="t2ev glow" data-a="ev" style="--c:' + e[3] + '">' + e[0] + '<small id="t2evt">' + hms(D.ev.end - Date.now()) + '</small></button>' +
       '<button class="t2ev dim" data-a="evn" style="--c:' + n[3] + '">' + n[0] + '<small>' + _T_('ensuite') + '</small></button>' +
-      '<button class="t2ev" data-a="daily" style="--c:#ec4899">🎁' + (D.daily ? '<b>!</b><small>' + _T_('prêt') + '</small>' : '<small id="t2dt">' + hms(D.dnext - Date.now()) + '</small>') + '</button></div>';
+      '<button class="t2ev" data-a="daily" style="--c:#ec4899">' + GIFT + (D.daily ? '<b>!</b><small>' + _T_('prêt') + '</small>' : '<small id="t2dt">' + hms(D.dnext - Date.now()) + '</small>') + '</button></div>';
   }
   function banner() {
     if (!D) return '<div class="t2ban o">TwikapMaster</div>';
@@ -416,7 +418,7 @@ export function tmMake(ctx) {
         '<div class="t2box"><div class="t2row" style="align-items:center"><div style="font-size:18px">💎 ' + (w ? nfr(w.e) : '…') + _T_(' Éclats') + '</div><button class="t2wbtn p o" data-a="eclats">' + _T_('💳 Acheter des Éclats') + '</button></div></div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Coffres de cartes') + '</div><div class="t2chs">' + ['bois', 'or', 'magie'].map(k => {
           const c = D ? D.chests[k] : { e: '…', n: '…' };
-          return '<div class="t2ch"><div class="ic">' + chestSvg(k) + '</div><b>' + _T_(CHEST[k][0]) + '</b><small>' + c.n + _T_(' cartes') + ' · ' + _T_(CHEST[k][1]) + '</small><button class="t2buy" data-buy="chest:' + k + '">💎 ' + c.e + '</button></div>';
+          return '<div class="t2ch"><div class="ic">' + CHIMG(k) + '</div><b>' + _T_(CHEST[k][0]) + '</b><small>' + c.n + _T_(' cartes') + ' · ' + _T_(CHEST[k][1]) + '</small><button class="t2buy" data-buy="chest:' + k + '">💎 ' + c.e + '</button></div>';
         }).join('') + '</div>' + (D && D.ev.id === 'cards' ? '<p class="t2note">🃏 ' + _T_('Pluie de cartes : une carte en plus par coffre !') + '</p>' : '') + '</div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Tours') + '</div><div class="t2chs">' + (D ? D.packs : [[25, 30], [80, 80], [250, 200]]).map((p, i) =>
           '<div class="t2ch"><div class="ic">' + SYM.bolt + '</div><b>+' + p[0] + _T_(' tours') + '</b><small>' + (i === 2 ? _T_('Le meilleur prix') : i === 1 ? _T_('Populaire') : '') + '</small><button class="t2buy" data-buy="pack:' + i + '">💎 ' + p[1] + '</button></div>').join('') + '</div></div>' +
@@ -625,11 +627,11 @@ export function tmMake(ctx) {
   }
   async function daily() {
     if (!D) return;
-    if (!D.daily) { pop('<h3 class="o">' + _T_('Cadeau du jour') + '</h3><div class="big">🎁</div><p>' + _T_('Reviens dans ') + hms(D.dnext - Date.now()) + _T_(' pour ') + D.dgift + _T_(' tours gratuits.') + '</p>'); return; }
+    if (!D.daily) { pop('<h3 class="o">' + _T_('Cadeau du jour') + '</h3><div class="big">' + GIFT + '</div><p>' + _T_('Reviens dans ') + hms(D.dnext - Date.now()) + _T_(' pour ') + D.dgift + _T_(' tours gratuits.') + '</p>'); return; }
     const r = await api('daily'); if (!root) return;
     if (!r || !r.ok) { toast((r && r.error) || _T_('Erreur, réessaie.')); return; }
     D = r.tm; drawAll(); chord([660, 880, 1100], 60, .08); confetti(40);
-    pop('<h3 class="o">' + _T_('Cadeau du jour') + '</h3><div class="big">🎁</div><p style="font-size:22px;font-family:inherit">⚡ +' + r.daily + _T_(' tours') + '</p><button class="t2ok o" data-p="ok">' + _T_('Merci !') + '</button>');
+    pop('<h3 class="o">' + _T_('Cadeau du jour') + '</h3><div class="big">' + GIFT + '</div><p style="font-size:22px;font-family:inherit">⚡ +' + r.daily + _T_(' tours') + '</p><button class="t2ok o" data-p="ok">' + _T_('Merci !') + '</button>');
   }
   function evPop(cur) {
     const id = cur ? D.ev.id : D.ev.next, e = EVD[id];
