@@ -88,6 +88,17 @@ const EVD = {
 const wait = ms => new Promise(z => setTimeout(z, ms));
 const hms = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600e3), m = Math.floor(ms / 60e3) % 60, s = Math.floor(ms / 1e3) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 
+// paysage du fond (collines, palmiers, village au loin) : remplit l'écran derrière la machine
+const LAND = '<svg class="t2land" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+  '<path d="M0 150Q60 105 120 130T240 118T400 128V300H0Z" fill="#a7e3a1"/>' +
+  '<g fill="#e9f6ff" opacity=".9"><path d="M150 128l14-22 14 22z"/><rect x="153" y="128" width="22" height="16" fill="#fde68a"/><path d="M260 120l10-16 10 16z"/><rect x="262" y="120" width="16" height="12" fill="#fca5a5"/><rect x="205" y="98" width="8" height="30" fill="#c4b5fd"/><path d="M201 98l8-12 8 12z" fill="#7c3aed"/><rect x="219" y="104" width="10" height="24" fill="#c4b5fd"/><path d="M216 104l8-12 8 12z" fill="#7c3aed"/></g>' +
+  '<path d="M0 190Q80 140 170 175T330 160T400 170V300H0Z" fill="#6cc46a"/>' +
+  '<path d="M0 230Q100 190 200 222T400 205V300H0Z" fill="#43a047"/>' +
+  '<g stroke="#2e7d32" stroke-width="2" fill="none" opacity=".35"><path d="M30 250q6-8 12 0M80 262q6-8 12 0M300 248q6-8 12 0M350 266q6-8 12 0M200 270q6-8 12 0"/></g>' +
+  '<g transform="translate(26 196)"><path d="M10 60Q14 30 8 0" stroke="#8d5a2b" stroke-width="6" fill="none" stroke-linecap="round"/><g fill="#2f9e44"><path d="M8 2Q-14 -6 -26 10Q-8 0 8 6Z"/><path d="M8 2Q30 -8 40 8Q22 0 8 6Z"/><path d="M8 2Q-4 -22 -20 -22Q-2 -14 8 6Z"/><path d="M8 2Q24 -22 36 -16Q18 -12 8 6Z"/></g></g>' +
+  '<g transform="translate(352 186) scale(.85)"><path d="M10 60Q4 30 10 0" stroke="#8d5a2b" stroke-width="6" fill="none" stroke-linecap="round"/><g fill="#2b8a3e"><path d="M10 2Q-12 -6 -24 10Q-6 0 10 6Z"/><path d="M10 2Q32 -8 42 8Q24 0 10 6Z"/><path d="M10 2Q-2 -22 -18 -22Q0 -14 10 6Z"/><path d="M10 2Q26 -22 38 -16Q20 -12 10 6Z"/></g></g>' +
+  '<g fill="#f472b6"><circle cx="70" cy="240" r="3"/><circle cx="76" cy="244" r="3"/><circle cx="320" cy="232" r="3"/></g><g fill="#fde047"><circle cx="120" cy="256" r="3"/><circle cx="280" cy="252" r="3"/><circle cx="240" cy="276" r="3"/></g>' +
+  '</svg>';
 let cssOn = false;
 function css() {
   if (cssOn) return; cssOn = true;
@@ -217,6 +228,20 @@ function css() {
 @media (max-height:640px){.t2mach{margin-top:14px}.t2reel{--h:min(84px,21vw)}.t2spin{height:72px}.t2spin b{font-size:28px}.t2bet{width:56px;height:56px}}
 .tm2.shake{animation:t2shk .4s}
 
+/* ---- paysage du fond et machine v3 ---- */
+.t2land{position:absolute;left:0;right:0;bottom:0;width:100%;height:66%;display:block}
+.tm2.dark .t2land{filter:brightness(.45) saturate(.7) hue-rotate(200deg)}
+.t2mach{background:linear-gradient(90deg,#c97a06,#ffe27a 18%,#ffd34d 50%,#ffe27a 82%,#c97a06)}
+.t2mach:after{content:'';position:absolute;right:-26px;top:18%;width:14px;height:56%;border-radius:7px;background:linear-gradient(90deg,#9ca3af,#f3f4f6,#6b7280);border:3px solid ${O};z-index:-1}
+.t2lever{position:absolute;right:-36px;top:4%;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fca5a5,#dc2626 55%,#7f1d1d);border:3px solid ${O};box-shadow:0 3px 0 ${O};transition:transform .25s;z-index:1}
+.t2mach.go .t2lever{transform:translateY(60px)}
+.t2riv{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b45309);border:2px solid #7a3d0a}
+.t2win{background:linear-gradient(#5b2a06,#7a3d0a);gap:7px}
+.t2reel{border:3px solid #b45309;box-shadow:inset 0 0 0 2px #fde68a,inset 0 8px 14px #0003,inset 0 -8px 14px #0003;background:linear-gradient(#efe6d2,#fffdf6 28%,#fffdf6 72%,#e7dcc3)}
+.t2reel:before{content:'';position:absolute;left:6%;right:6%;top:4%;height:26%;border-radius:10px;background:linear-gradient(#ffffffb0,#fff0);z-index:1;pointer-events:none}
+.t2cell{filter:drop-shadow(0 3px 0 #0002)}
+.t2pane{background:radial-gradient(circle at 50% 0,#ffffff55,transparent 60%)}
+
 /* ---- graphismes v3 : ciel vivant, machine lumineuse, pièces qui volent, île avec mer ---- */
 .t2sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .t2sun{position:absolute;right:-90px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,#fff9c4 0 22%,#ffe57a55 23% 34%,transparent 35%)}
@@ -294,7 +319,7 @@ export function tmMake(ctx) {
   function open() {
     if (root) return; css();
     root = document.createElement('div'); root.className = 'tm2';
-    root.innerHTML = DEFS + '<div class="t2sky"><div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
+    root.innerHTML = DEFS + '<div class="t2sky">' + LAND + '<div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
       '<header class="t2top"><button class="t2pill" data-a="shop"><i>' + SYM.coin + '</i><b class="o" id="t2c">…</b><em>+</em></button><button class="t2pill" data-a="eclats"><i>💎</i><b class="o" id="t2e">…</b><em>+</em></button><div class="t2sh" id="t2sh"></div><button class="t2menu" data-a="menu" aria-label="Menu">☰</button></header>' +
       '<main class="t2main" id="t2m"></main><nav class="t2nav" id="t2nav"></nav>';
     document.body.appendChild(root);
@@ -342,7 +367,7 @@ export function tmMake(ctx) {
     const m = q('#t2m'); if (!m) return;
     if (tab === 'slot') {
       const strip = k => '<div class="t2strip" data-r="' + k + '"><div class="t2cell">' + SYM[SK[(k * 3 + 1) % SK.length]] + '</div></div>';
-      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><div class="t2lights">' + '<i></i>'.repeat(11) + '</div><div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div></div>' +
+      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><div class="t2lever"></div>' + [[6, 30], [6, 70], [94, 30], [94, 70]].map(([x, y]) => '<span class="t2riv" style="left:calc(' + x + '% - 5px);top:calc(' + y + '% - 5px)"></span>').join('') + '<div class="t2lights">' + '<i></i>'.repeat(11) + '</div><div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div></div>' +
         '<div class="t2msg o" id="t2msg">' + _T_('Aligne 3 symboles !') + '</div>' +
         '<div class="t2nrg"><i id="t2ni"></i><span class="o" id="t2ns">…</span></div><div class="t2nx" id="t2nx"></div></div>' +
         '<div class="t2ctl"><button class="t2bet o" data-a="bet" id="t2bet">×' + bet + '</button><button class="t2spin" id="t2go"><b>' + _T_('TOURNER') + '</b><small>' + _T_('Maintiens : tours auto') + '</small></button></div>';
