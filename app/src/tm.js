@@ -228,6 +228,8 @@ function css() {
 @media (max-height:640px){.t2mach{margin-top:14px}.t2reel{--h:min(84px,21vw)}.t2spin{height:72px}.t2spin b{font-size:28px}.t2bet{width:56px;height:56px}}
 .tm2.shake{animation:t2shk .4s}
 .tm2.art{background:url(tm/bg-slot.webp) 50% 40%/cover no-repeat,#7cc36a}.tm2.art .t2land,.tm2.art .t2sun{display:none}.tm2.art .t2sky .t2cloud{opacity:.45}.tm2.art .t2nx{color:#fff;text-shadow:0 1px 2px #0008}
+.tm2.pn .t2pane>.t2note{color:#fff;text-shadow:0 1px 3px #000}
+.tm2.art.pn{background:url(tm/bg-pane.webp) 50% 30%/cover no-repeat,#8a5a2b}.tm2.art.pn .t2sky{display:none}
 
 /* ---- paysage du fond et machine v3 ---- */
 .t2land{position:absolute;left:0;right:0;bottom:0;width:100%;height:66%;display:block}
@@ -341,7 +343,7 @@ export function tmMake(ctx) {
   function close() { if (!root || busy) return; auto = false; clearInterval(tick); root.remove(); root = null; layer = null; if (ctx.onClose) ctx.onClose(); }
 
   // ---------- dessin ----------
-  function drawAll() { if (!root) return; root.classList.toggle('dark', ['#2a1b6e', '#0b1230', '#3b1d6e'].includes(th()[0])); drawTop(); drawNav(); drawMain(); }
+  function drawAll() { if (!root) return; root.classList.toggle('dark', ['#2a1b6e', '#0b1230', '#3b1d6e'].includes(th()[0])); root.classList.toggle('pn', ['cards', 'shop', 'top'].includes(tab)); drawTop(); drawNav(); drawMain(); }
   function drawTop() {
     if (!root) return; const w = ctx.wal();
     q('#t2c').textContent = D ? fmt(D.c) : '…'; q('#t2e').textContent = w ? fmt(w.e) : '…';
