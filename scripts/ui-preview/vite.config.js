@@ -1,0 +1,9 @@
+// Aperçu local de l'interface avec des données factices : npx vite -c scripts/ui-preview/vite.config.js
+import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+const mock = fileURLToPath(new URL('./online-mock.js', import.meta.url));
+export default defineConfig({
+  root: 'app', base: './', publicDir: 'public',
+  define: { __WEB_VERSION__: '"preview"', __BUILD_T__: '0' },
+  plugins: [{ name: 'online-mock', enforce: 'pre', resolveId(src, imp) { if (src === './online.js' && imp && imp.endsWith('main.js')) return mock; } }],
+});
