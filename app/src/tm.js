@@ -227,6 +227,7 @@ function css() {
 @media (max-width:380px){.t2top{gap:5px;padding:8px 8px 6px}.t2pill{padding:0 18px 0 28px;font-size:14px;height:32px}.t2pill i{width:34px;height:34px;line-height:34px;left:-7px;font-size:22px}.t2sh span{width:15px;height:17px}.t2menu{width:34px;height:34px}.t2ev{width:44px;height:44px;font-size:22px;line-height:36px}.t2side{gap:9px}.t2bc i{font-size:24px}.t2bc em{font-size:11px}}
 @media (max-height:640px){.t2mach{margin-top:14px}.t2reel{--h:min(84px,21vw)}.t2spin{height:72px}.t2spin b{font-size:28px}.t2bet{width:56px;height:56px}}
 .tm2.shake{animation:t2shk .4s}
+.tm2.art{background:url(tm/bg-slot.webp) 50% 40%/cover no-repeat,#7cc36a}.tm2.art .t2land,.tm2.art .t2sun{display:none}.tm2.art .t2sky .t2cloud{opacity:.45}.tm2.art .t2nx{color:#fff;text-shadow:0 1px 2px #0008}
 
 /* ---- paysage du fond et machine v3 ---- */
 .t2land{position:absolute;left:0;right:0;bottom:0;width:100%;height:66%;display:block}
@@ -318,7 +319,7 @@ export function tmMake(ctx) {
   // ---------- ouverture / fermeture ----------
   function open() {
     if (root) return; css();
-    root = document.createElement('div'); root.className = 'tm2';
+    root = document.createElement('div'); root.className = 'tm2 art';
     root.innerHTML = DEFS + '<div class="t2sky">' + LAND + '<div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
       '<header class="t2top"><button class="t2pill" data-a="shop"><i>' + SYM.coin + '</i><b class="o" id="t2c">…</b><em>+</em></button><button class="t2pill" data-a="eclats"><i>💎</i><b class="o" id="t2e">…</b><em>+</em></button><div class="t2sh" id="t2sh"></div><button class="t2menu" data-a="menu" aria-label="Menu">☰</button></header>' +
       '<main class="t2main" id="t2m"></main><nav class="t2nav" id="t2nav"></nav>';
