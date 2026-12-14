@@ -240,7 +240,7 @@ function css() {
 .t2mach.go .t2lever{transform:translateY(60px)}
 .t2riv{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b45309);border:2px solid #7a3d0a}
 .t2win{background:linear-gradient(#5b2a06,#7a3d0a);gap:7px}
-.t2reel{border:3px solid #b45309;box-shadow:inset 0 0 0 2px #fde68a,inset 0 8px 14px #0003,inset 0 -8px 14px #0003;background:linear-gradient(#efe6d2,#fffdf6 28%,#fffdf6 72%,#e7dcc3)}
+.t2reel{border:3px solid #b45309;box-shadow:inset 0 0 0 2px #fde68a,inset 0 8px 14px #0003,inset 0 -8px 14px #0003;background:url(tm/reel-bg.webp) center/100% 100%,linear-gradient(#efe6d2,#fffdf6 28%,#fffdf6 72%,#e7dcc3)}
 .t2reel:before{content:'';position:absolute;left:6%;right:6%;top:4%;height:26%;border-radius:10px;background:linear-gradient(#ffffffb0,#fff0);z-index:1;pointer-events:none}
 .t2cell{filter:drop-shadow(0 3px 0 #0002)}
 .t2pane{background:radial-gradient(circle at 50% 0,#ffffff55,transparent 60%)}
