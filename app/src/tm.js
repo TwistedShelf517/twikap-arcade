@@ -216,6 +216,53 @@ function css() {
 @media (max-width:380px){.t2top{gap:5px;padding:8px 8px 6px}.t2pill{padding:0 18px 0 28px;font-size:14px;height:32px}.t2pill i{width:34px;height:34px;line-height:34px;left:-7px;font-size:22px}.t2sh span{width:15px;height:17px}.t2menu{width:34px;height:34px}.t2ev{width:44px;height:44px;font-size:22px;line-height:36px}.t2side{gap:9px}.t2bc i{font-size:24px}.t2bc em{font-size:11px}}
 @media (max-height:640px){.t2mach{margin-top:14px}.t2reel{--h:min(84px,21vw)}.t2spin{height:72px}.t2spin b{font-size:28px}.t2bet{width:56px;height:56px}}
 .tm2.shake{animation:t2shk .4s}
+
+/* ---- graphismes v3 : ciel vivant, machine lumineuse, pièces qui volent, île avec mer ---- */
+.t2sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.t2sun{position:absolute;right:-90px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,#fff9c4 0 22%,#ffe57a55 23% 34%,transparent 35%)}
+.t2sun:before{content:'';position:absolute;inset:-60px;background:repeating-conic-gradient(#fff6 0 8deg,transparent 8deg 22deg);border-radius:50%;-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);mask:radial-gradient(circle,#000 20%,transparent 70%);animation:t2rot 40s linear infinite}
+@keyframes t2rot{to{transform:rotate(360deg)}}
+.t2sky .t2cloud{animation:t2drift 60s linear infinite}.t2sky .t2cloud.b{animation-duration:85s;animation-delay:-30s}.t2sky .t2cloud.c{animation-duration:110s;animation-delay:-70s;opacity:.6}
+@keyframes t2drift{from{transform:translateX(-220px) scale(var(--s,1))}to{transform:translateX(calc(100vw + 60px)) scale(var(--s,1))}}
+.tm2.dark .t2sun{display:none}.tm2.dark .t2sky:after{content:'';position:absolute;inset:0;background:radial-gradient(1.5px 1.5px at 20% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 70% 18%,#fff,transparent),radial-gradient(2px 2px at 85% 45%,#fff,transparent),radial-gradient(1.5px 1.5px at 40% 60%,#fff,transparent),radial-gradient(1.5px 1.5px at 10% 75%,#fff,transparent);animation:t2tw 3s ease-in-out infinite}
+@keyframes t2tw{50%{opacity:.4}}
+.t2lights{position:absolute;left:10px;right:10px;top:-11px;height:12px;display:flex;justify-content:space-around;z-index:2;pointer-events:none}
+.t2lights i{width:9px;height:9px;border-radius:50%;background:#fff7c2;border:2px solid #7f1d1d;box-shadow:0 0 6px #fde047;animation:t2bulb 1.2s steps(1) infinite}
+.t2lights i:nth-child(2n){animation-delay:-.6s}
+@keyframes t2bulb{50%{background:#f59e0b;box-shadow:none}}
+.t2mach.go .t2lights i{animation-duration:.3s}.t2mach.won .t2lights i{animation-duration:.15s;background:#fff}
+.t2mach.won{animation:t2pop .5s}
+.t2pay{position:absolute;left:14px;right:14px;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:#ef444499;box-shadow:0 0 6px #ef4444;z-index:2;pointer-events:none;opacity:.55}
+.t2mach.won .t2pay{background:#fde047;box-shadow:0 0 12px #fde047;opacity:1}
+.t2win{position:relative}
+.t2reel.win .t2cell:first-child{animation:t2glowc .6s ease-in-out 3}
+@keyframes t2glowc{50%{filter:drop-shadow(0 0 10px #fde047) brightness(1.2);transform:scale(1.12)}}
+.t2fly{position:absolute;z-index:40;width:30px;height:30px;pointer-events:none;transition:transform .7s cubic-bezier(.5,-.3,.7,1),opacity .7s}
+.t2bigwin{position:absolute;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.t2bigwin:before{content:'';position:absolute;width:520px;height:520px;background:repeating-conic-gradient(#fde04788 0 10deg,transparent 10deg 24deg);border-radius:50%;-webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);mask:radial-gradient(circle,#000 25%,transparent 68%);animation:t2rot 6s linear infinite}
+.t2bigwin b{position:relative;font-weight:400;font-size:clamp(44px,14vw,72px);line-height:1;color:#ffe14d;-webkit-text-stroke:3px #7a3d0a;paint-order:stroke fill;text-shadow:0 5px 0 #7a3d0a,0 0 30px #fde047;animation:t2zoom 1.8s cubic-bezier(.2,1.6,.4,1) forwards;text-align:center}
+.t2bigwin b small{display:block;font-size:.45em;color:#fff;-webkit-text-stroke-width:2px}
+@keyframes t2zoom{0%{transform:scale(.2) rotate(-10deg);opacity:0}20%{transform:scale(1.1) rotate(3deg);opacity:1}85%{transform:scale(1);opacity:1}100%{transform:scale(1.2);opacity:0}}
+.t2sea{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(#38bdf8,#0369a1);overflow:hidden}
+.t2sea:before,.t2sea:after{content:'';position:absolute;left:-50%;width:200%;height:14px;top:-2px;background:radial-gradient(circle at 10px -2px,transparent 9px,#e0f2fe 10px 12px,transparent 13px) 0 0/40px 14px repeat-x;opacity:.8;animation:t2wave 6s linear infinite}
+.t2sea:after{top:22px;opacity:.35;animation-duration:9s;animation-direction:reverse}
+@keyframes t2wave{to{transform:translateX(40px)}}
+.t2scene .t2isl{bottom:11%;box-shadow:inset 0 -14px 0 var(--e),inset 0 10px 18px #fff6,0 14px 0 #0003,0 0 0 8px #fde68a99}
+.t2bd:before{content:'';position:absolute;left:50%;bottom:6px;width:70%;height:12px;transform:translateX(-50%);border-radius:50%;background:#0003;z-index:-1}
+.t2bd.k5 i{filter:drop-shadow(0 4px 0 #0003) drop-shadow(0 0 8px #fde047)}
+.t2spark{position:absolute;z-index:6;pointer-events:none;font-size:18px;animation:t2spk .9s ease-out forwards}
+@keyframes t2spk{from{transform:translate(-50%,-50%) scale(.4);opacity:1}to{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1.2);opacity:0}}
+.t2card[style*="#f59e0b"],.t2card[style*="#f43f5e"]{overflow:hidden}
+.t2card[style*="#f59e0b"]:not(.no):before,.t2card[style*="#f43f5e"]:not(.no):before{content:'';position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,#fff8,transparent);transform:skewX(-18deg);animation:t2shine 3s ease-in-out infinite;pointer-events:none}
+@keyframes t2shine{60%,100%{left:130%}}
+.t2nav button.on i{animation:t2hop .4s}
+@keyframes t2hop{40%{transform:translateY(-6px) scale(1.15)}}
+.t2top3{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:6px 0 10px}
+.t2top3 div{flex:1;max-width:110px;border-radius:12px 12px 0 0;border:3px solid ${O};border-bottom:0;text-align:center;padding:6px 4px;color:#fff;font-size:13px;overflow:hidden}
+.t2top3 div i{display:block;font-style:normal;font-size:28px}.t2top3 div b{display:block;font-weight:400;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2trow{display:flex;align-items:center;gap:8px;padding:7px 8px;margin:4px 0;border-radius:10px;background:#fff8;font-size:15px}
+.t2trow.me{background:linear-gradient(#fde68a,#fbbf24)}.t2trow em{font-style:normal;width:28px;text-align:center}.t2trow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.t2trow small{font-family:Rubik,sans-serif;font-size:12px;color:#7c5a3a}
+@media (prefers-reduced-motion:reduce){.tm2 *,.tm2 *:before,.tm2 *:after{animation-duration:.01s!important;animation-iteration-count:1!important}}
 `;
   document.head.appendChild(s);
 }
@@ -247,7 +294,7 @@ export function tmMake(ctx) {
   function open() {
     if (root) return; css();
     root = document.createElement('div'); root.className = 'tm2';
-    root.innerHTML = DEFS + '<div class="t2cloud" style="left:-30px;top:120px"></div><div class="t2cloud" style="right:-70px;top:250px;transform:scale(.8)"></div>' +
+    root.innerHTML = DEFS + '<div class="t2sky"><div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
       '<header class="t2top"><button class="t2pill" data-a="shop"><i>' + SYM.coin + '</i><b class="o" id="t2c">…</b><em>+</em></button><button class="t2pill" data-a="eclats"><i>💎</i><b class="o" id="t2e">…</b><em>+</em></button><div class="t2sh" id="t2sh"></div><button class="t2menu" data-a="menu" aria-label="Menu">☰</button></header>' +
       '<main class="t2main" id="t2m"></main><nav class="t2nav" id="t2nav"></nav>';
     document.body.appendChild(root);
@@ -276,7 +323,7 @@ export function tmMake(ctx) {
   }
   function drawNav() {
     const dm = D ? D.dm.filter(Boolean).length : 0, can = D ? D.costs.some((c, i) => c && D.c >= c) : false, dup = D ? D.cd.filter(x => x > 1).length : 0;
-    q('#t2nav').innerHTML = [['village', '🏘️', _T_('Village'), dm ? '!' : can ? '↑' : ''], ['slot', '🎰', _T_('Machine'), ''], ['cards', '🃏', _T_('Cartes'), dup ? String(dup) : ''], ['shop', '🛍️', _T_('Boutique'), '']]
+    q('#t2nav').innerHTML = [['village', '🏘️', _T_('Village'), dm ? '!' : can ? '↑' : ''], ['slot', '🎰', _T_('Machine'), ''], ['cards', '🃏', _T_('Cartes'), dup ? String(dup) : ''], ['shop', '🛍️', _T_('Boutique'), ''], ['top', '🏆', _T_('Classement'), '']]
       .map(([k, i, l, b]) => '<button data-tab="' + k + '" class="' + (tab === k ? 'on o' : '') + '"><i>' + i + '</i>' + l + (b ? '<b>' + b + '</b>' : '') + '</button>').join('');
   }
   function side(lo) {
@@ -295,13 +342,13 @@ export function tmMake(ctx) {
     const m = q('#t2m'); if (!m) return;
     if (tab === 'slot') {
       const strip = k => '<div class="t2strip" data-r="' + k + '"><div class="t2cell">' + SYM[SK[(k * 3 + 1) % SK.length]] + '</div></div>';
-      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach"><div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '</div></div>' +
+      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><div class="t2lights">' + '<i></i>'.repeat(11) + '</div><div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div></div>' +
         '<div class="t2msg o" id="t2msg">' + _T_('Aligne 3 symboles !') + '</div>' +
         '<div class="t2nrg"><i id="t2ni"></i><span class="o" id="t2ns">…</span></div><div class="t2nx" id="t2nx"></div></div>' +
         '<div class="t2ctl"><button class="t2bet o" data-a="bet" id="t2bet">×' + bet + '</button><button class="t2spin" id="t2go"><b>' + _T_('TOURNER') + '</b><small>' + _T_('Maintiens : tours auto') + '</small></button></div>';
       drawEnergy();
     } else if (tab === 'village') {
-      const t = th(), sc = '<div class="t2scene" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')">' + '<div class="t2isl" style="background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
+      const t = th(), sc = '<div class="t2scene" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')"><div class="t2sea"></div>' + '<div class="t2isl" style="background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
         [...t[5]].filter(x => x.trim()).slice(0, 2).map((x, i) => '<span class="t2deco" style="left:' + (i ? 86 : 6) + '%;top:' + (i ? 70 : 64) + '%">' + x + '</span>').join('') +
         (D ? D.b.map((k, i) => '<button class="t2bd k' + k + (D.dm[i] ? ' dm' : '') + '" data-b="' + i + '" style="left:' + SPOT[i][0] + '%;top:' + SPOT[i][1] + '%"><i style="font-size:' + (30 + k * 9) + 'px">' + t[4][i] + '</i><u>' + stars(k, D.stars) + '</u>' + (D.dm[i] ? '<span class="boom">💥</span><span class="smk">💨</span>' : '') + '</button>').join('') : '') + '</div>';
       m.innerHTML = side() + '<div style="position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none">' + banner() + '</div>' + sc + '<div class="t2bcs">' + (D ? D.b.map((k, i) => {
@@ -314,6 +361,9 @@ export function tmMake(ctx) {
         '<div class="t2prog" style="margin:0 auto 4px"><i style="width:' + Math.round(got / 9 * 100) + '%"></i><span class="o">' + got + '/9</span></div><p class="t2note">' + (full ? _T_('Collection complète : récompense récupérée ✓') : _T_('Complète la collection pour gagner ') + (D ? D.cfull : 100) + _T_(' tours !')) + '</p>' +
         '<div class="t2grid" style="margin-top:14px">' + CARDS.map((c, i) => card(i)).join('') + '</div><p class="t2note">' + _T_('*Touche une carte en double pour l’envoyer à un ami') + '</p></div>' +
         '<button class="t2wbtn g o" data-a="toshop" style="display:block;margin:6px auto;min-width:220px">' + _T_('🎁 Obtiens des cartes !') + '</button></div>';
+    } else if (tab === 'top') {
+      m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CLASSEMENT') + '</h3><div class="t2box" id="t2tp"><p class="t2note">' + _T_('Chargement…') + '</p></div><p class="t2note">' + _T_('Les plus grands bâtisseurs parmi les testeurs de TwikapMaster.') + '</p></div>';
+      topLoad();
     } else if (tab === 'shop') {
       const w = ctx.wal();
       m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('BOUTIQUE') + '</h3>' +
@@ -326,6 +376,14 @@ export function tmMake(ctx) {
           '<div class="t2ch"><div class="ic">' + SYM.bolt + '</div><b>+' + p[0] + _T_(' tours') + '</b><small>' + (i === 2 ? _T_('Le meilleur prix') : i === 1 ? _T_('Populaire') : '') + '</small><button class="t2buy" data-buy="pack:' + i + '">💎 ' + p[1] + '</button></div>').join('') + '</div></div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Pièces') + '</div><div class="t2row"><button class="t2wbtn o" data-a="buyc">' + _T_('💎 → 🪙 Acheter') + '</button><button class="t2wbtn g o" data-a="conv">' + _T_('🪙 → 💎 Convertir') + '</button></div><p class="t2note">' + (D ? nfr(D.cpp) + _T_(' pièces = ') + D.rate + _T_(' Éclats · encore ') + nfr(D.xleft) + _T_(' 💎 convertibles aujourd’hui') : '') + '</p></div></div>';
     }
+  }
+  async function topLoad() {
+    const r = await api('top'), box = q('#t2tp'); if (!box || tab !== 'top') return;
+    if (!r || !r.ok) { box.innerHTML = '<p class="t2note">' + esc((r && _TR_(r.error)) || _T_('Erreur de chargement')) + '</p>'; return; }
+    const T = r.top || []; if (!T.length) { box.innerHTML = '<p class="t2note">' + _T_('Personne n’a encore construit : sois le premier !') + '</p>'; return; }
+    const med = ['🥇', '🥈', '🥉'], col = ['#f59e0b', '#94a3b8', '#c2763a'], pod = [1, 0, 2].filter(i => T[i]);
+    box.innerHTML = '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');height:' + [118, 96, 84][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
+      T.map((x, i) => '<div class="t2trow' + (x.me ? ' me' : '') + '"><em>' + (med[i] || i + 1) + '</em><span>' + esc(x.p) + '</span><small>' + _T_('Village') + ' ' + x.lv + ' · ' + x.st + '★</small></div>').join('');
   }
   function card(i, cls) {
     const n = D ? D.cd[i] : 0, s = D ? D.cs[i] : 1, c = CARDS[i];
@@ -385,13 +443,13 @@ export function tmMake(ctx) {
     if (busy || !D || !root) return;
     if (D.s < bet) { if (auto) { auto = false; drawEnergy(); } if (D.s) { bet = D.bets.filter(x => x <= D.s).pop() || 1; drawEnergy(); } else toast(_T_('Plus de tours : achète-en dans la boutique ou attends.')); return; }
     if (tab !== 'slot') { tab = 'slot'; drawAll(); }
-    busy = true; drawEnergy(); msg(''); buzz(12); snd(300, .05, 'square', .03, 200); stripSpin(true);
+    busy = true; drawEnergy(); msg(''); buzz(12); snd(300, .05, 'square', .03, 200); stripSpin(true); mach('go');
     const prevC = D.c, prevSh = D.sh;
     const [r] = await Promise.all([api('spin', { bet }), wait(650)]);
     if (!root) return;
     if (!r || !r.ok) {
       for (let k = 0; k < 3; k++) stopReel(k, SK[k]);
-      busy = false; auto = false; if (r && r.tm) D = r.tm; drawEnergy(); toast((r && r.error) || _T_('Erreur, réessaie.')); return;
+      busy = false; auto = false; mach(''); if (r && r.tm) D = r.tm; drawEnergy(); toast((r && r.error) || _T_('Erreur, réessaie.')); return;
     }
     D.s = r.tm.s; drawEnergy();
     for (let k = 0; k < 3; k++) { await wait(k ? 300 : 80); stopReel(k, r.reels[k]); snd(520 + k * 90, .05, 'triangle', .04); }
@@ -399,8 +457,9 @@ export function tmMake(ctx) {
     D = r.tm; if (r.e != null && ctx.wal()) ctx.wal().e = r.e;
     const three = r.reels[0] === r.reels[1] && r.reels[1] === r.reels[2];
     if (three) root.querySelectorAll('.t2reel').forEach(x => x.classList.add('win'));
+    mach(three ? 'won' : ''); if (D.c > prevC) coinFly(three ? 12 : 4);
     countUp(prevC, D.c);
-    if (r.ev === 'jackpot') { msg(_T_('JACKPOT ! +') + fmt(r.gain) + ' 🪙', true); chord([523, 659, 784, 1047, 1319], 60, .1); buzz([40, 40, 40, 40, 80]); confetti(50); }
+    if (r.ev === 'jackpot') { msg(_T_('JACKPOT ! +') + fmt(r.gain) + ' 🪙', true); if (!auto) bigWin(_T_('JACKPOT !'), '+' + fmt(r.gain) + ' 🪙'); chord([523, 659, 784, 1047, 1319], 60, .1); buzz([40, 40, 40, 40, 80]); confetti(50); }
     else if (r.ev === 'coffre') { msg(_T_('COFFRE ! +') + fmt(r.gain) + ' 🪙', true); chord([523, 659, 784, 1047], 60, .09); await chestOpen('bois', r.cards, r.series, true); }
     else if (r.ev === 'attaque') { msg('🔨 +' + fmt(r.gain) + ' 🪙', true); await attack(r); }
     else if (r.ev === 'pillage') { msg('🦝 +' + fmt(r.gain) + ' 🪙', true); await raid(r); }
@@ -415,6 +474,21 @@ export function tmMake(ctx) {
     const t0 = performance.now(), d = 600, step = now => { if (!root) return; const p = Math.min(1, (now - t0) / d); el.textContent = fmt(Math.round(a + (b - a) * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
+  function mach(c) { const m = q('#t2mc'); if (!m) return; m.className = 't2mach' + (c ? ' ' + c : ''); if (c === 'won') setTimeout(() => { if (m.classList.contains('won')) m.className = 't2mach'; }, 1500); }
+  // pièces qui volent de la machine jusqu'au compteur
+  function coinFly(n) {
+    const from = q('#t2mc'), to = q('#t2c'); if (!from || !to || !root) return;
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), R0 = root.getBoundingClientRect();
+    for (let i = 0; i < n; i++) setTimeout(() => {
+      if (!root) return; const e = document.createElement('div'); e.className = 't2fly'; e.innerHTML = SYM.coin;
+      const x = a.left - R0.left + a.width * (.25 + Math.random() * .5), y = a.top - R0.top + a.height * (.3 + Math.random() * .4);
+      e.style.left = x + 'px'; e.style.top = y + 'px'; root.appendChild(e); void e.offsetWidth;
+      e.style.transform = 'translate(' + (b.left - R0.left - x) + 'px,' + (b.top - R0.top - y) + 'px) scale(.6)'; e.style.opacity = '.3';
+      setTimeout(() => { e.remove(); if (i === n - 1 && to.isConnected) { to.parentNode.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 250); } snd(1200 + i * 40, .03, 'triangle', .02); }, 720);
+    }, i * 55);
+  }
+  function bigWin(t, sub) { if (!root) return; const d = document.createElement('div'); d.className = 't2bigwin'; d.innerHTML = '<b>' + t + '<small>' + sub + '</small></b>'; root.appendChild(d); setTimeout(() => d.remove(), 1900); }
+  function sparks(el) { if (!el || !root) return; const r = el.getBoundingClientRect(), R0 = root.getBoundingClientRect(); for (let i = 0; i < 10; i++) { const s = document.createElement('span'); s.className = 't2spark'; s.textContent = i % 2 ? '✨' : '⭐'; const a = i / 10 * Math.PI * 2; s.style.left = (r.left - R0.left + r.width / 2) + 'px'; s.style.top = (r.top - R0.top + r.height / 3) + 'px'; s.style.setProperty('--x', Math.cos(a) * 60 + 'px'); s.style.setProperty('--y', Math.sin(a) * 60 + 'px'); root.appendChild(s); setTimeout(() => s.remove(), 950); } }
   function foeScene(fv, hit) {
     const t = TH[fv % TH.length];
     return '<div class="t2foe" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')"><div class="t2isl" style="top:26%;background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
@@ -477,7 +551,7 @@ export function tmMake(ctx) {
     if (!r || !r.ok) { if (r && r.tm) D = r.tm; toast((r && r.error) || _T_('Erreur, réessaie.')); drawAll(); return; }
     D = r.tm; if (r.e != null && ctx.wal()) ctx.wal().e = r.e; countUp(prevC, D.c); drawNav(); drawMain();
     if (r.village) { confetti(120); chord([523, 659, 784, 1047, 1319, 1568], 70, .1); buzz([40, 40, 40, 40, 120]); await pop('<h3 class="o">' + _T_('Village terminé !') + '</h3><div class="big">🏆</div><p style="font-size:20px;font-family:inherit">⚡ +10 · 💎 +' + (r.bonus || 0) + '</p><p>' + _T_('Bienvenue au village ') + D.lv + ' : <b>' + esc(vTitle()) + '</b></p><button class="t2ok o" data-p="ok">' + _T_('En route !') + '</button>'); drawAll(); return; }
-    const el = root.querySelector('.t2bd[data-b="' + i + '"]'); if (el) el.classList.add('up');
+    const el = root.querySelector('.t2bd[data-b="' + i + '"]'); if (el) { el.classList.add('up'); if (!dm) sparks(el); }
     snd(dm ? 500 : 700, .06, 'triangle', .05, 300); buzz(20); if (!dm) chord([660, 880], 50, .06);
   }
   async function cardTap(i) {
