@@ -5,13 +5,17 @@ export const LANGS = [
   ['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português'], ['de', 'Deutsch'], ['it', 'Italiano'],
   ['tr', 'Türkçe'], ['id', 'Bahasa Indonesia'], ['hi', 'हिन्दी'], ['ja', '日本語'], ['ko', '한국어'], ['zh', '中文'],
 ];
+const DICTS = import.meta.glob('./i18n/*.json');
+// seules les langues vraiment traduites sont proposées (sinon le joueur verrait du français) : français + celles qui ont un dictionnaire
+const HAS = new Set(['fr', ...Object.keys(DICTS).map(k => k.replace(/^.*\/(\w+)\.json$/, '$1'))]);
+export const LANGS_OK = () => LANGS.filter(l => HAS.has(l[0]));
 const LOCS = { fr: 'fr-FR', en: 'en-US', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', it: 'it-IT', tr: 'tr-TR', id: 'id-ID', hi: 'hi-IN', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN' };
-const OK = new Set(LANGS.map(l => l[0]));
+const OK = new Set(LANGS.map(l => l[0]).filter(c => HAS.has(c)));
 function detect() {
   try { const s = localStorage.getItem('twk_lang'); if (s && OK.has(s)) return s; } catch (_) {}
   const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'fr']).map(x => String(x || '').toLowerCase());
   for (const l of list) { const c = l.split('-')[0]; if (OK.has(c)) return c; }
-  return list.some(Boolean) ? 'en' : 'fr'; // langue non prise en charge : anglais
+  return 'en'; // langue du téléphone pas (encore) traduite : anglais
 }
 export let LANG = 'fr', LOC = 'fr-FR';
 let D = null; const cache = new Map();
@@ -61,7 +65,6 @@ export function trObj(o, keys) {
   if (typeof o === 'object') for (const k in o) { if (keys.includes(k) && typeof o[k] === 'string') o[k] = seg(o[k]); else if (o[k] && typeof o[k] === 'object') trObj(o[k], keys); }
   return o;
 }
-const DICTS = import.meta.glob('./i18n/*.json');
 export async function initI18n() {
   LANG = detect(); LOC = LOCS[LANG] || 'en-US'; window.__loc = LOC;
   try { document.documentElement.lang = LANG; } catch (_) {}
