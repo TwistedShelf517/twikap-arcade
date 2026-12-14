@@ -26,6 +26,8 @@ const SYM = {
   shield: sv('<path d="M50 9L85 21Q85 64 50 91Q15 64 15 21Z" fill="url(#t2blue)" ' + st + ' stroke-width="5"/><path d="M50 20L75 29Q75 59 50 79Q25 59 25 29Z" fill="none" stroke="#ffd23f" stroke-width="5"/><path d="M50 34L55 45L67 46L58 54L61 66L50 60L39 66L42 54L33 46L45 45Z" fill="url(#t2gold)" ' + st + ' stroke-width="2.5"/>'),
   bolt: sv('<circle cx="50" cy="50" r="41" fill="url(#t2purp)" ' + st + ' stroke-width="5"/><path d="M57 14L27 57H48L41 87L75 41H54Z" fill="url(#t2gold)" ' + st + ' stroke-width="4"/>'),
 };
+// dessins Gemini (fond détouré, dans app/public/tm) : remplacent les SVG des symboles
+for (const k of ['coin', 'bag', 'chest', 'hammer', 'mask', 'shield', 'bolt']) SYM[k] = '<img class="t2sv t2img" src="tm/sym-' + k + '.webp" alt="" draggable="false">';
 const SK = Object.keys(SYM);
 const chestSvg = k => sv('<rect x="13" y="45" width="74" height="40" rx="7" fill="url(#' + (k === 'or' ? 't2gold' : k === 'magie' ? 't2magic' : 't2wood') + ')" ' + st + ' stroke-width="5"/><path class="t2lid" d="M13 47Q13 19 50 19Q87 19 87 47Z" fill="url(#' + (k === 'or' ? 't2gold' : k === 'magie' ? 't2magic' : 't2wood') + ')" ' + st + ' stroke-width="5"/><path d="M30 21V85M70 21V85" stroke="' + (k === 'bois' ? '#f2b51b' : k === 'or' ? '#c2410c' : '#fde047') + '" stroke-width="7"/><rect x="10" y="41" width="80" height="10" rx="4" fill="' + (k === 'magie' ? '#fde047' : 'url(#t2gold)') + '" ' + st + ' stroke-width="4"/><rect x="42" y="40" width="16" height="22" rx="4" fill="url(#t2gold)" ' + st + ' stroke-width="4"/><circle cx="50" cy="54" r="3" fill="' + O + '"/>' + (k === 'magie' ? '<path d="M20 12l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM82 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff59d"/>' : ''), 't2sv t2chest');
 
@@ -227,6 +229,7 @@ function css() {
 @media (max-width:380px){.t2top{gap:5px;padding:8px 8px 6px}.t2pill{padding:0 18px 0 28px;font-size:14px;height:32px}.t2pill i{width:34px;height:34px;line-height:34px;left:-7px;font-size:22px}.t2sh span{width:15px;height:17px}.t2menu{width:34px;height:34px}.t2ev{width:44px;height:44px;font-size:22px;line-height:36px}.t2side{gap:9px}.t2bc i{font-size:24px}.t2bc em{font-size:11px}}
 @media (max-height:640px){.t2mach{margin-top:14px}.t2reel{--h:min(84px,21vw)}.t2spin{height:72px}.t2spin b{font-size:28px}.t2bet{width:56px;height:56px}}
 .tm2.shake{animation:t2shk .4s}
+.t2img{object-fit:contain;pointer-events:none;-webkit-user-drag:none}
 .tm2.art{background:url(tm/bg-slot.webp) 50% 40%/cover no-repeat,#7cc36a}.tm2.art .t2land,.tm2.art .t2sun{display:none}.tm2.art .t2sky .t2cloud{opacity:.45}.tm2.art .t2nx{color:#fff;text-shadow:0 1px 2px #0008}
 .tm2.pn .t2pane>.t2note{color:#fff;text-shadow:0 1px 3px #000}
 .tm2.art.pn{background:url(tm/bg-pane.webp) 50% 30%/cover no-repeat,#8a5a2b}.tm2.art.pn .t2sky{display:none}
