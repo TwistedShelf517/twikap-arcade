@@ -179,7 +179,7 @@ function css() {
 .t2card .nm{position:absolute;bottom:0;left:0;right:0;font-size:11px;line-height:16px;padding:1px 2px 2px;background:#0006;border-radius:0 0 9px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t2card .n{position:absolute;right:-6px;bottom:14px;min-width:28px;height:24px;border-radius:12px;background:#fde8e8;border:2px solid ${O};color:#7f1d1d;font-size:13px;line-height:20px}
 .t2card.no{background:linear-gradient(160deg,#6b7280,#374151)}.t2card.no i{filter:brightness(0);opacity:.35}
-.t2card.new:after{content:'NOUVELLE';position:absolute;top:12px;left:-4px;padding:1px 5px;border-radius:6px;background:#ef4444;border:2px solid #fff;font-size:9px}
+.t2card.new:after{content:attr(data-nw);position:absolute;top:12px;left:-4px;padding:1px 5px;border-radius:6px;background:#ef4444;border:2px solid #fff;font-size:9px}
 .t2chs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .t2ch{border-radius:14px;border:3px solid #8a5a2b;background:linear-gradient(#fff6e5,#f3dcb5);box-shadow:0 3px 0 ${O};padding:6px 4px 0;color:${O};display:flex;flex-direction:column;align-items:center;text-align:center}
 .t2ch .ic{width:64px;height:64px}.t2ch b{font-weight:400;font-size:13px;line-height:1.1}.t2ch small{font-family:Rubik,sans-serif;font-size:10px;color:#7c5a3a;min-height:24px}
@@ -329,7 +329,7 @@ export function tmMake(ctx) {
   }
   function card(i, cls) {
     const n = D ? D.cd[i] : 0, s = D ? D.cs[i] : 1, c = CARDS[i];
-    return '<button class="t2card' + (n ? '' : ' no') + (cls || '') + '" data-card="' + i + '" style="--r:' + RAR[s - 1] + '"><span class="st">' + '★'.repeat(s) + '</span><i>' + c[0] + '</i><span class="nm">' + (n ? _T_(c[1]) : '?') + '</span>' + (n > 1 ? '<span class="n">+' + (n - 1) + '</span>' : '') + '</button>';
+    return '<button class="t2card' + (n ? '' : ' no') + (cls || '') + '" data-nw="' + _T_('NOUVELLE') + '" data-card="' + i + '" style="--r:' + RAR[s - 1] + '"><span class="st">' + '★'.repeat(s) + '</span><i>' + c[0] + '</i><span class="nm">' + (n ? _T_(c[1]) : '?') + '</span>' + (n > 1 ? '<span class="n">+' + (n - 1) + '</span>' : '') + '</button>';
   }
   function drawEnergy() {
     if (!D || tab !== 'slot') return; const i = q('#t2ni'); if (!i) return;
