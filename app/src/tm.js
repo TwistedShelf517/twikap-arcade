@@ -123,7 +123,7 @@ function css() {
 .t2pill em{position:absolute;right:-6px;top:-8px;width:22px;height:22px;border-radius:7px;background:linear-gradient(#7ee04f,#2f9e1b);border:2px solid ${O};font-style:normal;font-size:17px;line-height:16px;text-align:center}
 .t2sh{display:flex;gap:1px;flex:none}.t2sh span{width:22px;height:24px;display:block}.t2sh span.off{filter:grayscale(1) brightness(.85);opacity:.55}
 .t2menu{flex:none;width:38px;height:38px;border-radius:11px;border:3px solid #7c2d12;background:linear-gradient(#fb923c,#ea580c);box-shadow:0 3px 0 ${O};color:#fff;font-size:20px;line-height:26px}
-.t2main{position:relative;z-index:2;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.t2main{position:relative;z-index:2;flex:1;width:100%;align-self:stretch;min-height:0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
 .t2side{position:absolute;right:6px;top:4px;z-index:4;display:flex;flex-direction:column;gap:12px}.t2side.lo{top:auto;bottom:118px}.t2side.lo .t2ev{width:48px;height:48px;font-size:25px;line-height:40px}
 .t2ev{position:relative;width:54px;height:54px;border-radius:50%;border:3px solid ${O};background:radial-gradient(circle at 35% 30%,#fff8,transparent 45%),var(--c,#f59e0b);box-shadow:0 3px 0 ${O};font-size:28px;line-height:46px;text-align:center;padding:0}
 .t2ev.dim{filter:saturate(.35) brightness(.9)}.t2ev.glow{animation:t2glow 1.4s ease-in-out infinite}
@@ -168,7 +168,7 @@ function css() {
 .t2nav button i{display:block;font-style:normal;font-size:24px;line-height:28px}
 .t2nav button.on{background:linear-gradient(#ffd75e,#e59a14);color:#fff;box-shadow:inset 0 2px 0 #fff3b0,0 2px 0 ${O};transform:translateY(-4px)}
 .t2nav button b{position:absolute;right:16%;top:0;min-width:18px;height:18px;border-radius:9px;background:#ef4444;border:2px solid #fff;font-size:11px;line-height:14px;color:#fff;font-weight:400}
-.t2scene{position:relative;width:100%;flex:1;min-height:220px;overflow:hidden}
+.t2scene{position:relative;width:100%;align-self:stretch;flex:1;min-height:220px;overflow:hidden}
 .t2isl{position:absolute;left:4%;right:4%;top:30%;bottom:6%;border-radius:50%;box-shadow:inset 0 -10px 0 var(--e),0 10px 0 #0002}
 .t2deco{position:absolute;font-size:26px;opacity:.95;pointer-events:none}
 .t2bd{position:absolute;transform:translate(-50%,-80%);display:flex;flex-direction:column;align-items:center;border:0;background:none;padding:0}
@@ -379,6 +379,13 @@ export function tmMake(ctx) {
     if (D.soon) return '<div class="t2ban o">' + _T_('Village') + ' ' + D.lv + '<small>' + esc(vTitle()) + '</small></div>';
     return '<div class="t2ban o">' + _T_('Village') + ' ' + D.lv + '<small>' + esc(vTitle()) + '</small></div><div class="t2prog"><i style="width:' + Math.round(done / tot * 100) + '%"></i><span class="o">' + done + '/' + tot + '</span></div>';
   }
+  // taille de l'île calculée en JS (certains WebView gèrent mal les unités cqw/cqh)
+  function fitArt() {
+    const sc = q('.t2scene.art'), a = sc && sc.querySelector('.t2art'); if (!a) return;
+    const W = sc.clientWidth, H = sc.clientHeight, w = Math.min(W, H * .75);
+    if (w > 0) { a.style.width = w + 'px'; a.style.height = (w / .75) + 'px'; }
+  }
+  addEventListener('resize', () => fitArt());
   function drawMain() {
     const m = q('#t2m'); if (!m) return;
     if (tab === 'slot') {
@@ -403,6 +410,7 @@ export function tmMake(ctx) {
         const dm = D.dm[i], done = k >= D.stars, price = dm ? D.rep[i] : D.costs[i];
         return '<button class="t2bc' + (done ? ' done' : dm ? ' rep' : D.c >= price ? ' can' : '') + '" data-b="' + i + '"><span class="ss">' + stars(k, D.stars, '<b>★</b>', '★') + '</span><i>' + t[4][i] + '</i><em>' + (done ? _T_('FINI') : dm ? '🔧 ' + fmt(price) : '🪙 ' + fmt(price)) + '</em></button>';
       }).join('') : '') + '</div>';
+      fitArt(); requestAnimationFrame(fitArt);
     } else if (tab === 'cards') {
       const got = D ? D.cd.filter(x => x > 0).length : 0, full = D && D.sr & 1;
       m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CENTRE DE CARTES') + '</h3><div class="t2box"><div class="t2ban o" style="margin:-2px auto 8px">' + _T_('Trésors TWIKAP') + '</div>' +
