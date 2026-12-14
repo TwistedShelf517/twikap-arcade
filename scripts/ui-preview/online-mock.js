@@ -19,7 +19,7 @@ export async function api(op, b = {}) {
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };
   if (op === 'tm') {
     if (b.op === 'state') return { ok: true, tm: TMV };
-    if (b.op === 'top') return { ok: true, top: [{ n: 'Twist', lv: 3, st: 12, me: true }, { n: 'Luna', lv: 2, st: 7 }] };
+    if (b.op === 'top') return { ok: true, top: [{ p: 'Twist', lv: 3, st: 12, me: true }, { p: 'Luna', lv: 2, st: 7 }, { p: 'Max', lv: 1, st: 4 }] };
     if (b.op === 'spin') return { ok: true, tm: TMV, r: ['coin', 'bag', 'coin'], win: { c: 25 } };
     return { ok: true, tm: TMV };
   }

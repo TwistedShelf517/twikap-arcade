@@ -336,6 +336,11 @@ function css() {
 .t2ctl{margin:0 auto calc(10px + var(--sab,0px) * 0);padding:6px 0 12px;gap:12px}
 .t2spin{width:min(250px,58vw);height:88px}
 .t2bet{width:68px;height:68px;font-size:24px}
+.t2ch{padding:8px 4px 0;justify-content:flex-start}.t2ch .t2buy{margin-top:auto}.t2ch small{margin-bottom:4px}.t2ch .ic{width:72px;height:72px}.t2ch b{font-size:14px;margin-top:2px}.t2ch small{font-size:11px;line-height:1.25;min-height:28px;padding:0 2px}
+.t2buy{font-size:16px;padding:7px 0}
+.t2box{padding:12px}
+.t2top3 div{max-width:120px;box-shadow:inset 0 3px 0 #fff6}
+.t2trow{padding:9px 10px;font-size:16px}
 .t2pays{display:flex;justify-content:center;gap:4px;width:min(440px,calc(100% - 20px));margin:0 auto;padding:6px 6px 5px;border-radius:16px;background:#0004;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .t2pays>*{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;color:#fff}
 .t2pays i{display:block;width:30px;height:30px;font-style:normal}
@@ -486,7 +491,7 @@ export function tmMake(ctx) {
     if (!r || !r.ok) { box.innerHTML = '<p class="t2note">' + esc((r && _TR_(r.error)) || _T_('Erreur de chargement')) + '</p>'; return; }
     const T = r.top || []; if (!T.length) { box.innerHTML = '<p class="t2note">' + _T_('Personne n’a encore construit : sois le premier !') + '</p>'; return; }
     const med = ['🥇', '🥈', '🥉'], col = ['#f59e0b', '#94a3b8', '#c2763a'], pod = [1, 0, 2].filter(i => T[i]);
-    box.innerHTML = '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');height:' + [118, 96, 84][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
+    box.innerHTML = '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');min-height:' + [128, 110, 98][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
       T.map((x, i) => '<div class="t2trow' + (x.me ? ' me' : '') + '"><em>' + (med[i] || i + 1) + '</em><span>' + esc(x.p) + '</span><small>' + _T_('Village') + ' ' + x.lv + ' · ' + x.st + '★</small></div>').join('');
   }
   function card(i, cls) {
