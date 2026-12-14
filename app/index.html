@@ -667,7 +667,7 @@ html.th-light:not(.nobout) :is(.sbig,.sb,.wbig,.wlink,.aic,.awh,.srow,.fsb,.cic,
 .tbub i{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;border-radius:10px;background:#ef4444;color:#fff;font:800 12px Rubik,sans-serif;font-style:normal;display:none;place-items:center;padding:0 5px;box-shadow:0 0 0 2px #0e1018}
 .tbub.drag{transition:none;transform:scale(1.12);cursor:grabbing}
 .tbub.glow{animation:bubg 2.2s ease-in-out infinite}@keyframes bubg{50%{box-shadow:0 6px 18px #0008,inset 0 0 0 2px #ffffff55,0 0 0 8px #ff2e8833}}
-.tbub[hidden]{display:none}
+.tbub,.tbub[hidden]{display:none!important}.awh.tp b{font:900 20px/1 Rubik,sans-serif;color:#fff;text-shadow:0 1px 4px #0006}.awh.tp.inhome b{font-size:13px}.awh.tp{background:linear-gradient(135deg,#a855f7,#6366f1)}
 .bubov{position:fixed;inset:0;z-index:85;background:#0007;display:flex;align-items:flex-end;justify-content:center;animation:rxf .15s}
 .bubp{position:relative;width:100%;max-width:520px;max-height:86vh;overflow:auto;background:#141625;color:#fff;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));animation:bubu .25s cubic-bezier(.2,1.2,.4,1)}
 @keyframes bubu{from{transform:translateY(40%);opacity:.3}}

@@ -1426,6 +1426,7 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
  bubEl.addEventListener('pointerup',up);bubEl.addEventListener('pointercancel',up);
  // ouverture sur « click » (et pas pointerup) : sinon, sur téléphone, le clic du même appui tombe sur le fond et referme aussitôt
  bubEl.addEventListener('click',()=>{if(!drag)bubOpen()});
+ window.__bubOpen=()=>bubOpen();window.__bubN=()=>{const i=bubEl.querySelector('i');return i.style.display!=='none'?i.textContent:''};
  window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk())iapLoad();const h=hide||!me||st.get('nobub')===1;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h){place();weekGet()}}if(h&&bubOv){bubOv.remove();bubOv=null}};
  setInterval(()=>{if(!bubHide)weekGet()},5*60e3)}
 // ----- TwikapMaster (version test, Fondateur / Co-fondateur) : machine à sous + village, tout est calculé par le serveur -----
@@ -1714,17 +1715,20 @@ function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('acc
 let started=false;setTimeout(()=>{started=true},5000);
 // Bouton 🎡 en haut de l'écran (à gauche du pseudo dans les applis, à droite de TWIKAP à l'accueil) : Roue et Boutique depuis partout sauf en partie
 {const mk=cls=>{const b=document.createElement('button');b.className='awh '+cls;b.setAttribute('aria-label',_T_('Roue et boutique'));b.innerHTML='🎡<i></i>';return b};
+ const mkT=cls=>{const b=document.createElement('button');b.className='awh tp '+cls;b.setAttribute('aria-label',_T_('TWIKAP+ : défis, concours, échanges'));b.innerHTML='<b>T</b><i></i>';return b};
+ const tA=mkT('inapp'),tH=mkT('inhome');
  const bA=mk('inapp'),bH=mk('inhome'),gH=document.createElement('button'),menu=document.createElement('div');gH.className='awh gear';gH.setAttribute('aria-label',_T_('Paramètres'));gH.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';gH.addEventListener('click',e=>{e.stopPropagation();snd(500,.04,'triangle',.03);openApp('settings')});menu.className='awm';menu.hidden=true;
  menu.innerHTML=_T_('<button data-f="w">🎡 Roue <b></b></button><button data-f="s">🛍️ Boutique</button>');document.body.appendChild(menu);
- const asc=$('asc');if(asc)asc.parentNode.insertBefore(bA,asc);
- const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,bH,gH)}};putHome();
+ const asc=$('asc');if(asc){asc.parentNode.insertBefore(bA,asc);asc.parentNode.insertBefore(tA,asc)}
+ const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,bH,tH,gH)}};putHome();
  const close=()=>{menu.hidden=true};
  const openMenu=b=>{if(!menu.hidden){close();return}const r=b.getBoundingClientRect();menu.style.top=Math.round(r.bottom+8)+'px';menu.style.right=Math.max(8,Math.round(innerWidth-r.right-8))+'px';menu.hidden=false;snd(660,.04,'triangle',.03)};
  [bA,bH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openMenu(b)}));
+ [tA,tH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();close();if(window.__bubOpen)window.__bubOpen()}));
  menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.f==='w'){if(window.__wheelOpen)window.__wheelOpen()}else if(window.__shopOpen)window.__shopOpen()});
  document.addEventListener('click',e=>{if(!menu.contains(e.target))close()},true);addEventListener('scroll',close,true);
  const upd=()=>{putHome();const g=cur&&G[cur],inGame=(g&&!g.app)||window.__c3dBack||window.__tkBack,lg=G.social&&G.social.online&&G.social.online();
-  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;gH.hidden=!!cur;if(window.__bubVis)window.__bubVis(!lg||!!inGame);if(inGame||!lg)close();
+  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;tA.hidden=bA.hidden;tH.hidden=bH.hidden;{const n=window.__bubN?window.__bubN():'';for(const b of [tA,tH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}}gH.hidden=!!cur;if(window.__bubVis)window.__bubVis(!lg||!!inGame);if(inGame||!lg)close();
   const wb=$('wbadge'),n=wb&&wb.style.display!=='none'&&wb.textContent!=='0'?wb.textContent:'';for(const b of [bA,bH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}menu.querySelector('b').textContent=n};
  setInterval(upd,700);setTimeout(upd,1500)}
 
