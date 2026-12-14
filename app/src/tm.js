@@ -77,6 +77,8 @@ const TH = [
 ];
 const ROM = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
 const SPOT = [[24, 52], [50, 40], [76, 52], [34, 74], [66, 74]]; // emplacements des 5 bâtiments (% de la scène)
+// îles dessinées par Gemini pour les 10 premiers décors (app/public/tm/isl-XX.webp) : emplacements des 5 terrains en % de l'image
+const ISL = [[[50,37],[25,49],[50,49],[75,49],[50,61]],[[50,37],[23,50],[50,50],[77,50],[50,62]],[[31,41],[68,41],[50,48],[31,57],[68,57]],[[34,43],[66,43],[50,50],[34,58],[66,58]],[[33,41],[67,41],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[32,42],[68,42],[50,50],[32,58],[68,58]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]]];
 const CARDS = [['🦀', 'Crabe farceur'], ['🍉', 'Pastèque'], ['🦜', 'Perroquet'], ['🛹', 'Skate'], ['🐪', 'Chameau'], ['🐧', 'Pingouin'], ['🦖', 'Dino'], ['🦄', 'Licorne'], ['👑', 'Couronne TWIKAP']];
 const RAR = ['#60a5fa', '#34d399', '#a78bfa', '#f59e0b', '#f43f5e'];
 const CHEST = { bois: ['Coffre en bois', 'Surtout ★ et ★★'], or: ['Coffre en or', '★★★ ou mieux garanti'], magie: ['Coffre magique', '★★★★ ou mieux garanti'] };
@@ -229,6 +231,9 @@ function css() {
 @media (max-width:380px){.t2top{gap:5px;padding:8px 8px 6px}.t2pill{padding:0 18px 0 28px;font-size:14px;height:32px}.t2pill i{width:34px;height:34px;line-height:34px;left:-7px;font-size:22px}.t2sh span{width:15px;height:17px}.t2menu{width:34px;height:34px}.t2ev{width:44px;height:44px;font-size:22px;line-height:36px}.t2side{gap:9px}.t2bc i{font-size:24px}.t2bc em{font-size:11px}}
 @media (max-height:640px){.t2mach{margin-top:14px}.t2reel{--h:min(84px,21vw)}.t2spin{height:72px}.t2spin b{font-size:28px}.t2bet{width:56px;height:56px}}
 .tm2.shake{animation:t2shk .4s}
+.t2scene.art{container-type:size}.t2artbg{position:absolute;inset:-20px;background:center/cover;filter:blur(14px) saturate(1.1)}.t2art{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);width:min(100cqw,75cqh);height:min(133.3cqw,100cqh);background:center/100% 100% no-repeat;animation:t2float 5s ease-in-out infinite}
+@keyframes t2float{50%{transform:translate(-50%,-48%)}}
+.t2art .t2bd i{filter:drop-shadow(0 5px 2px #0005)}
 .t2img{object-fit:contain;pointer-events:none;-webkit-user-drag:none}
 .tm2.art{background:url(tm/bg-slot.webp) 50% 40%/cover no-repeat,#7cc36a}.tm2.art .t2land,.tm2.art .t2sun{display:none}.tm2.art .t2sky .t2cloud{opacity:.45}.tm2.art .t2nx{color:#fff;text-shadow:0 1px 2px #0008}
 .tm2.pn .t2pane>.t2note{color:#fff;text-shadow:0 1px 3px #000}
@@ -379,9 +384,12 @@ export function tmMake(ctx) {
         '<div class="t2ctl"><button class="t2bet o" data-a="bet" id="t2bet">×' + bet + '</button><button class="t2spin" id="t2go"><b>' + _T_('TOURNER') + '</b><small>' + _T_('Maintiens : tours auto') + '</small></button></div>';
       drawEnergy();
     } else if (tab === 'village') {
-      const t = th(), sc = '<div class="t2scene" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')"><div class="t2sea"></div>' + '<div class="t2isl" style="background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
-        [...t[5]].filter(x => x.trim()).slice(0, 2).map((x, i) => '<span class="t2deco" style="left:' + (i ? 86 : 6) + '%;top:' + (i ? 70 : 64) + '%">' + x + '</span>').join('') +
-        (D ? D.b.map((k, i) => '<button class="t2bd k' + k + (D.dm[i] ? ' dm' : '') + '" data-b="' + i + '" style="left:' + SPOT[i][0] + '%;top:' + SPOT[i][1] + '%"><i style="font-size:' + (30 + k * 9) + 'px">' + t[4][i] + '</i><u>' + stars(k, D.stars) + '</u>' + (D.dm[i] ? '<span class="boom">💥</span><span class="smk">💨</span>' : '') + '</button>').join('') : '') + '</div>';
+      const t = th(), vi = D ? D.vi : 0, art = ISL[vi], pos = art || SPOT;
+      const bds = D ? D.b.map((k, i) => '<button class="t2bd k' + k + (D.dm[i] ? ' dm' : '') + '" data-b="' + i + '" style="left:' + pos[i][0] + '%;top:' + pos[i][1] + '%"><i style="font-size:' + (art ? 26 + k * 7 : 30 + k * 9) + 'px">' + t[4][i] + '</i><u>' + stars(k, D.stars) + '</u>' + (D.dm[i] ? '<span class="boom">💥</span><span class="smk">💨</span>' : '') + '</button>').join('') : '';
+      const src = art ? 'tm/isl-' + String(vi).padStart(2, '0') + '.webp' : '';
+      const sc = art ? '<div class="t2scene art"><div class="t2artbg" style="background-image:url(' + src + ')"></div><div class="t2art" style="background-image:url(' + src + ')">' + bds + '</div></div>'
+        : '<div class="t2scene" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')"><div class="t2sea"></div>' + '<div class="t2isl" style="background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
+        [...t[5]].filter(x => x.trim()).slice(0, 2).map((x, i) => '<span class="t2deco" style="left:' + (i ? 86 : 6) + '%;top:' + (i ? 70 : 64) + '%">' + x + '</span>').join('') + bds + '</div>';
       m.innerHTML = side() + '<div style="position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none">' + banner() + '</div>' + sc + '<div class="t2bcs">' + (D ? D.b.map((k, i) => {
         const dm = D.dm[i], done = k >= D.stars, price = dm ? D.rep[i] : D.costs[i];
         return '<button class="t2bc' + (done ? ' done' : dm ? ' rep' : D.c >= price ? ' can' : '') + '" data-b="' + i + '"><span class="ss">' + stars(k, D.stars, '<b>★</b>', '★') + '</span><i>' + t[4][i] + '</i><em>' + (done ? _T_('FINI') : dm ? '🔧 ' + fmt(price) : '🪙 ' + fmt(price)) + '</em></button>';
