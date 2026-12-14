@@ -14,6 +14,7 @@ const WEEK = { wk: '2026-12-14', next: '2026-12-21', contest: null, list: [
   x: { cap: 100, left: 100, g: { tong: 500, carnage: 1000 } } };
 export async function api(op, b = {}) {
   if (op === 'wheel') return { ok: true, w: W };
+  if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };
   if (op === 'tm') {
