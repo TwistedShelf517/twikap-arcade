@@ -238,7 +238,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), exn: EXN, ...giftView(f, c) };
 }
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
@@ -368,7 +368,7 @@ async function usersByPseudo(env, pseudo) {
 // ===== TwikapMaster (version test) : machine à sous + village à construire, tout est calculé ici (rien ne vient du téléphone)
 // réservé au Fondateur (clé admin) et aux Co-fondateurs (collection Co-fondateur offerte par l'admin)
 const TM = {
-  max: 50, reg: 12 * 60e3, bets: [1, 2, 3, 5], xcap: 200, rate: 10, // (100 × échelle) pièces = 10 Éclats, 200 Éclats max par jour
+  max: 50, reg: 12 * 60e3, bets: [1, 2, 3, 5, 10], xcap: 200, rate: 10, // (100 × échelle) pièces = 10 Éclats, 200 Éclats max par jour
   sym: ['coin', 'bag', 'chest', 'hammer', 'mask', 'shield', 'bolt'], w: [30, 16, 6, 14, 10, 12, 12],
   small: { coin: 25, bag: 60, chest: 150 }, three: { coin: 300, bag: 1200, chest: 4000 }, // × échelle du village
   // 40 décors ; chacun revient 5 fois → 200 villages
@@ -378,6 +378,7 @@ const TM = {
     'Village Gourmand', 'Stade Champion', 'Cité Steampunk', 'Monde Sous-Marin', 'Montagne Zen', 'Planète Dino', 'Cirque Magique', 'Village Halloween',
     'Carnaval', 'Rallye Turbo', 'Royaume des Glaces', 'Archipel Tropical', 'Cité du Futur', 'Temple Perdu', 'Nuage Céleste', 'Palais d’Or'],
   foes: ['Capitaine Mouette', 'Baronne Cactus', 'Roi Crabe', 'Mamie Tornade', 'Docteur Patate', 'Lady Comète', 'Sergent Noix', 'Pirate Biscotte'],
+  open: 40,                 // villages jouables pour l'instant ; au-delà : « À venir » (difficulté à venir)
   stars: 5,                 // étoiles par bâtiment (5 bâtiments → 25 étapes par village)
   slot: 6 * 3600e3,         // un événement toutes les 6 h
   ev: ['gold', 'raid', 'attack', 'build', 'cards'],
@@ -407,7 +408,7 @@ function tmLog(f) { try { const l = JSON.parse(str(f, 'lg') || '[]'); return Arr
 async function tmRole(env, uid, b) {
   if (b.admin && (await isAdmin(uid, b.admin))) return 'fondateur';
   const w = await getDoc(env, 'wallet/' + uid), own = arr(w, 'own');
-  return COFO.some(id => own.includes(id)) ? 'co-fondateur' : '';
+  return COFO.some(id => own.includes(id)) ? 'co-fondateur' : bval(w, 'tma') ? 'invité' : '';
 }
 function tmView(f, t, c) {
   let s = f.s ? ival(f, 's') : TM.max, st = +((f.st && f.st.integerValue) || t);
@@ -415,7 +416,7 @@ function tmView(f, t, c) {
   const lv = ival(f, 'vl') || 1, bl = tmList(f, 'b', 5), dm = tmList(f, 'dm', 5), ev = tmEvent(t), disc = ev.id === 'build' ? 0.75 : 1;
   const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0, k10 = x => Math.round(x / 10) * 10, sc = tmSc(lv);
   return { c: ival(f, 'c'), s, st, next: s >= TM.max ? 0 : st + TM.reg, max: TM.max, sh: ival(f, 'sh'), lv, b: bl, dm, stars: TM.stars,
-    vi: (lv - 1) % TM.vil.length, vr: Math.floor((lv - 1) / TM.vil.length) + 1, vname: TM.vil[(lv - 1) % TM.vil.length],
+    soon: lv > TM.open, vi: (lv - 1) % TM.vil.length, vr: Math.floor((lv - 1) / TM.vil.length) + 1, vname: TM.vil[(lv - 1) % TM.vil.length],
     costs: bl.map((k, i) => k >= TM.stars || dm[i] ? 0 : k10(tmCost(lv, i, k) * disc)),
     rep: bl.map((k, i) => dm[i] && k > 0 ? k10(tmCost(lv, i, k - 1) * 0.4 * disc) : 0),
     xleft: Math.max(0, TM.xcap - xd), rate: TM.rate, cpp: 100 * sc, bets: TM.bets, spins: ival(f, 'ts'),
@@ -439,10 +440,26 @@ function tmSeries(cd, sr) {
   return { sr, got };
 }
 const tmSpinLast = new Map();
+// classement des villages (les testeurs de TwikapMaster), gardé 2 minutes en mémoire
+let tmTopC = null;
+async function tmTop(env, uid) {
+  const t = Date.now();
+  if (!tmTopC || t - tmTopC.t > 120e3) {
+    const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'tm' }], orderBy: [{ field: { fieldPath: 'vl' }, direction: 'DESCENDING' }], limit: 20 } }) });
+    if (!r.ok) throw new Error('classement ' + r.status);
+    const rows = (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
+    const us = await Promise.all(rows.map(x => getDoc(env, 'users/' + x.uid)));
+    tmTopC = { t, rows: rows.map((x, i) => ({ uid: x.uid, p: str(us[i], 'pseudo') || 'Joueur', lv: ival(x.f, 'vl') || 1, st: tmList(x.f, 'b', 5).reduce((a, k) => a + k, 0) })) };
+  }
+  const rows = tmTopC.rows.slice().sort((a, b) => b.lv - a.lv || b.st - a.st);
+  return { ok: true, top: rows.map(x => ({ p: x.p, lv: x.lv, st: x.st, me: x.uid === uid })) };
+}
 async function tmAct(env, uid, b, t) {
   const role = await tmRole(env, uid, b);
-  if (!role) return { error: 'TwikapMaster est en test : réservé au Fondateur et aux Co-fondateurs', status: 403 };
+  if (!role) return { error: 'TwikapMaster est en test : sur invitation seulement', status: 403 };
   const op = String(b.op || 'state');
+  if (op === 'top') return await tmTop(env, uid);
   if (op === 'spin') { if (tmSpinLast.has(uid) && t - tmSpinLast.get(uid) < 700) return { error: 'Doucement !', status: 429 }; tmSpinLast.set(uid, t); }
   for (let tries = 0; tries < 4; tries++) {
     const needW = op === 'conv' || op === 'buyc' || op === 'chest' || op === 'pack';
@@ -487,6 +504,7 @@ async function tmAct(env, uid, b, t) {
       res = Object.assign(res, { reels: r, gain, spins, ev: kind, bet });
     } else if (op === 'build' || op === 'repair') {
       const i = b.i | 0; if (!(i >= 0 && i < 5)) return { error: 'requête', status: 400, tm: v };
+      if (v.soon) return { error: 'Nouveaux villages à venir', status: 400, tm: v };
       const k = v.b[i], cost = op === 'build' ? v.costs[i] : v.rep[i];
       if (op === 'build' && v.dm[i]) return { error: 'Répare d’abord ce bâtiment', status: 400, tm: v };
       if (op === 'build' && k >= TM.stars) return { error: 'Déjà construit', status: 400, tm: v };
@@ -596,6 +614,39 @@ async function admCofo(env, uid, b) {
     const r = await commitRaw(env, writes);
     if (r.ok) {
       let push = {}; if (on) try { push = await pushOne(env, to, '👑 Tu es Co-fondateur de TWIKAP !', 'Ta collection Co-fondateur t’attend dans la boutique : bannière, effet photo, titre…', { cofo: '1' }); } catch (e) {}
+      return { ok: true, pseudo, code, on, push };
+    }
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
+// Accès à TwikapMaster sur invitation : l'admin le donne (ou le retire) avec le code ami ou le pseudo ; champ « tma » du portefeuille
+async function admTm(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  if (b.list) {
+    const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'wallet' }], where: { fieldFilter: { field: { fieldPath: 'tma' }, op: 'EQUAL', value: { booleanValue: true } } }, limit: 100 } }) });
+    if (!r.ok) throw new Error('recherche ' + r.status);
+    const ids = (await r.json()).filter(x => x.document).map(x => x.document.name.split('/').pop());
+    const us = await Promise.all(ids.map(id => getDoc(env, 'users/' + id)));
+    return { ok: true, list: ids.map((id, i) => ({ pseudo: str(us[i], 'pseudo') || 'Joueur', code: str(us[i], 'code') })) };
+  }
+  const q = String(b.q || b.code || '').trim().slice(0, 30), cq = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (q.length < 2) return { error: 'Écris son pseudo ou son code ami', status: 400 };
+  let found = cq.length === 6 ? await usersByCode(env, cq) : [];
+  if (!found.length) found = await usersByPseudo(env, q);
+  if (!found.length) return { error: 'Aucun joueur avec le pseudo « ' + q + ' » (vérifie les majuscules) ni ce code', status: 404 };
+  if (found.length > 1) return { error: 'Plusieurs joueurs correspondent : utilise son code ami', status: 409 };
+  const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur', code = str(found[0].f, 'code');
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + to), has = bval(w.fields || {}, 'tma');
+    if (b.dry) return { ok: true, pseudo, code, has };
+    const on = !b.off;
+    const r = await commitRaw(env, [
+      { update: { name: DOCS + '/wallet/' + to, fields: { tma: bv(on) } }, updateMask: { fieldPaths: ['tma'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
+      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), tma: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    if (r.ok) {
+      let push = {}; if (on) try { push = await pushOne(env, to, '🎰 TwikapMaster est débloqué !', 'Tu fais partie des testeurs : ouvre la bulle TWIKAP+ pour jouer.', { tm: '1' }); } catch (e) {}
       return { ok: true, pseudo, code, on, push };
     }
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
@@ -916,6 +967,7 @@ async function wheel(env, uid, b) {
   if (act === 'admgift') return await admGift(env, uid, b);
   if (act === 'admfx') return await admFx(env, uid, b);
   if (act === 'admcofo') return await admCofo(env, uid, b);
+  if (act === 'admtm') return await admTm(env, uid, b);
   if (act === 'admreset') {
     if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
     const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1148,7 +1200,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

@@ -1,0 +1,47 @@
+name: Graphismes IA (Gemini / ChatGPT)
+
+# Lancé seulement à la main (onglet Actions > « Graphismes IA » > Run workflow).
+# Ne touche pas à l'appli en ligne : l'image est jointe au résultat du lancement (« Artifacts ») pour que tu la regardes d'abord.
+# Secrets à ajouter (GitHub > Settings > Secrets and variables > Actions) : GEMINI_API_KEY et/ou OPENAI_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: 'IA à utiliser'
+        type: choice
+        options: [gemini, openai]
+        default: gemini
+      prompt:
+        description: 'Description de l’image (ex. « bâtiment de village pirate, niveau 3 »)'
+        required: true
+      name:
+        description: 'Nom du fichier (sans espace)'
+        default: 'twikapmaster-art'
+      model:
+        description: 'Modèle (laisser vide = par défaut)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Générer l'image
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PROVIDER: ${{ inputs.provider }}
+          PROMPT: ${{ inputs.prompt }}
+          NAME: ${{ inputs.name }}
+          MODEL: ${{ inputs.model }}
+        run: node scripts/ai-art.mjs "$PROVIDER" "$PROMPT" "$NAME" "$MODEL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.name }}
+          path: ai-art/

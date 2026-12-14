@@ -1,0 +1,37 @@
+name: Graphismes IA en série (Gemini)
+
+# Se lance quand la liste art/prompts.json change sur une branche de travail (jamais sur main).
+# Les images brutes sont ajoutées dans art/raw/ sur la même branche ; rien n'est mis en ligne.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['art/prompts.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-art-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Générer les images
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/ai-art-batch.mjs
+      - name: Enregistrer les images sur la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add art/raw
+          git diff --cached --quiet && exit 0
+          git commit -m "Graphismes IA : images brutes Gemini"
+          git push

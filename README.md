@@ -21,3 +21,10 @@ L'appli lit `version.json` à chaque lancement : le contenu (jeux, interface) se
 - `native-version.json` : à augmenter seulement quand la partie Android change (`min` force la mise à jour)
 - `google-services.json` (à ajouter) : active la connexion Google dans l'APK
 - `keystore/release.p12` : clé de signature, créée automatiquement, protégée par le secret `KEYSTORE_PASSWORD`
+
+## Graphismes IA (Gemini / ChatGPT) — prêt, pas encore utilisé
+
+- Secrets à ajouter soi-même dans GitHub > Settings > Secrets and variables > Actions : `GEMINI_API_KEY` (Google AI Studio) et/ou `OPENAI_API_KEY` (platform.openai.com).
+- Lancer : onglet Actions > « Graphismes IA (Gemini / ChatGPT) » > Run workflow, choisir l'IA et décrire l'image.
+- L'image est jointe au lancement (Artifacts) : rien n'est mis en ligne automatiquement.
+- Code : `scripts/ai-art.mjs`, workflow : `.github/workflows/ai-art.yml`.

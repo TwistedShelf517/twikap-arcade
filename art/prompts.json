@@ -1,0 +1,102 @@
+[
+ {
+  "name": "bg-slot",
+  "ar": "9:16",
+  "prompt": "Vertical mobile game background for a slot machine screen: a cheerful tropical fantasy village seen from far away, bright blue sky with fluffy clouds at the top, rolling green hills, palm trees, a small castle and colorful houses at the horizon, golden sunlight. Keep the center area calm and slightly blurred so UI can sit on top."
+ },
+ {
+  "name": "bg-pane",
+  "ar": "9:16",
+  "prompt": "Vertical mobile game menu background: a cozy treasure room interior, warm wooden walls, golden coins and gems piles in the corners, soft bokeh light, center area plain and calm for UI panels."
+ },
+ {
+  "name": "reel-bg",
+  "ar": "1:1",
+  "prompt": "Square texture for the inside of a slot machine reel: soft cream ivory background with very subtle golden sparkle pattern, slightly darker at top and bottom edges, flat, seamless, no objects."
+ },
+ {
+  "name": "sym-coin",
+  "ar": "1:1",
+  "prompt": "A shiny thick gold coin with an embossed letter-free star emblem, 3D cartoon game icon. Isolated single object, centered, filling 80% of the frame, on a perfectly flat solid pure magenta (#FF00FF) background, no shadow on the background."
+ },
+ {
+  "name": "sym-bag",
+  "ar": "1:1",
+  "prompt": "A bulging brown sack of gold coins tied with a rope, coins spilling at the top, 3D cartoon game icon. Isolated single object, centered, filling 80% of the frame, on a perfectly flat solid pure magenta (#FF00FF) background, no shadow on the background."
+ },
+ {
+  "name": "sym-chest",
+  "ar": "1:1",
+  "prompt": "A closed wooden treasure chest with gold metal bands and a lock, 3D cartoon game icon. Isolated single object, centered, filling 80% of the frame, on a perfectly flat solid pure magenta (#FF00FF) background, no shadow on the background."
+ },
+ {
+  "name": "sym-hammer",
+  "ar": "1:1",
+  "prompt": "A big cartoon war hammer with a steel head and wooden handle, tilted, 3D cartoon game icon. Isolated single object, centered, filling 80% of the frame, on a perfectly flat solid pure magenta (#FF00FF) background, no shadow on the background."
+ },
+ {
+  "name": "sym-mask",
+  "ar": "1:1",
+  "prompt": "A cute mischievous raccoon face wearing a black bandit mask, 3D cartoon game icon. Isolated single object, centered, filling 80% of the frame, on a perfectly flat solid pure magenta (#FF00FF) background, no shadow on the background."
+ },
+ {
+  "name": "sym-shield",
+  "ar": "1:1",
+  "prompt": "A blue and gold heraldic shield with a gold star in the middle, 3D cartoon game icon. Isolated single object, centered, filling 80% of the frame, on a perfectly flat solid pure magenta (#FF00FF) background, no shadow on the background."
+ },
+ {
+  "name": "sym-bolt",
+  "ar": "1:1",
+  "prompt": "A purple round energy orb with a bright yellow lightning bolt in it, 3D cartoon game icon. Isolated single object, centered, filling 80% of the frame, on a perfectly flat solid pure magenta (#FF00FF) background, no shadow on the background."
+ },
+ {
+  "name": "isl-00",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: tropical beach (sand, palm trees, turquoise lagoon). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-01",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: harbor town (green grass, wooden docks, little lighthouse at the edge). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-02",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: neon cyber city (dark asphalt with glowing cyan neon lines, night sky). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-03",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: amber desert (golden dunes, cacti, oasis). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-04",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: snowy mountain peak (snow, pine trees, ice). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-05",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: turquoise jungle (lush jungle, vines, waterfall). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-06",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: volcano island (dark rock, lava rivers at the edges). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-07",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: moon station (grey lunar ground with craters, stars and planets in the sky). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-08",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: happy farm (green fields, fences, hay bales). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ },
+ {
+  "name": "isl-09",
+  "ar": "3:4",
+  "prompt": "Vertical mobile game scene: a round floating island diorama seen from a high 3/4 angle, theme: royal castle grounds (green lawn, flower beds, stone paths). The island top is a big flat open empty area with five empty round building plots, NO buildings on it. Sky or sea around the island, decorations only on the edges."
+ }
+]
