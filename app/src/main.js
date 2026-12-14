@@ -19,6 +19,7 @@ import { createCalls } from './call.js';
 import NEWS from './news.json';
 import SHOP from './shop.json';
 import { tr as _TR_, trObj, LANGS, LANG, LOC, setLang, langName } from './i18n.js';
+import { tmMake } from './tm.js';
 trObj(SHOP,['name']);
 import './stats.js';
 const KOFI='https://ko-fi.com/twikap';
@@ -1430,60 +1431,11 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
 // ----- TwikapMaster (version test, Fondateur / Co-fondateur) : machine à sous + village, tout est calculé par le serveur -----
 const COFOI=SHOP.items.filter(i=>i.adm).map(i=>i.id);
 window.__tmRole=()=>isAdm()||!!(wal&&wal.own&&COFOI.some(id=>wal.own.includes(id)));
-const TMS={coin:'🪙',bag:'💰',chest:'🎁',hammer:'🔨',mask:'🦝',shield:'🛡️',bolt:'⚡'},TMK=Object.keys(TMS);
-const TMB=[['🛖','🩴','🌴','⛱️','🚤'],['🏠','⚓','🗼','🛳️','🦀'],['🏢','🕹️','🚗','🎡','🛸'],['⛺','🐪','🏺','🌵','🛕'],['🏔️','⛄','🛷','🐧','🎿'],['🛖','🐒','🌺','🦜','🗿'],['🌋','🔥','🦖','💎','🏯'],['🚀','🛰️','👽','🌙','🪐']];
-let tmOv=null,tmD=null,tmBet=1,tmBusy=false,tmTick=null;
 const tmKey=()=>{try{return localStorage.getItem('twk_admin')||''}catch(_){return ''}},tmApi=(op,x)=>on.api('tm',Object.assign({op},tmKey()?{admin:tmKey()}:{},x||{}));
-function tmDraw(){if(!tmOv||!tmD)return;const d=tmD,q=id=>tmOv.querySelector('#'+id);
- q('tm-c').textContent=nfr(d.c);q('tm-s').textContent=d.s;q('tm-sh').textContent=d.sh;q('tm-e').textContent=wal?nfr(wal.e):'…';q('tm-vn').textContent='🏝️ '+_TR_(d.vname)+' · niveau '+d.lv;
- const set=TMB[(d.lv-1)%TMB.length];q('tm-bl').innerHTML=d.b.map((k,i)=>'<button class="tmb'+(k>=3?' done':'')+(k<3&&d.c>=d.costs[i]?' can':'')+'" data-tb="'+i+'"'+(k>=3?' disabled':'')+'><i style="opacity:'+(k?1:.3)+';transform:scale('+(.75+k*.12)+')">'+set[i]+'</i><small>'+'★'.repeat(k)+'☆'.repeat(3-k)+'</small><em>'+(k>=3?_T_('Fini'):'🪙 '+nfr(d.costs[i]))+'</em></button>').join('');
- q('tm-bet').textContent='×'+tmBet;const go=q('tm-go');go.disabled=tmBusy||d.s<tmBet;go.textContent=d.s<tmBet?(d.s?_T_('Mise trop haute'):_T_('Plus de tours')):_T_('TOURNER');
- q('tm-xl').textContent=_T_('reste ')+nfr(d.xleft)+_T_(' 💎 aujourd’hui')}
-function tmClock(){if(!tmOv||!tmD)return;const n=tmOv.querySelector('#tm-n');if(!tmD.next){n.textContent='plein';return}let ms=tmD.next-Date.now();if(ms<=0){tmApi('state').then(r=>{if(r&&r.ok){tmD=r.tm;tmDraw()}});tmD.next=Date.now()+5000;ms=0}const m=Math.floor(ms/60000),s_=Math.floor(ms/1000)%60;n.textContent='+1 dans '+m+':'+String(s_).padStart(2,'0')}
-function tmMsg(h,cls){const m=tmOv&&tmOv.querySelector('#tm-msg');if(!m)return;m.className='tmmsg'+(cls?' '+cls:'');m.innerHTML=h}
-function tmReelsSpin(on_){tmOv.querySelectorAll('.tmr').forEach(r=>{r.classList.toggle('spin',on_);if(on_)r.querySelector('b').textContent=TMS[TMK[Math.floor(Math.random()*TMK.length)]]})}
-async function tmSpin(){if(tmBusy||!tmD||tmD.s<tmBet)return;tmBusy=true;tmDraw();tmMsg('');buzz(15);snd(300,.05,'square',.03,200);tmReelsSpin(true);
- const roll=setInterval(()=>tmOv&&tmOv.querySelectorAll('.tmr.spin b').forEach(b=>b.textContent=TMS[TMK[Math.floor(Math.random()*TMK.length)]]),70);
- let r=null;try{[r]=await Promise.all([tmApi('spin',{bet:tmBet}),new Promise(z=>setTimeout(z,650))])}catch(_){}
- if(!r||!r.ok){clearInterval(roll);tmReelsSpin(false);tmBusy=false;if(r&&r.tm)tmD=r.tm;tmDraw();toast((r&&r.error)||_T_('Erreur, réessaie.'));return}
- const R=[...tmOv.querySelectorAll('.tmr')];for(let i=0;i<3;i++){await new Promise(z=>setTimeout(z,i?380:120));const el=R[i];el.classList.remove('spin');el.querySelector('b').textContent=TMS[r.reels[i]];el.classList.remove('land');void el.offsetWidth;el.classList.add('land');snd(520+i*90,.05,'triangle',.04)}
- clearInterval(roll);tmD=r.tm;
- if(r.ev==='jackpot'){tmMsg('JACKPOT ! +'+nfr(r.gain)+' 🪙','big');chord([523,659,784,1047,1319],60,.1);buzz([40,40,40,40,80])}
- else if(r.ev==='attaque'){tmMsg(_T_('🔨 Tu as attaqué le village de <b>')+esc(_TR_(r.foe))+'</b> : +'+nfr(r.gain)+' 🪙','big');tmOv.querySelector('.tm').classList.add('shake');setTimeout(()=>tmOv&&tmOv.querySelector('.tm').classList.remove('shake'),500);snd(90,.25,'sawtooth',.08,-40);buzz([80,30,80])}
- else if(r.ev==='pillage'){tmRaid(r)}
- else if(r.ev==='bouclier')tmMsg(tmD.sh>=3&&r.gain?_T_('🛡️ Boucliers au max : +')+nfr(r.gain)+' 🪙':_T_('🛡️ Bouclier gagné (')+tmD.sh+'/3)','big');
- else if(r.ev==='tours'){tmMsg('⚡ +'+r.spins+_T_(' tours !'),'big');chord([660,880,1100],60,.08)}
- else tmMsg(r.gain?'+'+nfr(r.gain)+' 🪙':_T_('Pas de chance…'));
- tmBusy=false;tmDraw()}
-function tmRaid(r){const vals=r.holes.slice(),ov=document.createElement('div');ov.className='tmraid';ov.innerHTML=_T_('<div><h3>🦝 Pillage !</h3><p>Choisis où creuser dans le village de ')+esc(TMB.length?_T_('ton voisin'):'')+'</p><div class="tmh">'+[0,1,2].map(i=>'<button data-h="'+i+'">🕳️</button>').join('')+'</div></div>';tmOv.appendChild(ov);snd(440,.08,'triangle',.05,200);
- ov.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b||ov.dataset.done)return;ov.dataset.done=1;const pickI=+b.dataset.h,others=vals.slice(1);let k=0;
-  ov.querySelectorAll('[data-h]').forEach(x=>{const mine=+x.dataset.h===pickI;x.innerHTML=mine?'💰<small>+'+nfr(vals[0])+'</small>':'<small>'+nfr(others[k++])+'</small>';x.classList.add(mine?'win':'dim')});
-  tmMsg('🦝 Pillage : +'+nfr(r.gain)+' 🪙','big');chord([523,659,784],70,.09);buzz([30,40,30]);setTimeout(()=>ov.remove(),1600)})}
-async function tmBuild(i){if(tmBusy)return;tmBusy=true;try{const r=await tmApi('build',{i});if(!r||!r.ok){if(r&&r.tm)tmD=r.tm;toast((r&&r.error)||_T_('Erreur, réessaie.'));return}tmD=r.tm;if(r.e!=null&&wal)wal.e=r.e;
-  if(r.village){tmMsg(_T_('🎉 Village terminé ! +10 ⚡ et +')+nfr(r.bonus||0)+_T_(' 💎 — bienvenue à ')+esc(_TR_(tmD.vname)),'big');chord([523,659,784,1047,1319,1568],70,.1);buzz([40,40,40,40,120])}else{snd(700,.06,'triangle',.05,300);buzz(20)}}
- catch(_){toast(_T_('Erreur, réessaie.'))}finally{tmBusy=false;tmDraw()}}
-async function tmConv(op){if(tmBusy||!tmD)return;const conv=op==='conv';
- const n=conv?Math.min(Math.floor(tmD.c/100),Math.floor(tmD.xleft/tmD.rate)):Math.min(100,Math.floor((wal?wal.e:0)/tmD.rate));
- if(n<1){toast(conv?(tmD.xleft<tmD.rate?_T_('Limite du jour atteinte'):_T_('Il faut au moins 100 pièces')):_T_('Il faut au moins ')+tmD.rate+_T_(' Éclats'));return}
- const how=conv?nfr(n*100)+' 🪙 → '+nfr(n*tmD.rate)+' 💎':nfr(n*tmD.rate)+' 💎 → '+nfr(n*100)+' 🪙';
- chooser('<h3>'+(conv?'🪙 → 💎 Convertir':_T_('💎 → 🪙 Acheter des pièces'))+_T_('</h3><p class="center">100 pièces = ')+tmD.rate+_T_(' Éclats</p><div class="pickc">')+[1,Math.ceil(n/2),n].filter((v,i,a)=>v>=1&&a.indexOf(v)===i).map(v=>'<button class="sbig" data-c="'+v+'">'+(conv?nfr(v*100)+' 🪙 → '+nfr(v*tmD.rate)+' 💎':nfr(v*tmD.rate)+' 💎 → '+nfr(v*100)+' 🪙')+'</button>').join('')+_T_('</div><p class="mut tiny center">Max : ')+how+'</p>',async(c,d)=>{d.remove();const k=+c;if(!(k>=1))return;tmBusy=true;
-  try{const r=await tmApi(op,{n:k});if(!r||!r.ok){if(r&&r.tm)tmD=r.tm;toast((r&&r.error)||_T_('Erreur, réessaie.'));return}tmD=r.tm;if(wal&&r.e!=null)wal.e=r.e;toast(conv?'+'+nfr(r.got)+' 💎':'+'+nfr(r.got)+' 🪙');chord([660,880],60,.07)}catch(_){toast(_T_('Erreur, réessaie.'))}finally{tmBusy=false;tmDraw()}})}
-function tmOpen(){if(tmOv||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : réservé au Fondateur et aux Co-fondateurs.'));return}
- tmOv=document.createElement('div');tmOv.className='tmov';
- tmOv.innerHTML=_T_('<div class="tm"><div class="tmhd"><button class="tmq" aria-label="Fermer">‹</button><b>Twikap<span>Master</span></b><em>TEST</em><span class="tmcn">🪙 <b id="tm-c">…</b></span></div>')+
-  '<div class="tmst"><span>⚡ <b id="tm-s">…</b><small id="tm-n"></small></span><span>🛡️ <b id="tm-sh">…</b>/3</span><span>💎 <b id="tm-e">…</b></span></div>'+
-  _T_('<div class="tmv"><h4 id="tm-vn">Chargement…</h4><div class="tmbl" id="tm-bl"></div></div>')+
-  _T_('<div class="tmm"><div class="tmrs"><div class="tmr"><b>🪙</b></div><div class="tmr"><b>💰</b></div><div class="tmr"><b>⚡</b></div></div><div class="tmmsg" id="tm-msg">Aligne 3 symboles !</div>')+
-  _T_('<div class="tmctl"><button class="tmbet" id="tm-bet">×1</button><button class="tmgo" id="tm-go">TOURNER</button></div></div>')+
-  _T_('<div class="tmxs"><button class="wlink" data-tx="conv">🪙 → 💎 Convertir</button><button class="wlink" data-tx="buyc">💎 → 🪙 Acheter</button></div><p class="mut tiny center" id="tm-xl"></p>')+
-  _T_('<details class="tmhelp"><summary>Comment ça marche ?</summary><p>3 × 🪙 💰 🎁 : jackpot de pièces · 3 × 🔨 : attaque un village voisin · 3 × 🦝 : pillage, choisis où creuser · 3 × 🛡️ : un bouclier · 3 × ⚡ : des tours en plus. Construis les 5 bâtiments (3 étoiles chacun) pour passer au village suivant et gagner 100 💎. 1 tour revient toutes les 12 minutes (50 max).</p></details></div>');
- document.body.appendChild(tmOv);
- const close=()=>{if(tmBusy)return;clearInterval(tmTick);tmOv.remove();tmOv=null};
- tmOv.addEventListener('click',e=>{if(e.target.closest('.tmq')){close();return}if(e.target.closest('#tm-go')){tmSpin();return}
-  if(e.target.closest('#tm-bet')){const B=(tmD&&tmD.bets)||[1,2,3,5];tmBet=B[(B.indexOf(tmBet)+1)%B.length];snd(500,.04,'triangle',.03);tmDraw();return}
-  const b=e.target.closest('[data-tb]');if(b){tmBuild(+b.dataset.tb);return}const x=e.target.closest('[data-tx]');if(x)tmConv(x.dataset.tx)});
- tmTick=setInterval(tmClock,1000);walletGet(true).then(tmDraw);
- tmApi('state').then(r=>{if(!tmOv)return;if(!r||!r.ok){tmMsg((r&&r.error)||_T_('Erreur de chargement'));return}tmD=r.tm;tmDraw();tmClock()})}
+// TwikapMaster v2 (machine, 200 villages, cartes, coffres, événements) : écrans dans tm.js, règles et argent côté serveur
+const TMX=tmMake({onClose:()=>walletGet(),api:tmApi,wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}});
+window.__tmBack=()=>TMX.back();
+function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : réservé au Fondateur et aux Co-fondateurs.'));return}TMX.open()}
 window.__tmOpen=tmOpen;
 window.__bubMore=()=>st.get('tm')===1&&window.__tmRole()?_T_('<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>'):'';
 window.__bubAct=(a,close)=>{if(a!=='tm')return false;close();tmOpen();return true};
@@ -1834,7 +1786,7 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  b.innerHTML='<div><b>'+(force?_T_('Mise à jour obligatoire'):_T_('Nouvelle version de l’appli'))+_T_('</b><span>Version ')+String(nm||'').replace(/[<>&"]/g,'')+_T_(' disponible')+(force?_T_(' : installe-la pour continuer à jouer.'):'.')+_T_('</span></div><button id="upd-go">Mettre à jour</button>')+(force?'':_T_('<button id="upd-x" aria-label="Fermer">×</button>'));
  $('upd-go').onclick=go;const x=$('upd-x');if(x)x.onclick=()=>b.remove()}
 if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
+initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&G[cur]&&G[cur].bg)try{G[cur].bg()}catch(_){}});
 // bandeau « statistiques anonymes » : une seule fois, hors des jeux, quand aucune fenêtre n'est ouverte
 setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);

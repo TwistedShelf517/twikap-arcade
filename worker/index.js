@@ -368,16 +368,42 @@ async function usersByPseudo(env, pseudo) {
 // ===== TwikapMaster (version test) : machine à sous + village à construire, tout est calculé ici (rien ne vient du téléphone)
 // réservé au Fondateur (clé admin) et aux Co-fondateurs (collection Co-fondateur offerte par l'admin)
 const TM = {
-  max: 50, reg: 12 * 60e3, bets: [1, 2, 3, 5], cap: 200, rate: 10, // 100 pièces = 10 Éclats, 200 Éclats max par jour
+  max: 50, reg: 12 * 60e3, bets: [1, 2, 3, 5], xcap: 200, rate: 10, // (100 × échelle) pièces = 10 Éclats, 200 Éclats max par jour
   sym: ['coin', 'bag', 'chest', 'hammer', 'mask', 'shield', 'bolt'], w: [30, 16, 6, 14, 10, 12, 12],
-  small: { coin: 8, bag: 20, chest: 50 }, three: { coin: 60, bag: 250, chest: 900 },
-  vil: ['Village des Tongs', 'Port Pixel', 'Cité Néon', 'Désert d’Ambre', 'Pic Glacé', 'Jungle Turquoise', 'Île Volcan', 'Station Lunaire'],
+  small: { coin: 25, bag: 60, chest: 150 }, three: { coin: 300, bag: 1200, chest: 4000 }, // × échelle du village
+  // 40 décors ; chacun revient 5 fois → 200 villages
+  vil: ['Village des Tongs', 'Port Pixel', 'Cité Néon', 'Désert d’Ambre', 'Pic Glacé', 'Jungle Turquoise', 'Île Volcan', 'Station Lunaire',
+    'Ferme Joyeuse', 'Château Royal', 'Fête Foraine', 'Récif Corail', 'Far West', 'Village Viking', 'Empire du Soleil', 'Pyramides',
+    'Forêt Enchantée', 'Ville Fantôme', 'Studio Ciné', 'Cité Pirate', 'Pôle Nord', 'Safari', 'Labo Secret', 'Rome Antique',
+    'Village Gourmand', 'Stade Champion', 'Cité Steampunk', 'Monde Sous-Marin', 'Montagne Zen', 'Planète Dino', 'Cirque Magique', 'Village Halloween',
+    'Carnaval', 'Rallye Turbo', 'Royaume des Glaces', 'Archipel Tropical', 'Cité du Futur', 'Temple Perdu', 'Nuage Céleste', 'Palais d’Or'],
   foes: ['Capitaine Mouette', 'Baronne Cactus', 'Roi Crabe', 'Mamie Tornade', 'Docteur Patate', 'Lady Comète', 'Sergent Noix', 'Pirate Biscotte'],
+  stars: 5,                 // étoiles par bâtiment (5 bâtiments → 25 étapes par village)
+  slot: 6 * 3600e3,         // un événement toutes les 6 h
+  ev: ['gold', 'raid', 'attack', 'build', 'cards'],
+  bot: 3 * 3600e3,          // les voisins peuvent t'attaquer toutes les 3 h (1 chance sur 2)
+  cs: [1, 1, 2, 2, 3, 3, 4, 4, 5], cfull: 100, // 1 collection de 9 cartes (étoiles de chaque carte) ; complète → +100 tours
+  // coffres payés en Éclats : nombre de cartes, étoiles minimum pour la 1re carte, chances par étoile (1 à 5)
+  chests: { bois: { e: 20, n: 2, min: 0, w: [55, 30, 12, 3, 0] }, or: { e: 60, n: 3, min: 3, w: [20, 30, 30, 15, 5] }, magie: { e: 150, n: 4, min: 4, w: [10, 20, 30, 25, 15] } },
+  packs: [[25, 30], [80, 80], [250, 200]], // tours, Éclats
+  daily: 15,                // tours offerts chaque jour
+  cap: 1000,                // tours max (achats et récompenses)
 };
-const tmCost = (lv, i, k) => Math.round(150 * Math.pow(lv, 1.35) * (1 + i * 0.25) * (k + 1) / 10) * 10;
+const tmSc = lv => Math.max(1, Math.round(Math.pow(lv, 1.3))); // échelle des gains et des prix en pièces
+const tmCost = (lv, i, k) => Math.round(60 * Math.pow(lv, 1.35) * (1 + i * 0.25) * (k + 1) / 10) * 10;
 const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const tmPick = () => TM.sym[pick(TM.w)];
 const ivL = n => ({ integerValue: String(Math.floor(n)) });
+const tmHash = n => { let h = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
+// ordre mélangé des 5 événements, renouvelé tous les 5 créneaux, sans jamais deux fois le même d'affilée
+const tmPerm = q => { const o = [0, 1, 2, 3, 4]; for (let i = 4; i > 0; i--) { const j = tmHash(q * 7 + i) % (i + 1); [o[i], o[j]] = [o[j], o[i]]; } return o; };
+const tmOrd = q => { const o = tmPerm(q); if (o[0] === tmPerm(q - 1)[4]) [o[0], o[1]] = [o[1], o[0]]; return o; };
+function tmEvent(t) {
+  const sl = Math.floor(t / TM.slot), at = k => TM.ev[tmOrd(Math.floor(k / 5))[((k % 5) + 5) % 5]];
+  return { id: at(sl), end: (sl + 1) * TM.slot, next: at(sl + 1) };
+}
+const tmList = (f, k, n) => { const a = (str(f, k) || '').split(',').map(x => +x || 0); while (a.length < n) a.push(0); return a.slice(0, n); };
+function tmLog(f) { try { const l = JSON.parse(str(f, 'lg') || '[]'); return Array.isArray(l) ? l.slice(-8) : []; } catch (_) { return []; } }
 async function tmRole(env, uid, b) {
   if (b.admin && (await isAdmin(uid, b.admin))) return 'fondateur';
   const w = await getDoc(env, 'wallet/' + uid), own = arr(w, 'own');
@@ -386,10 +412,31 @@ async function tmRole(env, uid, b) {
 function tmView(f, t, c) {
   let s = f.s ? ival(f, 's') : TM.max, st = +((f.st && f.st.integerValue) || t);
   if (s < TM.max) { const n = Math.floor((t - st) / TM.reg); if (n > 0) { s = Math.min(TM.max, s + n); st = s >= TM.max ? t : st + n * TM.reg; } } else st = t;
-  const lv = ival(f, 'vl') || 1, bl = (str(f, 'b') || '0,0,0,0,0').split(',').map(x => +x || 0);
-  const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0;
-  return { c: ival(f, 'c'), s, st, next: s >= TM.max ? 0 : st + TM.reg, max: TM.max, sh: ival(f, 'sh'), lv, b: bl, vname: TM.vil[(lv - 1) % TM.vil.length] + (lv > TM.vil.length ? ' ' + (Math.floor((lv - 1) / TM.vil.length) + 1) : ''),
-    costs: bl.map((k, i) => k >= 3 ? 0 : tmCost(lv, i, k)), xleft: Math.max(0, TM.cap - xd), rate: TM.rate, bets: TM.bets, spins: ival(f, 'ts') };
+  const lv = ival(f, 'vl') || 1, bl = tmList(f, 'b', 5), dm = tmList(f, 'dm', 5), ev = tmEvent(t), disc = ev.id === 'build' ? 0.75 : 1;
+  const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0, k10 = x => Math.round(x / 10) * 10, sc = tmSc(lv);
+  return { c: ival(f, 'c'), s, st, next: s >= TM.max ? 0 : st + TM.reg, max: TM.max, sh: ival(f, 'sh'), lv, b: bl, dm, stars: TM.stars,
+    vi: (lv - 1) % TM.vil.length, vr: Math.floor((lv - 1) / TM.vil.length) + 1, vname: TM.vil[(lv - 1) % TM.vil.length],
+    costs: bl.map((k, i) => k >= TM.stars || dm[i] ? 0 : k10(tmCost(lv, i, k) * disc)),
+    rep: bl.map((k, i) => dm[i] && k > 0 ? k10(tmCost(lv, i, k - 1) * 0.4 * disc) : 0),
+    xleft: Math.max(0, TM.xcap - xd), rate: TM.rate, cpp: 100 * sc, bets: TM.bets, spins: ival(f, 'ts'),
+    ev, cd: tmList(f, 'cd', 9), sr: ival(f, 'sr'), cs: TM.cs, cfull: TM.cfull, chests: Object.fromEntries(Object.entries(TM.chests).map(([k, x]) => [k, { e: x.e, n: x.n, min: x.min }])), packs: TM.packs,
+    daily: str(f, 'dk') !== c.day, dnext: c.half.endsWith('a') ? c.next + 12 * 3600e3 : c.next, dgift: TM.daily, log: tmLog(f) };
+}
+// tire n cartes d'un coffre ; la première a au moins « min » étoiles
+function tmDraw(n, ch) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    let star = pick(ch.w) + 1; if (i === 0 && ch.min && star < ch.min) star = ch.min + rnd(TM.stars - ch.min + 1);
+    const js = TM.cs.map((x, j) => x === star ? j : -1).filter(j => j >= 0);
+    out.push(js[rnd(js.length)]);
+  }
+  return out;
+}
+// collection complète pas encore récompensée → tours en plus
+function tmSeries(cd, sr) {
+  const got = [];
+  if (!(sr & 1) && cd.every(x => x > 0)) { sr |= 1; got.push({ s: 0, spins: TM.cfull }); }
+  return { sr, got };
 }
 const tmSpinLast = new Map();
 async function tmAct(env, uid, b, t) {
@@ -398,45 +445,94 @@ async function tmAct(env, uid, b, t) {
   const op = String(b.op || 'state');
   if (op === 'spin') { if (tmSpinLast.has(uid) && t - tmSpinLast.get(uid) < 700) return { error: 'Doucement !', status: 429 }; tmSpinLast.set(uid, t); }
   for (let tries = 0; tries < 4; tries++) {
-    const [d, wl] = await Promise.all([getRaw(env, 'tm/' + uid), op === 'conv' || op === 'buyc' ? getRaw(env, 'wallet/' + uid) : Promise.resolve(null)]);
+    const needW = op === 'conv' || op === 'buyc' || op === 'chest' || op === 'pack';
+    const [d, wl] = await Promise.all([getRaw(env, 'tm/' + uid), needW ? getRaw(env, 'wallet/' + uid) : Promise.resolve(null)]);
     const f = d.fields || {}, c = clockNow(t), v = tmView(f, t, c);
-    let up = { s: iv(v.s), st: ivL(v.st) }, res = {}, wup = null, eOut = null;
-    if (op === 'spin') {
-      const bet = TM.bets.includes(b.bet | 0) ? b.bet | 0 : 1;
+    let up = { s: iv(v.s), st: ivL(v.st) }, res = {}, wup = null, eOut = null, other = null;
+    const cd = v.cd.slice(), addCards = ids => { ids.forEach(id => { cd[id]++; }); up.cd = sv(cd.join(',')); const r = tmSeries(cd, v.sr); if (r.got.length) { up.sr = iv(r.sr); res.series = r.got; } return r.got.reduce((a, x) => a + x.spins, 0); };
+    if (op === 'state') {
+      // attaques des voisins pendant ton absence (seulement une fois que tu as commencé à jouer)
+      const la = ival(f, 'la');
+      if (!la || !v.spins) up.la = ivL(t);
+      else if (t - la >= TM.bot) {
+        const n = Math.min(3, Math.floor((t - la) / TM.bot)), lg = v.log.slice(), dm = v.dm.slice(); let sh = v.sh;
+        for (let k = 0; k < n; k++) {
+          if (rnd(2)) continue;
+          const foe = TM.foes[rnd(TM.foes.length)], at = la + (k + 1) * TM.bot;
+          if (sh > 0) { sh--; lg.push({ t: at, k: 'blk', f: foe }); continue; }
+          const cand = v.b.map((x, i) => x > 0 && !dm[i] ? i : -1).filter(i => i >= 0);
+          if (!cand.length) continue;
+          const i = cand[rnd(cand.length)]; dm[i] = 1; lg.push({ t: at, k: 'att', f: foe, i });
+        }
+        up = Object.assign(up, { la: ivL(la + n * TM.bot), sh: iv(sh), dm: sv(dm.join(',')), lg: sv(JSON.stringify(lg.slice(-8))) });
+        res.news = lg.slice(v.log.length);
+      }
+      // séries complétées grâce à une carte reçue
+      const r = tmSeries(cd, v.sr); if (r.got.length) { up.sr = iv(r.sr); up.s = iv(Math.min(TM.cap, v.s + r.got.reduce((a, x) => a + x.spins, 0))); res.series = r.got; }
+    } else if (op === 'spin') {
+      const bet = TM.bets.includes(b.bet | 0) ? b.bet | 0 : 1, ev = v.ev.id;
       if (v.s < bet) return { error: v.s ? 'Pas assez de tours pour miser ×' + bet : 'Plus de tours : 1 tour revient toutes les 12 minutes', status: 400, tm: v };
-      const r = [tmPick(), tmPick(), tmPick()], three = r[0] === r[1] && r[1] === r[2];
-      let gain = 0, spins = 0, sh = v.sh, ev = '';
-      if (three && TM.three[r[0]]) { gain = TM.three[r[0]] * bet; ev = 'jackpot'; }
-      else if (three && r[0] === 'hammer') { gain = (150 + rnd(251)) * v.lv * bet; ev = 'attaque'; res.foe = TM.foes[rnd(TM.foes.length)]; }
-      else if (three && r[0] === 'mask') { const holes = [0, 0, 0].map(() => (200 + rnd(701)) * v.lv * bet); res.holes = holes; gain = holes[0]; ev = 'pillage'; }
-      else if (three && r[0] === 'shield') { if (sh < 3) sh++; else gain = 100 * bet; ev = 'bouclier'; }
-      else if (three && r[0] === 'bolt') { spins = 5 * bet; ev = 'tours'; }
-      else for (const x of r) gain += (TM.small[x] || 0) * bet;
-      const s2 = Math.min(TM.max * 2, v.s - bet + spins);
-      up = { s: iv(s2), st: ivL(v.st), c: iv(v.c + gain), sh: iv(sh), ts: iv(v.spins + 1) };
-      res = Object.assign(res, { reels: r, gain, spins, ev, bet });
-    } else if (op === 'build') {
-      const i = b.i | 0, k = v.b[i];
-      if (!(i >= 0 && i < 5) || k >= 3) return { error: 'Déjà construit', status: 400, tm: v };
-      const cost = tmCost(v.lv, i, k); if (v.c < cost) return { error: 'Il te manque ' + (cost - v.c).toLocaleString('fr-FR') + ' pièces', status: 400, tm: v };
-      const nb = v.b.slice(); nb[i] = k + 1; let lv = v.lv, done = false;
-      if (nb.every(x => x >= 3)) { done = true; lv++; nb.fill(0); }
-      up = Object.assign(up, { c: iv(v.c - cost), b: sv(nb.join(',')), vl: iv(lv) });
-      if (done) { up.s = iv(Math.min(TM.max * 2, v.s + 10)); res.village = true; }
+      const r = [tmPick(), tmPick(), tmPick()], three = r[0] === r[1] && r[1] === r[2], sc = tmSc(v.lv), gm = (ev === 'gold' ? 2 : 1) * sc;
+      let gain = 0, spins = 0, sh = v.sh, kind = '';
+      if (three && r[0] === 'chest') { gain = TM.three.chest * bet * gm; kind = 'coffre'; const ids = tmDraw(1 + (ev === 'cards' ? 1 : 0), TM.chests.bois); res.cards = ids; spins += addCards(ids); }
+      else if (three && TM.three[r[0]]) { gain = TM.three[r[0]] * bet * gm; kind = 'jackpot'; }
+      else if (three && r[0] === 'hammer') { gain = (500 + rnd(501)) * sc * bet * (ev === 'attack' ? 2 : 1); kind = 'attaque'; res.foe = TM.foes[rnd(TM.foes.length)]; res.fv = rnd(TM.vil.length); }
+      else if (three && r[0] === 'mask') { const holes = [0, 0, 0].map(() => (600 + rnd(1401)) * sc * bet * (ev === 'raid' ? 2 : 1)); res.holes = holes; gain = holes[0]; kind = 'pillage'; }
+      else if (three && r[0] === 'shield') { if (sh < 3) sh++; else gain = 300 * sc * bet; kind = 'bouclier'; }
+      else if (three && r[0] === 'bolt') { spins += 5 * bet; kind = 'tours'; }
+      else for (const x of r) gain += (TM.small[x] || 0) * bet * gm;
+      const s2 = Math.min(TM.cap, v.s - bet + spins);
+      up = Object.assign(up, { s: iv(s2), c: iv(v.c + gain), sh: iv(sh), ts: iv(v.spins + 1) });
+      if (!ival(f, 'la')) up.la = ivL(t);
+      res = Object.assign(res, { reels: r, gain, spins, ev: kind, bet });
+    } else if (op === 'build' || op === 'repair') {
+      const i = b.i | 0; if (!(i >= 0 && i < 5)) return { error: 'requête', status: 400, tm: v };
+      const k = v.b[i], cost = op === 'build' ? v.costs[i] : v.rep[i];
+      if (op === 'build' && v.dm[i]) return { error: 'Répare d’abord ce bâtiment', status: 400, tm: v };
+      if (op === 'build' && k >= TM.stars) return { error: 'Déjà construit', status: 400, tm: v };
+      if (op === 'repair' && !v.dm[i]) return { error: 'Rien à réparer', status: 400, tm: v };
+      if (v.c < cost) return { error: 'Il te manque ' + (cost - v.c).toLocaleString('fr-FR') + ' pièces', status: 400, tm: v };
+      const nb = v.b.slice(), dm = v.dm.slice(); if (op === 'build') nb[i] = k + 1; else dm[i] = 0;
+      let lv = v.lv;
+      if (nb.every(x => x >= TM.stars) && dm.every(x => !x)) { lv++; nb.fill(0); dm.fill(0); res.village = true; }
+      up = Object.assign(up, { c: iv(v.c - cost), b: sv(nb.join(',')), dm: sv(dm.join(',')), vl: iv(lv) });
+      if (res.village) up.s = iv(Math.min(TM.cap, v.s + 10));
+    } else if (op === 'chest' || op === 'pack') {
+      const wf = wl.fields || {}, ch = op === 'chest' ? TM.chests[String(b.k)] : null, pk = op === 'pack' ? TM.packs[b.k | 0] : null;
+      if (!(ch || (pk && (b.k | 0) >= 0))) return { error: 'requête', status: 400, tm: v };
+      const pr = ch ? ch.e : pk[1];
+      if (ival(wf, 'e') < pr) return { error: 'Pas assez d’Éclats', status: 400, tm: v };
+      wup = { w: wl, fields: { e: iv(ival(wf, 'e') - pr) } }; eOut = ival(wf, 'e') - pr;
+      if (ch) { const ids = tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch); res.cards = ids; const sp = addCards(ids); if (sp) up.s = iv(Math.min(TM.cap, v.s + sp)); }
+      else { up.s = iv(Math.min(TM.cap, v.s + pk[0])); res.got = pk[0]; }
+    } else if (op === 'gift') {
+      const to = String(b.to || ''), id = b.id | 0;
+      if (!ID_RE.test(to) || to === uid || !(id >= 0 && id < 9)) return { error: 'requête', status: 400, tm: v };
+      if (v.cd[id] < 2) return { error: 'Tu n’as pas cette carte en double', status: 400, tm: v };
+      const [me, them, pv, od] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'priv/' + to), getRaw(env, 'tm/' + to)]);
+      if (!me || !them || !arr(me, 'out').includes(to) || !arr(them, 'out').includes(uid) || arr(them, 'dec').includes(uid) || arr(pv, 'dec').includes(uid)) return { error: 'Tu ne peux envoyer des cartes qu’à tes amis', status: 403, tm: v };
+      cd[id]--; up.cd = sv(cd.join(','));
+      const of = od.fields || {}, ocd = tmList(of, 'cd', 9), olg = tmLog(of); ocd[id]++; olg.push({ t, k: 'gift', f: str(me, 'pseudo') || 'Un ami', id });
+      other = { update: { name: DOCS + '/tm/' + to, fields: { cd: sv(ocd.join(',')), lg: sv(JSON.stringify(olg.slice(-8))) } }, updateMask: { fieldPaths: ['cd', 'lg'] }, currentDocument: od.updateTime ? { updateTime: od.updateTime } : { exists: false } };
+      res.sent = { id, to: str(them, 'pseudo') };
+    } else if (op === 'daily') {
+      if (!v.daily) return { error: 'Cadeau déjà récupéré aujourd’hui', status: 400, tm: v };
+      up = Object.assign(up, { s: iv(Math.min(TM.cap, v.s + TM.daily)), dk: sv(c.day) }); res.daily = TM.daily;
     } else if (op === 'conv') {
-      const packs = Math.min(Math.floor(v.c / 100), Math.floor(v.xleft / TM.rate), Math.max(1, b.n | 0));
-      if (packs < 1) return { error: v.xleft < TM.rate ? 'Limite du jour atteinte (' + TM.cap + ' Éclats)' : 'Il faut au moins 100 pièces', status: 400, tm: v };
-      const xd = TM.cap - v.xleft, e = packs * TM.rate, wf = wl.fields || {};
-      up = Object.assign(up, { c: iv(v.c - packs * 100), xk: sv(c.day), xn: iv(xd + e) });
-      wup = { w: wl, fields: { e: iv(ival(wf, 'e') + e), tot: iv(ival(wf, 'tot') + e) } }; res = { got: e, used: packs * 100 }; eOut = ival(wf, 'e') + e;
+      const packs = Math.min(Math.floor(v.c / v.cpp), Math.floor(v.xleft / TM.rate), Math.max(1, b.n | 0));
+      if (packs < 1) return { error: v.xleft < TM.rate ? 'Limite du jour atteinte (' + TM.xcap + ' Éclats)' : 'Il faut au moins ' + v.cpp.toLocaleString('fr-FR') + ' pièces', status: 400, tm: v };
+      const xd = TM.xcap - v.xleft, e = packs * TM.rate, wf = wl.fields || {};
+      up = Object.assign(up, { c: iv(v.c - packs * v.cpp), xk: sv(c.day), xn: iv(xd + e) });
+      wup = { w: wl, fields: { e: iv(ival(wf, 'e') + e), tot: iv(ival(wf, 'tot') + e) } }; res = { got: e, used: packs * v.cpp }; eOut = ival(wf, 'e') + e;
     } else if (op === 'buyc') {
       const packs = Math.max(1, Math.min(100, b.n | 0)), e = packs * TM.rate, wf = wl.fields || {};
       if (ival(wf, 'e') < e) return { error: 'Pas assez d’Éclats', status: 400, tm: v };
-      up = Object.assign(up, { c: iv(v.c + packs * 100) });
-      wup = { w: wl, fields: { e: iv(ival(wf, 'e') - e) } }; res = { got: packs * 100, used: e }; eOut = ival(wf, 'e') - e;
-    }
+      up = Object.assign(up, { c: iv(v.c + packs * v.cpp) });
+      wup = { w: wl, fields: { e: iv(ival(wf, 'e') - e) } }; res = { got: packs * v.cpp, used: e }; eOut = ival(wf, 'e') - e;
+    } else return { error: 'requête', status: 400, tm: v };
     const writes = [{ update: { name: DOCS + '/tm/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: d.updateTime ? { updateTime: d.updateTime } : { exists: false } }];
     if (wup) writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: wup.fields }, updateMask: { fieldPaths: Object.keys(wup.fields) }, currentDocument: wup.w.updateTime ? { updateTime: wup.w.updateTime } : { exists: false } });
+    if (other) writes.push(other);
     if (res.village) { const wl2 = await getRaw(env, 'wallet/' + uid), wf2 = wl2.fields || {}; writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(ival(wf2, 'e') + 100), tot: iv(ival(wf2, 'tot') + 100) } }, updateMask: { fieldPaths: ['e', 'tot'] }, currentDocument: wl2.updateTime ? { updateTime: wl2.updateTime } : { exists: false } }); res.bonus = 100; eOut = ival(wf2, 'e') + 100; }
     const r = await commitRaw(env, writes);
     if (r.ok) return Object.assign({ ok: true, role, tm: tmView({ ...f, ...up }, t, c) }, res, eOut === null ? {} : { e: eOut });
