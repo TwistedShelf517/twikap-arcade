@@ -231,6 +231,7 @@ function css() {
 @media (max-width:380px){.t2top{gap:5px;padding:8px 8px 6px}.t2pill{padding:0 18px 0 28px;font-size:14px;height:32px}.t2pill i{width:34px;height:34px;line-height:34px;left:-7px;font-size:22px}.t2sh span{width:15px;height:17px}.t2menu{width:34px;height:34px}.t2ev{width:44px;height:44px;font-size:22px;line-height:36px}.t2side{gap:9px}.t2bc i{font-size:24px}.t2bc em{font-size:11px}}
 @media (max-height:640px){.t2mach{margin-top:14px}.t2reel{--h:min(84px,21vw)}.t2spin{height:72px}.t2spin b{font-size:28px}.t2bet{width:56px;height:56px}}
 .tm2.shake{animation:t2shk .4s}
+.t2soon{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#1e1b4b 0 26px,#272466 26px 52px)}.t2soonc{text-align:center;color:#fff;padding:70px 22px 20px;max-width:330px}.t2soonb{font-size:74px;animation:t2bob 3s ease-in-out infinite}@keyframes t2bob{50%{transform:translateY(-8px)}}.t2soonc h3{font-size:34px;margin:6px 0 10px;color:#fde047}.t2soonc p{margin:6px 0;font-size:15px;opacity:.92}.t2soonl{display:flex;justify-content:center;gap:8px;margin-top:16px}.t2soonl i{width:34px;height:12px;border-radius:3px;background:repeating-linear-gradient(135deg,#facc15 0 8px,#111 8px 16px)}
 .t2scene.art{container-type:size}.t2artbg{position:absolute;inset:-20px;background:center/cover;filter:blur(14px) saturate(1.1)}.t2art{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);width:min(100cqw,75cqh);height:min(133.3cqw,100cqh);background:center/100% 100% no-repeat;animation:t2float 5s ease-in-out infinite}
 @keyframes t2float{50%{transform:translate(-50%,-48%)}}
 .t2art .t2bd i{filter:drop-shadow(0 5px 2px #0005)}
@@ -309,7 +310,7 @@ export function tmMake(ctx) {
   const q = s => root && root.querySelector(s);
   const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(n < 1e10 ? 1 : 0).replace('.', ',') + _T_(' Md') : n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : nfr(n);
   const th = () => TH[(D ? D.vi : 0) % TH.length];
-  const vTitle = () => D ? _TR_(D.vname) + (ROM[D.vr] || (D.vr > 1 ? ' ' + D.vr : '')) : '';
+  const vTitle = () => D && D.soon ? _T_('À venir') : D ? _TR_(D.vname) + (ROM[D.vr] || (D.vr > 1 ? ' ' + D.vr : '')) : '';
   const stars = (k, n, on, off) => (on || '★').repeat(k) + (off || '☆').repeat(Math.max(0, n - k));
   function toast(t) { if (!root) return; const d = document.createElement('div'); d.className = 't2toast'; d.textContent = _TR_(t); root.appendChild(d); setTimeout(() => d.remove(), 2600); }
   const api = async (op, x) => { try { return await ctx.api(op, x); } catch (_) { return null; } };
@@ -372,6 +373,7 @@ export function tmMake(ctx) {
   function banner() {
     if (!D) return '<div class="t2ban o">TwikapMaster</div>';
     const done = D.b.reduce((a, k) => a + k, 0), tot = 5 * D.stars;
+    if (D.soon) return '<div class="t2ban o">' + _T_('Village') + ' ' + D.lv + '<small>' + esc(vTitle()) + '</small></div>';
     return '<div class="t2ban o">' + _T_('Village') + ' ' + D.lv + '<small>' + esc(vTitle()) + '</small></div><div class="t2prog"><i style="width:' + Math.round(done / tot * 100) + '%"></i><span class="o">' + done + '/' + tot + '</span></div>';
   }
   function drawMain() {
@@ -384,6 +386,10 @@ export function tmMake(ctx) {
         '<div class="t2ctl"><button class="t2bet o" data-a="bet" id="t2bet">×' + bet + '</button><button class="t2spin" id="t2go"><b>' + _T_('TOURNER') + '</b><small>' + _T_('Maintiens : tours auto') + '</small></button></div>';
       drawEnergy();
     } else if (tab === 'village') {
+      if (D && D.soon) {
+        m.innerHTML = side() + '<div style="position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none">' + banner() + '</div><div class="t2scene t2soon"><div class="t2soonc"><div class="t2soonb">🚧</div><h3 class="o">' + _T_('À venir') + '</h3><p>' + _T_('Bravo, tu as construit les 40 villages !') + '</p><p>' + _T_('Les prochains arrivent bientôt, en plus difficile. Garde tes pièces !') + '</p><div class="t2soonl">' + '<i></i>'.repeat(5) + '</div></div></div>';
+        return;
+      }
       const t = th(), vi = D ? D.vi : 0, art = ISL[vi], pos = art || SPOT;
       const bds = D ? D.b.map((k, i) => '<button class="t2bd k' + k + (D.dm[i] ? ' dm' : '') + '" data-b="' + i + '" style="left:' + pos[i][0] + '%;top:' + pos[i][1] + '%"><i style="font-size:' + (art ? 26 + k * 7 : 30 + k * 9) + 'px">' + t[4][i] + '</i><u>' + stars(k, D.stars) + '</u>' + (D.dm[i] ? '<span class="boom">💥</span><span class="smk">💨</span>' : '') + '</button>').join('') : '';
       const src = art ? 'tm/isl-' + String(vi).padStart(2, '0') + '.webp' : '';

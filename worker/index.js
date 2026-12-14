@@ -378,6 +378,7 @@ const TM = {
     'Village Gourmand', 'Stade Champion', 'Cité Steampunk', 'Monde Sous-Marin', 'Montagne Zen', 'Planète Dino', 'Cirque Magique', 'Village Halloween',
     'Carnaval', 'Rallye Turbo', 'Royaume des Glaces', 'Archipel Tropical', 'Cité du Futur', 'Temple Perdu', 'Nuage Céleste', 'Palais d’Or'],
   foes: ['Capitaine Mouette', 'Baronne Cactus', 'Roi Crabe', 'Mamie Tornade', 'Docteur Patate', 'Lady Comète', 'Sergent Noix', 'Pirate Biscotte'],
+  open: 40,                 // villages jouables pour l'instant ; au-delà : « À venir » (difficulté à venir)
   stars: 5,                 // étoiles par bâtiment (5 bâtiments → 25 étapes par village)
   slot: 6 * 3600e3,         // un événement toutes les 6 h
   ev: ['gold', 'raid', 'attack', 'build', 'cards'],
@@ -415,7 +416,7 @@ function tmView(f, t, c) {
   const lv = ival(f, 'vl') || 1, bl = tmList(f, 'b', 5), dm = tmList(f, 'dm', 5), ev = tmEvent(t), disc = ev.id === 'build' ? 0.75 : 1;
   const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0, k10 = x => Math.round(x / 10) * 10, sc = tmSc(lv);
   return { c: ival(f, 'c'), s, st, next: s >= TM.max ? 0 : st + TM.reg, max: TM.max, sh: ival(f, 'sh'), lv, b: bl, dm, stars: TM.stars,
-    vi: (lv - 1) % TM.vil.length, vr: Math.floor((lv - 1) / TM.vil.length) + 1, vname: TM.vil[(lv - 1) % TM.vil.length],
+    soon: lv > TM.open, vi: (lv - 1) % TM.vil.length, vr: Math.floor((lv - 1) / TM.vil.length) + 1, vname: TM.vil[(lv - 1) % TM.vil.length],
     costs: bl.map((k, i) => k >= TM.stars || dm[i] ? 0 : k10(tmCost(lv, i, k) * disc)),
     rep: bl.map((k, i) => dm[i] && k > 0 ? k10(tmCost(lv, i, k - 1) * 0.4 * disc) : 0),
     xleft: Math.max(0, TM.xcap - xd), rate: TM.rate, cpp: 100 * sc, bets: TM.bets, spins: ival(f, 'ts'),
@@ -503,6 +504,7 @@ async function tmAct(env, uid, b, t) {
       res = Object.assign(res, { reels: r, gain, spins, ev: kind, bet });
     } else if (op === 'build' || op === 'repair') {
       const i = b.i | 0; if (!(i >= 0 && i < 5)) return { error: 'requête', status: 400, tm: v };
+      if (v.soon) return { error: 'Nouveaux villages à venir', status: 400, tm: v };
       const k = v.b[i], cost = op === 'build' ? v.costs[i] : v.rep[i];
       if (op === 'build' && v.dm[i]) return { error: 'Répare d’abord ce bâtiment', status: 400, tm: v };
       if (op === 'build' && k >= TM.stars) return { error: 'Déjà construit', status: 400, tm: v };
