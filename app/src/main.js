@@ -975,7 +975,7 @@ calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone
   calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
   if(TN){if(u)on.push('replykey',u.uid).then(r=>{if(r&&r.key)TN.setReplyKey({key:r.key,url:on.getPushUrl()}).catch(()=>{})});else TN.setReplyKey({key:'',url:''}).catch(()=>{})}
   if(u&&natQ){const o=natQ;natQ=null;setTimeout(()=>{seenAct.clear();natAction(o)},400)}
-  if(u){on.enablePush(u.uid,openFromNotif,n=>{const d=n.data||{},snd_=d.sender||d.from;if(d.type==='call'||d.type==='callend')return;if(d.type==='msg'&&cur==='social'&&chatWith===snd_)return;notify(n.title||d.name||_T_('TWIKAP Arcade'),n.body||d.text||'')});on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
+  if(u){on.enablePush(u.uid,openFromNotif,n=>{const d=n.data||{},snd_=d.sender||d.from;if(d.type==='call'||d.type==='callend')return;if(d.type==='msg'&&cur==='social'&&chatWith===snd_)return;notify(n.title||d.name||_T_('TWIKAP Arcade'),n.body||d.text||'')}).then(askFullScreen);on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
   if(!u){status=navigator.onLine?'auth':'off';render();badge();return}
   status='load';render();setTimeout(()=>{if(status==='load'&&!navigator.onLine){status='off';render()}},3000);
   if(!unsubCos)unsubCos=on.watchCos(o=>{cos=o;if(me&&o[me]){consSet(o[me].c||'');uiSet(o[me].u||'')}if(status==='ok')render()});walletGet(true);
@@ -1777,6 +1777,8 @@ let started=false;setTimeout(()=>{started=true},5000);
 /* ---------- notifications, aide, écran net (HiDPI), chargement, premier lancement ---------- */
 const HOME_HELP=_T_('Choisis une appli avec la croix, puis appuie sur A pour l’ouvrir. Les jeux « Arcade » se jouent dans la console, les autres s’ouvrent comme une appli.');
 let notifEl=null,notifT=null;
+// Android 14+ : l'appel plein écran (écran verrouillé) demande un réglage ; on le propose une seule fois
+async function askFullScreen(){if(!TN||localStorage.getItem('twk_fsask'))return;try{const r=await TN.canFullScreen();if(r&&r.value){localStorage.setItem('twk_fsask','1');return}localStorage.setItem('twk_fsask','1');notify(_T_('Appels plein écran'),_T_('Pour que l’appel sonne écran verrouillé : Réglages › Notifications › Appels plein écran.'),9000)}catch(_){}}
 function notify(title,text,ms){if(notifEl){notifEl.remove();clearTimeout(notifT)}
  const n=document.createElement('div');n.className='notif';n.setAttribute('role','status');
  n.innerHTML='<img src="icon.png" alt=""><div><b></b><span></span></div>';n.querySelector('b').textContent=_TR_(title);n.querySelector('span').textContent=_TR_(text);

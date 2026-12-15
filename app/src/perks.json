@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "_note": "Avantages payants (pay to win) : TOUT est désactivé tant que enabled=false. Un avantage s'achète en Éclats, jamais sans passer par le serveur.",
+  "cap": { "mult": 3, "wheelExtra": 5, "tmSpins": 10 },
+  "perks": [
+    { "id": "pk_coin2", "name": "Pièces ×2", "desc": "Double les pièces gagnées dans TwikapMaster", "kind": "mult", "target": "tm.coins", "value": 2, "days": 7, "price": 800, "max": 1, "tier": 1 },
+    { "id": "pk_coin3", "name": "Pièces ×3", "desc": "Triple les pièces gagnées dans TwikapMaster", "kind": "mult", "target": "tm.coins", "value": 3, "days": 7, "price": 2000, "max": 1, "tier": 2 },
+    { "id": "pk_spins", "name": "Tours en plus", "desc": "+5 tours de roue chaque jour", "kind": "add", "target": "wheel.daily", "value": 5, "days": 30, "price": 1500, "max": 1, "tier": 1 },
+    { "id": "pk_tmspin", "name": "Recharge rapide", "desc": "Les tours TwikapMaster reviennent 2× plus vite", "kind": "mult", "target": "tm.regen", "value": 2, "days": 30, "price": 1800, "max": 1, "tier": 2 },
+    { "id": "pk_chest", "name": "Coffres chanceux", "desc": "+25 % de chance de carte rare dans les coffres", "kind": "mult", "target": "tm.rare", "value": 1.25, "days": 14, "price": 1200, "max": 1, "tier": 2 },
+    { "id": "pk_shield", "name": "Bouclier à vie", "desc": "Se protège de la 1re attaque de chaque journée", "kind": "flag", "target": "tm.shield", "value": 1, "days": 0, "price": 5000, "max": 1, "tier": 3 }
+  ]
+}
