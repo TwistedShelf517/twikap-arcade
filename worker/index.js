@@ -580,7 +580,7 @@ async function tmAct(env, uid, b, t) {
 }
 // ===== Abonnement « sans pub » (Google Play) : le serveur vérifie le jeton chez Google et note la date de fin dans wallet.af (ms)
 const NOADS_ODDS = 1000;
-const SUBS = { sans_pub: 1 }; // un seul abonnement « sans_pub » avec 4 formules : hebdo (0,50 €), mensuel (0,99 €), semestriel (3,00 €), annuel (4,99 €)
+const SUBS = { sans_pub: 1 }; // un seul abonnement « sans_pub » avec 4 formules : hebdo (0,50 €), mensuel (0,99 €), semestriel (2,99 €), annuel (4,99 €)
 async function subAct(env, uid, b, t) {
   const product = String(b.product || ''), token = String(b.token || '');
   if (!SUBS[product]) return { error: 'Produit inconnu', status: 400 };
