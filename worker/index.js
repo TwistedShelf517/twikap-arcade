@@ -336,9 +336,12 @@ function wsForward(req, uid, proto) {
   return new Request(u.toString(), { headers: h });
 }
 const wsResp = (req, client) => new Response(null, { status: 101, webSocket: client, headers: req.headers.get('X-Proto') === 'twk' ? { 'Sec-WebSocket-Protocol': 'twk' } : {} });
+// Si le secret ADMIN_KEY (longue clé) est installé sur le serveur, il remplace l'ancienne clé dont l'empreinte est publique dans le code
+let ADMIN_SECRET = '';
 async function isAdmin(uid, key) {
   const n = admFail.get(uid) || 0; if (n >= 8) return false;
-  const ok = (await sha256hex(String(key || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))) === ADMIN_H;
+  const norm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const ok = ADMIN_SECRET.length >= 16 ? (await sha256hex(norm(key))) === (await sha256hex(norm(ADMIN_SECRET))) : (await sha256hex(norm(key))) === ADMIN_H;
   if (!ok) admFail.set(uid, n + 1);
   return ok;
 }
@@ -1161,6 +1164,7 @@ export default {
   async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    ADMIN_SECRET = String(env.ADMIN_KEY || '');
     // Salons temps réel de Carnage (WebSocket → Durable Object)
     const url = new URL(req.url);
     if (url.pathname.startsWith('/room/')) {
