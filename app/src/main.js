@@ -982,9 +982,9 @@ calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone
   if(!unsubPriv)unsubPriv=on.watchPriv(me,d=>{if(d===null)return;myDec=d;privOk=true;decMigrate();if(status==='ok')render()});
   unsubUsers=on.watchUsers((o,fc)=>{if(fc&&!o[me]){if(!navigator.onLine){status='off';render()}return}profs=o;myP=o[me]?Object.assign({},o[me]):null;const wasOk=status==='ok';status=myP?'ok':'setup';if(myP&&!wasOk){dlyMerge();modCheck()}decMigrate();subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){tab='rank';render();notify(_T_('C’est parti, ')+myP.pseudo+' !',_T_('Ton compte est prêt. Touche « Jouer » en bas pour lancer un jeu.'))}}},
    e=>{err=errMsg(e);status='off';render()})})})();
-const ICO={rank:'<path d="M5 20V10h4v10zM10 20V4h4v16zM15 20v-7h4v7z"/>',friends:'<circle cx="9" cy="8" r="4"/><path d="M1 20c0-4 4-6 8-6s8 2 8 6z"/><path d="M17 4a4 4 0 010 8M19 14c2 .6 4 2.4 4 6h-3"/>',chat:'<path d="M3 5h18v11H8l-5 4z"/>',me:'<circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-5 4-7 9-7s9 2 9 7z"/>',play:'<path d="M7 6h10a5 5 0 015 5v2a5 5 0 01-9 3h-2a5 5 0 01-9-3v-2a5 5 0 015-5z"/><rect x="6" y="10.2" width="5" height="1.6" rx=".8" fill="#0b1d1c"/><rect x="7.7" y="8.5" width="1.6" height="5" rx=".8" fill="#0b1d1c"/><circle cx="16" cy="9.8" r="1.2" fill="#0b1d1c"/><circle cx="18" cy="12.4" r="1.2" fill="#0b1d1c"/>'};
+const ICO={wheel:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" stroke="currentColor" stroke-width="1.4" fill="none"/>',rank:'<path d="M5 20V10h4v10zM10 20V4h4v16zM15 20v-7h4v7z"/>',friends:'<circle cx="9" cy="8" r="4"/><path d="M1 20c0-4 4-6 8-6s8 2 8 6z"/><path d="M17 4a4 4 0 010 8M19 14c2 .6 4 2.4 4 6h-3"/>',chat:'<path d="M3 5h18v11H8l-5 4z"/>',me:'<circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-5 4-7 9-7s9 2 9 7z"/>',play:'<path d="M7 6h10a5 5 0 015 5v2a5 5 0 01-9 3h-2a5 5 0 01-9-3v-2a5 5 0 015-5z"/><rect x="6" y="10.2" width="5" height="1.6" rx=".8" fill="#0b1d1c"/><rect x="7.7" y="8.5" width="1.6" height="5" rx=".8" fill="#0b1d1c"/><circle cx="16" cy="9.8" r="1.2" fill="#0b1d1c"/><circle cx="18" cy="12.4" r="1.2" fill="#0b1d1c"/>'};
 function tabs(){const n1=incoming().length,n2=friends().reduce((a,f)=>a+unread(f),0);
- return '<nav class="stabs">'+[['rank',_T_('Classements'),0],['friends',_T_('Amis'),n1],['play',_T_('Jouer'),0],['chat',_T_('Discussions'),n2],['me',_T_('Profil'),0]].map(([k,l,n])=>'<button data-act="tab" data-v="'+k+'" class="'+(k==='play'?'play':tab===k?'on':'')+'"><svg viewBox="0 0 24 24" fill="currentColor">'+ICO[k]+'</svg>'+l+(n?'<b>'+n+'</b>':'')+'</button>').join('')+'</nav>'}
+ return '<nav class="stabs">'+[['rank',_T_('Classements'),0],['friends',_T_('Amis'),n1],['wheel',_T_('Roue'),0],['play',_T_('Jouer'),0],['chat',_T_('Discussions'),n2]].map(([k,l,n])=>'<button data-act="tab" data-v="'+k+'" class="'+(k==='play'?'play':tab===k?'on':'')+'"><svg viewBox="0 0 24 24" fill="currentColor">'+ICO[k]+'</svg>'+l+(n?'<b>'+n+'</b>':'')+'</button>').join('')+'</nav>'}
 const errBox=()=>err?'<p class="warn">'+err+'</p>':'';
 function pane(){
  if(status==='load')return _T_('<div class="sbox center">Connexion…</div>');
@@ -1080,7 +1080,7 @@ root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dat
  if(f==='email'){const em=$('s-em').value.trim(),pw=$('s-pw').value;err='';try{mode==='up'?await on.emailUp(em,pw):await on.emailIn(em,pw)}catch(x){err=errMsg(x);render()}}
  else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;const a=b.dataset.act,v=b.dataset.v;
- if(a==='tab'){if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
+ if(a==='tab'){if(window.__bubClose)window.__bubClose();if(v==='wheel'){if(window.__wheelOpen&&!wOv)window.__wheelOpen();return}if(window.__wheelClose&&wOv)window.__wheelClose();if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
  else if(a==='rg'){rankG=v;render()}else if(a==='rf'){rankF=v;render()}
  else if(a==='google'){err='';try{await on.google()}catch(x){const m=String(x&&(x.message||x.code)||x);err=Capacitor.isNativePlatform()&&!ERR[x&&x.code]?(/cancel/i.test(m)?_T_('Connexion annulée.'):_T_('La connexion Google n’a pas marché sur cet appareil. Utilise ton e-mail juste en dessous, ça prend 10 secondes.')):errMsg(x);render()}}
  else if(a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
@@ -1286,8 +1286,8 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
 function wheelOpen(){if(wOv)return;if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}trkScreen('wheel');
  wOv=document.createElement('div');wOv.className='whl-ov';
  wOv.innerHTML=_T_('<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><div class="wstats"><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div></div><p class="wmode" id="w-mode"></p><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><div class="wodds" id="w-odds"></div><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>');
- document.body.appendChild(wOv);
- const close=()=>{if(wBusy)return;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null};
+ document.body.appendChild(wOv);{const nb=document.querySelector('.stabs');if(nb&&cur==='social'){wOv.style.bottom=Math.max(0,Math.round(innerHeight-nb.getBoundingClientRect().top+6))+'px';wOv.style.zIndex=80;document.body.classList.add('wheelon')}}
+ const close=()=>{if(wBusy)return;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null;document.body.classList.remove('wheelon')};window.__wheelClose=close;
  wOv.addEventListener('click',e=>{if(e.target===wOv)close()});wOv.querySelector('.wx').onclick=close;
  $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-rch').onclick=wRecharge;$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());$('w-gift').onclick=e=>{if(e.target.closest('#w-gb'))giftClaim()};
  wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);
@@ -1420,8 +1420,8 @@ function bubRender(){if(!bubOv)return;const w=wkD,P=bubOv.querySelector('.bubb')
   _T_('<h4>🏆 Défis de la semaine</h4>')+ch+ct+
   _T_('<h4>💱 Échanger contre des Éclats</h4>')+xs+'<div class="bxcap"><div class="wcbar"><u style="width:'+(w&&XG.cap?Math.round((XG.cap-xl)/XG.cap*100):0)+'%"></u></div><p class="mut tiny">'+_T_('Échangés aujourd’hui : ')+(w?nfr(XG.cap-xl):'…')+' / '+nfr(XG.cap)+' 💎</p></div>'+
   iapHtml()+_T_('<div class="bubr"><h4>➕ Plus de TWIKAP</h4><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>')+(window.__bubMore?window.__bubMore():'')+'</div>'}
-function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML=_T_('<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>');document.body.appendChild(bubOv);
- const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null};
+function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML=_T_('<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>');document.body.appendChild(bubOv);{const nb=document.querySelector('.stabs');if(nb){bubOv.style.bottom=Math.max(0,Math.round(innerHeight-nb.getBoundingClientRect().top+6))+'px'}}
+ const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null};window.__bubClose=close;
  bubOv.addEventListener('click',async e=>{if(e.target===bubOv||e.target.closest('.x')){close();return}const b=e.target.closest('[data-b]');if(!b||b.disabled)return;const a=b.dataset.b;
   if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(window.__bubAct&&window.__bubAct(a,close))return;
   b.disabled=true;try{
@@ -1430,7 +1430,7 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
   }catch(x){toast(_T_('Erreur, réessaie.'))}finally{b.disabled=false;bubBadge();wheelBadge();bubRender()}});
  bubRender();iapLoad();weekGet(true).then(bubRender)}
 {bubEl=document.createElement('button');bubEl.className='tbub';bubEl.setAttribute('aria-label',_T_('TWIKAP+ : défis, concours, échanges'));bubEl.innerHTML='<b>T</b><i></i>';bubEl.hidden=true;document.body.appendChild(bubEl);
- window.__bubOpen=()=>bubOpen();window.__bubN=()=>{const i=bubEl.querySelector('i');return i.style.display!=='none'?i.textContent:''};
+ window.__bubOpen=()=>bubOpen();window.__walE=()=>wal&&wal.e!=null?nfr(wal.e):'…';window.__profOpen=()=>{tab='me';chatWith=null;err='';render()};window.__bubN=()=>{const i=bubEl.querySelector('i');return i.style.display!=='none'?i.textContent:''};
  window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk())iapLoad();const h=hide||!me;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h)weekGet()}if(h&&bubOv){bubOv.remove();bubOv=null}};
  setInterval(()=>{if(!bubHide)weekGet()},5*60e3)}
 // ----- TwikapMaster (version test : Fondateur, Co-fondateurs et joueurs invités par l’admin) : machine à sous + village, tout est calculé par le serveur -----
@@ -1572,6 +1572,7 @@ function voteModal(){const d=admBox(_T_('<h3>🗳️ Vote des mises à jour</h3>
  const o=G.social.online&&G.social.online();if(!o){L.textContent=_T_('Connecte-toi dans Social d’abord.');return}
  o.api('vote',{op:'list'}).then(show);
  L.addEventListener('click',async e=>{const b=e.target.closest('[data-v]');if(!b)return;b.disabled=true;const x=vs.list.find(y=>y.id===b.dataset.v),r=await o.api('vote',{op:x&&x.me?'unvote':'vote',id:b.dataset.v});if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));b.disabled=false;return}if(r.list)show(r);else o.api('vote',{op:'list'}).then(show)})}
+window.__voteOpen=()=>voteModal();
 function admVoteModal(){const d=admBox(_T_('<h3>🗳️ Idées à voter</h3><p>Ajoute une idée : les joueurs votent dans Paramètres › Vote.</p><label>Titre<input id="adm-t" maxlength="60" placeholder="Ex. Jeu de cartes"></label><label>Détail (facultatif)<input id="adm-d" maxlength="200"></label><label>Type<select id="adm-k"><option value="content">Contenu</option><option value="game">Nouveau jeu</option><option value="feature">Nouvelle fonction</option></select></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Ajouter</button></div><h4 style="margin:14px 0 2px">Idées</h4><div class="aitl" id="adm-l">…</div>'));if(!d)return;
  const m=$('adm-m'),L=$('adm-l'),show=r=>{if(!L.isConnected)return;if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));return}L.innerHTML=voteRows(r.list,true)};
  admApi('admvote',{op:'list'}).then(show);
@@ -1732,7 +1733,7 @@ function openC3d(join){if(window.__c3dBack&&!join)return;snd(520,.06,'triangle',
 function openTong(){if(window.__tkBack)return;snd(520,.06,'triangle',.04,200);gameMode(true,false);window.__presAct&&window.__presAct(_T_('Tongkitong'));import('./games/tong/index.js').then(m=>m.launch({sound:!mute,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:v=>{if(v>(st.get('tong')||0)){st.set('tong',v);if(syncHook)syncHook('tong',v)}}})).catch(e=>{gameMode(false);notify(_T_('Tongkitong'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
 const SCN={wheel:_T_('Roue'),shop:_T_('Boutique'),carnage:_T_('Carnage'),tong:_T_('Tongkitong'),social:_T_('Social'),settings:_T_('Paramètres')};
 function trkScreen(id){try{window.TWKStats.screen(SCN[id]||(G[id]&&G[id].title)||id,id)}catch(_){}}
-function openApp(id){if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
+function openApp(id){if(id==='social'&&cur!=='social'&&G.social.online&&G.social.online())setTimeout(()=>{if(cur==='social'&&window.__wheelOpen)window.__wheelOpen()},600);if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':/^\W{1,3}$/u.test(l)?' class="ico"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
@@ -1746,22 +1747,24 @@ function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('acc
  markSel();snd(330,.06,'triangle',.04);if(started)helpOnce('home',_T_('Choisis un jeu'),HOME_HELP)}
 let started=false;setTimeout(()=>{started=true},5000);
 // Bouton 🎡 en haut de l'écran (à gauche du pseudo dans les applis, à droite de TWIKAP à l'accueil) : Roue et Boutique depuis partout sauf en partie
-{const mk=cls=>{const b=document.createElement('button');b.className='awh '+cls;b.setAttribute('aria-label',_T_('Roue et boutique'));b.innerHTML=uiImg('n-wheel','awhi')+'<i></i>';return b};
- const mkT=cls=>{const b=document.createElement('button');b.className='awh tp '+cls;b.setAttribute('aria-label',_T_('TWIKAP+ : défis, concours, échanges'));b.innerHTML='<b>T</b><i></i>';return b};
- const tA=mkT('inapp'),tH=mkT('inhome');
+{const mk=cls=>{const b=document.createElement('button');b.className='awh pf '+cls;b.setAttribute('aria-label',_T_('Profil'));b.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><circle cx=\"12\" cy=\"8\" r=\"4.5\"/><path d=\"M3 21c0-5 4-7 9-7s9 2 9 7z\"/></svg>';return b};
+ const mkV=cls=>{const b=document.createElement('button');b.className='awh vt '+cls;b.setAttribute('aria-label',_T_('Vote des mises à jour'));b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M2 10h4v11H2zM8 21h9.4a2 2 0 002-1.6l1.4-7A2 2 0 0018.8 10H14l.8-4.2A2 2 0 0012.9 3.5L8 10z"/></svg><span>'+_T_('Vote')+'</span>';return b};
+ const mkT=cls=>{const b=document.createElement('button');b.className='awh tp pill '+cls;b.setAttribute('aria-label',_T_('TWIKAP+ : défis, concours, échanges'));b.innerHTML=uiImg('gift','awhi')+'<b>TWIKAP+</b><i></i>';return b};
+ const tA=mkT('inapp'),tH=mkT('inhome'),vA=mkV('inapp'),vH=mkV('inhome');
  const bA=mk('inapp'),bH=mk('inhome'),gH=document.createElement('button'),menu=document.createElement('div');gH.className='awh gear';gH.setAttribute('aria-label',_T_('Paramètres'));gH.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';gH.addEventListener('click',e=>{e.stopPropagation();snd(500,.04,'triangle',.03);openApp('settings')});menu.className='awm';menu.hidden=true;
  menu.innerHTML=_T_('<button data-f="w">🎡 Roue <b></b></button><button data-f="s">🛍️ Boutique</button>');document.body.appendChild(menu);
- const asc=$('asc');if(asc){asc.parentNode.insertBefore(bA,asc);asc.parentNode.insertBefore(tA,asc)}
- const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,bH,tH,gH)}};putHome();
+ const asc=$('asc');if(asc){asc.parentNode.insertBefore(tA,asc);asc.after(bA);bA.after(vA)}
+ const putHome=()=>{const st=document.querySelector('#launcher .status');if(st&&!st.contains(bH)){const t=st.lastElementChild;const w=document.createElement('span');w.className='sttw';t.replaceWith(w);w.append(t,vH,bH,tH,gH)}};putHome();
  const close=()=>{menu.hidden=true};
  const openMenu=b=>{if(!menu.hidden){close();return}const r=b.getBoundingClientRect();menu.style.top=Math.round(r.bottom+8)+'px';menu.style.right=Math.max(8,Math.round(innerWidth-r.right-8))+'px';menu.hidden=false;snd(660,.04,'triangle',.03)};
- [bA,bH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openMenu(b)}));
- [tA,tH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();close();if(window.__bubOpen)window.__bubOpen()}));
+ [bA,bH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();close();if(cur!=='social')openApp('social');setTimeout(()=>{if(window.__profOpen)window.__profOpen()},cur==='social'?0:250)}));
+ [vA,vH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();close();if(window.__voteOpen)window.__voteOpen()}));
+ [tA,tH].forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();close();if(window.__bubClose)window.__bubClose();if(cur!=='social'){openApp('social');setTimeout(()=>{if(window.__bubOpen)window.__bubOpen()},350)}else if(window.__bubOpen)window.__bubOpen()}));
  menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.f==='w'){if(window.__wheelOpen)window.__wheelOpen()}else if(window.__shopOpen)window.__shopOpen()});
  document.addEventListener('click',e=>{if(!menu.contains(e.target))close()},true);addEventListener('scroll',close,true);
  const upd=()=>{putHome();const g=cur&&G[cur],inGame=(g&&!g.app)||window.__c3dBack||window.__tkBack,lg=G.social&&G.social.online&&G.social.online();
-  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;tA.hidden=bA.hidden;tH.hidden=bH.hidden;{const n=window.__bubN?window.__bubN():'';for(const b of [tA,tH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}}gH.hidden=!!cur;if(window.__bubVis)window.__bubVis(!lg||!!inGame);if(inGame||!lg)close();
-  const wb=$('wbadge'),n=wb&&wb.style.display!=='none'&&wb.textContent!=='0'?wb.textContent:'';for(const b of [bA,bH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}menu.querySelector('b').textContent=n};
+  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;tA.hidden=bA.hidden;tH.hidden=bH.hidden;vA.hidden=bA.hidden;vH.hidden=bH.hidden;{const n=window.__bubN?window.__bubN():'';for(const b of [tA,tH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}}gH.hidden=!!cur;if(window.__bubVis)window.__bubVis(!lg||!!inGame);if(inGame||!lg)close();
+  const wb=$('wbadge'),n=wb&&wb.style.display!=='none'&&wb.textContent!=='0'?wb.textContent:'';menu.querySelector('b').textContent=n};
  setInterval(upd,700);setTimeout(upd,1500)}
 
 /* ---------- notifications, aide, écran net (HiDPI), chargement, premier lancement ---------- */
