@@ -638,8 +638,10 @@ async function startSet(env, uid, b, t) {
 }
 async function admUnl(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
-  const f = String(b.f || ''), opt = (SHOP.unlock || []).find(p => p.f === f);
+  // options offertes : k « n » = compteur (ex. sc : changements d'écran d'ouverture), k « d » = date de fin en ms (ex. af : sans pub jusqu'au…)
+  const f = String(b.f || ''), opt = (SHOP.gifts || []).find(p => p.f === f);
   if (!opt) return { error: 'Option inconnue', status: 400 };
+  const qty = Math.max(1, Math.min(opt.k === 'd' ? 3650 : 999, b.n | 0 || 1)), t = Date.now();
   const q = String(b.q || '').trim().slice(0, 30), cq = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (q.length < 2) return { error: 'Écris son pseudo ou son code ami', status: 400 };
   let found = cq.length === 6 ? await usersByCode(env, cq) : [];
@@ -648,14 +650,19 @@ async function admUnl(env, uid, b) {
   if (found.length > 1) return { error: 'Plusieurs joueurs correspondent : utilise son code ami', status: 409 };
   const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur', code = str(found[0].f, 'code');
   for (let tries = 0; tries < 4; tries++) {
-    const wf = (await getRaw(env, 'wallet/' + to)), w = wf, ff = wf.fields || {}, n = ival(ff, f) + (bval(ff, 'ss') ? 1 : 0), has = n > 0 || !!str(ff, 'st');
-    if (b.dry) return { ok: true, pseudo, code, has, n, st: str(ff, 'st') };
-    // Offrir = 1 changement en plus ; Retirer = plus aucun changement et retour à l'écran par défaut (Roue)
-    const on = !b.off, nf = on ? { [f]: iv(n + 1), ss: bv(false) } : { [f]: iv(0), ss: bv(false), st: sv('') };
+    const w = await getRaw(env, 'wallet/' + to), ff = w.fields || {};
+    const n = opt.k === 'd' ? 0 : ival(ff, f) + (f === 'sc' && bval(ff, 'ss') ? 1 : 0), end = opt.k === 'd' ? ival(ff, f) : 0;
+    const has = opt.k === 'd' ? end > t : n > 0 || (f === 'sc' && !!str(ff, 'st'));
+    if (b.dry) return { ok: true, pseudo, code, has, n, end, st: str(ff, 'st') };
+    const on = !b.off;
+    let nf;
+    if (opt.k === 'd') nf = { [f]: iv(on ? Math.max(end, t) + qty * 864e5 : 0) };
+    else if (f === 'sc') nf = on ? { sc: iv(n + qty), ss: bv(false) } : { sc: iv(0), ss: bv(false), st: sv('') };
+    else nf = { [f]: iv(on ? n + qty : 0) };
     const r = await commitRaw(env, [
       { update: { name: DOCS + '/wallet/' + to, fields: nf }, updateMask: { fieldPaths: Object.keys(nf) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
-      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), unl: sv(f), on: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
-    if (r.ok) return { ok: true, pseudo, code, on, n: on ? n + 1 : 0 };
+      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), unl: sv(f), on: bv(on), qty: iv(on ? qty : 0), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    if (r.ok) return { ok: true, pseudo, code, on, n: opt.k === 'd' ? 0 : (on ? n + qty : 0), end: opt.k === 'd' ? ival(nf, f) : 0 };
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
   }
   return { error: 'Réessaie', status: 503 };
