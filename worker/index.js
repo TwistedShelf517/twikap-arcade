@@ -3,6 +3,7 @@
 // Gère aussi « Répondre » et « Refuser » depuis les notifications Android (sans ouvrir l'appli).
 import SHOP from '../app/src/shop.json';
 import ADMOB from '../app/src/admob.json';
+import { perksOn, catalog } from './perks.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -1005,6 +1006,7 @@ async function wheel(env, uid, b) {
   if (act === 'flag') return await flagUser(env, uid, b);
   if (act === 'modme') return Object.assign({ ok: true }, await modState(env, uid));
   if (act === 'cgu') { const v = Math.max(1, Math.min(99, Math.floor(+b.v || 1))); await commit(env, [{ update: { name: DOCS + '/cgu/' + uid, fields: { v: iv(v) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]); return { ok: true }; }
+  if (act === 'perks') return { ok: true, enabled: perksOn(), perks: catalog() }; // pay to win : désactivé tant que perks.json enabled=false
   if (act === 'admflags') return await admFlags(env, uid, b);
   if (act === 'admmedia') return await admMedia(env, uid, b);
   if (act === 'admmod') return await admMod(env, uid, b);
@@ -1227,7 +1229,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
