@@ -840,6 +840,31 @@ html.uion #appv[data-app=social]{--abg:var(--u0);--acc:var(--u4);--abtn:var(--u2
 #appv[data-app=social] .ascore{text-align:right}
 #appv[data-app=social] .atitle{font-size:16px;min-width:0}#appv[data-app=social] .abar{gap:4px;padding-left:10px;padding-right:8px}.awh.inapp.vt{padding:0 7px;height:32px}.awh.inapp.vt span{font-size:12px}.awh.inapp.pill{padding:0 6px 0 3px}.awh.inapp.pill .awhi{width:19px;height:19px}.awh.inapp.pill b{font-size:12px}#appv[data-app=social] .aic,.awh.inapp:not(.pill):not(.vt){width:32px;height:32px}#appv[data-app=social] .ascore{min-width:34px;overflow:visible}
 body.wheelon .stabs button.on{background:none;color:#9fb8b5}body.wheelon .stabs button[data-v=wheel]{background:#134e4a;color:#fff}html.th-light body.wheelon .stabs button.on{background:none;color:#4b6b67}html.th-light body.wheelon .stabs button[data-v=wheel]{background:#d3ebe7;color:#0b2321}
+/* ===== correctif navigation (v2.x) : Roue et TWIKAP+ posées entre le haut de l'écran (encoche) et la barre du bas, sans jamais déborder ===== */
+/* fenêtres plein écran : jamais plus hautes que l'écran utile, marge de sécurité encoche / barre iPhone, × toujours visible */
+.whl-ov{padding:max(12px,var(--sat,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,var(--sab,0px)) max(12px,env(safe-area-inset-left,0px))}
+.whl{max-height:100%}
+.whl.wh2{overflow:hidden;padding:0;max-height:none}
+.whl.wh2>.whb{max-height:calc(var(--wavail,96dvh) - 2px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px 16px 14px}
+.whl.wh2 .wwrap{width:min(74vw,290px,42dvh,max(150px,calc(var(--wavail,2000px) - 325px)))}
+/* page cachée derrière la Roue / TWIKAP+ : pas de bout de liste coupé entre le panneau et la barre */
+body.navov #appv .spane{visibility:hidden}
+/* iPhone : page restée trop courte après le clavier (bug iOS des applis écran d'accueil) → pas de marge pour la barre d'accueil, elle est hors de la page */
+html.vpshort{--sab:0px}
+/* posées sur la page Social : la hauteur libre (--navy) est mesurée sur la vraie barre du bas par le JS */
+.whl-ov.intab,.bubov.intab{bottom:auto;height:var(--navy,100%)}
+.whl-ov.intab{z-index:20;padding:calc(var(--sat,0px) + 8px) max(10px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px))}
+.bubov.intab{z-index:22}.bubov.intab .bubb{padding-bottom:18px}
+.bubh{padding-top:calc(16px + var(--sat,0px))}.bubp>.x{top:calc(10px + var(--sat,0px))}
+/* Social : la page remplit l'écran entre la barre du haut et le bas (la barre du bas colle au bas de l'écran, quelle que soit la taille du téléphone) */
+#appv[data-app=social] .astage{flex:1 1 0;min-height:0}
+#appv[data-app=social] #v-social{align-items:stretch}
+#appv[data-app=social] .soc{height:auto;min-height:0}
+/* barre du haut de Social sur petits écrans : le pseudo se raccourcit (…) au lieu de passer sous les boutons, le mot « Social » disparaît avant de se tronquer */
+#appv[data-app=social] .ascore{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:389px){#appv[data-app=social] .atitle{display:none}}
+@media (max-width:339px){.awh.inapp.vt span{display:none}.awh.inapp.vt{padding:0 9px}}
+@media (max-width:370px){.stabs{gap:2px}.stabs button{font-size:10px}}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
