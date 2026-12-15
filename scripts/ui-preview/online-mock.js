@@ -22,7 +22,7 @@ export async function api(op, b = {}) {
   }
   if (op === 'wheel') return { ok: true, w: W };
   if (op === 'startset') { if (W.st === b.v) return { ok: true, same: true, w: W }; if (W.sc < 1) return { error: 'Il faut acheter un changement d’écran d’ouverture', w: W }; W.sc--; W.st = b.v; return { ok: true, w: W }; }
-  if (op === 'admunl') return b.dry ? { ok: true, pseudo: 'Luna', code: 'XYZ987', has: true, n: 1, st: 'rank' } : { ok: true, pseudo: 'Luna', code: 'XYZ987', on: !b.off, n: b.off ? 0 : 2 };
+  if (op === 'admunl') return b.dry ? { ok: true, pseudo: 'Luna', code: 'XYZ987', has: true, n: b.f === 'af' ? 0 : 1, st: 'rank', end: b.f === 'af' ? now + 5 * 864e5 : 0 } : { ok: true, pseudo: 'Luna', code: 'XYZ987', on: !b.off, n: b.off ? 0 : 1 + (b.n | 0), end: b.f === 'af' && !b.off ? now + (5 + (b.n | 0)) * 864e5 : 0 };
   if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };

@@ -904,6 +904,13 @@ html.vpshort{--sab:0px}
 /* barre du bas collée au bas de l'écran : plus de bande vide dessous (iPhone : la barre d'accueil passe sur le fond de la barre) */
 #appv[data-app=social]:not(.chatfull){padding-bottom:0}
 #appv[data-app=social] .soc:not(.chat) .stabs{margin:0 -10px;border-radius:18px 18px 0 0;padding-bottom:calc(6px + var(--sab,0px))}
+/* iPhone (appli écran d'accueil) : quand iOS laisse la page trop courte, l'appli est étirée sur toute la hauteur de l'écran (--fullh, mesuré par le JS) */
+html.vpfull{--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}
+html.vpfull #appv{bottom:auto;height:var(--fullh,100%)}
+html.vpfull body{min-height:var(--fullh,100%)}
+/* panel fondateur : quantité à offrir */
+.admq{display:flex;gap:6px;align-items:center;margin-top:4px}.admq input{flex:1;margin:0!important;text-align:center;font-weight:800}.admq button{flex:none;width:44px;height:44px;border-radius:12px;border:0;background:#ffffff1f;color:#fff;font:900 20px Rubik,sans-serif;cursor:pointer}
+.admqs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0}.admqs button{flex:1 1 0;min-width:60px;border:0;border-radius:10px;padding:7px 4px;background:#ffffff14;color:#fde68a;font:800 12.5px Rubik,sans-serif;cursor:pointer}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
