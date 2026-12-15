@@ -940,18 +940,24 @@ async function admBans(env, uid, b) {
 const spinLast = new Map();
 // ---------- Groupes : création et ajout de membres vérifiés par le serveur (seulement ses amis, pas les sanctionnés) ----------
 const ID_RE = /^[A-Za-z0-9]{1,64}$/;
-// ---- Vote des futures mises à jour : propositions créées par l'admin (« vote »), une voix par compte et par proposition (« votev/{id}_{uid} »), 3 voix à la fois ----
-const VOTE_CATS = ['content', 'game', 'feature'], VOTE_ST = ['open', 'planned', 'done', 'closed'], VOTE_MAX = 3, VOTE_ID = /^[A-Za-z0-9]{20}$/;
+// ---- Vote des futures mises à jour : publications créées par l'admin (« vote »). Deux modes : « q » = question à 2 choix (a / b), « r » = une réaction (👍).
+// Une réponse par compte et par publication (« votev/{id}_{uid} », champ c), compteurs dans la publication (n, na, nb). « vseen/{uid} » = dernière ouverture du vote (pastille). ----
+const VOTE_ST = ['open', 'planned', 'done', 'closed'], VOTE_ID = /^[A-Za-z0-9]{20}$/, VOTE_CF = { r: 'n', a: 'na', b: 'nb' };
 const voteLock = new Map();
-const voteView = (id, f, mine) => ({ id, title: str(f, 'title'), desc: str(f, 'desc'), cat: str(f, 'cat'), st: str(f, 'st'), n: Math.max(0, ival(f, 'n')), me: mine.has(id) });
+const tsMs = f => { const v = f && f.at && f.at.timestampValue; const t = v ? Date.parse(v) : 0; return t || 0; };
+const voteView = (id, f, mine, seen) => ({ id, title: str(f, 'title'), desc: str(f, 'desc'), cat: str(f, 'cat'), st: str(f, 'st'), mode: str(f, 'mode') === 'q' ? 'q' : 'r', a: str(f, 'a'), b: str(f, 'b'),
+  n: Math.max(0, ival(f, 'n')), na: Math.max(0, ival(f, 'na')), nb: Math.max(0, ival(f, 'nb')), me: mine.get(id) || '', isNew: str(f, 'st') === 'open' && tsMs(f) > seen });
 async function voteList(env, uid, all) {
-  const [props, mine] = await Promise.all([listQ(env, 'vote', null, 100), uid ? listQ(env, 'votev', eqF('u', uid), 100) : []]);
-  const mi = new Set(mine.map(x => str(x.f, 'p')));
-  return props.filter(p => all || str(p.f, 'st') !== 'closed').map(p => voteView(p.id, p.f, mi)).sort((a, b) => (a.st === 'open' ? 0 : 1) - (b.st === 'open' ? 0 : 1) || b.n - a.n);
+  const [props, mine, sf] = await Promise.all([listQ(env, 'vote', null, 100), uid ? listQ(env, 'votev', eqF('u', uid), 200) : [], uid ? getDoc(env, 'vseen/' + uid) : null]);
+  const mi = new Map(mine.map(x => [str(x.f, 'p'), str(x.f, 'c') || 'r'])), seen = sf && sf.t && sf.t.timestampValue ? Date.parse(sf.t.timestampValue) : 0;
+  const list = props.filter(p => all || str(p.f, 'st') !== 'closed').map(p => voteView(p.id, p.f, mi, seen)).sort((a, b) => (a.st === 'open' ? 0 : 1) - (b.st === 'open' ? 0 : 1) || tsMs(props.find(p => p.id === b.id).f) - tsMs(props.find(p => p.id === a.id).f));
+  return { list, unseen: list.filter(x => x.isNew && !x.me).length };
 }
 async function voteAct(env, uid, b) {
   const op = String(b.op || '');
-  if (op === 'list') return { ok: true, list: await voteList(env, uid, false), max: VOTE_MAX };
+  if (op === 'list') return Object.assign({ ok: true }, await voteList(env, uid, false));
+  if (op === 'count') return { ok: true, unseen: (await voteList(env, uid, false)).unseen };
+  if (op === 'seen') { await commit(env, [{ update: { name: DOCS + '/vseen/' + uid, fields: {} }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }] }]); return { ok: true, unseen: 0 }; }
   if (op !== 'vote' && op !== 'unvote') return { error: 'requête', status: 400 };
   const id = String(b.id || ''); if (!VOTE_ID.test(id)) return { error: 'requête', status: 400 };
   // il faut un vrai compte TWIKAP (profil créé), pas juste une connexion vide
@@ -960,50 +966,69 @@ async function voteAct(env, uid, b) {
   voteLock.set(uid, 1);
   try {
     const p = await getRaw(env, 'vote/' + id); if (!p.fields) return { error: 'Proposition introuvable', status: 404 };
-    const vd = DOCS + '/votev/' + id + '_' + uid, pd = DOCS + '/vote/' + id;
+    if (str(p.fields, 'st') !== 'open') return { error: 'Le vote est fermé pour cette publication.', status: 400 };
+    const mode = str(p.fields, 'mode') === 'q' ? 'q' : 'r', vd = DOCS + '/votev/' + id + '_' + uid, pd = DOCS + '/vote/' + id, cur = await getRaw(env, 'votev/' + id + '_' + uid), old = cur.fields ? (str(cur.fields, 'c') || 'r') : '';
+    const bump = (c, d) => ({ update: { name: pd, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: VOTE_CF[c], increment: iv(d) }], currentDocument: { exists: true } });
     if (op === 'vote') {
-      if (str(p.fields, 'st') !== 'open') return { error: 'Le vote est fermé pour cette idée.', status: 400 };
-      const mine = await listQ(env, 'votev', eqF('u', uid), 100);
-      if (mine.some(x => str(x.f, 'p') === id)) return { ok: true, already: true };
-      const open = new Set((await listQ(env, 'vote', eqF('st', 'open'), 100)).map(x => x.id));
-      if (mine.filter(x => open.has(str(x.f, 'p'))).length >= VOTE_MAX) return { error: 'Tu as déjà utilisé tes ' + VOTE_MAX + ' voix. Retire-en une pour changer.', status: 400 };
-      const r = await commitRaw(env, [
-        { update: { name: vd, fields: { p: sv(id), u: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
-        { update: { name: pd, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'n', increment: iv(1) }], currentDocument: { exists: true } }]);
-      if (!r.ok) return r.status === 409 || r.status === 400 ? { ok: true, already: true } : (() => { throw new Error('vote ' + r.status); })();
-    } else {
-      if (str(p.fields, 'st') !== 'open') return { error: 'Le vote est fermé pour cette idée.', status: 400 };
-      const r = await commitRaw(env, [
-        { delete: vd, currentDocument: { exists: true } },
-        { update: { name: pd, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'n', increment: iv(-1) }], currentDocument: { exists: true } }]);
+      const c = String(b.c || (mode === 'r' ? 'r' : '')); if (mode === 'r' ? c !== 'r' : !(c === 'a' || c === 'b')) return { error: 'requête', status: 400 };
+      if (old === c) return Object.assign({ ok: true, already: true }, await voteList(env, uid, false));
+      const ws = old
+        ? [{ update: { name: vd, fields: { c: sv(c) } }, updateMask: { fieldPaths: ['c'] }, currentDocument: { updateTime: cur.updateTime } }, bump(old, -1), bump(c, 1)]
+        : [{ update: { name: vd, fields: { p: sv(id), u: sv(uid), c: sv(c) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }, bump(c, 1)];
+      const r = await commitRaw(env, ws);
+      if (!r.ok && r.status !== 409 && r.status !== 400) throw new Error('vote ' + r.status);
+    } else if (old) {
+      const r = await commitRaw(env, [{ delete: vd, currentDocument: { updateTime: cur.updateTime } }, bump(old, -1)]);
       if (!r.ok && r.status !== 404 && r.status !== 400 && r.status !== 409) throw new Error('vote ' + r.status);
     }
-    return { ok: true, list: await voteList(env, uid, false), max: VOTE_MAX };
+    return Object.assign({ ok: true }, await voteList(env, uid, false));
   } finally { voteLock.delete(uid); }
+}
+// notif « nouveau vote » à tous les joueurs qui ont activé les notifications : l'appli de l'admin appelle cette étape page par page (35 appareils à la fois)
+async function votePush(env, id, page) {
+  const p = await getRaw(env, 'vote/' + id); if (!p.fields) return { error: 'Proposition introuvable', status: 404 };
+  if (!bval(p.fields, 'notif') || str(p.fields, 'st') !== 'open') return { ok: true, sent: 0, next: null };
+  const title = '🗳️ TWIKAP · Nouveau vote', body = str(p.fields, 'title').slice(0, 120) + ' : donne ton avis !';
+  const q = new URLSearchParams({ pageSize: '35' }); if (page) q.set('pageToken', String(page));
+  const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS + '/tokens?' + q, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
+  if (!r.ok) return { error: 'liste ' + r.status, status: 502 };
+  const d = await r.json(), docs = d.documents || [], dead = []; let sent = 0;
+  await Promise.all(docs.map(async doc => {
+    const f = doc.fields || {}, token = str(f, 't'), plat = str(f, 'p') || 'legacy'; if (!token) return;
+    const message = { token, notification: { title, body }, data: { type: 'vote', id },
+      android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: /3$/.test(plat) ? 'social3' : plat === 'android2' ? 'social2' : 'social', sound: 'default', tag: 'vote' } }, webpush: { headers: { TTL: '172800' } } };
+    const res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ message }) });
+    if (res.ok) sent++; else if (res.status === 404) dead.push(doc.name);
+  }));
+  if (dead.length) try { await commit(env, dead.map(name => ({ delete: name }))); } catch (e) {}
+  return { ok: true, sent, next: d.nextPageToken || null };
 }
 async function admVote(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const op = String(b.op || 'list'), id = String(b.id || '');
-  if (op === 'list') return { ok: true, list: await voteList(env, '', true) };
+  if (op === 'list') return Object.assign({ ok: true }, await voteList(env, '', true));
   if (op === 'add') {
-    const title = String(b.title || '').trim().slice(0, 60), desc = String(b.desc || '').trim().slice(0, 200), cat = String(b.cat || '');
+    const title = String(b.title || '').trim().slice(0, 80), desc = String(b.desc || '').trim().slice(0, 200), mode = b.mode === 'q' ? 'q' : 'r';
+    const a = String(b.a || '').trim().slice(0, 40), c = String(b.b || '').trim().slice(0, 40);
     if (title.length < 3) return { error: 'Titre trop court', status: 400 };
-    if (!VOTE_CATS.includes(cat)) return { error: 'Catégorie inconnue', status: 400 };
-    if ((await listQ(env, 'vote', eqF('st', 'open'), 100)).length >= 30) return { error: 'Déjà 30 idées ouvertes : ferme-en une.', status: 400 };
-    await commit(env, [{ update: { name: DOCS + '/vote/' + rid(), fields: { title: sv(title), desc: sv(desc), cat: sv(cat), st: sv('open'), n: iv(0) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
-    return { ok: true, list: await voteList(env, '', true) };
+    if (mode === 'q' && (!a || !c)) return { error: 'Écris les deux choix A et B', status: 400 };
+    if ((await listQ(env, 'vote', eqF('st', 'open'), 100)).length >= 30) return { error: 'Déjà 30 publications ouvertes : ferme-en une.', status: 400 };
+    const nid = rid(), f = { title: sv(title), desc: sv(desc), mode: sv(mode), st: sv('open'), n: iv(0), na: iv(0), nb: iv(0), notif: bv(b.notif) }; if (mode === 'q') { f.a = sv(a); f.b = sv(c); }
+    await commit(env, [{ update: { name: DOCS + '/vote/' + nid, fields: f }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    return Object.assign({ ok: true, id: nid }, await voteList(env, '', true));
   }
   if (!VOTE_ID.test(id)) return { error: 'requête', status: 400 };
+  if (op === 'notify') return await votePush(env, id, b.page);
   if (op === 'status') {
     const st = String(b.st || ''); if (!VOTE_ST.includes(st)) return { error: 'Statut inconnu', status: 400 };
     await commit(env, [{ update: { name: DOCS + '/vote/' + id, fields: { st: sv(st) } }, updateMask: { fieldPaths: ['st'] }, currentDocument: { exists: true } }]);
-    return { ok: true, list: await voteList(env, '', true) };
+    return Object.assign({ ok: true }, await voteList(env, '', true));
   }
   if (op === 'del') {
     const vs = await listQ(env, 'votev', eqF('p', id), 500);
     for (let i = 0; i < vs.length; i += 400) await commit(env, vs.slice(i, i + 400).map(x => ({ delete: DOCS + '/votev/' + id + '_' + str(x.f, 'u') })));
     await commit(env, [{ delete: DOCS + '/vote/' + id }]);
-    return { ok: true, list: await voteList(env, '', true) };
+    return Object.assign({ ok: true }, await voteList(env, '', true));
   }
   return { error: 'requête', status: 400 };
 }
