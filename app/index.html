@@ -870,6 +870,35 @@ html.vpshort{--sab:0px}
 .wscreen .whl.wh2{max-width:520px;margin:0 auto;min-height:calc(var(--wavail,0px) - 2px);border-radius:22px;display:flex;flex-direction:column}
 .wscreen .whl.wh2>.whb{max-height:none;overflow:visible;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:14px 14px 12px}
 .wscreen .whl.wh2 .wwrap{width:min(78vw,320px,max(150px,calc(var(--wavail,2000px) - 330px)))}
+/* Écran Roue compact : tout tient entre la barre du haut et celle du bas, la roue prend la place qui reste (--wsz, calculé par wSize) */
+.wscreen .whl.wh2>.whb{justify-content:space-between;padding:10px 12px 10px;gap:0}
+.wscreen .whl.wh2 .wwrap{width:var(--wsz,min(70vw,260px));margin:10px auto 8px;flex:none}
+.wscreen .wptr{top:-6px;border-left-width:11px;border-right-width:11px;border-top-width:22px}
+.wscreen .wtop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wscreen .whl h3{margin:0;font-size:19px;white-space:nowrap}
+.wscreen .wbal{margin:0;font-size:15px;white-space:nowrap}
+.wscreen .wgift{margin:6px 0 0;padding:5px 6px 5px 10px;font-size:12.5px;border-radius:12px;min-height:34px}
+.wscreen .wgift small{font-size:11px}
+.wscreen .wgift button{padding:6px 10px;font-size:13px;border-radius:10px}
+.wscreen .wstats{gap:6px;margin:0 0 6px}
+.wscreen .wstats>*{min-height:0;padding:5px 9px;gap:1px;border-radius:12px}
+.wscreen .wstats small{font-size:11px}
+.wscreen .wstats .wleft b{font-size:17px}
+.wscreen .wstats .wsup .wbar{height:7px}
+.wscreen .wmode{margin:0 auto 5px;padding:3px 10px;font-size:11.5px}
+.wscreen .wbig{padding:11px;margin-bottom:6px;font-size:15px;border-radius:14px}
+.wscreen .wodds{gap:4px;margin:0 0 6px}
+.wscreen .wodds .wol{width:auto;flex:none;font-size:9.5px;letter-spacing:.3px;writing-mode:vertical-rl;transform:rotate(180deg)}
+.wscreen .wodds .woc{flex:1 1 0;min-width:0;padding:3px 2px;font-size:11.5px;border-radius:9px}
+.wscreen .wodds .woc small{font-size:10px}
+.wscreen .wodds p{margin:0;font-size:10.5px}
+.wscreen .wrow{flex-wrap:nowrap;gap:6px}
+.wscreen .wrow .wlink{flex:1 1 0;min-width:0;margin:0;padding:8px 6px;font-size:12.5px;border-radius:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wscreen .wrow .wfree{display:block;background:transparent;box-shadow:inset 0 0 0 1px #ffffff33}
+.wscreen .wrow [hidden]{display:none}
+.wscreen .whb:has(.wbig.sup:not([hidden])) .wbig{padding:8px;font-size:14px;margin-bottom:5px}
+@media (max-width:380px){.wscreen .whl h3{font-size:17px}.wscreen .wbal{font-size:14px}.wscreen .whl h3 .uii{width:1.2em;height:1.2em}}
+@media (max-height:700px){.wscreen .whl.wh2>.whb{padding:8px 10px}.wscreen .wbig{padding:9px}.wscreen .wstats>*{padding:4px 8px}.wscreen .wstats .wleft b{font-size:15px}.wscreen .whl.wh2 .wwrap{margin:8px auto 6px}}
 .wscr{min-height:100%}
 #appv[data-app=social] .spane:has(>.wscr){padding-bottom:8px}
 /* barre du bas collée au bas de l'écran : plus de bande vide dessous (iPhone : la barre d'accueil passe sur le fond de la barre) */
