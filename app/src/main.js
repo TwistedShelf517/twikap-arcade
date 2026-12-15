@@ -1427,7 +1427,7 @@ async function subBuy(plan){if(subBusy||!iapMod||!me)return;subBusy=true;bubRend
 function subHtml(){if(subSt==='web'||subSt==='old'||subSt==='off'||subSt==='none')return '';let h=_T_('<h4>🚫 Sans pub</h4>');
  if(noAds())return h+_T_('<p class="mut tiny">✅ Bandeaux retirés jusqu’au ')+new Date(wal.af).toLocaleDateString(LOC,{day:'numeric',month:'long',year:'numeric'})+_T_('. Les pubs de la roue restent : elles te donnent des Éclats.</p>');
  if(subSt!=='ok')return h+_T_('<p class="mut tiny">Chargement…</p>');
- return h+'<div class="biap">'+[['annuel',_T_('1 an')],['mensuel',_T_('1 mois')]].map(([pl,lb])=>{const pr=subProds.find(p=>p.identifier===pl);return pr?'<button class="wlink" data-b="sub" data-p="'+pl+'"'+(subBusy?' disabled':'')+'><b>'+lb+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+_T_('</div><p class="mut tiny">Retire les bandeaux. Renouvelé automatiquement, annulable à tout moment dans Google Play.</p>')}
+ return h+'<div class="biap">'+[['hebdo',_T_('1 semaine')],['mensuel',_T_('1 mois')],['semestriel',_T_('6 mois')],['annuel',_T_('1 an')]].map(([pl,lb])=>{const pr=subProds.find(p=>p.identifier===pl);return pr?'<button class="wlink" data-b="sub" data-p="'+pl+'"'+(subBusy?' disabled':'')+'><b>'+lb+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+_T_('</div><p class="mut tiny">Retire les bandeaux. Renouvelé automatiquement, annulable à tout moment dans Google Play.</p>')}
 // ----- Bulle TWIKAP+ (façon Messenger) : défis de la semaine, concours, échange des monnaies des jeux, boutique -----
 // petite bulle ronde qu'on déplace où on veut (elle se colle au bord), un appui ouvre le panneau
 let wkD=null,wkAt=0,wkP=null,bubOv=null,bubEl=null,bubHide=true;const XG=SHOP.xchg||{cap:0,g:{}};
