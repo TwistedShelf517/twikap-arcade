@@ -336,9 +336,12 @@ function wsForward(req, uid, proto) {
   return new Request(u.toString(), { headers: h });
 }
 const wsResp = (req, client) => new Response(null, { status: 101, webSocket: client, headers: req.headers.get('X-Proto') === 'twk' ? { 'Sec-WebSocket-Protocol': 'twk' } : {} });
+// Si le secret ADMIN_KEY (longue clé) est installé sur le serveur, il remplace l'ancienne clé dont l'empreinte est publique dans le code
+let ADMIN_SECRET = '';
 async function isAdmin(uid, key) {
   const n = admFail.get(uid) || 0; if (n >= 8) return false;
-  const ok = (await sha256hex(String(key || '').toUpperCase().replace(/[^A-Z0-9]/g, ''))) === ADMIN_H;
+  const norm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const ok = ADMIN_SECRET.length >= 16 ? (await sha256hex(norm(key))) === (await sha256hex(norm(ADMIN_SECRET))) : (await sha256hex(norm(key))) === ADMIN_H;
   if (!ok) admFail.set(uid, n + 1);
   return ok;
 }
@@ -529,7 +532,7 @@ async function tmAct(env, uid, b, t) {
         up.s = iv(Math.min(TM.cap, v.s + 10 + addCards(ids)));
       }
     } else if (op === 'chest' || op === 'pack') {
-      const wf = wl.fields || {}, ch = op === 'chest' ? TM.chests[String(b.k)] : null, pk = op === 'pack' ? TM.packs[b.k | 0] : null;
+      const wf = wl.fields || {}, ch = op === 'chest' && Object.hasOwn(TM.chests, String(b.k)) ? TM.chests[String(b.k)] : null, pk = op === 'pack' ? TM.packs[b.k | 0] : null;
       if (!(ch || (pk && (b.k | 0) >= 0))) return { error: 'requête', status: 400, tm: v };
       const nb = ch ? Math.max(1, Math.min(TM.nmax, b.n | 0 || 1)) : 1, pr = ch ? ch.e * nb : pk[1];
       if (ival(wf, 'e') < pr) return { error: 'Pas assez d’Éclats', status: 400, tm: v };
@@ -1017,7 +1020,14 @@ async function wheel(env, uid, b) {
     }
     return { error: 'Réessaie', status: 503 };
   }
-  if (act === 'delwallet') { await commit(env, [{ delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }]); return { ok: true }; }
+  if (act === 'delwallet') {
+    // supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge) :
+    // sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
+    const w = await getRaw(env, 'wallet/' + uid), keep = {};
+    for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
+    const ws = Object.keys(keep).length ? [{ update: { name: DOCS + '/wallet/' + uid, fields: keep }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }] : [{ delete: DOCS + '/wallet/' + uid }];
+    await commit(env, [...ws, { delete: DOCS + '/cos/' + uid }]); return { ok: true };
+  }
   if (act === 'recharge') {
     if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement !', status: 429 };
     for (let tries = 0; tries < 4; tries++) {
@@ -1154,6 +1164,7 @@ export default {
   async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    ADMIN_SECRET = String(env.ADMIN_KEY || '');
     // Salons temps réel de Carnage (WebSocket → Durable Object)
     const url = new URL(req.url);
     if (url.pathname.startsWith('/room/')) {
@@ -1229,7 +1240,7 @@ export default {
 
 // ---------- Salon Carnage : relais des positions / tirs entre joueurs (7 max) ----------
 export class Room {
-  constructor(state, env) { this.state = state; this.env = env; }
+  constructor(state, env) { this.state = state; this.env = env; this.flood = new WeakMap(); }
   async fetch(req) {
     const uid = req.headers.get('X-Uid') || '';
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
@@ -1244,6 +1255,9 @@ export class Room {
   list(except) { return this.players(except).map(x => ({ u: x.a.uid, name: x.a.hello.name, car: x.a.hello.car, wpn: x.a.hello.wpn })); }
   async webSocketMessage(ws, msg) {
     if (typeof msg !== 'string' || msg.length > 8000) return;
+    // anti-flood : au plus 200 messages par seconde et par joueur, le reste est ignoré
+    const nw = Date.now(); let fl = this.flood.get(ws); if (!fl || nw - fl.s >= 1000) { fl = { s: nw, n: 0 }; this.flood.set(ws, fl); }
+    if (++fl.n > 200) return;
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     const a = ws.deserializeAttachment() || {};
     if (d.t === 'hello') {

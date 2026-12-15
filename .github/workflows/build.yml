@@ -126,6 +126,7 @@ jobs:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           BREVO_KEY: ${{ secrets.BREVO_KEY }}
           UNITY_S2S: ${{ secrets.UNITY_S2S }}
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           CLOUDINARY_SECRET: ${{ secrets.CLOUDINARY_SECRET }}
         working-directory: worker
         run: |
@@ -134,6 +135,8 @@ jobs:
           if [ -n "$BREVO_KEY" ]; then printf '%s' "$BREVO_KEY" | npx --yes wrangler@4 secret put BREVO_KEY; fi
           # clé secrète des rappels Unity Ads (donnée par le support Unity) : vérifie que la pub a vraiment été regardée
           if [ -n "$UNITY_S2S" ]; then printf '%s' "$UNITY_S2S" | npx --yes wrangler@4 secret put UNITY_S2S; fi
+          # clé admin longue (remplace l'ancienne dont l'empreinte est publique)
+          if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx --yes wrangler@4 secret put ADMIN_KEY; fi
           # clé secrète Cloudinary : signe les envois de vidéos des discussions (le secret ne quitte jamais le serveur)
           if [ -n "$CLOUDINARY_SECRET" ]; then printf '%s' "$CLOUDINARY_SECRET" | npx --yes wrangler@4 secret put CLOUDINARY_SECRET; fi
           URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
