@@ -739,5 +739,7 @@
   "deal": 40,
   "exSpins": 1500,
   "xchg": {"cap": 100, "g": {"tong": {"n": "Tongkitong", "u": "$", "r": 500, "e": 10, "key": "arc_tong"}, "c3d": {"n": "Carnage", "u": "$", "r": 1000, "e": 10, "key": "arc_c3d"}}},
-  "iap": [{"id": "eclats_500", "e": 500}, {"id": "eclats_1200", "e": 1200}, {"id": "eclats_3500", "e": 3500}, {"id": "eclats_8000", "e": 8000}]
+  "iap": [{"id": "eclats_500", "e": 500}, {"id": "eclats_1200", "e": 1200}, {"id": "eclats_3500", "e": 3500}, {"id": "eclats_8000", "e": 8000}],
+  "unlock": [{"id": "ecran_ouverture", "f": "sc", "n": "🚪 Écran d’ouverture"}],
+  "gifts": [{"f": "sc", "n": "🚪 Écran d’ouverture", "k": "n", "u": "changement(s)"}, {"f": "af", "n": "🚫 Sans pub", "k": "d", "u": "jour(s)"}]
 }

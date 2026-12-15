@@ -7,13 +7,22 @@ const TMV = { c: 1040, s: 50, st: now, next: 0, max: 50, sh: 0, lv: 1, b: [1, 1,
   chests: { bois: { e: 20, n: 2, min: 0 }, or: { e: 60, n: 3, min: 3 }, magie: { e: 150, n: 4, min: 4 } }, packs: [[25, 30], [80, 80], [250, 200]],
   daily: true, dnext: now + 3e6, dgift: 15, log: [] };
 const W = { e: 608650, tot: 9000, left: 4, per: 5, next: now + 5e6, ads: 1, need: 3, superReady: false, superUsed: false, rc: false, ra: 0, rn: 3, own: ['f_neon', 'b_gold'],
-  b: '', f: '', n: '', t: '', m: '', s: '', o: '', g: '', c: '', r: '', u: '', deal: '', dp: 0, cr: 0, ssv: false, gm: 0, ns: 0, fx: false, tma: true, exn: 0, gd: false, gs: 3, gn: 15 };
+  b: '', f: '', n: '', t: '', m: '', s: '', o: '', g: '', c: '', r: '', u: '', deal: '', dp: 0, cr: 0, ssv: false, gm: 0, ns: 0, fx: false, tma: true, exn: 0, gd: false, gs: 3, gn: 15, sc: (() => { try { return +localStorage.getItem('mock_sc') || 0; } catch (e) { return 0; } })(), st: (() => { try { return localStorage.getItem('mock_st') || ''; } catch (e) { return ''; } })() };
 const WEEK = { wk: '2026-12-14', next: '2026-12-21', contest: null, list: [
   { label: 'Joue 10 parties', n: 10, r: 50, v: 4, ok: false, got: false }, { label: 'Ouvre 1 coffre', n: 1, r: 40, v: 1, ok: true, got: false },
   { label: 'Tourne la roue 25 fois', n: 25, r: 100, v: 0, ok: false, got: false }, { label: 'Échange 2 fois la monnaie d’un jeu', n: 2, r: 50, v: 2, ok: true, got: true }],
   x: { cap: 100, left: 100, g: { tong: 500, carnage: 1000 } } };
+const VL = [{ id: 'a'.repeat(20), title: 'Jeu de cartes', desc: 'Belote et uno entre amis', cat: 'game', st: 'open', n: 12, me: false }, { id: 'b'.repeat(20), title: 'Nouveaux skins', desc: '', cat: 'content', st: 'open', n: 7, me: true }, { id: 'c'.repeat(20), title: 'Mode sombre auto', desc: '', cat: 'feature', st: 'done', n: 30, me: false }];
 export async function api(op, b = {}) {
+  if (op === 'vote' || op === 'admvote') {
+    if (b.op === 'vote' || b.op === 'unvote') { const x = VL.find(y => y.id === b.id); x.me = b.op === 'vote'; x.n += x.me ? 1 : -1; }
+    if (b.op === 'add') VL.push({ id: 'd'.repeat(20), title: b.title, desc: b.desc, cat: b.cat, st: 'open', n: 0, me: false });
+    if (b.op === 'status') VL.find(y => y.id === b.id).st = b.st;
+    return { ok: true, list: VL.map(x => ({ ...x })), max: 3 };
+  }
   if (op === 'wheel') return { ok: true, w: W };
+  if (op === 'startset') { if (W.st === b.v) return { ok: true, same: true, w: W }; if (W.sc < 1) return { error: 'Il faut acheter un changement d’écran d’ouverture', w: W }; W.sc--; W.st = b.v; return { ok: true, w: W }; }
+  if (op === 'admunl') return b.dry ? { ok: true, pseudo: 'Luna', code: 'XYZ987', has: true, n: b.f === 'af' ? 0 : 1, st: 'rank', end: b.f === 'af' ? now + 5 * 864e5 : 0 } : { ok: true, pseudo: 'Luna', code: 'XYZ987', on: !b.off, n: b.off ? 0 : 1 + (b.n | 0), end: b.f === 'af' && !b.off ? now + (5 + (b.n | 0)) * 864e5 : 0 };
   if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };

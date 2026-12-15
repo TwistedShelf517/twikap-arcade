@@ -239,7 +239,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), af: ival(f, 'af'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), af: ival(f, 'af'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
 }
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
@@ -609,14 +609,17 @@ async function subAct(env, uid, b, t) {
 // ===== Achat d'Éclats avec Google Play (produits « eclats_… » créés dans la Play Console)
 // le téléphone envoie le jeton d'achat ; le serveur le vérifie chez Google, crédite une seule fois (doc iap/<empreinte>), puis consomme l'achat
 const IAP = Object.fromEntries((SHOP.iap || []).map(p => [p.id, p.e]));
+// options payées à l'usage : chaque achat ajoute 1 au compteur du portefeuille, ex. « ecran_ouverture » → sc (1 achat = 1 changement d'écran d'ouverture)
+const UNL = Object.fromEntries((SHOP.unlock || []).map(p => [p.id, p.f]));
 const PKG = 'com.twikap.arcade';
 const acctOf = async uid => (await sha256hex('twikap:' + uid)).slice(0, 40);
 async function iapAct(env, uid, b, t) {
   const product = String(b.product || ''), token = String(b.token || '');
-  if (!IAP[product]) return { error: 'Produit inconnu', status: 400 };
+  const unl = UNL[product] || '';
+  if (!IAP[product] && !unl) return { error: 'Produit inconnu', status: 400 };
   if (token.length < 20 || token.length > 4000) return { error: 'Jeton d’achat invalide', status: 400 };
   const hid = (await sha256hex(token)).slice(0, 40), seen = await getDoc(env, 'iap/' + hid);
-  if (seen) { if (str(seen, 'uid') !== uid) return { error: 'Cet achat appartient à un autre compte', status: 403 }; const w = await getRaw(env, 'wallet/' + uid), cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, got: 0, w: walletView(env, w.fields, cos, t) }; }
+  if (seen) { if (str(seen, 'uid') !== uid) return { error: 'Cet achat appartient à un autre compte', status: 403 }; const w = await getRaw(env, 'wallet/' + uid), cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, got: 0, unlock: unl || undefined, w: walletView(env, w.fields, cos, t) }; }
   const base = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG + '/purchases/products/' + encodeURIComponent(product) + '/tokens/' + encodeURIComponent(token);
   let tok; try { tok = await saToken(env, 'https://www.googleapis.com/auth/androidpublisher'); } catch (e) { return { error: 'Vérification Google indisponible', status: 502 }; }
   const r = await fetch(base, { headers: { Authorization: 'Bearer ' + tok } });
@@ -625,19 +628,70 @@ async function iapAct(env, uid, b, t) {
   if (p.purchaseState === 2) return { ok: false, pending: true, error: 'Paiement en attente : les Éclats arriveront quand Google l’aura validé' };
   if (p.purchaseState !== 0) return { error: 'Achat annulé ou remboursé', status: 400 };
   if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== await acctOf(uid)) return { error: 'Cet achat appartient à un autre compte', status: 403 };
-  const n = IAP[product] * Math.max(1, Math.min(10, p.quantity || 1));
+  const n = unl ? 0 : IAP[product] * Math.max(1, Math.min(10, p.quantity || 1));
   for (let tries = 0; tries < 4; tries++) {
     const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
-    const up = { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n) };
+    const up = unl ? { [unl]: iv(ival(f, unl) + Math.max(1, Math.min(10, p.quantity || 1))) } : { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n) };
     const res = await commitRaw(env, [
       { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), n: iv(n), o: sv(String(p.orderId || '')) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
       { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
     if (res.ok) {
-      let consumed = false; try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
-      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, w: walletView(env, { ...f, ...up }, cos, t) };
+      let consumed = false;
+      try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
+      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, unlock: unl || undefined, w: walletView(env, { ...f, ...up }, cos, t) };
     }
-    if (await getDoc(env, 'iap/' + hid)) return { ok: true, already: true, got: 0 };
+    if (await getDoc(env, 'iap/' + hid)) return { ok: true, already: true, got: 0, unlock: unl || undefined };
     if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
+// Panel fondateur › Options payantes : offrir ou retirer une option payante (ex. écran d'ouverture) à un joueur, sans achat
+// Écran d'ouverture : le joueur dépense 1 changement (acheté 0,50 € ou offert) pour choisir l'écran sur lequel l'appli s'ouvre
+const STARTS = ['wheel', 'rank', 'friends', 'chat', 'play'];
+async function startSet(env, uid, b, t) {
+  const v = String(b.v || '');
+  if (!STARTS.includes(v)) return { error: 'Écran inconnu', status: 400 };
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, cur = str(f, 'st') || 'wheel';
+    const cos = () => getDoc(env, 'cos/' + uid);
+    if (cur === v) return { ok: true, same: true, w: walletView(env, f, await cos(), t) };
+    const ss = bval(f, 'ss'), n = ival(f, 'sc');
+    if (!ss && n < 1) return { error: 'Il faut acheter un changement d’écran d’ouverture', status: 402, w: walletView(env, f, await cos(), t) };
+    const up = ss ? { ss: bv(false), st: sv(v) } : { sc: iv(n - 1), st: sv(v) };
+    const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+    if (r.ok) return { ok: true, w: walletView(env, { ...f, ...up }, await cos(), t) };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
+async function admUnl(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  // options offertes : k « n » = compteur (ex. sc : changements d'écran d'ouverture), k « d » = date de fin en ms (ex. af : sans pub jusqu'au…)
+  const f = String(b.f || ''), opt = (SHOP.gifts || []).find(p => p.f === f);
+  if (!opt) return { error: 'Option inconnue', status: 400 };
+  const qty = Math.max(1, Math.min(opt.k === 'd' ? 3650 : 999, b.n | 0 || 1)), t = Date.now();
+  const q = String(b.q || '').trim().slice(0, 30), cq = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (q.length < 2) return { error: 'Écris son pseudo ou son code ami', status: 400 };
+  let found = cq.length === 6 ? await usersByCode(env, cq) : [];
+  if (!found.length) found = await usersByPseudo(env, q);
+  if (!found.length) return { error: 'Aucun joueur avec le pseudo « ' + q + ' » (vérifie les majuscules) ni ce code', status: 404 };
+  if (found.length > 1) return { error: 'Plusieurs joueurs correspondent : utilise son code ami', status: 409 };
+  const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur', code = str(found[0].f, 'code');
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + to), ff = w.fields || {};
+    const n = opt.k === 'd' ? 0 : ival(ff, f) + (f === 'sc' && bval(ff, 'ss') ? 1 : 0), end = opt.k === 'd' ? ival(ff, f) : 0;
+    const has = opt.k === 'd' ? end > t : n > 0 || (f === 'sc' && !!str(ff, 'st'));
+    if (b.dry) return { ok: true, pseudo, code, has, n, end, st: str(ff, 'st') };
+    const on = !b.off;
+    let nf;
+    if (opt.k === 'd') nf = { [f]: iv(on ? Math.max(end, t) + qty * 864e5 : 0) };
+    else if (f === 'sc') nf = on ? { sc: iv(n + qty), ss: bv(false) } : { sc: iv(0), ss: bv(false), st: sv('') };
+    else nf = { [f]: iv(on ? n + qty : 0) };
+    const r = await commitRaw(env, [
+      { update: { name: DOCS + '/wallet/' + to, fields: nf }, updateMask: { fieldPaths: Object.keys(nf) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
+      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), unl: sv(f), on: bv(on), qty: iv(on ? qty : 0), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    if (r.ok) return { ok: true, pseudo, code, on, n: opt.k === 'd' ? 0 : (on ? n + qty : 0), end: opt.k === 'd' ? ival(nf, f) : 0 };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
   }
   return { error: 'Réessaie', status: 503 };
 }
@@ -914,6 +968,73 @@ async function admBans(env, uid, b) {
 const spinLast = new Map();
 // ---------- Groupes : création et ajout de membres vérifiés par le serveur (seulement ses amis, pas les sanctionnés) ----------
 const ID_RE = /^[A-Za-z0-9]{1,64}$/;
+// ---- Vote des futures mises à jour : propositions créées par l'admin (« vote »), une voix par compte et par proposition (« votev/{id}_{uid} »), 3 voix à la fois ----
+const VOTE_CATS = ['content', 'game', 'feature'], VOTE_ST = ['open', 'planned', 'done', 'closed'], VOTE_MAX = 3, VOTE_ID = /^[A-Za-z0-9]{20}$/;
+const voteLock = new Map();
+const voteView = (id, f, mine) => ({ id, title: str(f, 'title'), desc: str(f, 'desc'), cat: str(f, 'cat'), st: str(f, 'st'), n: Math.max(0, ival(f, 'n')), me: mine.has(id) });
+async function voteList(env, uid, all) {
+  const [props, mine] = await Promise.all([listQ(env, 'vote', null, 100), uid ? listQ(env, 'votev', eqF('u', uid), 100) : []]);
+  const mi = new Set(mine.map(x => str(x.f, 'p')));
+  return props.filter(p => all || str(p.f, 'st') !== 'closed').map(p => voteView(p.id, p.f, mi)).sort((a, b) => (a.st === 'open' ? 0 : 1) - (b.st === 'open' ? 0 : 1) || b.n - a.n);
+}
+async function voteAct(env, uid, b) {
+  const op = String(b.op || '');
+  if (op === 'list') return { ok: true, list: await voteList(env, uid, false), max: VOTE_MAX };
+  if (op !== 'vote' && op !== 'unvote') return { error: 'requête', status: 400 };
+  const id = String(b.id || ''); if (!VOTE_ID.test(id)) return { error: 'requête', status: 400 };
+  // il faut un vrai compte TWIKAP (profil créé), pas juste une connexion vide
+  if (!(await getDoc(env, 'users/' + uid))) return { error: 'Crée ton profil dans Social pour voter.', status: 403 };
+  if (voteLock.has(uid)) return { error: 'Doucement !', status: 429 };
+  voteLock.set(uid, 1);
+  try {
+    const p = await getRaw(env, 'vote/' + id); if (!p.fields) return { error: 'Proposition introuvable', status: 404 };
+    const vd = DOCS + '/votev/' + id + '_' + uid, pd = DOCS + '/vote/' + id;
+    if (op === 'vote') {
+      if (str(p.fields, 'st') !== 'open') return { error: 'Le vote est fermé pour cette idée.', status: 400 };
+      const mine = await listQ(env, 'votev', eqF('u', uid), 100);
+      if (mine.some(x => str(x.f, 'p') === id)) return { ok: true, already: true };
+      const open = new Set((await listQ(env, 'vote', eqF('st', 'open'), 100)).map(x => x.id));
+      if (mine.filter(x => open.has(str(x.f, 'p'))).length >= VOTE_MAX) return { error: 'Tu as déjà utilisé tes ' + VOTE_MAX + ' voix. Retire-en une pour changer.', status: 400 };
+      const r = await commitRaw(env, [
+        { update: { name: vd, fields: { p: sv(id), u: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
+        { update: { name: pd, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'n', increment: iv(1) }], currentDocument: { exists: true } }]);
+      if (!r.ok) return r.status === 409 || r.status === 400 ? { ok: true, already: true } : (() => { throw new Error('vote ' + r.status); })();
+    } else {
+      if (str(p.fields, 'st') !== 'open') return { error: 'Le vote est fermé pour cette idée.', status: 400 };
+      const r = await commitRaw(env, [
+        { delete: vd, currentDocument: { exists: true } },
+        { update: { name: pd, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'n', increment: iv(-1) }], currentDocument: { exists: true } }]);
+      if (!r.ok && r.status !== 404 && r.status !== 400 && r.status !== 409) throw new Error('vote ' + r.status);
+    }
+    return { ok: true, list: await voteList(env, uid, false), max: VOTE_MAX };
+  } finally { voteLock.delete(uid); }
+}
+async function admVote(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const op = String(b.op || 'list'), id = String(b.id || '');
+  if (op === 'list') return { ok: true, list: await voteList(env, '', true) };
+  if (op === 'add') {
+    const title = String(b.title || '').trim().slice(0, 60), desc = String(b.desc || '').trim().slice(0, 200), cat = String(b.cat || '');
+    if (title.length < 3) return { error: 'Titre trop court', status: 400 };
+    if (!VOTE_CATS.includes(cat)) return { error: 'Catégorie inconnue', status: 400 };
+    if ((await listQ(env, 'vote', eqF('st', 'open'), 100)).length >= 30) return { error: 'Déjà 30 idées ouvertes : ferme-en une.', status: 400 };
+    await commit(env, [{ update: { name: DOCS + '/vote/' + rid(), fields: { title: sv(title), desc: sv(desc), cat: sv(cat), st: sv('open'), n: iv(0) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    return { ok: true, list: await voteList(env, '', true) };
+  }
+  if (!VOTE_ID.test(id)) return { error: 'requête', status: 400 };
+  if (op === 'status') {
+    const st = String(b.st || ''); if (!VOTE_ST.includes(st)) return { error: 'Statut inconnu', status: 400 };
+    await commit(env, [{ update: { name: DOCS + '/vote/' + id, fields: { st: sv(st) } }, updateMask: { fieldPaths: ['st'] }, currentDocument: { exists: true } }]);
+    return { ok: true, list: await voteList(env, '', true) };
+  }
+  if (op === 'del') {
+    const vs = await listQ(env, 'votev', eqF('p', id), 500);
+    for (let i = 0; i < vs.length; i += 400) await commit(env, vs.slice(i, i + 400).map(x => ({ delete: DOCS + '/votev/' + id + '_' + str(x.f, 'u') })));
+    await commit(env, [{ delete: DOCS + '/vote/' + id }]);
+    return { ok: true, list: await voteList(env, '', true) };
+  }
+  return { error: 'requête', status: 400 };
+}
 async function grpAct(env, uid, b) {
   const op = String(b.op || '');
   if (op !== 'create' && op !== 'add') return { error: 'requête', status: 400 };
@@ -1016,7 +1137,11 @@ async function wheel(env, uid, b) {
   if (act === 'admgift') return await admGift(env, uid, b);
   if (act === 'admfx') return await admFx(env, uid, b);
   if (act === 'admcofo') return await admCofo(env, uid, b);
+  if (act === 'admunl') return await admUnl(env, uid, b);
+  if (act === 'startset') return await startSet(env, uid, b, t);
   if (act === 'admtm') return await admTm(env, uid, b);
+  if (act === 'vote') return await voteAct(env, uid, b);
+  if (act === 'admvote') return await admVote(env, uid, b);
   if (act === 'admreset') {
     if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
     const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1261,7 +1386,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

@@ -57,6 +57,10 @@ jobs:
           npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b0b14' --splashBackgroundColor '#0b0b14' || true
           npx cap sync android
           node scripts/patch-android.mjs
+      - name: Clé de signature (secret KEYSTORE_B64)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: bash scripts/keystore.sh
       - name: Construire l'AAB et l'APK signés
         run: |
           cd android
