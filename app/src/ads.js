@@ -117,19 +117,14 @@ async function showUnity(uid) {
   } catch (e) { lastErr = _T_('Unity : ') + errMsg(e).slice(0, 60); return 'noad'; }
 }
 
-// ----- Bandeau en bas de l'écran (menus, Tongkitong, TwikapMaster) : affiché seulement si un identifiant « banner » est renseigné dans admob.json -----
-let bnShown = false, bnBusy = false;
-const BN = IOS ? CFG.iosBanner : CFG.banner;
-export const bannerSupported = () => !!BN && hasAdMob();
+// ----- Bandeau Unity Ads en bas de l'écran (menus, Tongkitong, TwikapMaster) : Android seulement, nécessite la version native avec showBanner -----
+let bnShown = false, bnBusy = false, bnDead = false;
+export const bannerSupported = () => !bnDead && !!UCFG.banner && hasUnity();
 export async function bannerSet(show) {
   if (!bannerSupported() || bnBusy || show === bnShown) return;
   bnBusy = true;
   try {
-    if (show) {
-      if (!(await initAds()) || !canAds) return;
-      const m = await import('@capacitor-community/admob');
-      await AdMob.showBanner({ adId: BN, adSize: m.BannerAdSize.ADAPTIVE_BANNER, position: m.BannerAdPosition.BOTTOM_CENTER, margin: 0, isTesting: TEST, npa });
-      bnShown = true;
-    } else { await AdMob.removeBanner(); bnShown = false; }
-  } catch (e) { bnShown = false; } finally { bnBusy = false; }
+    if (show) { await initUnity(); await Unity.showBanner({ placement: UCFG.banner }); bnShown = true; }
+    else { await Unity.hideBanner(); bnShown = false; }
+  } catch (e) { bnShown = false; if (/not implemented|unimplemented/i.test(errMsg(e))) bnDead = true; } finally { bnBusy = false; }
 }

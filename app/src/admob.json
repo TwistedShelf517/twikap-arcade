@@ -6,8 +6,5 @@
   "iosNote": "iPhone : identifiants de TEST de Google. Crée l'appli iOS dans AdMob puis remplace iosAppId et iosReward et mets iosTest à false.",
   "iosAppId": "ca-app-pub-3940256099942544~1458002511",
   "iosReward": "ca-app-pub-3940256099942544/1712485313",
-  "iosTest": true,
-  "banner": "",
-  "iosBanner": "",
-  "bannerNote": "Bandeau en bas des menus, de Tongkitong et de TwikapMaster. Vide = pas de bandeau : crée un bloc « Bannière adaptative » dans AdMob et colle son identifiant ici."
+  "iosTest": true
 }

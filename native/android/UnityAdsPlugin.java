@@ -3,6 +3,13 @@ package com.twikap.arcade;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import com.unity3d.services.banners.BannerErrorInfo;
+import com.unity3d.services.banners.BannerView;
+import com.unity3d.services.banners.UnityBannerSize;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -110,5 +117,50 @@ public class UnityAdsPlugin extends Plugin {
                 call.resolve(r);
             }
         }));
+    }
+
+    // ----- Bandeau en bas de l'écran : l'appli (webview) est raccourcie de la hauteur du bandeau -----
+    private BannerView banner = null;
+
+    private void shrinkWeb(int px) {
+        View web = getBridge().getWebView();
+        ViewGroup.LayoutParams lp = web.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) { ((ViewGroup.MarginLayoutParams) lp).bottomMargin = px; web.setLayoutParams(lp); }
+    }
+
+    @PluginMethod
+    public void showBanner(PluginCall call) {
+        String placement = call.getString("placement", "");
+        Activity act = getActivity();
+        if (act == null || !UnityAds.isInitialized()) { call.reject("Unity Ads pas démarré"); return; }
+        act.runOnUiThread(() -> {
+            if (banner != null) { call.resolve(); return; }
+            final float d = act.getResources().getDisplayMetrics().density;
+            final int h = Math.round(50 * d);
+            BannerView b = new BannerView(act, placement, new UnityBannerSize(320, 50));
+            b.setListener(new BannerView.IListener() {
+                @Override public void onBannerLoaded(BannerView v) { act.runOnUiThread(() -> shrinkWeb(h)); }
+                @Override public void onBannerShown(BannerView v) { }
+                @Override public void onBannerClick(BannerView v) { }
+                @Override public void onBannerFailedToLoad(BannerView v, BannerErrorInfo info) { act.runOnUiThread(() -> shrinkWeb(0)); }
+                @Override public void onBannerLeftApplication(BannerView v) { }
+            });
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(320 * d), h, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            ((ViewGroup) getBridge().getWebView().getParent()).addView(b, lp);
+            banner = b;
+            b.load();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideBanner(PluginCall call) {
+        Activity act = getActivity();
+        if (act == null) { call.resolve(); return; }
+        act.runOnUiThread(() -> {
+            if (banner != null) { try { ((ViewGroup) banner.getParent()).removeView(banner); banner.destroy(); } catch (Exception e) { } banner = null; }
+            shrinkWeb(0);
+            call.resolve();
+        });
     }
 }
