@@ -239,7 +239,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), ss: bval(f, 'ss'), exn: EXN, ...giftView(f, c) };
 }
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
@@ -581,14 +581,17 @@ async function tmAct(env, uid, b, t) {
 // ===== Achat d'Éclats avec Google Play (produits « eclats_… » créés dans la Play Console)
 // le téléphone envoie le jeton d'achat ; le serveur le vérifie chez Google, crédite une seule fois (doc iap/<empreinte>), puis consomme l'achat
 const IAP = Object.fromEntries((SHOP.iap || []).map(p => [p.id, p.e]));
+// options payées une seule fois (produit non consommable) : champ booléen du portefeuille, ex. « ecran_ouverture » → ss (choix de l'écran d'ouverture)
+const UNL = Object.fromEntries((SHOP.unlock || []).map(p => [p.id, p.f]));
 const PKG = 'com.twikap.arcade';
 const acctOf = async uid => (await sha256hex('twikap:' + uid)).slice(0, 40);
 async function iapAct(env, uid, b, t) {
   const product = String(b.product || ''), token = String(b.token || '');
-  if (!IAP[product]) return { error: 'Produit inconnu', status: 400 };
+  const unl = UNL[product] || '';
+  if (!IAP[product] && !unl) return { error: 'Produit inconnu', status: 400 };
   if (token.length < 20 || token.length > 4000) return { error: 'Jeton d’achat invalide', status: 400 };
   const hid = (await sha256hex(token)).slice(0, 40), seen = await getDoc(env, 'iap/' + hid);
-  if (seen) { if (str(seen, 'uid') !== uid) return { error: 'Cet achat appartient à un autre compte', status: 403 }; const w = await getRaw(env, 'wallet/' + uid), cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, got: 0, w: walletView(env, w.fields, cos, t) }; }
+  if (seen) { if (str(seen, 'uid') !== uid) return { error: 'Cet achat appartient à un autre compte', status: 403 }; const w = await getRaw(env, 'wallet/' + uid), cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, got: 0, unlock: unl || undefined, w: walletView(env, w.fields, cos, t) }; }
   const base = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG + '/purchases/products/' + encodeURIComponent(product) + '/tokens/' + encodeURIComponent(token);
   let tok; try { tok = await saToken(env, 'https://www.googleapis.com/auth/androidpublisher'); } catch (e) { return { error: 'Vérification Google indisponible', status: 502 }; }
   const r = await fetch(base, { headers: { Authorization: 'Bearer ' + tok } });
@@ -597,18 +600,21 @@ async function iapAct(env, uid, b, t) {
   if (p.purchaseState === 2) return { ok: false, pending: true, error: 'Paiement en attente : les Éclats arriveront quand Google l’aura validé' };
   if (p.purchaseState !== 0) return { error: 'Achat annulé ou remboursé', status: 400 };
   if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== await acctOf(uid)) return { error: 'Cet achat appartient à un autre compte', status: 403 };
-  const n = IAP[product] * Math.max(1, Math.min(10, p.quantity || 1));
+  const n = unl ? 0 : IAP[product] * Math.max(1, Math.min(10, p.quantity || 1));
   for (let tries = 0; tries < 4; tries++) {
     const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
-    const up = { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n) };
+    const up = unl ? { [unl]: bv(true) } : { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n) };
     const res = await commitRaw(env, [
       { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), n: iv(n), o: sv(String(p.orderId || '')) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
       { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
     if (res.ok) {
-      let consumed = false; try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
-      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, w: walletView(env, { ...f, ...up }, cos, t) };
+      let consumed = false;
+      // option : achat gardé (non consommé) mais confirmé chez Google, sinon Google le rembourse au bout de 3 jours
+      if (unl) { if (p.acknowledgementState !== 1) try { await fetch(base + ':acknowledge', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {} }
+      else try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
+      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, unlock: unl || undefined, w: walletView(env, { ...f, ...up }, cos, t) };
     }
-    if (await getDoc(env, 'iap/' + hid)) return { ok: true, already: true, got: 0 };
+    if (await getDoc(env, 'iap/' + hid)) return { ok: true, already: true, got: 0, unlock: unl || undefined };
     if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
   }
   return { error: 'Réessaie', status: 503 };
