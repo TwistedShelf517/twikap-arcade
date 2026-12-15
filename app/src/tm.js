@@ -79,10 +79,33 @@ const ROM = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', 
 const SPOT = [[24, 52], [50, 40], [76, 52], [34, 74], [66, 74]]; // emplacements des 5 bâtiments (% de la scène)
 // îles dessinées par Gemini pour les 10 premiers décors (app/public/tm/isl-XX.webp) : emplacements des 5 terrains en % de l'image
 const ISL = [[[50,37],[25,49],[50,49],[75,49],[50,61]],[[50,37],[23,50],[50,50],[77,50],[50,62]],[[31,41],[68,41],[50,48],[31,57],[68,57]],[[34,43],[66,43],[50,50],[34,58],[66,58]],[[33,41],[67,41],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[32,42],[68,42],[50,50],[32,58],[68,58]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]],[[35,43],[67,43],[50,50],[35,57],[67,57]],[[28,45],[50,38],[72,45],[35,57],[65,57]],[[27,43],[50,36],[73,43],[34,57],[66,57]],[[25,50],[39,40],[63,40],[40,60],[75,50]],[[32,40],[68,40],[50,49],[32,58],[68,58]],[[31,38],[69,38],[50,47],[31,56],[69,56]],[[32,40],[68,40],[50,49],[32,59],[68,59]],[[32,41],[68,41],[50,49],[31,58],[69,58]],[[31,41],[69,41],[50,50],[31,58],[69,58]],[[32,41],[67,41],[50,50],[32,59],[67,59]],[[31,39],[68,39],[50,48],[31,56],[68,56]],[[32,41],[67,41],[50,49],[32,59],[68,59]],[[31,37],[69,37],[50,46],[31,55],[69,55]],[[31,40],[69,40],[50,49],[31,59],[69,59]],[[32,40],[68,40],[50,48],[31,57],[69,57]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[31,41],[68,41],[50,49],[31,58],[68,58]],[[32,40],[67,40],[50,48],[32,56],[67,56]],[[33,43],[68,43],[50,50],[33,58],[68,58]],[[31,41],[69,41],[50,49],[31,59],[69,59]],[[31,41],[69,41],[50,49],[31,58],[69,58]],[[31,40],[69,40],[50,50],[31,60],[69,60]],[[31,41],[69,41],[49,49],[31,58],[69,58]],[[31,41],[69,41],[50,50],[31,59],[69,59]],[[32,43],[68,43],[50,50],[32,58],[68,58]],[[25,47],[50,34],[75,46],[50,59],[50,47]],[[34,43],[67,43],[50,51],[34,58],[67,58]],[[27,48],[36,35],[64,35],[50,57],[73,48]],[[28,45],[50,36],[72,45],[37,57],[64,57]],[[30,43],[50,37],[70,43],[34,56],[66,56]]];
-const CARDS = [['🦀', 'Crabe farceur'], ['🍉', 'Pastèque'], ['🦜', 'Perroquet'], ['🛹', 'Skate'], ['🐪', 'Chameau'], ['🐧', 'Pingouin'], ['🦖', 'Dino'], ['🦄', 'Licorne'], ['👑', 'Couronne TWIKAP']];
+// 20 séries de 9 cartes (★ : 1,1,2,2,3,3,4,4,5) ; la série 1 a ses dessins (tm/card-X.webp), les autres des emojis en attendant leurs dessins
+const SER = [
+  ['Trésors TWIKAP', '🦀 Crabe farceur|🍉 Pastèque|🦜 Perroquet|🛹 Skate|🐪 Chameau|🐧 Pingouin|🦖 Dino|🦄 Licorne|👑 Couronne TWIKAP'],
+  ['Fruits fous', '🍌 Banane|🍓 Fraise|🍍 Ananas|🥥 Noix de coco|🍒 Cerises|🥭 Mangue|🍇 Raisin royal|🍑 Pêche dorée|🍋 Citron d’or'],
+  ['Océan', '🐟 Poisson|🐚 Coquillage|🦐 Crevette|🐙 Poulpe|🐢 Tortue|🐬 Dauphin|🦈 Requin|🐋 Baleine|🧜 Sirène'],
+  ['Désert', '🌵 Cactus|🦂 Scorpion|🐍 Serpent|🦎 Lézard|🏺 Amphore|🐫 Dromadaire|🗿 Statue|🏜️ Oasis|🧞 Génie'],
+  ['Banquise', '❄️ Flocon|⛄ Bonhomme|🧤 Moufles|🦭 Phoque|🛷 Luge|🐻‍❄️ Ours polaire|🏔️ Sommet|🧊 Cristal|🐺 Loup blanc'],
+  ['Jungle', '🍃 Feuille|🐸 Grenouille|🦋 Papillon|🐒 Singe|🦥 Paresseux|🐆 Jaguar|🦍 Gorille|🐅 Tigre|🗺️ Carte au trésor'],
+  ['Volcan', '🪨 Roche|🔥 Flamme|🌶️ Piment|🧨 Pétard|🌋 Volcan|☄️ Météore|💎 Rubis|🐦‍🔥 Phénix|🐲 Dragon de lave'],
+  ['Espace', '🌑 Lune|🛰️ Satellite|👨‍🚀 Astronaute|🚀 Fusée|🪐 Saturne|🛸 Soucoupe|👽 Alien|🌌 Galaxie|🌟 Supernova'],
+  ['Ferme', '🐔 Poule|🐷 Cochon|🐑 Mouton|🐄 Vache|🌻 Tournesol|🚜 Tracteur|🐴 Cheval|🦚 Paon|🥚 Œuf d’or'],
+  ['Château', '🛡️ Bouclier|🏹 Arc|⚔️ Épées|🤴 Prince|🏰 Donjon|🧙 Mage|🐉 Dragon|💍 Anneau royal|🗡️ Épée légendaire'],
+  ['Fête foraine', '🎈 Ballon|🍿 Pop-corn|🍭 Sucette|🎪 Chapiteau|🎠 Manège|🎡 Grande roue|🎢 Grand huit|🤡 Clown|🎟️ Ticket d’or'],
+  ['Récif', '🐠 Poisson-clown|🪸 Corail|🐡 Poisson-globe|🦞 Homard|🦑 Calamar|🪼 Méduse|🐳 Cachalot|⚓ Ancre|🔱 Trident'],
+  ['Far West', '🥾 Bottes|🪢 Lasso|🤠 Cowboy|💰 Butin|🚂 Locomotive|🦬 Bison|🐎 Mustang|🌅 Coucher de soleil|⭐ Étoile du shérif'],
+  ['Vikings', '🥩 Festin|🪓 Hache|🐺 Loup|🛶 Drakkar|🐻 Ours|🦅 Aigle|🔨 Marteau des dieux|🌈 Pont arc-en-ciel|🪖 Casque du roi'],
+  ['Pyramides', '🐈 Chat sacré|🪲 Scarabée|🌾 Papyrus|🐊 Crocodile|🔺 Pyramide|🦅 Faucon|⚱️ Urne|🧿 Œil d’Horus|🤴 Pharaon'],
+  ['Forêt enchantée', '🍄 Champignon|🦔 Hérisson|🦉 Hibou|🦊 Renard|🧚 Fée|🌳 Chêne ancien|🦌 Cerf|🧝 Elfe|🔮 Boule magique'],
+  ['Pirates', '🦜 Ara|🧭 Boussole|🍾 Message|🗺️ Carte|☠️ Drapeau|⛵ Galion|🦑 Kraken|💰 Coffre perdu|🏴‍☠️ Capitaine'],
+  ['Pôle Nord', '🦌 Renne|🍪 Biscuit|🧦 Chaussette|🎄 Sapin|🔔 Clochette|🎁 Cadeau|🛷 Traîneau|🧝 Lutin|🎅 Père Noël'],
+  ['Safari', '🦓 Zèbre|🦒 Girafe|🐗 Phacochère|🦛 Hippo|🐘 Éléphant|🦏 Rhinocéros|🐆 Guépard|🦁 Lion|🌍 Roi de la savane'],
+  ['Labo secret', '🧪 Fiole|🔬 Microscope|🧲 Aimant|⚗️ Alambic|🤖 Robot|🧬 ADN|💡 Idée géniale|🦾 Bras bionique|🧠 Super cerveau'],
+];
+const CARDS = SER.flatMap((s, si) => s[1].split('|').map((x, j) => { const k = x.indexOf(' '); return [si === 0 ? '<img class="t2ci" src="tm/card-' + j + '.webp" alt="" draggable="false">' : '<span class="t2ce">' + x.slice(0, k) + '</span>', x.slice(k + 1), si]; }));
+const serLv = s => s <= 1 ? 1 : 2 * s - 1; // village où la série se débloque (comme tmUnl côté serveur)
 const RAR = ['#60a5fa', '#34d399', '#a78bfa', '#f59e0b', '#f43f5e'];
-CARDS.forEach((c, i) => { c[0] = '<img class="t2ci" src="tm/card-' + i + '.webp" alt="" draggable="false">'; });
-const CHEST = { bois: ['Coffre en bois', 'Surtout ★ et ★★'], or: ['Coffre en or', '★★★ ou mieux garanti'], magie: ['Coffre magique', '★★★★ ou mieux garanti'] };
+const CHEST = { bois: ['Coffre en bois', 'Surtout ★ et ★★'], or: ['Coffre en or', '★★★ ou mieux garanti'], magie: ['Coffre magique', '★★★★ ou mieux garanti · ★★★★★ ici seulement'] };
 const EVD = {
   gold: ['🪙', 'Ruée vers l’or', 'Les pièces gagnées à la machine sont doublées.', '#f59e0b'],
   raid: ['🦝', 'Folie des pillages', 'Les pillages rapportent deux fois plus.', '#64748b'],
@@ -350,13 +373,124 @@ function css() {
 @media (max-height:700px){.t2mach{margin-top:12px}.t2reel{--h:clamp(70px,min(24vw,13vh),110px)}.t2spin{height:74px}.t2spin b{font-size:29px}.t2bet{width:58px;height:58px}.t2ctl{padding:2px 0 8px}}
 @media (max-width:360px){.t2ban{max-width:calc(100% - 120px);min-width:0;font-size:18px}.t2prog{width:calc(100% - 130px)}.t2mach{width:calc(100% - 52px)}}
 @media (prefers-reduced-motion:reduce){.tm2 *,.tm2 *:before,.tm2 *:after{animation-duration:.01s!important;animation-iteration-count:1!important}}
+/* ===== v4 : machine façon salle de jeu (fond violet, cabinet rouge et or, couronne, bouton JOUER) ===== */
+.tm2.sl{background:radial-gradient(90% 55% at 50% 40%,#9333ea 0,#5b21b6 32%,#2e1065 62%,#14052b)}
+.tm2.sl .t2sky{display:none}
+.tm2.sl .t2main:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:
+ conic-gradient(from 200deg at 50% -10%,transparent 0 8deg,#fde04714 8deg 14deg,transparent 14deg 26deg,#f0abfc12 26deg 33deg,transparent 33deg 46deg,#fde04714 46deg 52deg,transparent 52deg),
+ url(tm/sym-coin.webp) 6% 34%/30px no-repeat,url(tm/sym-coin.webp) 93% 58%/24px no-repeat,url(tm/sym-coin.webp) 12% 70%/22px no-repeat,url(tm/sym-coin.webp) 88% 26%/20px no-repeat}
+.tm2.sl .t2main:after{content:'';position:absolute;left:0;right:0;bottom:0;height:34%;z-index:-1;pointer-events:none;background:radial-gradient(70% 90% at 50% 100%,#f59e0b33,transparent 70%)}
+.tm2.sl .t2mach{width:min(380px,calc(100% - 78px));margin:78px auto 0;padding:14px 14px 12px;border-radius:26px 26px 20px 20px;
+ background:linear-gradient(90deg,#7f1d1d,#dc2626 14%,#f87171 32%,#ef4444 50%,#f87171 68%,#dc2626 86%,#7f1d1d);
+ border:5px solid #fbbf24;box-shadow:0 0 0 3px #78350f,inset 0 0 0 3px #fde68a66,inset 0 10px 18px #fff3,0 10px 0 #450a0a,0 0 46px #f59e0b77}
+.tm2.sl .t2mach:before{display:none}
+.tm2.sl .t2mach>.t2glow{inset:-70px -80px;background:radial-gradient(closest-side,#f0abfc66,#a855f733 55%,transparent)}
+.t2crown{display:none}
+.tm2.sl .t2crown{display:block;position:absolute;left:50%;top:-118px;width:78px;margin-left:-39px;z-index:4;filter:drop-shadow(0 0 14px #fde047);animation:t2bob 2.4s ease-in-out infinite;pointer-events:none}
+.t2arch{display:none}
+.tm2.sl .t2arch{display:flex;position:absolute;left:7%;right:7%;top:-60px;height:62px;border-radius:70px 70px 0 0;align-items:center;justify-content:center;
+ background:radial-gradient(120% 100% at 50% 100%,#c026d3,#7e22ce 60%,#581c87);border:5px solid #fbbf24;border-bottom:0;box-shadow:0 0 0 3px #78350f,inset 0 4px 10px #fff4;z-index:1}
+.tm2.sl .t2arch b{font-size:27px;font-weight:400;color:#fff7d6;letter-spacing:1px;text-shadow:0 0 12px #f0abfc,0 0 4px #fde047;-webkit-text-stroke:1.5px #6b21a8;paint-order:stroke fill;margin-top:10px}
+.tm2.sl .t2lights{left:12px;right:12px;top:3px;height:12px}
+.tm2.sl .t2lights i{width:10px;height:10px;border-color:#92400e}
+.tm2.sl .t2riv{display:none}
+.tm2.sl .t2win{padding:9px;gap:8px;border-radius:16px;background:linear-gradient(#2e1065,#1e0b3e);border:4px solid #fbbf24;box-shadow:inset 0 0 0 2px #78350f,inset 0 8px 16px #000b}
+.tm2.sl .t2reel{--h:clamp(86px,min(26vw,15vh),132px);border:3px solid #fbbf24;border-radius:14px}
+.tm2.sl .t2pay{left:16px;right:16px;opacity:.35}
+.t2disp,.t2base,.t2pile{display:none}
+.tm2.sl .t2disp{display:block;margin:10px auto 0;width:90%;border-radius:12px;background:linear-gradient(#1a0b2e,#2e1065);border:3px solid #fbbf24;box-shadow:inset 0 3px 8px #000c,0 0 0 2px #78350f}
+.tm2.sl .t2disp .t2msg{margin:0;max-width:100%;min-height:34px;padding:4px 10px;background:none;border:0;border-radius:10px;backdrop-filter:none;-webkit-backdrop-filter:none;color:#fde047;font-size:18px;line-height:26px;text-shadow:0 0 10px #f59e0b}
+.tm2.sl .t2disp .t2msg.big{font-size:21px;color:#fff;text-shadow:0 0 12px #fde047,0 0 4px #f97316;animation:t2pop .5s}
+.tm2.sl .t2base{display:block;position:absolute;left:-12px;right:-12px;bottom:-22px;height:20px;border-radius:0 0 18px 18px;background:linear-gradient(#b45309,#78350f);border:4px solid #fbbf24;border-top:0;z-index:-1;box-shadow:0 6px 0 #3b0a0a}
+.tm2.sl .t2pile{display:block;position:absolute;bottom:-34px;width:76px;z-index:3;pointer-events:none;filter:drop-shadow(0 6px 5px #000a)}
+.tm2.sl .t2pile.l{left:-46px}.tm2.sl .t2pile.r{right:-46px;transform:scaleX(-1)}
+.tm2.sl .t2mach:after{right:-30px}
+.tm2.sl .t2lever{right:-40px}
+.tm2.sl .t2slot{gap:clamp(12px,2.4vh,24px)}
+.tm2.sl .t2info{margin-top:18px}
+.tm2.sl .t2nrg{border-color:#fbbf24;background:#2e1065;box-shadow:0 0 0 2px #78350f,0 0 14px #a855f766}
+.tm2.sl .t2nrg i{background:linear-gradient(#67e8f9,#3b82f6 55%,#6d28d9)}
+.tm2.sl .t2nx{color:#e9d5ff}
+.tm2.sl .t2pays{background:#1e0b3e99;border:2px solid #a855f766}
+.tm2.sl .t2spin{width:min(240px,56vw);height:86px;border:4px solid #fbbf24;border-radius:28px;background:linear-gradient(#f0abfc,#c026d3 38%,#7e22ce 70%,#581c87);box-shadow:inset 0 4px 0 #fae8ff,0 7px 0 #3b0764,0 0 28px #d946ef99,0 0 0 3px #78350f}
+.tm2.sl .t2spin b{font-size:38px;-webkit-text-stroke:2px #3b0764;text-shadow:0 3px 0 #3b0764}
+.tm2.sl .t2spin small{color:#fde68a}
+.tm2.sl .t2spin:active,.tm2.sl .t2spin.down{box-shadow:inset 0 4px 0 #fae8ff,0 2px 0 #3b0764,0 0 18px #d946ef99,0 0 0 3px #78350f}
+.tm2.sl .t2spin.auto{background:linear-gradient(#bbf7d0,#4ade80 45%,#16a34a)}
+.tm2.sl .t2bet{border-color:#92400e;background:radial-gradient(circle at 35% 30%,#fff3b0,#fbbf24 45%,#d97706 75%,#92400e);color:#7c2d12;-webkit-text-stroke:0;text-shadow:0 1px 0 #fff8;box-shadow:0 4px 0 #451a03,0 0 16px #fbbf2499}
+.tm2.sl .t2ban{background:linear-gradient(#c026d3,#7e22ce);border-color:#fbbf24}
+@media (max-height:800px){.tm2.sl .t2crown{width:54px;margin-left:-27px;top:-96px}}
+@media (max-height:760px){.tm2.sl .t2crown{display:none}}
+@media (max-height:700px){.tm2.sl .t2mach{margin-top:64px}.tm2.sl .t2arch{height:50px;top:-48px}.tm2.sl .t2arch b{font-size:22px}.tm2.sl .t2reel{--h:clamp(70px,min(22vw,12vh),104px)}.tm2.sl .t2spin{height:72px}.tm2.sl .t2spin b{font-size:30px}}
+@media (max-width:360px){.tm2.sl .t2mach{width:calc(100% - 70px)}.tm2.sl .t2pile{width:58px}.tm2.sl .t2pile.l{left:-34px}.tm2.sl .t2pile.r{right:-34px}}
+/* ===== v4 : séries de cartes, quantité de coffres, scène d'ouverture, mini-carte ===== */
+.t2ce{font-size:clamp(34px,11vw,50px);line-height:1;filter:drop-shadow(0 3px 2px #0004)}
+.t2sers{display:flex;gap:7px;overflow-x:auto;padding:2px 10px 8px;margin:0 -10px 6px;scroll-snap-type:x proximity;scrollbar-width:none}
+.t2sers::-webkit-scrollbar{display:none}
+.t2ser{flex:none;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:76px;max-width:96px;padding:6px 6px 5px;border-radius:14px;border:3px solid #8a5a2b;background:linear-gradient(#fff6e5,#f3dcb5);color:#5b3a1a;box-shadow:0 3px 0 #0006;font-family:inherit}
+.t2ser b{font-weight:400;font-size:18px;line-height:1}
+.t2ser span{font-family:Rubik,sans-serif;font-size:11px;font-weight:700;line-height:1.15;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t2ser em{font-style:normal;font-size:12px;color:#92400e}
+.t2ser.on{background:linear-gradient(#fde68a,#f59e0b);border-color:#7a3d0a;transform:translateY(-2px)}
+.t2ser.ok b{color:#15803d}
+.t2ser.lock{opacity:.7;background:linear-gradient(#d1d5db,#9ca3af);border-color:#4b5563;color:#1f2937}
+.t2qty{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 2px;color:#5b3a1a;font-family:Rubik,sans-serif;font-weight:700;font-size:14px}
+.t2qty button{width:38px;height:38px;border-radius:50%;border:3px solid #7a3d0a;background:linear-gradient(#fde68a,#f59e0b);color:#fff;font-size:22px;line-height:1;padding:0;box-shadow:0 3px 0 #7a3d0a}
+.t2qty b{min-width:44px;text-align:center;font-size:24px;font-weight:400;color:#fff;-webkit-text-stroke:1.5px #7a3d0a;paint-order:stroke fill}
+.t2qty .t2rt{width:auto;border-radius:14px;padding:0 12px;font-size:14px;font-family:inherit;background:linear-gradient(#c4b5fd,#7c3aed);border-color:#4c1d95;box-shadow:0 3px 0 #4c1d95}
+.t2ch .ic{position:relative}
+.t2xn{position:absolute;right:-6px;bottom:-2px;font-style:normal;font-size:16px;color:#fff;-webkit-text-stroke:1.5px #7a3d0a;paint-order:stroke fill}
+.t2ch.top{border-color:#7c3aed;background:linear-gradient(#f5f3ff,#ddd6fe)}
+.t2tab{width:100%;border-collapse:collapse;margin:6px 0;font-family:Rubik,sans-serif;font-size:14px;color:#5b3a1a}
+.t2tab th,.t2tab td{padding:4px 2px;text-align:center;border-bottom:1px solid #8a5a2b33}
+.t2tab th .t2chi{width:46px;height:46px}
+.t2tab td:first-child{text-align:left;font-size:15px;white-space:nowrap}
+.t2ov.chx{background:radial-gradient(70% 55% at 50% 42%,#7e22ce,#3b0764 60%,#12062a);background:radial-gradient(70% 55% at 50% 42%,#7e22ce,#3b0764 60%,#12062a)}
+.t2ov.chx .t2pop{background:none;border:0;box-shadow:none;color:#fff;width:min(420px,100%)}
+.t2cx{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.t2cxh{font-size:28px;color:#fde68a;text-shadow:0 0 12px #f0abfc;display:flex;flex-direction:column;align-items:center}
+.t2cxh small{font-size:15px;color:#e9d5ff}
+.t2cxs{position:relative;width:210px;height:210px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.t2rays{position:absolute;inset:-60px;border-radius:50%;background:repeating-conic-gradient(#fde04733 0 10deg,transparent 10deg 22deg);-webkit-mask:radial-gradient(closest-side,#000 35%,transparent);mask:radial-gradient(closest-side,#000 35%,transparent);animation:t2spinr 9s linear infinite;opacity:.6}
+.t2flash{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px;border-radius:50%;background:#fff;opacity:0;pointer-events:none}
+.t2cxb{position:relative;width:170px;height:170px;animation:t2bob 1.4s ease-in-out infinite}
+.t2cxb .t2chi{filter:drop-shadow(0 10px 10px #000a) drop-shadow(0 0 18px #fde04788)}
+.t2cxb.shk{animation:t2shk2 .65s ease-in both}
+.t2cxs.boom .t2flash{animation:t2flash .6s ease-out both}
+.t2cxs.boom .t2cxb{animation:t2gone .5s ease-in both}
+.t2cxs.boom .t2rays{opacity:1;animation-duration:3s}
+.t2cxs.boom{height:120px;transition:height .4s .2s}
+.t2cxt{margin:2px 0;font-size:17px;color:#fff;text-shadow:0 1px 3px #000}
+.t2ov.chx .t2got{max-height:46vh;overflow:auto;padding:4px}
+.t2ov.chx .t2got .t2card{width:88px}
+.t2cxa{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px}
+.t2skip{border:0;background:none;color:#e9d5ff;font-family:Rubik,sans-serif;font-size:14px;text-decoration:underline;padding:6px}
+.t2map{position:relative;width:100%;max-width:330px;height:150px;margin:4px auto}
+.t2map svg{position:absolute;left:0;top:10px;width:100%;height:120px}
+.t2node{position:absolute;display:flex;flex-direction:column;align-items:center;gap:3px;width:96px;margin-left:-48px}
+.t2node:nth-of-type(1){left:15%;top:52px}.t2node:nth-of-type(2){left:50%;top:14px}.t2node:nth-of-type(3){left:85%;top:44px}
+.t2nimg{width:68px;height:68px;border-radius:50%;border:4px solid #fbbf24;background:#3b0764 center/150% no-repeat;box-shadow:0 4px 0 #78350f,0 0 14px #0008;display:flex;align-items:center;justify-content:center;font-size:30px}
+.t2nimg b{font-size:30px;font-weight:400;color:#fff;-webkit-text-stroke:2px #15803d;paint-order:stroke fill;text-shadow:0 2px 4px #000}
+.t2node.done .t2nimg{filter:saturate(.6) brightness(.85)}
+.t2node.nx .t2nimg{filter:grayscale(.8) brightness(.6);border-color:#9ca3af}
+.t2node.cur .t2nimg{width:84px;height:84px;margin-top:-8px;box-shadow:0 4px 0 #78350f,0 0 26px #fde047;animation:t2pop 1s .9s}
+.t2node small{font-size:13px;color:#fde68a;white-space:nowrap}
+.t2pin{position:absolute;font-size:34px;left:15%;top:22px;margin-left:-17px;animation:t2pin 1.1s .3s cubic-bezier(.4,1.4,.5,1) forwards;filter:drop-shadow(0 3px 3px #000a);z-index:2}
+.t2rw{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:22px;color:#fff;text-shadow:0 2px 3px #000}
+.t2rw>span{padding:4px 12px;border-radius:14px;background:#0005;border:2px solid #fbbf2477}
+.t2rw .ch{display:flex;align-items:center;gap:6px;font-size:15px}.t2rw .ch .t2chi{width:40px;height:40px}
+@keyframes t2spinr{to{transform:rotate(1turn)}}
+@keyframes t2shk2{0%,100%{transform:none}10%{transform:rotate(-6deg) scale(1.02)}25%{transform:rotate(7deg) scale(1.05)}40%{transform:rotate(-9deg) scale(1.08)}55%{transform:rotate(10deg) scale(1.1)}70%{transform:rotate(-11deg) scale(1.13)}85%{transform:rotate(8deg) scale(1.16)}}
+@keyframes t2flash{0%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(28)}}
+@keyframes t2gone{to{transform:scale(1.5);opacity:0}}
+@keyframes t2pin{0%{left:15%;top:22px}50%{top:-14px}100%{left:50%;top:-22px}}
 `;
   document.head.appendChild(s);
 }
 
 export function tmMake(ctx) {
   const { esc, nfr, snd, chord, buzz } = ctx;
-  let root = null, D = null, tab = 'slot', bet = 1, busy = false, auto = false, autoAt = 0, tick = null, holdT = null, layer = null, lastCd = null;
+  let root = null, D = null, tab = 'slot', bet = 1, busy = false, auto = false, autoAt = 0, tick = null, holdT = null, layer = null, lastCd = null, ser = -1, nq = 1;
   const q = s => root && root.querySelector(s);
   const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(n < 1e10 ? 1 : 0).replace('.', ',') + _T_(' Md') : n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : nfr(n);
   const th = () => TH[(D ? D.vi : 0) % TH.length];
@@ -369,7 +503,7 @@ export function tmMake(ctx) {
   function pop(html, opt) {
     return new Promise(res => {
       if (!root) { res(null); return; }
-      const o = document.createElement('div'); o.className = 't2ov'; o.innerHTML = '<div class="t2pop">' + (opt && opt.x === false ? '' : '<button class="t2x" data-p="x" aria-label="' + _T_('Fermer') + '">×</button>') + html + '</div>'; root.appendChild(o); layer = o;
+      const o = document.createElement('div'); o.className = 't2ov' + (opt && opt.cls ? ' ' + opt.cls : ''); o.innerHTML = '<div class="t2pop">' + (opt && opt.x === false ? '' : '<button class="t2x" data-p="x" aria-label="' + _T_('Fermer') + '">×</button>') + html + '</div>'; root.appendChild(o); layer = o;
       const done = v => { if (!o.isConnected) return; o.remove(); if (layer === o) layer = null; res(v); };
       o._done = done; o._lock = !!(opt && opt.x === false);
       o.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { if (b.dataset.p === 'x') done(null); else if (!opt || !opt.onPick || opt.onPick(b.dataset.p, o, done) !== false) done(b.dataset.p); return; } if (e.target === o && (!opt || opt.x !== false)) done(null); });
@@ -402,7 +536,7 @@ export function tmMake(ctx) {
   function close() { if (!root || busy) return; auto = false; clearInterval(tick); root.remove(); root = null; layer = null; if (ctx.onClose) ctx.onClose(); }
 
   // ---------- dessin ----------
-  function drawAll() { if (!root) return; root.classList.toggle('dark', ['#2a1b6e', '#0b1230', '#3b1d6e'].includes(th()[0])); root.classList.toggle('pn', ['cards', 'shop', 'top'].includes(tab)); drawTop(); drawNav(); drawMain(); }
+  function drawAll() { if (!root) return; root.classList.toggle('dark', ['#2a1b6e', '#0b1230', '#3b1d6e'].includes(th()[0])); root.classList.toggle('pn', ['cards', 'shop', 'top'].includes(tab)); root.classList.toggle('sl', tab === 'slot'); drawTop(); drawNav(); drawMain(); }
   function drawTop() {
     if (!root) return; const w = ctx.wal();
     q('#t2c').textContent = D ? fmt(D.c) : '…'; q('#t2e').textContent = w ? fmt(w.e) : '…';
@@ -442,11 +576,13 @@ export function tmMake(ctx) {
     const m = q('#t2m'); if (!m) return;
     if (tab === 'slot') {
       const strip = k => '<div class="t2strip" data-r="' + k + '"><div class="t2cell">' + SYM[SK[(k * 3 + 1) % SK.length]] + '</div></div>';
-      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><i class="t2glow"></i><div class="t2lever"></div>' + [[6, 30], [6, 70], [94, 30], [94, 70]].map(([x, y]) => '<span class="t2riv" style="left:calc(' + x + '% - 5px);top:calc(' + y + '% - 5px)"></span>').join('') + '<div class="t2lights">' + '<i></i>'.repeat(11) + '</div><div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div></div>' +
-        '<div class="t2info"><div class="t2msg o" id="t2msg">' + _T_('Aligne 3 symboles !') + '</div>' +
-        '<div class="t2nrg"><i id="t2ni"></i><span class="o" id="t2ns">…</span></div><div class="t2nx" id="t2nx"></div></div>' +
+      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><i class="t2glow"></i><img class="t2crown" src="tm/card-8.webp" alt="" draggable="false"><div class="t2arch"><span class="t2lights">' + '<i></i>'.repeat(13) + '</span><b class="o">TWIKAP</b></div><div class="t2lever"></div>' +
+        '<div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div>' +
+        '<div class="t2disp"><div class="t2msg o" id="t2msg">' + _T_('Aligne 3 symboles !') + '</div></div><div class="t2base"></div>' +
+        '<img class="t2pile l" src="tm/ev-gold.webp" alt="" draggable="false"><img class="t2pile r" src="tm/ev-gold.webp" alt="" draggable="false"></div>' +
+        '<div class="t2info"><div class="t2nrg"><i id="t2ni"></i><span class="o" id="t2ns">…</span></div><div class="t2nx" id="t2nx"></div></div>' +
         '<div class="t2pays">' + [['coin', _T_('pièces')], ['bag', _T_('sac')], ['chest', _T_('coffre')], ['hammer', _T_('attaque')], ['mask', _T_('pillage')], ['shield', _T_('bouclier')], ['bolt', _T_('tours')]].map(([k, l]) => '<span><i>' + SYM[k] + '</i><small>' + l + '</small></span>').join('') + '<button data-a="menu" aria-label="' + _T_('Règles') + '">ℹ️<small>' + _T_('Règles') + '</small></button></div></div>' +
-        '<div class="t2ctl"><button class="t2bet o" data-a="bet" id="t2bet">×' + bet + '</button><button class="t2spin" id="t2go"><b>' + _T_('TOURNER') + '</b><small>' + _T_('Maintiens : tours auto') + '</small></button></div>';
+        '<div class="t2ctl"><button class="t2bet o" data-a="bet" id="t2bet">×' + bet + '</button><button class="t2spin" id="t2go"><b>' + _T_('JOUER') + '</b><small>' + _T_('Maintiens : tours auto') + '</small></button></div>';
       drawEnergy();
     } else if (tab === 'village') {
       if (D && D.soon) {
@@ -465,11 +601,19 @@ export function tmMake(ctx) {
       }).join('') : '') + '</div>';
       fitArt(); requestAnimationFrame(fitArt);
     } else if (tab === 'cards') {
-      const got = D ? D.cd.filter(x => x > 0).length : 0, full = D && D.sr & 1;
-      m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CENTRE DE CARTES') + '</h3><div class="t2box"><div class="t2ban o" style="margin:-2px auto 8px">' + _T_('Trésors TWIKAP') + '</div>' +
-        '<div class="t2prog" style="margin:0 auto 4px"><i style="width:' + Math.round(got / 9 * 100) + '%"></i><span class="o">' + got + '/9</span></div><p class="t2note">' + (full ? _T_('Collection complète : récompense récupérée ✓') : _T_('Complète la collection pour gagner ') + (D ? D.cfull : 100) + _T_(' tours !')) + '</p>' +
-        '<div class="t2grid" style="margin-top:14px">' + CARDS.map((c, i) => card(i)).join('') + '</div><p class="t2note">' + _T_('*Touche une carte en double pour l’envoyer à un ami') + '</p></div>' +
-        '<button class="t2wbtn g o" data-a="toshop" style="display:block;margin:6px auto;min-width:220px">' + _T_('🎁 Obtiens des cartes !') + '</button></div>';
+      const unl = D ? D.unl : 1; if (ser < 0 || ser >= unl) ser = Math.max(0, Math.min(unl - 1, SER.findIndex((x, k) => k < unl && D && !(D.sr & (1 << k)))));
+      const ids = [...Array(9)].map((_, j) => ser * 9 + j), got = D ? ids.filter(i => D.cd[i] > 0).length : 0, full = D && D.sr & (1 << ser), dup = D ? D.cd.reduce((a, x) => a + Math.max(0, x - 1), 0) : 0;
+      m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CENTRE DE CARTES') + '</h3>' +
+        '<div class="t2sers">' + SER.map((x, k) => {
+          if (k >= unl) return '<button class="t2ser lock" data-ser="' + k + '"><b>🔒</b><span>' + _T_('Village') + ' ' + serLv(k) + '</span></button>';
+          const g = D ? D.cd.slice(k * 9, k * 9 + 9).filter(n => n > 0).length : 0;
+          return '<button class="t2ser' + (k === ser ? ' on' : '') + (D && D.sr & (1 << k) ? ' ok' : '') + '" data-ser="' + k + '"><b>' + (D && D.sr & (1 << k) ? '✓' : k + 1) + '</b><span>' + _T_(x[0]) + '</span><em>' + g + '/9</em></button>';
+        }).join('') + '</div>' +
+        '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 8px">' + _T_(SER[ser][0]) + '</div>' +
+        '<div class="t2prog" style="margin:0 auto 4px"><i style="width:' + Math.round(got / 9 * 100) + '%"></i><span class="o">' + got + '/9</span></div><p class="t2note">' + (full ? _T_('Série complète : récompense récupérée ✓') : _T_('Complète la série pour gagner ') + ((D ? D.cfull : 100) + 20 * ser) + _T_(' tours !')) + '</p>' +
+        '<div class="t2grid" style="margin-top:12px">' + ids.map(i => card(i)).join('') + '</div>' +
+        '<div class="t2row" style="margin-top:10px"><button class="t2wbtn o" data-a="dups">' + _T_('🔁 Mes doubles') + ' (' + dup + ')</button><button class="t2wbtn g o" data-a="toshop">' + _T_('🎁 Obtenir des cartes') + '</button></div>' +
+        '<p class="t2note">' + unl + '/' + SER.length + _T_(' séries débloquées · une nouvelle tous les 2 villages') + '</p></div></div>';
     } else if (tab === 'top') {
       m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CLASSEMENT') + '</h3><div class="t2box" id="t2tp"><p class="t2note">' + _T_('Chargement…') + '</p></div><p class="t2note">' + _T_('Les plus grands bâtisseurs parmi les testeurs de TwikapMaster.') + '</p></div>';
       topLoad();
@@ -479,8 +623,8 @@ export function tmMake(ctx) {
         '<div class="t2box"><div class="t2row" style="align-items:center"><div style="font-size:18px">💎 ' + (w ? nfr(w.e) : '…') + _T_(' Éclats') + '</div><button class="t2wbtn p o" data-a="eclats">' + _T_('💳 Acheter des Éclats') + '</button></div></div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Coffres de cartes') + '</div><div class="t2chs">' + ['bois', 'or', 'magie'].map(k => {
           const c = D ? D.chests[k] : { e: '…', n: '…' };
-          return '<div class="t2ch"><div class="ic">' + CHIMG(k) + '</div><b>' + _T_(CHEST[k][0]) + '</b><small>' + c.n + _T_(' cartes') + ' · ' + _T_(CHEST[k][1]) + '</small><button class="t2buy" data-buy="chest:' + k + '">💎 ' + c.e + '</button></div>';
-        }).join('') + '</div>' + (D && D.ev.id === 'cards' ? '<p class="t2note">🃏 ' + _T_('Pluie de cartes : une carte en plus par coffre !') + '</p>' : '') + '</div>' +
+          return '<div class="t2ch' + (k === 'magie' ? ' top' : '') + '"><div class="ic">' + CHIMG(k) + (nq > 1 ? '<em class="t2xn o">×' + nq + '</em>' : '') + '</div><b>' + _T_(CHEST[k][0]) + '</b><small>' + c.n + _T_(' cartes') + ' · ' + _T_(CHEST[k][1]) + '</small><button class="t2buy" data-buy="chest:' + k + '">💎 ' + (typeof c.e === 'number' ? nfr(c.e * nq) : c.e) + '</button></div>';
+        }).join('') + '</div><div class="t2qty"><span>' + _T_('Quantité') + '</span><button class="o" data-a="nq-">−</button><b class="o">×' + nq + '</b><button class="o" data-a="nq+">+</button><button class="t2rt" data-a="rates">📊 ' + _T_('Taux') + '</button></div>' + (D && D.ev.id === 'cards' ? '<p class="t2note">🃏 ' + _T_('Pluie de cartes : une carte en plus par coffre !') + '</p>' : '') + '</div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Tours') + '</div><div class="t2chs">' + (D ? D.packs : [[25, 30], [80, 80], [250, 200]]).map((p, i) =>
           '<div class="t2ch"><div class="ic">' + SYM.bolt + '</div><b>+' + p[0] + _T_(' tours') + '</b><small>' + (i === 2 ? _T_('Le meilleur prix') : i === 1 ? _T_('Populaire') : '') + '</small><button class="t2buy" data-buy="pack:' + i + '">💎 ' + p[1] + '</button></div>').join('') + '</div></div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Pièces') + '</div><div class="t2row"><button class="t2wbtn o" data-a="buyc">' + _T_('💎 → 🪙 Acheter') + '</button><button class="t2wbtn g o" data-a="conv">' + _T_('🪙 → 💎 Convertir') + '</button></div><p class="t2note">' + (D ? nfr(D.cpp) + _T_(' pièces = ') + D.rate + _T_(' Éclats · encore ') + nfr(D.xleft) + _T_(' 💎 convertibles aujourd’hui') : '') + '</p></div></div>';
@@ -495,14 +639,14 @@ export function tmMake(ctx) {
       T.map((x, i) => '<div class="t2trow' + (x.me ? ' me' : '') + '"><em>' + (med[i] || i + 1) + '</em><span>' + esc(x.p) + '</span><small>' + _T_('Village') + ' ' + x.lv + ' · ' + x.st + '★</small></div>').join('');
   }
   function card(i, cls) {
-    const n = D ? D.cd[i] : 0, s = D ? D.cs[i] : 1, c = CARDS[i];
+    const n = D ? D.cd[i] : 0, s = D ? D.cs[i % 9] : 1, c = CARDS[i];
     return '<button class="t2card' + (n ? '' : ' no') + (cls || '') + '" data-nw="' + _T_('NOUVELLE') + '" data-card="' + i + '" style="--r:' + RAR[s - 1] + '"><span class="st">' + '★'.repeat(s) + '</span><i>' + c[0] + '</i><span class="nm">' + (n ? _T_(c[1]) : '?') + '</span>' + (n > 1 ? '<span class="n">+' + (n - 1) + '</span>' : '') + '</button>';
   }
   function drawEnergy() {
     if (!D || tab !== 'slot') return; const i = q('#t2ni'); if (!i) return;
     i.style.width = Math.min(100, D.s / D.max * 100) + '%'; q('#t2ns').textContent = nfr(D.s) + '/' + D.max;
     const go = q('#t2go'), b = q('#t2bet'); if (b) b.textContent = '×' + bet;
-    if (go) { go.disabled = busy && !auto; go.classList.toggle('auto', auto); go.querySelector('b').textContent = auto ? 'AUTO' : D.s < bet ? (D.s ? _T_('MISE') : _T_('PLUS DE TOURS')) : _T_('TOURNER'); go.querySelector('small').textContent = auto ? _T_('Touche pour arrêter') : D.s < bet ? (D.s ? _T_('Baisse la mise') : _T_('Touche pour en acheter')) : _T_('Maintiens : tours auto'); }
+    if (go) { go.disabled = busy && !auto; go.classList.toggle('auto', auto); go.querySelector('b').textContent = auto ? 'AUTO' : D.s < bet ? (D.s ? _T_('MISE') : _T_('PLUS DE TOURS')) : _T_('JOUER'); go.querySelector('small').textContent = auto ? _T_('Touche pour arrêter') : D.s < bet ? (D.s ? _T_('Baisse la mise') : _T_('Touche pour en acheter')) : _T_('Maintiens : tours auto'); }
     clock();
   }
   function msg(h, big) { const m = q('#t2msg'); if (!m) return; m.className = 't2msg o' + (big ? ' big' : ''); m.innerHTML = h; }
@@ -525,6 +669,7 @@ export function tmMake(ctx) {
     const tb = t.closest('[data-tab]'); if (tb) { if (busy && !auto) return; tab = tb.dataset.tab; snd(500, .04, 'triangle', .03); drawAll(); return; }
     const b = t.closest('[data-b]'); if (b && D) { build(+b.dataset.b); return; }
     const c = t.closest('[data-card]'); if (c && D) { cardTap(+c.dataset.card); return; }
+    const sr = t.closest('[data-ser]'); if (sr && D) { const k = +sr.dataset.ser; if (k >= D.unl) { toast(_T_('Série débloquée au village ') + serLv(k)); return; } ser = k; snd(500, .04, 'triangle', .03); drawMain(); return; }
     const by = t.closest('[data-buy]'); if (by && D) { buy(by); return; }
     const a = t.closest('[data-a]'); if (!a) return;
     const k = a.dataset.a;
@@ -535,6 +680,9 @@ export function tmMake(ctx) {
     else if (k === 'ev' || k === 'evn') evPop(k === 'ev');
     else if (k === 'daily') daily();
     else if (k === 'buyc' || k === 'conv') coins(k);
+    else if (k === 'nq-' || k === 'nq+') { nq = Math.max(1, Math.min(D ? D.nmax : 10, nq + (k === 'nq+' ? 1 : -1))); snd(500, .04, 'triangle', .03); drawMain(); }
+    else if (k === 'rates') rates();
+    else if (k === 'dups') dups();
   }
   function stripSpin(on) {
     root.querySelectorAll('.t2strip').forEach((s, k) => {
@@ -629,27 +777,75 @@ export function tmMake(ctx) {
       },
     });
   }
-  async function chestOpen(kind, ids, series, quick) {
-    const before = lastCd || D.cd.map((x, i) => Math.max(0, x - ids.filter(j => j === i).length));
-    const isNew = i => !before[i];
-    await pop('<h3 class="o">' + _T_(CHEST[kind][0]) + '</h3><div class="t2chbig" id="t2cb">' + chestSvg(kind) + '</div><p id="t2ct">' + _T_('Touche le coffre pour l’ouvrir') + '</p><div class="t2got" id="t2cg"></div><button class="t2ok o" data-p="ok" id="t2co" style="display:none">' + _T_('Super !') + '</button>', {
-      x: false,
-      init: o => {
-        const go = () => {
-          if (o.dataset.op) return; o.dataset.op = 1; const cb = o.querySelector('#t2cb'); cb.classList.add('open'); snd(300, .1, 'square', .05, 400); buzz([30, 30, 60]);
-          setTimeout(() => {
-            cb.style.display = 'none'; o.querySelector('#t2ct').textContent = ids.length > 1 ? ids.length + _T_(' cartes !') : _T_('1 carte !'); const g = o.querySelector('#t2cg'); const seen = new Set();
-            ids.forEach((id, k) => setTimeout(() => { const nw = isNew(id) && !seen.has(id); seen.add(id); g.insertAdjacentHTML('beforeend', card(id, nw ? ' new' : '').replace('class="t2card no', 'class="t2card').replace('<span class="nm">?</span>', '<span class="nm">' + _T_(CARDS[id][1]) + '</span>')); snd(600 + 80 * D.cs[id], .06, 'triangle', .05); if (D.cs[id] >= 4) { confetti(40); buzz([40, 30, 40]); } }, 260 * k));
-            setTimeout(() => { const ok = o.querySelector('#t2co'); ok.style.display = ''; if (auto || quick) setTimeout(() => ok.isConnected && ok.click(), auto ? 900 : 4000); }, 260 * ids.length + 200);
-          }, 520);
-        };
-        o.querySelector('#t2cb').addEventListener('click', go); if (auto || quick) setTimeout(go, auto ? 400 : 900);
-      },
-    });
+  // ---------- coffres : ouverture animée, un par un (jusqu'à 10), avec « Tout ouvrir » ----------
+  function chestOpen(kind, ids, series, quick) { return openChests([{ k: kind, cards: ids }], series, quick); }
+  async function openChests(list, series, quick) {
+    const before = (lastCd || D.cd).slice(), seen = new Set(), isNew = id => !before[id] && !seen.has(id);
+    const cardHtml = (id, nw, x) => card(id, nw ? ' new' : '').replace('class="t2card no', 'class="t2card').replace('<span class="nm">?</span>', '<span class="nm">' + _T_(CARDS[id][1]) + '</span>').replace(x > 1 ? /<span class="n">[^<]*<\/span>/ : /^$/, '').replace('</button>', (x > 1 ? '<span class="n">×' + x + '</span>' : '') + '</button>');
+    for (let n = 0; n < list.length; n++) {
+      if (!root) return;
+      const { k, cards } = list[n], last = n === list.length - 1;
+      const v = await pop('<div class="t2cx"><div class="t2cxh o">' + _T_(CHEST[k][0]) + (list.length > 1 ? '<small>' + (n + 1) + ' / ' + list.length + '</small>' : '') + '</div>' +
+        '<div class="t2cxs" id="t2cs"><i class="t2rays"></i><i class="t2flash"></i><div class="t2cxb" id="t2cb">' + CHIMG(k) + '</div></div>' +
+        '<p class="t2cxt" id="t2ct">' + _T_('Touche le coffre !') + '</p><div class="t2got" id="t2cg"></div>' +
+        '<div class="t2cxa"><button class="t2ok o" data-p="ok" id="t2co" hidden>' + (last ? _T_('Super !') : _T_('Coffre suivant')) + '</button>' + (list.length - n > 2 ? '<button class="t2skip" data-p="all" id="t2ca">' + _T_('Tout ouvrir') + '</button>' : '') + '</div></div>', {
+        x: false, cls: 'chx',
+        init: o => {
+          const go = () => {
+            if (o.dataset.op) return; o.dataset.op = 1; const cb = o.querySelector('#t2cb'), sc = o.querySelector('#t2cs');
+            cb.classList.add('shk'); snd(180, .35, 'square', .04, 300); buzz([20, 40, 20, 40, 60]);
+            setTimeout(() => {
+              sc.classList.add('boom'); snd(300, .12, 'square', .05, 600); chord([523, 784, 1047], 40, .07); buzz(60);
+              o.querySelector('#t2ct').textContent = cards.length > 1 ? cards.length + _T_(' cartes !') : _T_('1 carte !'); const g = o.querySelector('#t2cg');
+              cards.forEach((id, j) => setTimeout(() => { const nw = isNew(id); seen.add(id); g.insertAdjacentHTML('beforeend', cardHtml(id, nw)); snd(600 + 80 * D.cs[id % 9], .05, 'triangle', .04); if (D.cs[id % 9] >= 4) { buzz([30, 30, 30]); confetti(D.cs[id % 9] >= 5 ? 50 : 20); } }, 380 + 230 * j));
+              setTimeout(() => { const ok = o.querySelector('#t2co'); ok.hidden = false; if (auto || quick) setTimeout(() => ok.isConnected && ok.click(), auto ? 900 : 4000); }, 380 + 230 * cards.length + 150);
+            }, 650);
+          };
+          o.querySelector('#t2cs').addEventListener('click', go); if (auto || quick) setTimeout(go, auto ? 400 : 900);
+        },
+      });
+      if (v === 'all') {
+        // tous les coffres restants d'un coup : récap des cartes (×n)
+        const rest = list.slice(n).flatMap(x => x.cards), cnt = new Map(); rest.forEach(id => cnt.set(id, (cnt.get(id) || 0) + 1));
+        const order = [...cnt.keys()].sort((a, b) => D.cs[b % 9] - D.cs[a % 9]);
+        confetti(60); chord([523, 659, 784, 1047], 50, .08);
+        await pop('<h3 class="o">' + (list.length - n) + _T_(' coffres ouverts') + '</h3><p>' + rest.length + _T_(' cartes !') + '</p><div class="t2got">' + order.map(id => { const nw = isNew(id); seen.add(id); return cardHtml(id, nw, cnt.get(id)); }).join('') + '</div><button class="t2ok o" data-p="ok">' + _T_('Super !') + '</button>', { x: false, cls: 'chx' });
+        break;
+      }
+    }
     lastCd = D.cd.slice();
     if (series && series.length) await seriesPop(series);
   }
-  function seriesPop(series) { confetti(90); chord([523, 659, 784, 1047, 1319, 1568], 70, .1); buzz([40, 40, 40, 40, 120]); return pop('<h3 class="o">' + _T_('Collection complète !') + '</h3><div class="big">👑</div><p>' + _T_('Tu as les 9 Trésors TWIKAP.') + '</p><p style="font-size:22px;font-family:inherit">⚡ +' + series.reduce((a, x) => a + x.spins, 0) + _T_(' tours') + '</p><button class="t2ok o" data-p="ok">' + _T_('Génial !') + '</button>'); }
+  // fin de village : mini-carte (village d'avant, celui où tu arrives, le suivant), récompenses, puis le coffre
+  async function villageDone(r) {
+    const lv = D.lv, node = (l, c, lab) => { const soon = l > 40; return '<div class="t2node ' + c + '"><div class="t2nimg"' + (soon ? '' : ' style="background-image:url(tm/isl-' + String((l - 1) % 40).padStart(2, '0') + '.webp)"') + '>' + (soon ? '🚧' : c === 'done' ? '<b>✓</b>' : c === 'nx' ? '<b>🔒</b>' : '') + '</div><small class="o">' + lab + '</small></div>'; };
+    const vc = r.vchest || { k: 'bois', cards: [] };
+    confetti(120); chord([523, 659, 784, 1047, 1319, 1568], 70, .1); buzz([40, 40, 40, 40, 120]);
+    await pop('<div class="t2cx"><div class="t2cxh o">' + _T_('Village terminé !') + '</div>' +
+      '<div class="t2map"><svg viewBox="0 0 300 120" preserveAspectRatio="none"><path d="M45 85 C95 20,125 20,150 60 S215 105,255 40" fill="none" stroke="#fde68a" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/></svg>' +
+      node(lv - 1, 'done', _T_('Village') + ' ' + (lv - 1)) + node(lv, 'cur', _T_('Village') + ' ' + lv) + node(lv + 1, 'nx', lv + 1 > 40 ? _T_('À venir') : _T_('Village') + ' ' + (lv + 1)) +
+      '<span class="t2pin">📍</span></div>' +
+      '<p class="t2cxt">' + (D.soon ? _T_('Tu as construit les 40 villages !') : _T_('Bienvenue au village ') + lv + ' : <b>' + esc(vTitle()) + '</b>') + '</p>' +
+      '<div class="t2rw"><span>⚡ +10</span><span>💎 +' + (r.bonus || 0) + '</span><span class="ch">' + CHIMG(vc.k) + '<small>' + _T_(CHEST[vc.k][0]) + '</small></span></div>' +
+      (r.newser ? '<p class="t2cxt">🃏 ' + _T_('Nouvelle série débloquée : ') + '<b>' + _T_(SER[r.newser - 1][0]) + '</b></p>' : '') +
+      '<div class="t2cxa"><button class="t2ok o" data-p="ok">' + _T_('Ouvrir le coffre') + '</button></div></div>', { x: false, cls: 'chx' });
+    if (vc.cards.length) await openChests([vc], r.series);
+    else if (r.series) await seriesPop(r.series);
+  }
+  function rates() {
+    if (!D) return; const K = ['bois', 'or', 'magie'], pc = (w, i) => { const t = w.reduce((a, x) => a + x, 0); return w[i] ? Math.round(w[i] / t * 100) + ' %' : '—'; };
+    pop('<h3 class="o">' + _T_('Taux des coffres') + '</h3><table class="t2tab"><tr><th></th>' + K.map(k => '<th>' + CHIMG(k) + '</th>').join('') + '</tr>' +
+      [0, 1, 2, 3, 4].map(i => '<tr><td style="color:' + RAR[i] + '">' + '★'.repeat(i + 1) + '</td>' + K.map(k => '<td>' + pc(D.chests[k].w, i) + '</td>').join('') + '</tr>').join('') +
+      '<tr><td>' + _T_('Cartes') + '</td>' + K.map(k => '<td>' + D.chests[k].n + '</td>').join('') + '</tr></table>' +
+      '<p style="font-size:13px;text-align:left">• ' + _T_('Coffre en or : la 1re carte est ★★★ ou mieux.') + '<br>• ' + _T_('Coffre magique : la 1re carte est ★★★★ ou mieux. C’est le seul qui donne des ★★★★★.') + '<br>• ' + _T_('Fin de village : coffre en bois ou en or au hasard, coffre magique tous les 10 villages.') + '<br>• ' + _T_('Les cartes viennent de tes séries débloquées : ') + D.unl + '/' + SER.length + '.</p>');
+  }
+  async function dups() {
+    if (!D) return; const ids = D.cd.map((n, i) => n > 1 ? i : -1).filter(i => i >= 0);
+    if (!ids.length) { toast(_T_('Pas encore de doubles : ouvre des coffres !')); return; }
+    const v = await pop('<h3 class="o">' + _T_('Mes doubles') + '</h3><p style="font-size:13px">' + _T_('Touche une carte pour l’envoyer à un ami.') + '</p><div class="t2got">' + ids.map(i => card(i).replace('data-card=', 'data-p=')).join('') + '</div>');
+    if (v != null && v !== 'x' && v !== 'ok') cardTap(+v);
+  }
+  function seriesPop(series) { confetti(90); chord([523, 659, 784, 1047, 1319, 1568], 70, .1); buzz([40, 40, 40, 40, 120]); return pop('<h3 class="o">' + _T_('Série complète !') + '</h3><div class="big">👑</div><p>' + series.map(x => '<b>' + _T_(SER[x.s] ? SER[x.s][0] : '') + '</b>').join(', ') + '</p><p style="font-size:22px;font-family:inherit">⚡ +' + series.reduce((a, x) => a + x.spins, 0) + _T_(' tours') + '</p><button class="t2ok o" data-p="ok">' + _T_('Génial !') + '</button>'); }
   async function build(i) {
     if (busy || !D) return; const k = D.b[i], dm = D.dm[i];
     if (!dm && k >= D.stars) { toast(_T_('Ce bâtiment est terminé.')); return; }
@@ -659,14 +855,14 @@ export function tmMake(ctx) {
     busy = true; const prevC = D.c, r = await api(dm ? 'repair' : 'build', { i }); busy = false; if (!root) return;
     if (!r || !r.ok) { if (r && r.tm) D = r.tm; toast((r && r.error) || _T_('Erreur, réessaie.')); drawAll(); return; }
     D = r.tm; if (r.e != null && ctx.wal()) ctx.wal().e = r.e; countUp(prevC, D.c); drawNav(); drawMain();
-    if (r.village) { confetti(120); chord([523, 659, 784, 1047, 1319, 1568], 70, .1); buzz([40, 40, 40, 40, 120]); await pop('<h3 class="o">' + _T_('Village terminé !') + '</h3><div class="big">🏆</div><p style="font-size:20px;font-family:inherit">⚡ +10 · 💎 +' + (r.bonus || 0) + '</p><p>' + _T_('Bienvenue au village ') + D.lv + ' : <b>' + esc(vTitle()) + '</b></p><button class="t2ok o" data-p="ok">' + _T_('En route !') + '</button>'); drawAll(); return; }
+    if (r.village) { await villageDone(r); drawAll(); return; }
     const el = root.querySelector('.t2bd[data-b="' + i + '"]'); if (el) { el.classList.add('up'); if (!dm) sparks(el); }
     snd(dm ? 500 : 700, .06, 'triangle', .05, 300); buzz(20); if (!dm) chord([660, 880], 50, .06);
   }
   async function cardTap(i) {
     const n = D.cd[i]; if (!n) { toast(_T_('Tu n’as pas encore cette carte : ouvre des coffres !')); return; }
     const c = CARDS[i];
-    if (n < 2) { pop('<h3 class="o">' + _T_(c[1]) + '</h3><div class="big">' + c[0] + '</div><p style="color:#f59e0b;font-size:20px;font-family:inherit">' + '★'.repeat(D.cs[i]) + '</p><p>' + _T_('Pas de double à envoyer pour l’instant.') + '</p>'); return; }
+    if (n < 2) { pop('<h3 class="o">' + _T_(c[1]) + '</h3><div class="big">' + c[0] + '</div><p style="color:#f59e0b;font-size:20px;font-family:inherit">' + '★'.repeat(D.cs[i % 9]) + '</p><p>' + _T_('Pas de double à envoyer pour l’instant.') + '</p>'); return; }
     const fr = (ctx.friends() || []).slice(0, 30);
     if (!fr.length) { toast(_T_('Ajoute des amis dans Social pour leur envoyer des cartes.')); return; }
     const to = await pop('<h3 class="o">' + _T_('Envoyer à un ami') + '</h3><div class="big">' + c[0] + '</div><p>' + _T_('Tu as ') + (n - 1) + _T_(' double(s) de ') + '<b>' + _T_(c[1]) + '</b>.</p>' + fr.map(f => '<button class="t2wbtn o" style="display:block;width:100%;margin:6px 0" data-p="' + esc(f.id) + '">' + esc(f.name) + '</button>').join(''));
@@ -679,10 +875,10 @@ export function tmMake(ctx) {
     if (busy) return; const [kind, k] = btn.dataset.buy.split(':');
     if (!btn.classList.contains('sure')) { root.querySelectorAll('.t2buy.sure').forEach(x => { x.classList.remove('sure'); x.textContent = x.dataset.t; }); btn.dataset.t = btn.textContent; btn.classList.add('sure'); btn.textContent = _T_('Confirmer ?'); setTimeout(() => { if (btn.isConnected && btn.classList.contains('sure')) { btn.classList.remove('sure'); btn.textContent = btn.dataset.t; } }, 3500); return; }
     busy = true; btn.disabled = true; lastCd = D.cd.slice();
-    const r = await api(kind, { k: kind === 'pack' ? +k : k }); busy = false; if (!root) return;
+    const r = await api(kind, kind === 'pack' ? { k: +k } : { k, n: nq }); busy = false; if (!root) return;
     if (!r || !r.ok) { btn.disabled = false; btn.classList.remove('sure'); btn.textContent = btn.dataset.t; toast((r && r.error) || _T_('Erreur, réessaie.')); return; }
     D = r.tm; if (r.e != null && ctx.wal()) ctx.wal().e = r.e; drawTop(); drawNav();
-    if (kind === 'chest') await chestOpen(k, r.cards, r.series);
+    if (kind === 'chest') await openChests(r.opens || [{ k, cards: r.cards }], r.series);
     else { toast('⚡ +' + r.got + _T_(' tours !')); chord([660, 880, 1100], 60, .08); confetti(30); }
     drawMain();
   }
@@ -718,7 +914,7 @@ export function tmMake(ctx) {
   function menu() {
     pop('<h3 class="o">TwikapMaster</h3><p style="text-align:left">' + _T_('🎰 <b>Machine</b> : 3 symboles identiques = gain. 🪙 💰 = pièces · 🎁 coffre = pièces + carte · 🔨 = attaque un voisin · 🦝 = pillage · 🛡️ = bouclier (3 max) · ⚡ = tours en plus. Maintiens TOURNER pour les tours auto.') + '</p>' +
       '<p style="text-align:left">' + _T_('🏘️ <b>Village</b> : monte les 5 bâtiments au niveau 5 pour passer au village suivant (+10 tours, +100 💎). 200 villages à construire ! Tes voisins peuvent abîmer tes bâtiments : répare-les.') + '</p>' +
-      '<p style="text-align:left">' + _T_('🃏 <b>Cartes</b> : 9 Trésors à collectionner dans les coffres de la boutique. La collection complète rapporte des tours. Envoie tes doubles à tes amis.') + '</p>' +
+      '<p style="text-align:left">' + _T_('🃏 <b>Cartes</b> : 20 séries de 9 cartes, débloquées au fil des villages. Chaque série complète rapporte des tours. Les ★★★★★ ne sortent que du coffre magique. Envoie tes doubles à tes amis.') + '</p>' +
       '<p style="text-align:left">' + _T_('⏱️ <b>Événements</b> : un bonus différent toutes les 6 heures, et un cadeau de tours chaque jour.') + '</p>' +
       '<p style="text-align:left">' + _T_('⚡ 1 tour revient toutes les 12 minutes (50 max).') + '</p>' +
       '<div class="t2row"><button class="t2wbtn o" data-p="ok">' + _T_('Compris') + '</button><button class="t2wbtn o" style="border-color:#7f1d1d;background:linear-gradient(#f87171,#dc2626)" data-p="quit">' + _T_('Quitter') + '</button></div>').then(v => { if (v === 'quit') close(); });
