@@ -1328,7 +1328,7 @@ async function wSpin(sup,free){if(wBusy||!wal)return;const paid=!sup&&!free&&isP
   wRot=wRot+1800+(((target-wRot)%360)+360)%360;g.style.transition='transform 4.6s cubic-bezier(.12,.72,.08,1),--wr 4.6s cubic-bezier(.12,.72,.08,1)';g.style.transform='rotate('+wRot+'deg)';g.style.setProperty('--wr',wRot+'deg');
   [0,90,180,270,360,460,570,690,820,960,1110,1280,1470,1690,1940,2230,2570,2960,3420,3950].forEach(t=>setTimeout(()=>snd(900,.02,'square',.025),t));
   await new Promise(r=>setTimeout(r,4700));
-  wal=res.w;walAt=Date.now();wheelBadge();chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
+  wal=res.w;walAt=Date.now();wheelBadge();if(res.noads)setTimeout(()=>{toast(_T_('🚫 JACKPOT RARE ! 1 mois sans bandeaux de pub !'));chord([523,659,784,1047,1319,1568],80,.12);buzz([60,40,60,40,120])},900);chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
   if(wOv){const d=document.createElement('div');d.className='wwin';d.innerHTML=(mode==='super'?_T_('<em>⚡ SUPER TWIST ⚡</em>'):'')+'<b>+'+res.win+_T_('</b><span>Éclats 💎</span>')+(note?'<small>'+note+'</small>':'')+_T_('<small>Touche pour continuer</small>');d.onclick=()=>d.remove();wOv.querySelector('.whl').appendChild(d);setTimeout(()=>d.remove(),3500);if(res.win>=200||mode==='super')confetti(wOv.querySelector('.whl'),mode==='super'||res.win>=500?150:90)}
   if(cur==='social'&&tab==='me')render()
  }finally{wBusy=false;wLabels();wUpd();wLoad()}}
@@ -1402,6 +1402,32 @@ function iapHtml(){const L=iapSt;if(L==='web')return '';let h=_T_('<h4>💳 Ache
  if(L!=='ok')return h+_T_('<p class="mut tiny">Chargement…</p>');
  const p0=IAPL.map(x=>iapProds.find(p=>p.identifier===x.id)).find(Boolean),r0=p0&&+p0.price>0?IAPL.find(x=>x.id===p0.identifier).e/+p0.price:0;
  return h+'<div class="biap">'+IAPL.map(x=>{const pr=iapProds.find(p=>p.identifier===x.id),bn=pr&&r0&&+pr.price>0?Math.round((x.e/+pr.price/r0-1)*100):0;return pr?'<button class="wlink" data-b="iap" data-p="'+x.id+'"'+(iapBusy?' disabled':'')+'>'+(bn>=5?'<em>+'+bn+' %</em>':'')+uiImg(x.e>=8000?'ch-royal':x.e>=3500?'ch-purple':x.e>=1200?'gempile':'gems2','biapi')+'<b>💎 '+nfr(x.e)+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+_T_('</div><p class="mut tiny">Paiement sécurisé par Google Play. Les Éclats servent seulement dans TWIKAP.</p>')}
+// ----- Sans pub : bandeau en bas des menus, de Tongkitong et de TwikapMaster ; retiré par l'abonnement Google Play ou le lot « Stop pub » de la roue (wal.af = date de fin) -----
+const noAds=()=>!!(wal&&wal.af>Date.now());
+function bnWant(){if(noAds()||document.querySelector('.whl-ov,.bubov,.news,.bugv,#upd,.cv-top'))return false;
+ if(window.__tkBack||TMX.isOpen())return true;
+ if(cur==='social')return !(tab==='chat'||tab==='rank');
+ return !cur||cur==='settings'}
+setInterval(()=>{if(document.hidden||!STORE)return;ads().then(a=>{if(a.bannerSupported())a.bannerSet(bnWant())}).catch(()=>{})},1500);
+let subSt=null,subProds=[],subBusy=false;
+async function subLoad(){if(subSt==='ok'||subSt==='load')return;if(!(Capacitor.getPlatform()==='android'&&STORE)){subSt='web';return}if(!iapOk()){subSt='old';return}
+ subSt='load';try{iapMod=iapMod||await import('@capgo/native-purchases');const P=iapMod.NativePurchases;const sup=await P.isBillingSupported();if(!sup||!sup.isBillingSupported){subSt='off';return}
+  const r=await P.getProducts({productIdentifiers:['sans_pub'],productType:iapMod.PURCHASE_TYPE.SUBS});subProds=(r&&r.products)||[];subSt=subProds.length?'ok':'none';subRecover()}catch(_){subSt='off'}finally{bubRender()}}
+async function subSend(token,quiet){const r=await on.api('iapsub',{product:'sans_pub',token});if(r&&r.ok){if(r.w){wal=r.w;wheelBadge()}if(r.active&&!quiet){toast(_T_('✅ Plus de bandeaux ! Merci pour ton soutien ❤️'));chord([523,659,784,1047],70,.1)}return true}
+ if(!quiet)toast((r&&r.error)||_T_('Abonnement pas encore vérifié, réessaie dans un instant.'));return false}
+// à chaque lancement : le serveur revérifie l'abonnement chez Google (renouvellement, résiliation)
+async function subRecover(){if(!iapMod||!me)return;try{const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.SUBS});
+ for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&p.productIdentifier==='sans_pub')await subSend(p.purchaseToken,true)}catch(_){}}
+async function subBuy(plan){if(subBusy||!iapMod||!me)return;subBusy=true;bubRender();
+ try{const a=await on.api('iapacct');const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:'sans_pub',planIdentifier:plan,productType:iapMod.PURCHASE_TYPE.SUBS,autoAcknowledgePurchases:true,appAccountToken:a&&a.acct||undefined});
+  if(!tr||!tr.purchaseToken){toast(_T_('Achat non terminé.'));return}
+  let ok=false;for(let k=0;k<3&&!ok;k++){ok=await subSend(tr.purchaseToken,k<2);if(!ok)await new Promise(z=>setTimeout(z,2000))}}
+ catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
+ finally{subBusy=false;bubRender()}}
+function subHtml(){if(subSt==='web'||subSt==='old'||subSt==='off'||subSt==='none')return '';let h=_T_('<h4>🚫 Sans pub</h4>');
+ if(noAds())return h+_T_('<p class="mut tiny">✅ Bandeaux retirés jusqu’au ')+new Date(wal.af).toLocaleDateString(LOC,{day:'numeric',month:'long',year:'numeric'})+_T_('. Les pubs de la roue restent : elles te donnent des Éclats.</p>');
+ if(subSt!=='ok')return h+_T_('<p class="mut tiny">Chargement…</p>');
+ return h+'<div class="biap">'+[['annuel',_T_('1 an')],['mensuel',_T_('1 mois')]].map(([pl,lb])=>{const pr=subProds.find(p=>p.identifier===pl);return pr?'<button class="wlink" data-b="sub" data-p="'+pl+'"'+(subBusy?' disabled':'')+'><b>'+lb+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+_T_('</div><p class="mut tiny">Retire les bandeaux. Renouvelé automatiquement, annulable à tout moment dans Google Play.</p>')}
 // ----- Bulle TWIKAP+ (façon Messenger) : défis de la semaine, concours, échange des monnaies des jeux, boutique -----
 // petite bulle ronde qu'on déplace où on veut (elle se colle au bord), un appui ouvre le panneau
 let wkD=null,wkAt=0,wkP=null,bubOv=null,bubEl=null,bubHide=true;const XG=SHOP.xchg||{cap:0,g:{}};
@@ -1419,16 +1445,16 @@ function bubRender(){if(!bubOv)return;const w=wkD,P=bubOv.querySelector('.bubb')
  P.innerHTML='<div class="bubh">'+uiImg('tplus','bubhi')+'<b>TWIKAP+</b><span>💎 '+(e!=null?nfr(e):'…')+'</span></div>'+
   _T_('<h4>🏆 Défis de la semaine</h4>')+ch+ct+
   _T_('<h4>💱 Échanger contre des Éclats</h4>')+xs+'<div class="bxcap"><div class="wcbar"><u style="width:'+(w&&XG.cap?Math.round((XG.cap-xl)/XG.cap*100):0)+'%"></u></div><p class="mut tiny">'+_T_('Échangés aujourd’hui : ')+(w?nfr(XG.cap-xl):'…')+' / '+nfr(XG.cap)+' 💎</p></div>'+
-  iapHtml()+_T_('<div class="bubr"><h4>➕ Plus de TWIKAP</h4><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>')+(window.__bubMore?window.__bubMore():'')+'</div>'}
+  iapHtml()+subHtml()+_T_('<div class="bubr"><h4>➕ Plus de TWIKAP</h4><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>')+(window.__bubMore?window.__bubMore():'')+'</div>'}
 function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML=_T_('<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>');document.body.appendChild(bubOv);
  const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null};
  bubOv.addEventListener('click',async e=>{if(e.target===bubOv||e.target.closest('.x')){close();return}const b=e.target.closest('[data-b]');if(!b||b.disabled)return;const a=b.dataset.b;
-  if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(window.__bubAct&&window.__bubAct(a,close))return;
+  if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(a==='sub'){subBuy(b.dataset.p);return}if(window.__bubAct&&window.__bubAct(a,close))return;
   b.disabled=true;try{
    if(a==='claim'){const r=await on.api('wclaim',{i:+b.dataset.i});if(!r||!r.ok){toast((r&&r.error)||_T_('Erreur, réessaie.'));return}wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('🏆 +'+nfr(r.win)+_T_(' Éclats !'));chord([523,659,784,1047],70,.09);buzz([30,40,30])}
    if(a==='xchg'){const g=b.dataset.g,r=await on.api('xchg',{g,n:xHave(g)});if(!r||!r.ok){toast((r&&r.error)||_T_('Erreur, réessaie.'));return}xTake(g,r.used);wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('💱 '+nfr(r.used)+' '+XG.g[g].u+' → +'+nfr(r.win)+_T_(' Éclats'));chord([660,880],60,.07)}
   }catch(x){toast(_T_('Erreur, réessaie.'))}finally{b.disabled=false;bubBadge();wheelBadge();bubRender()}});
- bubRender();iapLoad();weekGet(true).then(bubRender)}
+ bubRender();iapLoad();subLoad();weekGet(true).then(bubRender)}
 {bubEl=document.createElement('button');bubEl.className='tbub';bubEl.setAttribute('aria-label',_T_('TWIKAP+ : défis, concours, échanges'));bubEl.innerHTML='<b>T</b><i></i>';bubEl.hidden=true;document.body.appendChild(bubEl);
  let pos={s:'r',y:.58};try{pos=Object.assign(pos,JSON.parse(localStorage.getItem('twk_bub')||'{}'))}catch(_){}
  const SZ=54,place=()=>{const y=Math.max(70,Math.min(innerHeight-SZ-90,pos.y*innerHeight));bubEl.style.top=y+'px';bubEl.style.left=(pos.s==='l'?8:innerWidth-SZ-8)+'px'};place();addEventListener('resize',place);
@@ -1440,7 +1466,7 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
  // ouverture sur « click » (et pas pointerup) : sinon, sur téléphone, le clic du même appui tombe sur le fond et referme aussitôt
  bubEl.addEventListener('click',()=>{if(!drag)bubOpen()});
  window.__bubOpen=()=>bubOpen();window.__bubN=()=>{const i=bubEl.querySelector('i');return i.style.display!=='none'?i.textContent:''};
- window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk())iapLoad();const h=hide||!me||st.get('nobub')===1;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h){place();weekGet()}}if(h&&bubOv){bubOv.remove();bubOv=null}};
+ window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk()){iapLoad();subLoad()}const h=hide||!me||st.get('nobub')===1;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h){place();weekGet()}}if(h&&bubOv){bubOv.remove();bubOv=null}};
  setInterval(()=>{if(!bubHide)weekGet()},5*60e3)}
 // ----- TwikapMaster (version test : Fondateur, Co-fondateurs et joueurs invités par l’admin) : machine à sous + village, tout est calculé par le serveur -----
 const COFOI=SHOP.items.filter(i=>i.adm).map(i=>i.id);

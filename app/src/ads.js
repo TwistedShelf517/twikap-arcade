@@ -116,3 +116,20 @@ async function showUnity(uid) {
     return r && r.state === 'COMPLETED' ? 'ok' : 'cancel';
   } catch (e) { lastErr = _T_('Unity : ') + errMsg(e).slice(0, 60); return 'noad'; }
 }
+
+// ----- Bandeau en bas de l'écran (menus, Tongkitong, TwikapMaster) : affiché seulement si un identifiant « banner » est renseigné dans admob.json -----
+let bnShown = false, bnBusy = false;
+const BN = IOS ? CFG.iosBanner : CFG.banner;
+export const bannerSupported = () => !!BN && hasAdMob();
+export async function bannerSet(show) {
+  if (!bannerSupported() || bnBusy || show === bnShown) return;
+  bnBusy = true;
+  try {
+    if (show) {
+      if (!(await initAds()) || !canAds) return;
+      const m = await import('@capacitor-community/admob');
+      await AdMob.showBanner({ adId: BN, adSize: m.BannerAdSize.ADAPTIVE_BANNER, position: m.BannerAdPosition.BOTTOM_CENTER, margin: 0, isTesting: TEST, npa });
+      bnShown = true;
+    } else { await AdMob.removeBanner(); bnShown = false; }
+  } catch (e) { bnShown = false; } finally { bnBusy = false; }
+}
