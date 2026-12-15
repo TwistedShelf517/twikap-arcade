@@ -619,6 +619,30 @@ async function iapAct(env, uid, b, t) {
   }
   return { error: 'Réessaie', status: 503 };
 }
+// Panel fondateur › Options payantes : offrir ou retirer une option payante (ex. écran d'ouverture) à un joueur, sans achat
+async function admUnl(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const f = String(b.f || ''), opt = (SHOP.unlock || []).find(p => p.f === f);
+  if (!opt) return { error: 'Option inconnue', status: 400 };
+  const q = String(b.q || '').trim().slice(0, 30), cq = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (q.length < 2) return { error: 'Écris son pseudo ou son code ami', status: 400 };
+  let found = cq.length === 6 ? await usersByCode(env, cq) : [];
+  if (!found.length) found = await usersByPseudo(env, q);
+  if (!found.length) return { error: 'Aucun joueur avec le pseudo « ' + q + ' » (vérifie les majuscules) ni ce code', status: 404 };
+  if (found.length > 1) return { error: 'Plusieurs joueurs correspondent : utilise son code ami', status: 409 };
+  const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur', code = str(found[0].f, 'code');
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + to), has = bval(w.fields || {}, f);
+    if (b.dry) return { ok: true, pseudo, code, has };
+    const on = !b.off;
+    const r = await commitRaw(env, [
+      { update: { name: DOCS + '/wallet/' + to, fields: { [f]: bv(on) } }, updateMask: { fieldPaths: [f] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
+      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), unl: sv(f), on: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    if (r.ok) return { ok: true, pseudo, code, on };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 async function admCofo(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   // l'admin invite par pseudo exact ou par code ami
@@ -1060,6 +1084,7 @@ async function wheel(env, uid, b) {
   if (act === 'admgift') return await admGift(env, uid, b);
   if (act === 'admfx') return await admFx(env, uid, b);
   if (act === 'admcofo') return await admCofo(env, uid, b);
+  if (act === 'admunl') return await admUnl(env, uid, b);
   if (act === 'admtm') return await admTm(env, uid, b);
   if (act === 'vote') return await voteAct(env, uid, b);
   if (act === 'admvote') return await admVote(env, uid, b);
@@ -1304,7 +1329,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
