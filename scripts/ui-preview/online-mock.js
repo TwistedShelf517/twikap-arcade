@@ -1,0 +1,42 @@
+// Faux module online.js pour l'aperçu local de l'interface (jamais dans le build de prod)
+const noop = () => () => {};
+const now = Date.now();
+const TMV = { c: 1040, s: 50, st: now, next: 0, max: 50, sh: 0, lv: 1, b: [1, 1, 0, 0, 0], dm: [0, 0, 0, 0, 0], stars: 5, soon: false, vi: 0, vr: 1, vname: 'Village des Tongs',
+  costs: [120, 150, 90, 110, 120], rep: [0, 0, 0, 0, 0], xleft: 200, rate: 10, cpp: 100, bets: [1, 2, 3, 5, 10], spins: 3,
+  ev: { id: 'gold', end: now + 3.7e6, next: 'build' }, cd: [2, 1, 0, 1, 0, 0, 1, 0, 0], sr: 0, cs: [1, 1, 2, 2, 3, 3, 4, 4, 5], cfull: 100,
+  chests: { bois: { e: 20, n: 2, min: 0 }, or: { e: 60, n: 3, min: 3 }, magie: { e: 150, n: 4, min: 4 } }, packs: [[25, 30], [80, 80], [250, 200]],
+  daily: true, dnext: now + 3e6, dgift: 15, log: [] };
+const W = { e: 608650, tot: 9000, left: 4, per: 5, next: now + 5e6, ads: 1, need: 3, superReady: false, superUsed: false, rc: false, ra: 0, rn: 3, own: ['f_neon', 'b_gold'],
+  b: '', f: '', n: '', t: '', m: '', s: '', o: '', g: '', c: '', r: '', u: '', deal: '', dp: 0, cr: 0, ssv: false, gm: 0, ns: 0, fx: false, tma: true, exn: 0, gd: false, gs: 3, gn: 15 };
+const WEEK = { wk: '2026-12-14', next: '2026-12-21', contest: null, list: [
+  { label: 'Joue 10 parties', n: 10, r: 50, v: 4, ok: false, got: false }, { label: 'Ouvre 1 coffre', n: 1, r: 40, v: 1, ok: true, got: false },
+  { label: 'Tourne la roue 25 fois', n: 25, r: 100, v: 0, ok: false, got: false }, { label: 'Échange 2 fois la monnaie d’un jeu', n: 2, r: 50, v: 2, ok: true, got: true }],
+  x: { cap: 100, left: 100, g: { tong: 500, carnage: 1000 } } };
+export async function api(op, b = {}) {
+  if (op === 'wheel') return { ok: true, w: W };
+  if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
+  if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
+  if (op === 'week') return { ok: true, week: WEEK, e: W.e };
+  if (op === 'tm') {
+    if (b.op === 'state') return { ok: true, tm: TMV };
+    if (b.op === 'top') return { ok: true, top: [{ p: 'Twist', lv: 3, st: 12, me: true }, { p: 'Luna', lv: 2, st: 7 }, { p: 'Max', lv: 1, st: 4 }] };
+    if (b.op === 'spin') return { ok: true, tm: TMV, r: ['coin', 'bag', 'coin'], win: { c: 25 } };
+    return { ok: true, tm: TMV };
+  }
+  return { ok: true, w: W };
+}
+export function onUser(cb) { setTimeout(() => cb({ uid: 'u1', email: 'a@b.c' }), 50); return () => {}; }
+const PROF = { u1: { pseudo: 'Twist', code: 'ABC234', av: 2, fr: ['u2'], sc: { snake: 120, g2048: 4096 }, xp: 5400, cgu: 1 }, u2: { pseudo: 'Luna', code: 'XYZ987', av: 4, fr: ['u1'], sc: { snake: 90 }, xp: 1200, cgu: 1 } };
+export function watchUsers(cb) { setTimeout(() => cb(PROF, true), 80); return () => {}; }
+export function watchCos(cb) { setTimeout(() => cb({}), 60); return () => {}; }
+export const watchPriv = (u, cb) => { setTimeout(() => cb([]), 60); return () => {}; };
+export const watchPhoto = (u, cb) => { setTimeout(() => cb(''), 60); return () => {}; };
+export const watchReads = noop, watchChat = noop, watchGroups = (u, cb) => { setTimeout(() => cb([]), 60); return () => {}; };
+export const savePriv = async () => {}, saveProfile = async () => {}, saveStats = async () => {}, getStats = async () => null;
+export const google = async () => {}, emailIn = async () => {}, emailUp = async () => {}, resetPwd = async () => {}, deleteAccount = async () => {}, logout = async () => {};
+export const sendCallLog = async () => {}, delMsg = async () => {}, newGroup = async () => ({}), addGroup = async () => {}, setGroup = async () => {};
+export const newDuel = async () => {}, watchDuel = noop, myDuels = async () => [], playDuel = async () => {}, delDuel = async () => {}, getDaily = async () => null, putDaily = async () => {};
+export const sendVideo = async () => {}, sendVoice = async () => {}, reactMsg = async () => {}, sendInvite = async () => {}, sendMsg = async () => {}, markChat = async () => {};
+export const savePhoto = async () => {}, delPhoto = async () => {}, callCreate = async () => ({}), callUpdate = async () => {}, callWatch = noop, callIncoming = noop, callCand = async () => {}, callCands = noop;
+export const saveToken = async () => {}, getPushUrl = () => '', pushStatus = async () => ({}), idToken = async () => '', pushBase = async () => '', push = async () => ({}), enablePush = async () => {}, enableWebPush = async () => {}, reportBug = async () => {};
+export const search = async () => [], lock = async () => {}, unlock = async () => {}, reload = async () => {}, protocol = '', png = async () => '';

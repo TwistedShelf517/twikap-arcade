@@ -302,6 +302,53 @@ function css() {
 .t2top3 div i{display:block;font-style:normal;font-size:28px}.t2top3 div b{display:block;font-weight:400;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t2trow{display:flex;align-items:center;gap:8px;padding:7px 8px;margin:4px 0;border-radius:10px;background:#fff8;font-size:15px}
 .t2trow.me{background:linear-gradient(#fde68a,#fbbf24)}.t2trow em{font-style:normal;width:28px;text-align:center}.t2trow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.t2trow small{font-family:Rubik,sans-serif;font-size:12px;color:#7c5a3a}
+/* ---- refonte v4 : composition plus équilibrée (île pleine largeur, machine plus grande, contrôles regroupés) ---- */
+.t2ban{max-width:calc(100% - 150px);min-width:190px;padding:6px 22px 8px;font-size:21px}
+.t2ban small{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2prog{width:min(250px,calc(100% - 150px));height:24px}
+.t2side.l{right:auto;left:6px}
+.t2vhd{position:absolute;left:0;right:0;top:0;z-index:3;pointer-events:none;padding-bottom:10px}
+.t2scene.art{background:linear-gradient(#5ec2f2,#9fdcf7 45%,#d8f1fb)}
+.t2artbg{opacity:.85}
+.t2art{transform:translateX(-50%);will-change:transform}
+@keyframes t2float{50%{transform:translate(-50%,-6px)}}
+.t2art .t2bd i{filter:drop-shadow(0 6px 3px #0006)}
+.t2art .t2bd u{font-size:12px;padding:0 4px;border-radius:8px;background:#0005}
+.t2bcs{gap:6px;padding:8px 8px 10px;background:linear-gradient(#0000,#0004 40%);margin-top:-30px;position:relative;z-index:3}
+.t2bc{border-radius:14px;padding:5px 2px 0;transition:transform .12s}
+.t2bc:active{transform:translateY(2px)}
+.t2bc .ss{font-size:11px;letter-spacing:0}
+.t2bc i{font-size:32px;line-height:40px}
+.t2bc em{font-size:13px;line-height:22px;border-radius:0 0 10px 10px}
+.t2bc.can{border-color:#2f9e1b;box-shadow:0 3px 0 ${O},0 0 0 2px #86ef5b88}
+.t2slot{justify-content:center;gap:clamp(10px,2.6vh,26px);padding-top:8px}
+.t2mach{width:min(440px,calc(100% - 64px));margin:20px auto 0;padding:12px}
+.t2mach:before{left:22px;right:22px}
+.t2mach>.t2glow{position:absolute;inset:-40px -60px;z-index:-2;border-radius:50%;background:radial-gradient(closest-side,#fff7c2aa,#fde04733 55%,transparent);pointer-events:none;animation:t2breathe 3s ease-in-out infinite}
+@keyframes t2breathe{50%{opacity:.55}}
+.t2reel{--h:clamp(82px,min(27vw,15vh),140px)}
+.t2win{padding:9px;gap:8px}
+.t2info{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.t2msg{margin:0 auto;min-height:32px;padding:4px 16px;border-radius:16px;background:#0006;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.t2nrg{margin:0 auto;width:min(320px,76%);height:32px}
+.t2nrg span{font-size:19px;line-height:26px}
+.t2nx{margin-top:-2px;font-size:13px}
+.t2ctl{margin:0 auto calc(10px + var(--sab,0px) * 0);padding:6px 0 12px;gap:12px}
+.t2spin{width:min(250px,58vw);height:88px}
+.t2bet{width:68px;height:68px;font-size:24px}
+.t2ch{padding:8px 4px 0;justify-content:flex-start}.t2ch .t2buy{margin-top:auto}.t2ch small{margin-bottom:4px}.t2ch .ic{width:72px;height:72px}.t2ch b{font-size:14px;margin-top:2px}.t2ch small{font-size:11px;line-height:1.25;min-height:28px;padding:0 2px}
+.t2buy{font-size:16px;padding:7px 0}
+.t2box{padding:12px}
+.t2top3 div{max-width:120px;box-shadow:inset 0 3px 0 #fff6}
+.t2trow{padding:9px 10px;font-size:16px}
+.t2pays{display:flex;justify-content:center;gap:4px;width:min(440px,calc(100% - 20px));margin:0 auto;padding:6px 6px 5px;border-radius:16px;background:#0004;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.t2pays>*{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;color:#fff}
+.t2pays i{display:block;width:30px;height:30px;font-style:normal}
+.t2pays small{font-family:Rubik,sans-serif;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-shadow:0 1px 2px #000}
+.t2pays button{border:0;background:none;padding:0;font-size:22px;line-height:30px;color:#fff}
+@media (max-height:700px){.t2pays{display:none}}
+@media (max-height:700px){.t2mach{margin-top:12px}.t2reel{--h:clamp(70px,min(24vw,13vh),110px)}.t2spin{height:74px}.t2spin b{font-size:29px}.t2bet{width:58px;height:58px}.t2ctl{padding:2px 0 8px}}
+@media (max-width:360px){.t2ban{max-width:calc(100% - 120px);min-width:0;font-size:18px}.t2prog{width:calc(100% - 130px)}.t2mach{width:calc(100% - 52px)}}
 @media (prefers-reduced-motion:reduce){.tm2 *,.tm2 *:before,.tm2 *:after{animation-duration:.01s!important;animation-iteration-count:1!important}}
 `;
   document.head.appendChild(s);
@@ -371,6 +418,7 @@ export function tmMake(ctx) {
     const e = EVD[D.ev.id], n = EVD[D.ev.next];
     return '<div class="t2side' + (lo ? ' lo' : '') + '"><button class="t2ev glow" data-a="ev" style="--c:' + e[3] + '">' + e[0] + '<small id="t2evt">' + hms(D.ev.end - Date.now()) + '</small></button>' +
       '<button class="t2ev dim" data-a="evn" style="--c:' + n[3] + '">' + n[0] + '<small>' + _T_('ensuite') + '</small></button>' +
+      '</div><div class="t2side l">' +
       '<button class="t2ev" data-a="daily" style="--c:#ec4899">' + GIFT + (D.daily ? '<b>!</b><small>' + _T_('prêt') + '</small>' : '<small id="t2dt">' + hms(D.dnext - Date.now()) + '</small>') + '</button></div>';
   }
   function banner() {
@@ -379,20 +427,25 @@ export function tmMake(ctx) {
     if (D.soon) return '<div class="t2ban o">' + _T_('Village') + ' ' + D.lv + '<small>' + esc(vTitle()) + '</small></div>';
     return '<div class="t2ban o">' + _T_('Village') + ' ' + D.lv + '<small>' + esc(vTitle()) + '</small></div><div class="t2prog"><i style="width:' + Math.round(done / tot * 100) + '%"></i><span class="o">' + done + '/' + tot + '</span></div>';
   }
-  // taille de l'île calculée en JS (certains WebView gèrent mal les unités cqw/cqh)
+  // taille de l'île calculée en JS (certains WebView gèrent mal les unités cqw/cqh) :
+  // l'île prend toute la largeur (on rogne un peu le ciel et les bords) et se centre sous le bandeau du village
   function fitArt() {
     const sc = q('.t2scene.art'), a = sc && sc.querySelector('.t2art'); if (!a) return;
-    const W = sc.clientWidth, H = sc.clientHeight, w = Math.min(W, H * .75);
-    if (w > 0) { a.style.width = w + 'px'; a.style.height = (w / .75) + 'px'; }
+    const W = sc.clientWidth, H = sc.clientHeight; if (!(W > 0 && H > 0)) return;
+    const hd = q('.t2vhd'), top = hd ? Math.min(H * .3, hd.offsetHeight) : 0;
+    const w = Math.max(W * .96, Math.min(W * 1.12, (H - top) * .82)), h = w / .75;
+    a.style.width = w + 'px'; a.style.height = h + 'px';
+    a.style.top = (top + (H - top) / 2 - h * .5) + 'px';
   }
   addEventListener('resize', () => fitArt());
   function drawMain() {
     const m = q('#t2m'); if (!m) return;
     if (tab === 'slot') {
       const strip = k => '<div class="t2strip" data-r="' + k + '"><div class="t2cell">' + SYM[SK[(k * 3 + 1) % SK.length]] + '</div></div>';
-      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><div class="t2lever"></div>' + [[6, 30], [6, 70], [94, 30], [94, 70]].map(([x, y]) => '<span class="t2riv" style="left:calc(' + x + '% - 5px);top:calc(' + y + '% - 5px)"></span>').join('') + '<div class="t2lights">' + '<i></i>'.repeat(11) + '</div><div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div></div>' +
-        '<div class="t2msg o" id="t2msg">' + _T_('Aligne 3 symboles !') + '</div>' +
+      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><i class="t2glow"></i><div class="t2lever"></div>' + [[6, 30], [6, 70], [94, 30], [94, 70]].map(([x, y]) => '<span class="t2riv" style="left:calc(' + x + '% - 5px);top:calc(' + y + '% - 5px)"></span>').join('') + '<div class="t2lights">' + '<i></i>'.repeat(11) + '</div><div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div></div>' +
+        '<div class="t2info"><div class="t2msg o" id="t2msg">' + _T_('Aligne 3 symboles !') + '</div>' +
         '<div class="t2nrg"><i id="t2ni"></i><span class="o" id="t2ns">…</span></div><div class="t2nx" id="t2nx"></div></div>' +
+        '<div class="t2pays">' + [['coin', _T_('pièces')], ['bag', _T_('sac')], ['chest', _T_('coffre')], ['hammer', _T_('attaque')], ['mask', _T_('pillage')], ['shield', _T_('bouclier')], ['bolt', _T_('tours')]].map(([k, l]) => '<span><i>' + SYM[k] + '</i><small>' + l + '</small></span>').join('') + '<button data-a="menu" aria-label="' + _T_('Règles') + '">ℹ️<small>' + _T_('Règles') + '</small></button></div></div>' +
         '<div class="t2ctl"><button class="t2bet o" data-a="bet" id="t2bet">×' + bet + '</button><button class="t2spin" id="t2go"><b>' + _T_('TOURNER') + '</b><small>' + _T_('Maintiens : tours auto') + '</small></button></div>';
       drawEnergy();
     } else if (tab === 'village') {
@@ -406,7 +459,7 @@ export function tmMake(ctx) {
       const sc = art ? '<div class="t2scene art"><div class="t2artbg" style="background-image:url(' + src + ')"></div><div class="t2art" style="background-image:url(' + src + ')">' + bds + '</div></div>'
         : '<div class="t2scene" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')"><div class="t2sea"></div>' + '<div class="t2isl" style="background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
         [...t[5]].filter(x => x.trim()).slice(0, 2).map((x, i) => '<span class="t2deco" style="left:' + (i ? 86 : 6) + '%;top:' + (i ? 70 : 64) + '%">' + x + '</span>').join('') + bds + '</div>';
-      m.innerHTML = side() + '<div style="position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none">' + banner() + '</div>' + sc + '<div class="t2bcs">' + (D ? D.b.map((k, i) => {
+      m.innerHTML = side() + '<div class="t2vhd">' + banner() + '</div>' + sc + '<div class="t2bcs">' + (D ? D.b.map((k, i) => {
         const dm = D.dm[i], done = k >= D.stars, price = dm ? D.rep[i] : D.costs[i];
         return '<button class="t2bc' + (done ? ' done' : dm ? ' rep' : D.c >= price ? ' can' : '') + '" data-b="' + i + '"><span class="ss">' + stars(k, D.stars, '<b>★</b>', '★') + '</span><i>' + t[4][i] + '</i><em>' + (done ? _T_('FINI') : dm ? '🔧 ' + fmt(price) : '🪙 ' + fmt(price)) + '</em></button>';
       }).join('') : '') + '</div>';
@@ -438,7 +491,7 @@ export function tmMake(ctx) {
     if (!r || !r.ok) { box.innerHTML = '<p class="t2note">' + esc((r && _TR_(r.error)) || _T_('Erreur de chargement')) + '</p>'; return; }
     const T = r.top || []; if (!T.length) { box.innerHTML = '<p class="t2note">' + _T_('Personne n’a encore construit : sois le premier !') + '</p>'; return; }
     const med = ['🥇', '🥈', '🥉'], col = ['#f59e0b', '#94a3b8', '#c2763a'], pod = [1, 0, 2].filter(i => T[i]);
-    box.innerHTML = '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');height:' + [118, 96, 84][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
+    box.innerHTML = '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');min-height:' + [128, 110, 98][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
       T.map((x, i) => '<div class="t2trow' + (x.me ? ' me' : '') + '"><em>' + (med[i] || i + 1) + '</em><span>' + esc(x.p) + '</span><small>' + _T_('Village') + ' ' + x.lv + ' · ' + x.st + '★</small></div>').join('');
   }
   function card(i, cls) {
