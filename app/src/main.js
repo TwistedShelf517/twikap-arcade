@@ -996,6 +996,7 @@ function pane(){
   '<button class="sbig">'+(mode==='up'?_T_('Créer mon compte'):_T_('Se connecter'))+'</button></form>'+
   '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?_T_('J’ai déjà un compte'):_T_('Pas de compte ? En créer un'))+'</button>'+(mode==='in'?_T_(' · <button class="lnk" data-act="reset">Mot de passe oublié</button>'):'')+'</p>'+_T_('<button class="sbig onb-skip guestb" data-act="skip">🎮 Jouer sans compte</button><p class="mut tiny center">Tous les jeux marchent sans compte. Le compte sert seulement aux amis, à la discussion et aux classements.</p>')+'<p class="center tiny authl"><button class="lnk" data-act="lang">🌐 '+langName()+' · Language</button> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html'+(LANG==='fr'?'':'#en')+'" target="_blank" rel="noopener">'+_T_('Supprimer mon compte et mes données')+'</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/'+(LANG==='fr'?'confidentialite':'privacy')+'.html" target="_blank" rel="noopener">'+_T_('Confidentialité')+'</a></p></div>';
  if(status==='setup')return _T_('<div class="sbox"><h3>Crée ton profil</h3><p class="mut">Choisis un pseudo et une couleur. Tes amis te trouveront avec ton pseudo ou ton code ami.</p><label class="lab">Pseudo<input id="s-ps" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label><div class="avs">')+AVC.map((c,i)=>'<button data-act="pickav" data-v="'+i+'" class="'+(i===pickAv?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><label class="cgu"><input type="checkbox" id="s-cgu"'+(cguChk?' checked':'')+_T_('><span>J’accepte les <a href="#" data-act="cgu">conditions d’utilisation</a> (pas d’insultes, de harcèlement ni de contenu choquant)</span></label>')+errBox()+_T_('<button class="sbig" data-act="create">Créer mon profil</button><p class="center"><button class="lnk" data-act="logout">Changer de compte</button></p></div>');
+ if(tab==='wheel')return '<div class="wscr" id="w-host"></div>';
  if(tab==='rank'){const f=friends();let base=Object.keys(profs);if(rankF==='fr')base=base.filter(id=>id===me||f.includes(id));
   const gen=rankG==='all',g=GAMES.find(x=>x[0]===rankG),pts=gen?rankPts(base):null;
   let ids=gen?base.filter(id=>pts[id]>0):base.filter(id=>sc(id,rankG)>0);
@@ -1062,6 +1063,8 @@ function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith
 function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML=_T_('<img alt="Photo" src="')+src+_T_('"><button aria-label="Fermer">×</button>');d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
 window.__myName=()=>myP&&myP.pseudo;window.__myUid=()=>me;window.__socName=id=>name(id);window.__socOnline=()=>me&&on&&myP?on:null;window.__socFriends=()=>friends().map(id=>({id,name:name(id)}));
 function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
+ // écran Roue déjà affiché : on ne met à jour que la barre du bas (badges), la roue reste en place (pas de saut pendant qu'elle tourne)
+ if(status==='ok'&&tab==='wheel'&&!cardId&&wOv&&root.contains(wOv)&&root.dataset.wk===wKey()){const nb=root.querySelector('.stabs'),h=tabs();if(nb&&nb.outerHTML!==h)nb.outerHTML=h;if(cur==='social')hud();return}
  if(inChat&&root.dataset.cw===chatWith&&$('s-msgs')){updMsgs();if(cur==='social')hud();return}
  root.dataset.cw=inChat?chatWith:'';$('appv').classList.toggle('chatfull',!!inChat);const a=document.activeElement,keep=a&&root.contains(a)&&a.id?{id:a.id,v:a.value,s:a.selectionStart}:null;
  const keepVals={};root.querySelectorAll('input[id]').forEach(i=>{keepVals[i.id]=i.value});
@@ -1072,7 +1075,7 @@ function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  for(const id in keepVals){const e=$(id);if(e&&id!=='s-q'&&id!=='s-ps2')e.value=keepVals[id]}
  if(keep){const e=$(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}
  const m=$('s-msgs');if(m&&chatWith){m.style.background=chatBg();m._h=msgsHtml(chatWith);m.scrollTop=m.scrollHeight;m._stick=true;markSeen()}
- try{navAfterRender(inChat)}catch(_){}
+ try{wMount();navAfterRender(inChat)}catch(_){}
  if(cur==='social')hud()}
 const code=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');
 root.addEventListener('input',e=>{if(e.target.id==='s-q'){q=e.target.value;render()}});
@@ -1081,7 +1084,7 @@ root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dat
  if(f==='email'){const em=$('s-em').value.trim(),pw=$('s-pw').value;err='';try{mode==='up'?await on.emailUp(em,pw):await on.emailIn(em,pw)}catch(x){err=errMsg(x);render()}}
  else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;const a=b.dataset.act,v=b.dataset.v;
- if(a==='tab'){clearTimeout(window.__wAuto);if(window.__bubClose&&bubOv)window.__bubClose();if(v==='wheel'){if(window.__wheelOpen&&!wOv)window.__wheelOpen();return}if(wOv)wheelClose();if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
+ if(a==='tab'){if(window.__bubClose&&bubOv)window.__bubClose();if(wBusy&&tab==='wheel'&&v!=='wheel')return;if(v==='wheel'){wheelOpen();return}if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
  else if(a==='rg'){rankG=v;render()}else if(a==='rf'){rankF=v;render()}
  else if(a==='google'){err='';try{await on.google()}catch(x){const m=String(x&&(x.message||x.code)||x);err=Capacitor.isNativePlatform()&&!ERR[x&&x.code]?(/cancel/i.test(m)?_T_('Connexion annulée.'):_T_('La connexion Google n’a pas marché sur cet appareil. Utilise ton e-mail juste en dessous, ça prend 10 secondes.')):errMsg(x);render()}}
  else if(a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
@@ -1254,34 +1257,42 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
 let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
 const ads=async()=>adsMod||(adsMod=await import('./ads.js'));
-// Roue et TWIKAP+ s'affichent entre le haut de l'écran et la barre du bas de Social. La place libre (--navy) est mesurée sur la vraie barre
+// TWIKAP+ s'affiche entre le haut de l'écran et la barre du bas de Social. La place libre (--navy) est mesurée sur la vraie barre
 // et remesurée dès que l'écran bouge (rotation, clavier, nouvel affichage) : rien ne passe par-dessus la barre ni sous l'encoche.
-let wTab0='rank',wRetryN=0,navT=null;
+// La Roue, elle, est un vrai écran de Social (onglet « Roue » de la barre du bas), comme Classements ou Amis.
+let wRetryN=0,navT=null;
 function navY(){const a=$('appv'),nb=a&&!a.hidden&&cur==='social'&&status==='ok'?a.querySelector('.stabs'):null;if(!nb)return -1;
  let y=nb.getBoundingClientRect().top;const pb=nb.querySelector('.play svg');if(pb)y=Math.min(y,pb.getBoundingClientRect().top-5);return Math.round(y-6)}
 // place réelle pour le panneau de la Roue (hors marges) : la roue rétrécit sur les petits écrans pour que le bouton « Tourner » reste visible sans défiler
-function wFit(){if(!wOv)return;const cs=getComputedStyle(wOv),a=Math.round(wOv.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));if(a>0&&wOv.__a!==a){wOv.__a=a;wOv.style.setProperty('--wavail',a+'px')}}
-function navSync(){const bc=document.body.classList;if(!wOv&&!bubOv){bc.remove('wheelon','navov');return false}
+function wFit(){if(!wOv)return;const h=wOv.closest('.spane')||wOv,cs=getComputedStyle(h),a=Math.round(h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));if(a>0&&wOv.__a!==a){wOv.__a=a;wOv.style.setProperty('--wavail',a+'px')}}
+function navSync(){const bc=document.body.classList;wFit();if(!bubOv){bc.remove('wheelon','navov');return false}
  const y=navY(),ok=y>120,r=document.documentElement.style;if(ok)r.setProperty('--navy',y+'px');else r.removeProperty('--navy');
- for(const o of [wOv,bubOv])if(o)o.classList.toggle('intab',ok);bc.toggle('wheelon',!!(wOv&&ok));bc.toggle('navov',ok);wFit();return ok}
-function navWatch(){const any=!!(wOv||bubOv);if(any&&!navT)navT=setInterval(navSync,400);else if(!any&&navT){clearInterval(navT);navT=null;document.documentElement.style.removeProperty('--navy')}}
+ if(bubOv)bubOv.classList.toggle('intab',ok);bc.remove('wheelon');bc.toggle('navov',ok&&!!bubOv);return ok}
+function navWatch(){const any=!!bubOv;if(any&&!navT)navT=setInterval(navSync,400);else if(!any&&navT){clearInterval(navT);navT=null;document.documentElement.style.removeProperty('--navy')}}
 addEventListener('resize',navSync);addEventListener('orientationchange',navSync);if(window.visualViewport)visualViewport.addEventListener('resize',navSync);
-function wheelClose(){if(!wOv||wBusy)return false;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null;navSync();navWatch();return true}
+function wheelClose(){if(!wOv||wBusy)return false;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null;return true}
 window.__wheelClose=wheelClose;
-// après chaque affichage de Social : la Roue posée sur la barre se ferme si la page change sans passer par la barre (discussion, carte, hors ligne, notification…)
-function navAfterRender(inChat){if(wOv&&wOv.classList.contains('intab')&&(status!=='ok'||inChat||cardId||tab!==wTab0))wheelClose();if(wOv||bubOv)navSync()}
-// À l'arrivée dans Social la Roue s'ouvre toute seule, sauf si on est venu pour autre chose (profil, TWIKAP+, discussion, notification…)
-function wheelAuto(){clearTimeout(window.__wAuto);const s0=[tab,chatWith,cardId];let n=0;
- const go=()=>{if(cur!=='social'||wOv)return;if(status==='load'&&n++<30){window.__wAuto=setTimeout(go,150);return}
-  if(status!=='ok'||tab!==s0[0]||chatWith!==s0[1]||cardId!==s0[2]||chatWith||bubOv||shOv||navY()<=120)return;wheelOpen()};
- window.__wAuto=setTimeout(go,450)}window.__wheelAuto=wheelAuto;
+function navAfterRender(inChat){if(bubOv)navSync()}
+// écran Roue : la roue (créée une seule fois) est posée dans la page de Social ; elle s'arrête dès qu'on change d'écran
+const wKey=()=>(navigator.onLine?1:0)+'|'+modBan();
+function wMount(){const host=root.querySelector('#w-host');
+ if(host&&status==='ok'&&!cardId){const fresh=!wOv;if(fresh)wBuild();host.appendChild(wOv);if(fresh)wInit();root.dataset.wk=wKey();wFit();requestAnimationFrame(wFit);return}
+ root.dataset.wk='';if(wOv&&!root.contains(wOv))wheelClose()}
+addEventListener('resize',wFit);if(window.visualViewport)visualViewport.addEventListener('resize',wFit);
+// Écran d'ouverture : Social s'ouvre sur la Roue. Avec l'option payante « Écran d'ouverture » (Paramètres), le joueur choisit un autre écran.
+const START_OK=['wheel','rank','friends','chat','play'];
+function startTab(){let v='wheel',ok=false;try{v=localStorage.getItem('arc_start')||'wheel';ok=wal?!!wal.ss:!!localStorage.getItem('arc_ss')&&(!me||localStorage.getItem('arc_ss')===me)}catch(_){}return ok&&START_OK.includes(v)?v:'wheel'}
+window.__startTab=startTab;window.__startOk=()=>!!(wal&&wal.ss);
+// arrivée dans Social (accueil, Paramètres, lancement) : écran d'ouverture, sauf si on vient pour une discussion ou une carte
+function socEnter(){if(chatWith||cardId)return;let t=startTab();if(t==='play')t='wheel';if(tab!==t){tab=t;err='';render()}}
+window.__wheelAuto=socEnter;
 function wheelBadge(){const b=$('wbadge');if(!b)return;let n=wal?wal.left+(wal.superReady?1:0)+(wal.gd===false?1:0):0;
  // plus de tours mais recharge dispo (appli Android, avec pubs) : petite pile sur le bouton 🎡
  if(!n&&wal&&!wal.rc&&window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android')n='🔋';b.textContent=n;b.style.display=n?'grid':'none'}
 let walP=null;
 // Éclats offerts par l'admin (concours) : petite annonce une seule fois, puis le serveur l'efface
 let gmBusy=false;function gmNotice(){if(gmBusy||!wal||!(wal.gm>0)||!on)return;const sp=$('splash');if(sp&&!sp.classList.contains('hide')){setTimeout(gmNotice,1500);return}gmBusy=true;const n=wal.gm,why=wal.gr||_T_('Cadeau TWIKAP');notify('🎁 +'+n+_T_(' Éclats !'),why+_T_(' : ils sont déjà sur ton compte 💎'));chord([523,659,784,1047],70,.12);buzz(40);on.api('gmack',{n}).then(x=>{if(x&&x.ok&&wal)wal.gm=Math.max(0,(wal.gm||0)-n)}).catch(()=>{}).finally(()=>{gmBusy=false})}
-function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();walP=(async()=>{try{const r=await on.api('wheel');if(r&&r.w){wal=r.w;if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{walP=null}return wal})();return walP}
+function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();walP=(async()=>{try{const r=await on.api('wheel');if(r&&r.w){wal=r.w;ssSync();if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{walP=null}return wal})();return walP}
 // au retour dans l'appli : nouveaux tours (midi / minuit) et nouveau cadeau du jour
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wal&&Date.now()>wal.next)walletGet(true)});
 const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0'):m+_T_(' min')};
@@ -1305,12 +1316,15 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
  const MD=$('w-mode');if(MD){const k=!w.left?'':paid?'paid':wAds?'ad':'free';MD.className='wmode '+k;MD.innerHTML=k==='paid'?_T_('✅ Pub regardée : gains ×3'):k==='ad'?_T_('🎬 Mode pub : gains ×3'):k==='free'?_T_('Mode sans pub : gains ÷3'):'';MD.hidden=!k}
  PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
-function wheelOpen(){if(wOv)return;if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}trkScreen('wheel');
- wOv=document.createElement('div');wOv.className='whl-ov';
- wOv.innerHTML=_T_('<div class="whl wh2"><button class="wx" aria-label="Fermer">×</button><div class="whb"><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><div class="wstats"><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div></div><p class="wmode" id="w-mode"></p><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><div class="wodds" id="w-odds"></div><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div></div>');
- document.body.appendChild(wOv);wTab0=tab;wRetryN=0;navSync();navWatch();
- const close=wheelClose;
- wOv.addEventListener('click',e=>{if(e.target===wOv&&!wOv.classList.contains('intab'))close()});wOv.querySelector('.wx').onclick=close;
+function wheelOpen(){if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}
+ if(shOv&&window.__shopClose)window.__shopClose();if(bubOv&&window.__bubClose)window.__bubClose();if(cur!=='social')openApp('social');
+ if(tab==='wheel'&&!chatWith&&!cardId&&wOv&&root.contains(wOv))return;tab='wheel';chatWith=null;cardId=null;err='';render()}
+function wBuild(){if(wOv)return;trkScreen('wheel');
+ wOv=document.createElement('div');wOv.className='whl-ov wscreen';
+ wOv.innerHTML=_T_('<div class="whl wh2"><div class="whb"><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><div class="wstats"><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div></div><p class="wmode" id="w-mode"></p><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><div class="wodds" id="w-odds"></div><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div></div>');
+ wRetryN=0}
+// une fois la roue posée dans la page : boutons, Éclats, pubs
+function wInit(){
  $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-rch').onclick=wRecharge;$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());$('w-gift').onclick=e=>{if(e.target.closest('#w-gb'))giftClaim()};
  wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);
  wReady=null;ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();wLoad()}).catch(()=>{});
@@ -1405,12 +1419,12 @@ async function iapLoad(){if(iapSt==='ok'||iapSt==='load')return;if(!(Capacitor.g
  iapSt='load';try{iapMod=iapMod||await import('@capgo/native-purchases');const P=iapMod.NativePurchases;const sup=await P.isBillingSupported();if(!sup||!sup.isBillingSupported){iapSt='off';return}
   const r=await P.getProducts({productIdentifiers:IAPL.map(x=>x.id),productType:iapMod.PURCHASE_TYPE.INAPP});iapProds=(r&&r.products)||[];iapSt=iapProds.length?'ok':'none';iapRecover()}catch(_){iapSt='off'}finally{bubRender()}}
 async function iapSend(id,token,quiet){const r=await on.api('iap',{product:id,token});
- if(r&&r.ok){if(r.w){wal=r.w;wheelBadge()}if(!r.consumed)try{await iapMod.NativePurchases.consumePurchase({purchaseToken:token})}catch(_){}
+ if(r&&r.ok){if(r.w){wal=r.w;ssSync();wheelBadge()}if(r.unlock){if(!r.already||(wal&&wal.ss))toast(_T_('🔓 Écran d’ouverture débloqué ! Choisis-le dans Paramètres.'));return true}if(!r.consumed)try{await iapMod.NativePurchases.consumePurchase({purchaseToken:token})}catch(_){}
   if(r.got){toast('💎 +'+nfr(r.got)+_T_(' Éclats ! Merci pour ton soutien ❤️'));chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])}return true}
  if(!quiet)toast((r&&r.error)||_T_('Achat pas encore vérifié, réessaie dans un instant.'));return false}
 // achats payés mais pas encore crédités (appli fermée pendant l'achat, pas de réseau…) : on les renvoie au serveur
 async function iapRecover(){if(iapRec||!iapMod||!me)return;iapRec=true;try{const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.INAPP});
- for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&IAPL.some(x=>x.id===p.productIdentifier)&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
+ for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&(IAPL.some(x=>x.id===p.productIdentifier)||(p.productIdentifier===SS_ID&&!(wal&&wal.ss)))&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
 async function iapBuy(id){if(iapBusy||!iapMod||!me)return;iapBusy=true;bubRender();
  try{const a=await on.api('iapacct');const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:id,productType:iapMod.PURCHASE_TYPE.INAPP,isConsumable:true,autoAcknowledgePurchases:false,appAccountToken:a&&a.acct||undefined});
   if(!tr||!tr.purchaseToken){toast(_T_('Achat non terminé.'));return}
@@ -1418,6 +1432,31 @@ async function iapBuy(id){if(iapBusy||!iapMod||!me)return;iapBusy=true;bubRender
   let ok=false;for(let k=0;k<3&&!ok;k++){ok=await iapSend(id,tr.purchaseToken,k<2);if(!ok)await new Promise(z=>setTimeout(z,2000))}}
  catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
  finally{iapBusy=false;bubRender()}}
+// ----- Option « Écran d'ouverture » : achat unique Google Play (produit non consommable), vérifié par le serveur comme les Éclats -----
+const SS_ID=((SHOP.unlock||[])[0]||{}).id||'ecran_ouverture';let ssBusy=false,ssPrice='';
+// petit rappel local de l'option (pour ouvrir le bon écran avant la réponse du serveur) ; c'est le serveur qui décide
+function ssSync(){try{if(wal&&me){if(wal.ss)localStorage.setItem('arc_ss',me);else localStorage.removeItem('arc_ss')}}catch(_){}}
+const SNAME={wheel:_T_('🎡 Roue'),rank:_T_('🏆 Classements'),friends:_T_('👥 Amis'),chat:_T_('💬 Discussions'),play:_T_('🎮 Jeux')};
+const ssCan=()=>Capacitor.getPlatform()==='android'&&STORE;
+async function ssLoadPrice(d){if(ssPrice||!ssCan()||!iapOk())return;try{iapMod=iapMod||await import('@capgo/native-purchases');const r=await iapMod.NativePurchases.getProducts({productIdentifiers:[SS_ID],productType:iapMod.PURCHASE_TYPE.INAPP});const pr=r&&r.products&&r.products[0];if(pr&&pr.priceString){ssPrice=pr.priceString;const b=d&&d.querySelector('[data-c=buy] small');if(b)b.textContent=ssPrice}}catch(_){}}
+async function ssRestore(quiet){if(!ssCan()||!iapOk()||!me)return false;try{iapMod=iapMod||await import('@capgo/native-purchases');const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.INAPP});
+ const p=((r&&r.purchases)||[]).find(x=>x.productIdentifier===SS_ID&&x.purchaseToken&&String(x.purchaseState)==='1');if(!p){if(!quiet)toast(_T_('Aucun achat trouvé sur ce compte Google.'));return false}return await iapSend(SS_ID,p.purchaseToken,quiet)}catch(_){if(!quiet)toast(_T_('Vérification impossible, réessaie.'));return false}}
+async function ssBuy(d){if(ssBusy)return;if(!ssCan()){notify(_T_('Écran d’ouverture'),_T_('L’achat se fait dans l’appli Android installée depuis le Play Store.'));return}if(!iapOk()){notify(_T_('Mise à jour requise'),_T_('Mets à jour l’appli depuis le Play Store pour cet achat.'));return}
+ ssBusy=true;const b=d&&d.querySelector('[data-c=buy]');if(b)b.disabled=true;
+ try{iapMod=iapMod||await import('@capgo/native-purchases');const a=await on.api('iapacct');
+  const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:SS_ID,productType:iapMod.PURCHASE_TYPE.INAPP,isConsumable:false,autoAcknowledgePurchases:false,appAccountToken:a&&a.acct||undefined});
+  if(!tr||!tr.purchaseToken){toast(_T_('Achat non terminé.'));return}
+  if(String(tr.purchaseState)==='2'){toast(_T_('Paiement en attente : l’option se débloquera dès que Google l’aura validé.'));return}
+  let ok=false;for(let k=0;k<3&&!ok;k++){ok=await iapSend(SS_ID,tr.purchaseToken,k<2);if(!ok)await new Promise(z=>setTimeout(z,2000))}
+  if(ok&&wal&&wal.ss){if(d)d.remove();startPick()}}
+ catch(x){const m=String(x&&x.message||x||'');if(/own/i.test(m)){if(await ssRestore()&&wal&&wal.ss){if(d)d.remove();startPick()}}else toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
+ finally{ssBusy=false;if(b)b.disabled=false}}
+function startPick(){if(!me||!myP){notify(_T_('Écran d’ouverture'),_T_('Connecte-toi d’abord dans Social.'));return}
+ if(!(wal&&wal.ss)){const d=chooser(_T_('<h3>🚪 Écran d’ouverture</h3><p>Choisis l’écran qui s’affiche quand tu ouvres l’appli : Roue, Classements, Amis, Discussions ou Jeux.</p><p class="mut tiny">Par défaut, l’appli s’ouvre sur la Roue. Les boutons du bas ne changent pas.</p>')+'<button class="sbig" data-c="buy">'+_T_('🔓 Débloquer')+' · <small>'+(ssPrice||'0,50 €')+'</small></button>'+(ssCan()?_T_('<p class="center"><button class="lnk" data-c="restore">J’ai déjà payé : restaurer mon achat</button></p><p class="mut tiny center">Achat unique, payé avec Google Play.</p>'):_T_('<p class="mut tiny center">Achat unique, dans l’appli Android du Play Store.</p>')),
+  async(c,d)=>{if(c==='buy')ssBuy(d);else if(c==='restore'){if(await ssRestore()&&wal&&wal.ss){d.remove();startPick()}}});ssLoadPrice(d);if(!wal)walletGet(true);return}
+ const cur0=startTab();chooser(_T_('<h3>🚪 Écran d’ouverture</h3><p class="mut">Quand tu ouvres l’appli, elle s’ouvre sur :</p>')+'<div class="langl">'+START_OK.map(k=>'<button class="sbig'+(k===cur0?' on':'')+'" data-c="'+k+'">'+(k===cur0?'✓ ':'')+SNAME[k]+'</button>').join('')+'</div>',
+  (c,d)=>{if(!START_OK.includes(c))return;try{localStorage.setItem('arc_start',c)}catch(_){}d.remove();toast(_T_('L’appli s’ouvrira sur : ')+SNAME[c]);if(window.__setRender)window.__setRender()})}
+window.__startPick=startPick;window.__startName=()=>{let ok=!!(wal&&wal.ss);try{if(!wal)ok=!!localStorage.getItem('arc_ss')}catch(_){}return ok?SNAME[startTab()]:SNAME.wheel+' · 🔒 '+(ssPrice||'0,50 €')};
 function iapHtml(){const L=iapSt;if(L==='web')return '';let h=_T_('<h4>💳 Acheter des Éclats</h4>');
  if(L==='old')return h+_T_('<p class="mut tiny">Mets à jour l’appli depuis le Play Store pour pouvoir acheter des Éclats.</p>');
  if(L==='none'||L==='off')return h+_T_('<p class="mut tiny">Bientôt disponible.</p>');
@@ -1466,7 +1505,7 @@ function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('
 window.__tmOpen=tmOpen;
 window.__bubMore=()=>st.get('tm')!==0&&window.__tmRole()?_T_('<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>'):'';
 window.__bubAct=(a,close)=>{if(a!=='tm')return false;close();tmOpen();return true};
-window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{if(shOv){window.__shopClose&&window.__shopClose();return true}if(bubOv&&window.__bubClose){window.__bubClose();return true}if(wOv&&!wOv.classList.contains('intab'))return wheelClose();return false};
+window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{if(shOv){window.__shopClose&&window.__shopClose();return true}if(bubOv&&window.__bubClose){window.__bubClose();return true}return false};
 G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
 
@@ -1637,7 +1676,7 @@ const row=(k,l,d,on)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><
 const link=(k,l,d)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><em>›</em></button>';
 function render(){root.innerHTML='<div class="setp">'+
  _T_('<h4>Son et sensations</h4>')+row('mute',_T_('Son'),_T_('Bruitages des jeux et de l’accueil'),!mute)+row('msgsnd',_T_('Son des messages'),_T_('Petit bip quand un ami t’écrit'),st.get('msgsnd')!==2)+row('novib',_T_('Vibrations'),_T_('Le téléphone vibre aux moments forts'),st.get('novib')!==1)+row('noshake',_T_('Tremblements d’écran'),_T_('L’écran tremble lors des chocs et explosions'),st.get('noshake')!==1)+
- _T_('<h4>Personnalisation</h4>')+link('lang','🌐 Langue · Language',langName())+link('theme',_T_('🌗 Thème'),themeName())+row('nobout',_T_('Contours des boutons'),_T_('Un liseré autour de chaque bouton pour mieux les voir'),st.get('nobout')!==1)+link('chatbg',_T_('🖼 Fond des discussions'),(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['',_T_('Ma photo')])[1])+link('ringtone',_T_('🔔 Sonnerie d’appel'),localStorage.getItem('arc_ringname')||_T_('Son par défaut'))+link('msgtone',_T_('💬 Son des messages'),localStorage.getItem('arc_msgname')||_T_('Son TWIKAP par défaut'))+
+ _T_('<h4>Personnalisation</h4>')+link('lang','🌐 Langue · Language',langName())+link('theme',_T_('🌗 Thème'),themeName())+link('start',_T_('🚪 Écran d’ouverture'),window.__startName?window.__startName():'')+row('nobout',_T_('Contours des boutons'),_T_('Un liseré autour de chaque bouton pour mieux les voir'),st.get('nobout')!==1)+link('chatbg',_T_('🖼 Fond des discussions'),(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['',_T_('Ma photo')])[1])+link('ringtone',_T_('🔔 Sonnerie d’appel'),localStorage.getItem('arc_ringname')||_T_('Son par défaut'))+link('msgtone',_T_('💬 Son des messages'),localStorage.getItem('arc_msgname')||_T_('Son TWIKAP par défaut'))+
  _T_('<h4>Compte et amis</h4>')+link('account',_T_('Mon compte'),_T_('Profil, photo, bio, déconnexion'))+row('hideon',_T_('Statut en ligne'),_T_('Tes amis voient quand tu es en ligne et à quoi tu joues'),st.get('hideon')!==1)+link('vote',_T_('🗳️ Vote des mises à jour'),_T_('Dis ce que tu veux voir arriver : contenu, jeux, fonctions'))+link('invite',_T_('Inviter un ami'),_T_('Partage le lien de l’appli'))+(TN?link('fullscreen',_T_('Appels en plein écran'),_T_('Autorise la sonnerie sur l’écran verrouillé, comme un vrai appel')):'')+link('testpush',(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())?_T_('Tester les notifications'):_T_('Activer et tester les notifications'),_T_('T’envoie une notif pour vérifier que tout marche'))+
  (window.__tmRole&&window.__tmRole()?_T_('<h4>🧪 TwikapMaster (test)</h4>')+row('tm',_T_('TwikapMaster (version test)'),_T_('Ajoute le jeu dans la bulle TWIKAP+ · tu fais partie des testeurs'),st.get('tm')!==0)+(st.get('tm')!==0?link('tmopen',_T_('🎰 Ouvrir TwikapMaster'),_T_('Machine à sous et village à construire')):''):'')+_T_('<h4>Appli</h4>')+link('update',_T_('Rechercher une mise à jour'),_T_('Version installée : ')+WEB_VERSION)+link('tips',_T_('Réafficher les astuces'),_T_('Les petites explications au lancement des jeux'))+link('bug',_T_('🐞 Signaler un bug'),_T_('Quelque chose ne marche pas ? Dis-le-nous'))+(STORE?'':link('site',_T_('Site de TWIKAP Arcade'),_T_('Télécharger, installer, questions fréquentes')))+row('stats',_T_('Statistiques anonymes'),_T_('Compte les visites et les jeux lancés (Google Analytics)'),!!(window.TWKStats&&window.TWKStats.choice()==='oui'))+link('cgu',_T_('Conditions d’utilisation'),_T_('Règles de conduite, signalements et sanctions'))+link('privacy',_T_('Confidentialité'),_T_('Données utilisées et suppression du compte'))+(STORE?'':link('kofi',_T_('Soutenir le projet'),_T_('Faire un don sur Ko-fi')))+
  (admKey()?_T_('<h4>Admin</h4>')+link('admflags',_T_('🚩 Signalements'),_T_('Messages et joueurs signalés : classer, rendre muet, bannir'))+link('admbans',_T_('🚫 Sanctions'),_T_('Rendre muet ou bannir avec un code ami, lever une sanction'))+link('admgift',_T_('🎁 Offrir des Éclats'),_T_('Concours : envoie des Éclats à un joueur avec son code ami'))+link('admcontest',_T_('📣 Annoncer un concours'),_T_('Affiché à tout le monde dans la bulle TWIKAP+'))+link('admfx',_T_('⚜️ Droit Fondateur'),_T_('Événement : autorise un joueur à acheter les objets Fondateur'))+link('admcofo','👑 Co-fondateur',_T_('Donne (ou retire) toute la collection Co-fondateur à un joueur'))+link('admvote',_T_('🗳️ Idées à voter'),_T_('Ajoute et gère les propositions du vote des joueurs'))+link('admtm',_T_('🎰 Accès TwikapMaster'),_T_('Choisis qui peut jouer à TwikapMaster avec son code ami'))+link('admstats',_T_('📊 Statistiques des joueurs'),_T_('Comptes créés, nouveaux, en ligne, venus aujourd’hui'))+link('admitem',_T_('🗑️ Retirer un objet'),_T_('Enlève un seul objet de la boutique à un joueur'))+link('admreset',_T_('🧹 Réinitialiser un joueur'),_T_('Remet à zéro ses Éclats et ses achats de la boutique'))+link('admrec',_T_('🏆 Effacer les records d’un tricheur'),_T_('Records et victoires à zéro, il ne peut plus en publier'))+link('admoff',_T_('Retirer l’accès admin'),_T_('Sur ce téléphone seulement')):'')+_T_('<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>')+(confirmWipe?_T_('Appuie encore pour confirmer'):_T_('Effacer mes records sur ce téléphone'))+_T_('</b><small>Les scores en ligne restent dans les classements</small></span></button>')+
@@ -1658,6 +1697,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='fullscreen'){if(!TN)return;try{const r=await TN.canFullScreen();if(r&&r.value)notify(_T_('Déjà activé'),_T_('Les appels s’affichent en plein écran, même téléphone verrouillé.'));else{notify(_T_('Une seule fois'),_T_('Active l’interrupteur pour TWIKAP Arcade, puis reviens.'));TN.openFullScreenSettings()}}catch(_){notify(_T_('Mise à jour requise'),_T_('Installe l’appli 1.7 pour cette option.'))}return}
  else if(k==='testpush'){if(!G.social.online){notify(_T_('Connexion requise'),_T_('Connecte-toi dans Social d’abord.'));return}const o=G.social.online(),stt=o.pushStatus();if(stt.startsWith('web')){const iosNoInstall=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone;if(iosNoInstall){notify(_T_('Installe l’appli d’abord'),_T_('Sur iPhone, les notifications ne marchent que si TWIKAP est ajouté à l’écran d’accueil (Partager › Sur l’écran d’accueil), puis ouvert depuis son icône.'));return}const w=await o.enableWebPush(o.uid(),true);if(w.error){notify(_T_('Notifications non activées'),w.error==='denied'?_T_('Tu as refusé les notifications. Réautorise-les dans les réglages du téléphone (Notifications › TWIKAP).'):w.error==='ios-install'?_T_('Ton navigateur ne gère pas les notifications. Sur iPhone : iOS 16.4 minimum et appli ajoutée à l’écran d’accueil.'):_T_('Raison : ')+w.error);return}}if(stt==='nogms'||(FIRE&&!stt.startsWith('web'))){notify(_T_('Notifications indisponibles'),_T_('Cet appareil n’a pas les services Google : les notifications ne peuvent pas arriver quand l’appli est fermée. Messages et appels marchent quand l’appli est ouverte.'));return}if(stt==='regerr'&&IOSAPP){notify(_T_('Bientôt sur iPhone'),_T_('Les notifications de l’appli iPhone arrivent dans une prochaine version. En attendant, garde l’appli ouverte pour recevoir messages et appels.'));return}if(stt==='regerr'){notify(_T_('Notifications pas prêtes'),_T_('Le téléphone n’a pas réussi à s’inscrire aux notifications. Ferme et rouvre l’appli, puis réessaie.'));return}if(stt==='absent'){notify(_T_('Mise à jour requise'),_T_('Installe l’appli 1.6 pour avoir les notifications.'));return}if(stt!=='granted'&&!stt.startsWith('web')){notify(_T_('Notifications bloquées'),_T_('Autorise les notifications pour TWIKAP Arcade dans les paramètres du téléphone (état : ')+stt+').');return}const r=await o.push('test',o.uid(),{delay:1});if(r&&r.ok)notify(_T_('Test lancé'),_T_('Ferme l’appli maintenant (ou va sur l’écran d’accueil) : la notif arrive dans 10 secondes.'));if(r&&r.notoken)notify(_T_('Pas encore prêt'),_T_('Ton téléphone n’a pas encore enregistré son jeton. Ferme et rouvre l’appli, puis réessaie.'));else if(r&&r.error)notify(_T_('Échec du test'),_T_('Raison : ')+r.error);return}
  else if(k==='bug'){openBugReport();return}
+ else if(k==='start'){if(window.__startPick)window.__startPick();return}
  else if(k==='theme'){const o=['system','light','dark'],t=localStorage.getItem('arc_theme')||'system';localStorage.setItem('arc_theme',o[(o.indexOf(t)+1)%3]);applyTheme();notify(_T_('Thème'),themeName()+(!/^(light|dark)$/.test(localStorage.getItem('arc_theme')||'')?_T_(' (clair ou sombre selon ton téléphone)'):'')+_T_('. Les jeux gardent leur style.'))}
  else if(k==='lang'){langPick();return}
  else if(k==='chatbg'){openBgChooser(render);return}else if(k==='ringtone'){openToneChooser('ring',render);return}else if(k==='msgtone'){openToneChooser('msg',render);return}
@@ -1685,6 +1725,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='wipe'){if(!confirmWipe){confirmWipe=1;render();return}confirmWipe=0;try{Object.keys(localStorage).filter(x=>x.startsWith('arc_')&&!/^arc_(onb|seen|help_|pending|set_try|mute|novib|noshake|msgsnd)/.test(x)).forEach(x=>localStorage.removeItem(x))}catch(_){}notify(_T_('Records effacés'),_T_('Tes records sur ce téléphone repartent de zéro.'))}
  render()});
 window.addEventListener('twkstats',()=>{try{render()}catch(_){}});
+window.__setRender=()=>{if(cur==='settings')render()};
 G.settings={score:0,key:'settings',app:true,dom:true,title:_T_('Paramètres'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>'',reset(){render()},input(){},tick(){},draw(){},leave(){confirmWipe=0}};
 }
 const ICONS={
@@ -1835,7 +1876,8 @@ function newsOnce(force){let s0='';try{s0=localStorage.getItem('arc_news')||''}c
  const d=document.createElement('div');d.className='news';d.innerHTML='<div class="newsc"><h3>'+_T_(NEWS.title)+'</h3>'+NEWS.items.map(([i,t])=>'<p><i>'+i+'</i><span>'+_T_(t)+'</span></p>').join('')+_T_('<button>C’est parti !</button></div>');
  const close=()=>{d.classList.add('out');setTimeout(()=>{d.remove();window.__daily&&window.__daily()},260)};d.querySelector('button').onclick=close;d.onclick=e=>{if(e.target===d)close()};document.body.appendChild(d)}
 function startOnboarding(){iosGuide();let st0='';try{st0=localStorage.getItem('arc_onb')||''}catch(e){}
- if(!cur||cur==='social')openApp('social');
+ // écran d'ouverture « Jeux » (option payante) : on reste sur l'accueil des jeux
+ if(!cur||cur==='social'){if(!(st0&&!cur&&window.__startTab&&window.__startTab()==='play'))openApp('social')}
  if(st0){setTimeout(newsOnce,600);setTimeout(()=>window.__daily&&window.__daily(),1400);return}
  try{localStorage.setItem('arc_news',NEWS.id)}catch(e){}
  let tries=0;const wait=()=>{const s=G.social.state();if(s==='load'&&tries++<40){setTimeout(wait,200);return}

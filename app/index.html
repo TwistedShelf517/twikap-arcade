@@ -865,6 +865,16 @@ html.vpshort{--sab:0px}
 @media (max-width:389px){#appv[data-app=social] .atitle{display:none}}
 @media (max-width:339px){.awh.inapp.vt span{display:none}.awh.inapp.vt{padding:0 9px}}
 @media (max-width:370px){.stabs{gap:2px}.stabs button{font-size:10px}}
+/* ===== v2.x : la Roue devient un vrai écran de Social (onglet « Roue » de la barre du bas), comme Classements ===== */
+.whl-ov.wscreen{position:static;inset:auto;z-index:auto;display:block;height:auto;padding:0;background:none;animation:none}
+.wscreen .whl.wh2{max-width:520px;margin:0 auto;min-height:calc(var(--wavail,0px) - 2px);border-radius:22px;display:flex;flex-direction:column}
+.wscreen .whl.wh2>.whb{max-height:none;overflow:visible;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:14px 14px 12px}
+.wscreen .whl.wh2 .wwrap{width:min(78vw,320px,max(150px,calc(var(--wavail,2000px) - 330px)))}
+.wscr{min-height:100%}
+#appv[data-app=social] .spane:has(>.wscr){padding-bottom:8px}
+/* barre du bas collée au bas de l'écran : plus de bande vide dessous (iPhone : la barre d'accueil passe sur le fond de la barre) */
+#appv[data-app=social]:not(.chatfull){padding-bottom:0}
+#appv[data-app=social] .soc:not(.chat) .stabs{margin:0 -10px;border-radius:18px 18px 0 0;padding-bottom:calc(6px + var(--sab,0px))}
 </style></head><body>
 <div id="splash"><img src="icon-512.png" alt="Logo TWIKAP Arcade"><h2><span>TWIKAP</span> <b>Arcade</b></h2><p id="splash-msg">Des jeux pour les petits et les grands. Amuse-toi bien, joue avec tes amis… et pense à faire des pauses !</p><div class="bar"><i></i></div></div>
 <main id="app" class="homeM">
