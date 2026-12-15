@@ -239,7 +239,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), af: ival(f, 'af'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
 }
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
@@ -575,6 +575,34 @@ async function tmAct(env, uid, b, t) {
     const r = await commitRaw(env, writes);
     if (r.ok) return Object.assign({ ok: true, role, tm: tmView({ ...f, ...up }, t, c) }, res, eOut === null ? {} : { e: eOut });
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
+// ===== Abonnement « sans pub » (Google Play) : le serveur vérifie le jeton chez Google et note la date de fin dans wallet.af (ms)
+const NOADS_ODDS = 1000;
+const SUBS = { sans_pub: 1 }; // un seul abonnement « sans_pub » avec 4 formules : hebdo (0,50 €), mensuel (0,99 €), semestriel (2,99 €), annuel (4,99 €)
+async function subAct(env, uid, b, t) {
+  const product = String(b.product || ''), token = String(b.token || '');
+  if (!SUBS[product]) return { error: 'Produit inconnu', status: 400 };
+  if (token.length < 20 || token.length > 4000) return { error: 'Jeton d’achat invalide', status: 400 };
+  const hid = 's' + (await sha256hex(token)).slice(0, 39), seen = await getDoc(env, 'iap/' + hid);
+  if (seen && str(seen, 'uid') !== uid) return { error: 'Cet abonnement appartient à un autre compte', status: 403 };
+  let tok; try { tok = await saToken(env, 'https://www.googleapis.com/auth/androidpublisher'); } catch (e) { return { error: 'Vérification Google indisponible', status: 502 }; }
+  const r = await fetch('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG + '/purchases/subscriptionsv2/tokens/' + encodeURIComponent(token), { headers: { Authorization: 'Bearer ' + tok } });
+  if (!r.ok) return { error: r.status === 401 || r.status === 403 ? 'Google refuse la vérification : autorise le serveur dans la Play Console' : 'Abonnement introuvable chez Google (' + r.status + ')', status: 502 };
+  const p = await r.json(), li = (p.lineItems || []).find(x => SUBS[x.productId]);
+  const acct = p.externalAccountIdentifiers && p.externalAccountIdentifiers.obfuscatedExternalAccountId;
+  if (acct && acct !== await acctOf(uid)) return { error: 'Cet abonnement appartient à un autre compte', status: 403 };
+  const live = /ACTIVE|GRACE|CANCELED/.test(String(p.subscriptionState || ''));
+  const exp = li && live ? Date.parse(li.expiryTime) : 0;
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
+    const af = Math.max(ival(f, 'af'), exp > t ? exp : 0), up = { af: iv(af) };
+    const res = await commitRaw(env, [
+      { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), x: iv(exp || 0) } } },
+      { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['af'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+    if (res.ok) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, active: exp > t, w: walletView(env, { ...f, ...up }, cos, t) }; }
+    if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
   }
   return { error: 'Réessaie', status: 503 };
 }
@@ -1126,6 +1154,7 @@ async function wheel(env, uid, b) {
   if (/^(week|wclaim|xchg|admcontest)$/.test(act)) return await weekAct(env, uid, b, t);
   if (act === 'tm') return await tmAct(env, uid, b, t);
   if (act === 'iap') return await iapAct(env, uid, b, t);
+  if (act === 'iapsub') return await subAct(env, uid, b, t);
   if (act === 'iapacct') return { ok: true, acct: await acctOf(uid) };
   if (act === 'admrec') return await admRec(env, uid, b);
   if (act === 'grp') return await grpAct(env, uid, b);
@@ -1224,8 +1253,11 @@ async function wheel(env, uid, b) {
       const idx = pick(W.odds), win = W[mode][idx], e = ival(f, 'e') + win;
       const fields = { ...f, e: iv(e), tot: iv(ival(f, 'tot') + win), wt: iv(ival(f, 'wt') + win), hk: sv(c.half), hn: iv(hn), dk: sv(c.day), da: iv(da), sd: bv(sd), cr: iv(cr), last: iv(idx), ns: iv(ival(f, 'ns') + 1),
         own: { arrayValue: { values: arr(f, 'own').map(sv) } } };
+      // lot très rare : 1 mois sans bandeaux (1 chance sur NOADS_ODDS par tour)
+      const noads = !unverified && crypto.getRandomValues(new Uint32Array(1))[0] % NOADS_ODDS === 0;
+      if (noads) fields.af = iv(Math.max(ival(f, 'af'), t) + 30 * 864e5);
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
-      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, unverified, w: walletView(env, { ...fields }, cos, t) }; }
+      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, unverified, noads, w: walletView(env, { ...fields }, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
     }
     return { error: 'Réessaie', status: 503 };
@@ -1379,7 +1411,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

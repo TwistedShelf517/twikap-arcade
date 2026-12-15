@@ -48,7 +48,7 @@ if (process.env.UPDATE_SIGN_KEY) {
 }
 const version = {
   web, zip, cs, bt, sig, apk: 'twikap-arcade.apk', hasApk,
-  native: nv.code, nativeName: nv.name, minNative: nv.min,
+  native: nv.code, nativeName: nv.name, minNative: nv.min, playNew: nv.playNew || 0, playMin: nv.playMin || 0,
   date: new Date().toISOString()
 };
 fs.writeFileSync('public/version.json', JSON.stringify(version, null, 2));

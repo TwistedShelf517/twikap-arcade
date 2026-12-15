@@ -15,7 +15,7 @@ export const adError = () => lastErr;
 // Régie de la dernière pub montrée : 'g' (AdMob) ou 'u' (Unity), envoyée au serveur pour la vérification
 export const adProvider = () => usedProv;
 
-const hasAdMob = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AdMob');
+const hasAdMob = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AdMob') && !(CFG.androidOff && Capacitor.getPlatform() === 'android');
 const hasUnity = () => Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('UnityAds');
 export const adsSupported = () => hasAdMob() || hasUnity();
 export const privacyNeeded = () => privacy;
@@ -115,4 +115,16 @@ async function showUnity(uid) {
     const r = await Unity.show({ placement: UCFG.reward, sid: uid || '' });
     return r && r.state === 'COMPLETED' ? 'ok' : 'cancel';
   } catch (e) { lastErr = _T_('Unity : ') + errMsg(e).slice(0, 60); return 'noad'; }
+}
+
+// ----- Bandeau Unity Ads en bas de l'écran (menus, Tongkitong, TwikapMaster) : Android seulement, nécessite la version native avec showBanner -----
+let bnShown = false, bnBusy = false, bnDead = false;
+export const bannerSupported = () => !bnDead && !!UCFG.banner && hasUnity();
+export async function bannerSet(show) {
+  if (!bannerSupported() || bnBusy || show === bnShown) return;
+  bnBusy = true;
+  try {
+    if (show) { await initUnity(); await Unity.showBanner({ placement: UCFG.banner }); bnShown = true; }
+    else { await Unity.hideBanner(); bnShown = false; }
+  } catch (e) { bnShown = false; if (/not implemented|unimplemented/i.test(errMsg(e))) bnDead = true; } finally { bnBusy = false; }
 }

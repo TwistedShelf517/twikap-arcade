@@ -6,5 +6,7 @@
   "iosNote": "iPhone : identifiants de TEST de Google. Crée l'appli iOS dans AdMob puis remplace iosAppId et iosReward et mets iosTest à false.",
   "iosAppId": "ca-app-pub-3940256099942544~1458002511",
   "iosReward": "ca-app-pub-3940256099942544/1712485313",
-  "iosTest": true
+  "iosTest": true,
+  "androidOff": true,
+  "androidOffNote": "true = sur Android, les pubs passent uniquement par Unity Ads (AdMob gardé dans le code). Remettre false après les tests Play pour réactiver AdMob."
 }
