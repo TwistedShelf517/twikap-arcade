@@ -1264,7 +1264,11 @@ let wRetryN=0,navT=null;
 function navY(){const a=$('appv'),nb=a&&!a.hidden&&cur==='social'&&status==='ok'?a.querySelector('.stabs'):null;if(!nb)return -1;
  let y=nb.getBoundingClientRect().top;const pb=nb.querySelector('.play svg');if(pb)y=Math.min(y,pb.getBoundingClientRect().top-5);return Math.round(y-6)}
 // place réelle pour le panneau de la Roue (hors marges) : la roue rétrécit sur les petits écrans pour que le bouton « Tourner » reste visible sans défiler
-function wFit(){if(!wOv)return;const h=wOv.closest('.spane')||wOv,cs=getComputedStyle(h),a=Math.round(h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));if(a>0&&wOv.__a!==a){wOv.__a=a;wOv.style.setProperty('--wavail',a+'px')}}
+function wFit(){if(!wOv)return;const h=wOv.closest('.spane')||wOv,cs=getComputedStyle(h),a=Math.round(h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));if(a>0&&wOv.__a!==a){wOv.__a=a;wOv.style.setProperty('--wavail',a+'px')}wSize()}
+// taille de la roue = place restante une fois tout le reste posé : tout l'écran Roue tient sans défiler, même sur petit téléphone
+function wSize(){const b=wOv&&wOv.querySelector('.whb'),W_=b&&b.querySelector('.wwrap'),a=wOv&&wOv.__a;if(!W_||!a||!b.offsetParent)return;const cs=getComputedStyle(b);let u=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom)+12;
+ for(const c of b.children){if(c===W_||c.hidden||c.classList.contains('wwin')||getComputedStyle(c).position==='absolute')continue;const m=getComputedStyle(c);u+=c.offsetHeight+parseFloat(m.marginTop)+parseFloat(m.marginBottom)}
+ const wm=getComputedStyle(W_),z=Math.round(Math.max(120,Math.min(b.clientWidth*.86,340,a-u-parseFloat(wm.marginTop)-parseFloat(wm.marginBottom))));if(W_.__z!==z){W_.__z=z;W_.style.setProperty('--wsz',z+'px')}}
 function navSync(){const bc=document.body.classList;wFit();if(!bubOv){bc.remove('wheelon','navov');return false}
  const y=navY(),ok=y>120,r=document.documentElement.style;if(ok)r.setProperty('--navy',y+'px');else r.removeProperty('--navy');
  if(bubOv)bubOv.classList.toggle('intab',ok);bc.remove('wheelon');bc.toggle('navov',ok&&!!bubOv);return ok}
@@ -1315,13 +1319,13 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  GO.textContent=!w.left?_T_('Plus de tours · reviens dans ')+fmtLeft(w.next-Date.now()):paid?(wBusy?_T_('La roue tourne…'):_T_('🎡 Lancer la roue !')):wAds?(wReady===true?_T_('🎬 Regarder une pub et tourner'):wReady===false?_T_('Aucune pub dispo · nouvel essai…'):_T_('Chargement de la pub…')):_T_('🎡 Tourner (sans pub : gains ÷3)');
  O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
  const MD=$('w-mode');if(MD){const k=!w.left?'':paid?'paid':wAds?'ad':'free';MD.className='wmode '+k;MD.innerHTML=k==='paid'?_T_('✅ Pub regardée : gains ×3'):k==='ad'?_T_('🎬 Mode pub : gains ×3'):k==='free'?_T_('Mode sans pub : gains ÷3'):'';MD.hidden=!k}
- PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
+ PV.hidden=!(adsMod&&adsMod.privacyNeeded());wSize()}
 function wheelOpen(){if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}
  if(shOv&&window.__shopClose)window.__shopClose();if(bubOv&&window.__bubClose)window.__bubClose();if(cur!=='social')openApp('social');
  if(tab==='wheel'&&!chatWith&&!cardId&&wOv&&root.contains(wOv))return;tab='wheel';chatWith=null;cardId=null;err='';render()}
 function wBuild(){if(wOv)return;trkScreen('wheel');
  wOv=document.createElement('div');wOv.className='whl-ov wscreen';
- wOv.innerHTML=_T_('<div class="whl wh2"><div class="whb"><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><div class="wstats"><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div></div><p class="wmode" id="w-mode"></p><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><div class="wodds" id="w-odds"></div><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div></div>');
+ wOv.innerHTML=_T_('<div class="whl wh2"><div class="whb"><div class="wtop"><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div></div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><div class="wstats"><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div></div><p class="wmode" id="w-mode"></p><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><div class="wodds" id="w-odds"></div><div class="wrow"><button class="wlink wfree" id="w-free" hidden>Sans pub (gains ÷3)</button><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div></div>');
  wRetryN=0}
 // une fois la roue posée dans la page : boutons, Éclats, pubs
 function wInit(){
