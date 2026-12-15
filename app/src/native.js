@@ -48,7 +48,7 @@ export async function initNative(api) {
       else api.notify(_T_('Mise à jour'), String((e && e.message) || e));
     }
   };
-  let checking = false, first = true, told = '';
+  let checking = false, first = true, told = '', playOpened = false;
   async function check(manual) {
     if (checking) return; checking = true;
     const startup = first; first = false;
@@ -61,6 +61,12 @@ export async function initNative(api) {
       const apkUrl = SITE + (v.apk || 'twikap-arcade.apk');
       // version Play Store : c'est le Store qui met à jour l'appli, on ne propose pas d'APK
       const store = !Capacitor.isPluginAvailable('ApkUpdater');
+      // Play Store : le Store met à jour l'appli, mais on peut demander (playNew) ou exiger (playMin) la version native voulue : la page Play s'ouvre
+      if (store) {
+        const PLAY = 'https://play.google.com/store/apps/details?id=com.twikap.arcade', go = () => { try { window.open(PLAY, '_system'); } catch (e) { Browser.open({ url: PLAY }); } };
+        if (build < (v.playMin || 0)) { api.updateBanner(true, v.nativeName, go); if (startup && !playOpened) { playOpened = true; setTimeout(go, 1500); } return; }
+        if (build < (v.playNew || 0)) { api.updateBanner(false, v.nativeName, go); }
+      }
       if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
       if (!store && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
       if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify(_T_('Tout est à jour'), _T_('Tu as la dernière version (') + api.webVersion + ').'); return; }
