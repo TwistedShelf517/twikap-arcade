@@ -4,3 +4,6 @@ node_modules/
 /public/
 .DS_Store
 ai-art/
+
+# Clé de signature : uniquement dans le secret GitHub KEYSTORE_B64
+keystore/
