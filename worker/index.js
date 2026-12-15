@@ -383,13 +383,20 @@ const TM = {
   slot: 6 * 3600e3,         // un événement toutes les 6 h
   ev: ['gold', 'raid', 'attack', 'build', 'cards'],
   bot: 3 * 3600e3,          // les voisins peuvent t'attaquer toutes les 3 h (1 chance sur 2)
-  cs: [1, 1, 2, 2, 3, 3, 4, 4, 5], cfull: 100, // 1 collection de 9 cartes (étoiles de chaque carte) ; complète → +100 tours
+  cs: [1, 1, 2, 2, 3, 3, 4, 4, 5], cfull: 100, // étoiles des 9 cartes d'une série ; série complète → +100 tours (+20 par série suivante)
+  ser: 20,                  // 20 séries de 9 cartes, débloquées au fil des villages (voir tmUnl)
   // coffres payés en Éclats : nombre de cartes, étoiles minimum pour la 1re carte, chances par étoile (1 à 5)
-  chests: { bois: { e: 20, n: 2, min: 0, w: [55, 30, 12, 3, 0] }, or: { e: 60, n: 3, min: 3, w: [20, 30, 30, 15, 5] }, magie: { e: 150, n: 4, min: 4, w: [10, 20, 30, 25, 15] } },
+  // les ★★★★★ ne sortent que du coffre magique (gagné tous les 10 villages ou acheté)
+  chests: { bois: { e: 20, n: 2, min: 0, w: [60, 28, 10, 2, 0] }, or: { e: 60, n: 3, min: 3, w: [22, 33, 30, 15, 0] }, magie: { e: 150, n: 4, min: 4, w: [8, 17, 30, 28, 17] } },
+  vbox: 65,                 // fin de village : % de chances d'avoir un coffre en bois (sinon en or) ; tous les 10 villages : coffre magique
+  nmax: 10,                 // coffres achetables d'un coup
   packs: [[25, 30], [80, 80], [250, 200]], // tours, Éclats
   daily: 15,                // tours offerts chaque jour
   cap: 1000,                // tours max (achats et récompenses)
 };
+const tmUnl = lv => Math.min(TM.ser, 1 + Math.ceil(lv / 2)); // séries débloquées : 2 au village 1, puis 1 de plus tous les 2 villages
+const tmNC = () => TM.ser * 9;
+const tmVBox = done => done % 10 === 0 ? 'magie' : rnd(100) < TM.vbox ? 'bois' : 'or';
 const tmSc = lv => Math.max(1, Math.round(Math.pow(lv, 1.3))); // échelle des gains et des prix en pièces
 const tmCost = (lv, i, k) => Math.round(60 * Math.pow(lv, 1.35) * (1 + i * 0.25) * (k + 1) / 10) * 10;
 const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -420,23 +427,24 @@ function tmView(f, t, c) {
     costs: bl.map((k, i) => k >= TM.stars || dm[i] ? 0 : k10(tmCost(lv, i, k) * disc)),
     rep: bl.map((k, i) => dm[i] && k > 0 ? k10(tmCost(lv, i, k - 1) * 0.4 * disc) : 0),
     xleft: Math.max(0, TM.xcap - xd), rate: TM.rate, cpp: 100 * sc, bets: TM.bets, spins: ival(f, 'ts'),
-    ev, cd: tmList(f, 'cd', 9), sr: ival(f, 'sr'), cs: TM.cs, cfull: TM.cfull, chests: Object.fromEntries(Object.entries(TM.chests).map(([k, x]) => [k, { e: x.e, n: x.n, min: x.min }])), packs: TM.packs,
+    ev, cd: tmList(f, 'cd', tmNC()), sr: ival(f, 'sr'), cs: TM.cs, cfull: TM.cfull, ser: TM.ser, unl: tmUnl(lv), nmax: TM.nmax, vbox: TM.vbox, chests: Object.fromEntries(Object.entries(TM.chests).map(([k, x]) => [k, { e: x.e, n: x.n, min: x.min, w: x.w }])), packs: TM.packs,
     daily: str(f, 'dk') !== c.day, dnext: c.half.endsWith('a') ? c.next + 12 * 3600e3 : c.next, dgift: TM.daily, log: tmLog(f) };
 }
 // tire n cartes d'un coffre ; la première a au moins « min » étoiles
-function tmDraw(n, ch) {
-  const out = [];
+// (série au hasard parmi les « unl » séries débloquées ; une ★★★★★ seulement si le coffre en donne)
+function tmDraw(n, ch, unl) {
+  const out = [], top = ch.w[4] ? TM.stars : 4;
   for (let i = 0; i < n; i++) {
-    let star = pick(ch.w) + 1; if (i === 0 && ch.min && star < ch.min) star = ch.min + rnd(TM.stars - ch.min + 1);
+    let star = pick(ch.w) + 1; if (i === 0 && ch.min && star < ch.min) star = ch.min + rnd(top - ch.min + 1);
     const js = TM.cs.map((x, j) => x === star ? j : -1).filter(j => j >= 0);
-    out.push(js[rnd(js.length)]);
+    out.push(rnd(Math.max(1, unl | 0)) * 9 + js[rnd(js.length)]);
   }
   return out;
 }
 // collection complète pas encore récompensée → tours en plus
 function tmSeries(cd, sr) {
   const got = [];
-  if (!(sr & 1) && cd.every(x => x > 0)) { sr |= 1; got.push({ s: 0, spins: TM.cfull }); }
+  for (let s = 0; s < TM.ser; s++) if (!(sr & (1 << s)) && cd.slice(s * 9, s * 9 + 9).every(x => x > 0)) { sr |= 1 << s; got.push({ s, spins: TM.cfull + 20 * s }); }
   return { sr, got };
 }
 const tmSpinLast = new Map();
@@ -491,7 +499,7 @@ async function tmAct(env, uid, b, t) {
       if (v.s < bet) return { error: v.s ? 'Pas assez de tours pour miser ×' + bet : 'Plus de tours : 1 tour revient toutes les 12 minutes', status: 400, tm: v };
       const r = [tmPick(), tmPick(), tmPick()], three = r[0] === r[1] && r[1] === r[2], sc = tmSc(v.lv), gm = (ev === 'gold' ? 2 : 1) * sc;
       let gain = 0, spins = 0, sh = v.sh, kind = '';
-      if (three && r[0] === 'chest') { gain = TM.three.chest * bet * gm; kind = 'coffre'; const ids = tmDraw(1 + (ev === 'cards' ? 1 : 0), TM.chests.bois); res.cards = ids; spins += addCards(ids); }
+      if (three && r[0] === 'chest') { gain = TM.three.chest * bet * gm; kind = 'coffre'; const ids = tmDraw(1 + (ev === 'cards' ? 1 : 0), TM.chests.bois, v.unl); res.cards = ids; spins += addCards(ids); }
       else if (three && TM.three[r[0]]) { gain = TM.three[r[0]] * bet * gm; kind = 'jackpot'; }
       else if (three && r[0] === 'hammer') { gain = (500 + rnd(501)) * sc * bet * (ev === 'attack' ? 2 : 1); kind = 'attaque'; res.foe = TM.foes[rnd(TM.foes.length)]; res.fv = rnd(TM.vil.length); }
       else if (three && r[0] === 'mask') { const holes = [0, 0, 0].map(() => (600 + rnd(1401)) * sc * bet * (ev === 'raid' ? 2 : 1)); res.holes = holes; gain = holes[0]; kind = 'pillage'; }
@@ -514,23 +522,31 @@ async function tmAct(env, uid, b, t) {
       let lv = v.lv;
       if (nb.every(x => x >= TM.stars) && dm.every(x => !x)) { lv++; nb.fill(0); dm.fill(0); res.village = true; }
       up = Object.assign(up, { c: iv(v.c - cost), b: sv(nb.join(',')), dm: sv(dm.join(',')), vl: iv(lv) });
-      if (res.village) up.s = iv(Math.min(TM.cap, v.s + 10));
+      if (res.village) {
+        // coffre de fin de village (bois ou or au hasard, magique tous les 10 villages), tiré dans les séries du nouveau village
+        const k = tmVBox(v.lv), ch = TM.chests[k], ids = tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch, tmUnl(lv));
+        res.vchest = { k, cards: ids }; res.cards = ids; if (tmUnl(lv) > v.unl) res.newser = tmUnl(lv);
+        up.s = iv(Math.min(TM.cap, v.s + 10 + addCards(ids)));
+      }
     } else if (op === 'chest' || op === 'pack') {
       const wf = wl.fields || {}, ch = op === 'chest' ? TM.chests[String(b.k)] : null, pk = op === 'pack' ? TM.packs[b.k | 0] : null;
       if (!(ch || (pk && (b.k | 0) >= 0))) return { error: 'requête', status: 400, tm: v };
-      const pr = ch ? ch.e : pk[1];
+      const nb = ch ? Math.max(1, Math.min(TM.nmax, b.n | 0 || 1)) : 1, pr = ch ? ch.e * nb : pk[1];
       if (ival(wf, 'e') < pr) return { error: 'Pas assez d’Éclats', status: 400, tm: v };
       wup = { w: wl, fields: { e: iv(ival(wf, 'e') - pr) } }; eOut = ival(wf, 'e') - pr;
-      if (ch) { const ids = tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch); res.cards = ids; const sp = addCards(ids); if (sp) up.s = iv(Math.min(TM.cap, v.s + sp)); }
+      if (ch) {
+        const opens = []; for (let j = 0; j < nb; j++) opens.push({ k: String(b.k), cards: tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch, v.unl) });
+        const ids = opens.flatMap(x => x.cards); res.opens = opens; res.cards = ids; const sp = addCards(ids); if (sp) up.s = iv(Math.min(TM.cap, v.s + sp));
+      }
       else { up.s = iv(Math.min(TM.cap, v.s + pk[0])); res.got = pk[0]; }
     } else if (op === 'gift') {
       const to = String(b.to || ''), id = b.id | 0;
-      if (!ID_RE.test(to) || to === uid || !(id >= 0 && id < 9)) return { error: 'requête', status: 400, tm: v };
+      if (!ID_RE.test(to) || to === uid || !(id >= 0 && id < tmNC())) return { error: 'requête', status: 400, tm: v };
       if (v.cd[id] < 2) return { error: 'Tu n’as pas cette carte en double', status: 400, tm: v };
       const [me, them, pv, od] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'priv/' + to), getRaw(env, 'tm/' + to)]);
       if (!me || !them || !arr(me, 'out').includes(to) || !arr(them, 'out').includes(uid) || arr(them, 'dec').includes(uid) || arr(pv, 'dec').includes(uid)) return { error: 'Tu ne peux envoyer des cartes qu’à tes amis', status: 403, tm: v };
       cd[id]--; up.cd = sv(cd.join(','));
-      const of = od.fields || {}, ocd = tmList(of, 'cd', 9), olg = tmLog(of); ocd[id]++; olg.push({ t, k: 'gift', f: str(me, 'pseudo') || 'Un ami', id });
+      const of = od.fields || {}, ocd = tmList(of, 'cd', tmNC()), olg = tmLog(of); ocd[id]++; olg.push({ t, k: 'gift', f: str(me, 'pseudo') || 'Un ami', id });
       other = { update: { name: DOCS + '/tm/' + to, fields: { cd: sv(ocd.join(',')), lg: sv(JSON.stringify(olg.slice(-8))) } }, updateMask: { fieldPaths: ['cd', 'lg'] }, currentDocument: od.updateTime ? { updateTime: od.updateTime } : { exists: false } };
       res.sent = { id, to: str(them, 'pseudo') };
     } else if (op === 'daily') {
