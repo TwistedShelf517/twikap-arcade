@@ -1285,8 +1285,8 @@ function wMount(){const host=root.querySelector('#w-host');
 addEventListener('resize',wFit);if(window.visualViewport)visualViewport.addEventListener('resize',wFit);
 // Écran d'ouverture : Social s'ouvre sur la Roue. Avec l'option payante « Écran d'ouverture » (Paramètres), le joueur choisit un autre écran.
 const START_OK=['wheel','rank','friends','chat','play'];
-function startTab(){let v='wheel',ok=false;try{v=localStorage.getItem('arc_start')||'wheel';ok=wal?!!wal.ss:!!localStorage.getItem('arc_ss')&&(!me||localStorage.getItem('arc_ss')===me)}catch(_){}return ok&&START_OK.includes(v)?v:'wheel'}
-window.__startTab=startTab;window.__startOk=()=>!!(wal&&wal.ss);
+function startTab(){let v='';if(wal)v=wal.st||'';else try{const c=JSON.parse(localStorage.getItem('arc_st')||'null');if(c&&(!me||c.u===me))v=c.v}catch(_){}return START_OK.includes(v)?v:'wheel'}
+window.__startTab=startTab;
 // arrivée dans Social (accueil, Paramètres, lancement) : écran d'ouverture, sauf si on vient pour une discussion ou une carte
 function socEnter(){if(chatWith||cardId)return;let t=startTab();if(t==='play')t='wheel';if(tab!==t){tab=t;err='';render()}}
 window.__wheelAuto=socEnter;
@@ -1423,12 +1423,12 @@ async function iapLoad(){if(iapSt==='ok'||iapSt==='load')return;if(!(Capacitor.g
  iapSt='load';try{iapMod=iapMod||await import('@capgo/native-purchases');const P=iapMod.NativePurchases;const sup=await P.isBillingSupported();if(!sup||!sup.isBillingSupported){iapSt='off';return}
   const r=await P.getProducts({productIdentifiers:IAPL.map(x=>x.id),productType:iapMod.PURCHASE_TYPE.INAPP});iapProds=(r&&r.products)||[];iapSt=iapProds.length?'ok':'none';iapRecover()}catch(_){iapSt='off'}finally{bubRender()}}
 async function iapSend(id,token,quiet){const r=await on.api('iap',{product:id,token});
- if(r&&r.ok){if(r.w){wal=r.w;ssSync();wheelBadge()}if(r.unlock){if(!r.already||(wal&&wal.ss))toast(_T_('🔓 Écran d’ouverture débloqué ! Choisis-le dans Paramètres.'));return true}if(!r.consumed)try{await iapMod.NativePurchases.consumePurchase({purchaseToken:token})}catch(_){}
-  if(r.got){toast('💎 +'+nfr(r.got)+_T_(' Éclats ! Merci pour ton soutien ❤️'));chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])}return true}
+ if(r&&r.ok){if(r.w){wal=r.w;ssSync();wheelBadge()}if(r.unlock&&!r.already)toast(_T_('🚪 Changement d’écran d’ouverture acheté !'));if(!r.consumed)try{await iapMod.NativePurchases.consumePurchase({purchaseToken:token})}catch(_){}
+  if(r.got&&!r.unlock){toast('💎 +'+nfr(r.got)+_T_(' Éclats ! Merci pour ton soutien ❤️'));chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])}return true}
  if(!quiet)toast((r&&r.error)||_T_('Achat pas encore vérifié, réessaie dans un instant.'));return false}
 // achats payés mais pas encore crédités (appli fermée pendant l'achat, pas de réseau…) : on les renvoie au serveur
 async function iapRecover(){if(iapRec||!iapMod||!me)return;iapRec=true;try{const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.INAPP});
- for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&(IAPL.some(x=>x.id===p.productIdentifier)||(p.productIdentifier===SS_ID&&!(wal&&wal.ss)))&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
+ for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&(IAPL.some(x=>x.id===p.productIdentifier)||p.productIdentifier===SS_ID)&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
 async function iapBuy(id){if(iapBusy||!iapMod||!me)return;iapBusy=true;bubRender();
  try{const a=await on.api('iapacct');const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:id,productType:iapMod.PURCHASE_TYPE.INAPP,isConsumable:true,autoAcknowledgePurchases:false,appAccountToken:a&&a.acct||undefined});
   if(!tr||!tr.purchaseToken){toast(_T_('Achat non terminé.'));return}
@@ -1436,31 +1436,35 @@ async function iapBuy(id){if(iapBusy||!iapMod||!me)return;iapBusy=true;bubRender
   let ok=false;for(let k=0;k<3&&!ok;k++){ok=await iapSend(id,tr.purchaseToken,k<2);if(!ok)await new Promise(z=>setTimeout(z,2000))}}
  catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
  finally{iapBusy=false;bubRender()}}
-// ----- Option « Écran d'ouverture » : achat unique Google Play (produit non consommable), vérifié par le serveur comme les Éclats -----
+// ----- Écran d'ouverture : chaque changement coûte un achat Google Play de 0,50 € (produit consommé), vérifié par le serveur comme les Éclats -----
+// le choix est gardé sur le serveur (wal.st) ; wal.sc = changements achetés ou offerts pas encore utilisés
 const SS_ID=((SHOP.unlock||[])[0]||{}).id||'ecran_ouverture';let ssBusy=false,ssPrice='';
-// petit rappel local de l'option (pour ouvrir le bon écran avant la réponse du serveur) ; c'est le serveur qui décide
-function ssSync(){try{if(wal&&me){if(wal.ss)localStorage.setItem('arc_ss',me);else localStorage.removeItem('arc_ss')}}catch(_){}}
+// petit rappel local du choix (pour ouvrir le bon écran avant la réponse du serveur) ; c'est le serveur qui décide
+function ssSync(){try{if(wal&&me){if(wal.st)localStorage.setItem('arc_st',JSON.stringify({u:me,v:wal.st}));else localStorage.removeItem('arc_st')}}catch(_){}}
 const SNAME={wheel:_T_('🎡 Roue'),rank:_T_('🏆 Classements'),friends:_T_('👥 Amis'),chat:_T_('💬 Discussions'),play:_T_('🎮 Jeux')};
 const ssCan=()=>Capacitor.getPlatform()==='android'&&STORE;
-async function ssLoadPrice(d){if(ssPrice||!ssCan()||!iapOk())return;try{iapMod=iapMod||await import('@capgo/native-purchases');const r=await iapMod.NativePurchases.getProducts({productIdentifiers:[SS_ID],productType:iapMod.PURCHASE_TYPE.INAPP});const pr=r&&r.products&&r.products[0];if(pr&&pr.priceString){ssPrice=pr.priceString;const b=d&&d.querySelector('[data-c=buy] small');if(b)b.textContent=ssPrice}}catch(_){}}
-async function ssRestore(quiet){if(!ssCan()||!iapOk()||!me)return false;try{iapMod=iapMod||await import('@capgo/native-purchases');const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.INAPP});
- const p=((r&&r.purchases)||[]).find(x=>x.productIdentifier===SS_ID&&x.purchaseToken&&String(x.purchaseState)==='1');if(!p){if(!quiet)toast(_T_('Aucun achat trouvé sur ce compte Google.'));return false}return await iapSend(SS_ID,p.purchaseToken,quiet)}catch(_){if(!quiet)toast(_T_('Vérification impossible, réessaie.'));return false}}
-async function ssBuy(d){if(ssBusy)return;if(!ssCan()){notify(_T_('Écran d’ouverture'),_T_('L’achat se fait dans l’appli Android installée depuis le Play Store.'));return}if(!iapOk()){notify(_T_('Mise à jour requise'),_T_('Mets à jour l’appli depuis le Play Store pour cet achat.'));return}
- ssBusy=true;const b=d&&d.querySelector('[data-c=buy]');if(b)b.disabled=true;
+const ssN=()=>wal&&wal.sc>0?wal.sc:0;
+async function ssLoadPrice(d){if(ssPrice||!ssCan()||!iapOk())return;try{iapMod=iapMod||await import('@capgo/native-purchases');const r=await iapMod.NativePurchases.getProducts({productIdentifiers:[SS_ID],productType:iapMod.PURCHASE_TYPE.INAPP});const pr=r&&r.products&&r.products[0];if(pr&&pr.priceString){ssPrice=pr.priceString;d&&d.querySelectorAll('.ssp').forEach(x=>{x.textContent=ssPrice})}}catch(_){}}
+async function ssSet(v){const r=await on.api('startset',{v});if(r&&r.w){wal=r.w;ssSync()}if(r&&r.ok){if(!r.same)toast(_T_('L’appli s’ouvrira sur : ')+SNAME[v]);if(window.__setRender)window.__setRender();return true}toast((r&&r.error)||_T_('Erreur, réessaie.'));return false}
+// achat d'un changement puis application directe du choix v
+async function ssBuy(v,d){if(ssBusy)return;if(!ssCan()){notify(_T_('Écran d’ouverture'),_T_('L’achat se fait dans l’appli Android installée depuis le Play Store.'));return}if(!iapOk()){notify(_T_('Mise à jour requise'),_T_('Mets à jour l’appli depuis le Play Store pour cet achat.'));return}
+ ssBusy=true;if(d)d.querySelectorAll('button').forEach(b=>{b.disabled=true});
  try{iapMod=iapMod||await import('@capgo/native-purchases');const a=await on.api('iapacct');
-  const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:SS_ID,productType:iapMod.PURCHASE_TYPE.INAPP,isConsumable:false,autoAcknowledgePurchases:false,appAccountToken:a&&a.acct||undefined});
+  const tr=await iapMod.NativePurchases.purchaseProduct({productIdentifier:SS_ID,productType:iapMod.PURCHASE_TYPE.INAPP,isConsumable:true,autoAcknowledgePurchases:false,appAccountToken:a&&a.acct||undefined});
   if(!tr||!tr.purchaseToken){toast(_T_('Achat non terminé.'));return}
-  if(String(tr.purchaseState)==='2'){toast(_T_('Paiement en attente : l’option se débloquera dès que Google l’aura validé.'));return}
+  if(String(tr.purchaseState)==='2'){toast(_T_('Paiement en attente : ton changement arrivera dès que Google l’aura validé.'));return}
   let ok=false;for(let k=0;k<3&&!ok;k++){ok=await iapSend(SS_ID,tr.purchaseToken,k<2);if(!ok)await new Promise(z=>setTimeout(z,2000))}
-  if(ok&&wal&&wal.ss){if(d)d.remove();startPick()}}
- catch(x){const m=String(x&&x.message||x||'');if(/own/i.test(m)){if(await ssRestore()&&wal&&wal.ss){if(d)d.remove();startPick()}}else toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
- finally{ssBusy=false;if(b)b.disabled=false}}
+  if(ok&&ssN()){if(d)d.remove();await ssSet(v)}}
+ catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
+ finally{ssBusy=false;if(d)d.querySelectorAll('button').forEach(b=>{b.disabled=false})}}
 function startPick(){if(!me||!myP){notify(_T_('Écran d’ouverture'),_T_('Connecte-toi d’abord dans Social.'));return}
- if(!(wal&&wal.ss)){const d=chooser(_T_('<h3>🚪 Écran d’ouverture</h3><p>Choisis l’écran qui s’affiche quand tu ouvres l’appli : Roue, Classements, Amis, Discussions ou Jeux.</p><p class="mut tiny">Par défaut, l’appli s’ouvre sur la Roue. Les boutons du bas ne changent pas.</p>')+'<button class="sbig" data-c="buy">'+_T_('🔓 Débloquer')+' · <small>'+(ssPrice||'0,50 €')+'</small></button>'+(ssCan()?_T_('<p class="center"><button class="lnk" data-c="restore">J’ai déjà payé : restaurer mon achat</button></p><p class="mut tiny center">Achat unique, payé avec Google Play.</p>'):_T_('<p class="mut tiny center">Achat unique, dans l’appli Android du Play Store.</p>')),
-  async(c,d)=>{if(c==='buy')ssBuy(d);else if(c==='restore'){if(await ssRestore()&&wal&&wal.ss){d.remove();startPick()}}});ssLoadPrice(d);if(!wal)walletGet(true);return}
- const cur0=startTab();chooser(_T_('<h3>🚪 Écran d’ouverture</h3><p class="mut">Quand tu ouvres l’appli, elle s’ouvre sur :</p>')+'<div class="langl">'+START_OK.map(k=>'<button class="sbig'+(k===cur0?' on':'')+'" data-c="'+k+'">'+(k===cur0?'✓ ':'')+SNAME[k]+'</button>').join('')+'</div>',
-  (c,d)=>{if(!START_OK.includes(c))return;try{localStorage.setItem('arc_start',c)}catch(_){}d.remove();toast(_T_('L’appli s’ouvrira sur : ')+SNAME[c]);if(window.__setRender)window.__setRender()})}
-window.__startPick=startPick;window.__startName=()=>{let ok=!!(wal&&wal.ss);try{if(!wal)ok=!!localStorage.getItem('arc_ss')}catch(_){}return ok?SNAME[startTab()]:SNAME.wheel+' · 🔒 '+(ssPrice||'0,50 €')};
+ const cur0=startTab(),n=ssN(),pr='<b class="ssp">'+(ssPrice||'0,50 €')+'</b>';
+ const d=chooser(_T_('<h3>🚪 Écran d’ouverture</h3><p class="mut">Quand tu ouvres l’appli, elle s’ouvre sur :</p>')+'<div class="langl">'+START_OK.map(k=>'<button class="sbig'+(k===cur0?' on':'')+'" data-c="'+k+'">'+(k===cur0?'✓ ':'')+SNAME[k]+'</button>').join('')+'</div>'+
+  '<p class="mut tiny center">'+(n?_T_('Changement disponible : ')+n+'.':_T_('Chaque changement coûte ')+pr+(ssCan()?_T_(', payé avec Google Play.'):_T_(', dans l’appli Android du Play Store.')))+_T_(' Les boutons du bas ne changent pas.')+'</p>',
+  async(c,dd)=>{if(!START_OK.includes(c)||ssBusy)return;if(c===startTab()){dd.remove();return}
+   if(ssN()){dd.remove();await ssSet(c);return}
+   ssBuy(c,dd)});ssLoadPrice(d);if(!wal)walletGet(true)}
+window.__startPick=startPick;window.__startName=()=>SNAME[startTab()]+(ssN()?'':' · '+(ssPrice||'0,50 €'));
 function iapHtml(){const L=iapSt;if(L==='web')return '';let h=_T_('<h4>💳 Acheter des Éclats</h4>');
  if(L==='old')return h+_T_('<p class="mut tiny">Mets à jour l’appli depuis le Play Store pour pouvoir acheter des Éclats.</p>');
  if(L==='none'||L==='off')return h+_T_('<p class="mut tiny">Bientôt disponible.</p>');
@@ -1622,13 +1626,15 @@ function admReset(rec){const d=admBox((rec?_T_('<h3>🏆 Effacer les records d�
   m.innerHTML='✅ <b>'+escA(r.pseudo)+'</b> '+(rec?_T_('n’a plus de records.'):_T_('repart de zéro.'));$('adm-c').value='';reset()};
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 // Panel fondateur › Options payantes : offrir ou retirer une option payante à un joueur (vérifié par le serveur avec la clé admin)
-function admUnlModal(){const L=SHOP.unlock||[];const d=admBox(_T_('<h3>💳 Options payantes</h3><p>Offre une option payante à un joueur (sans qu’il paie), ou retire-la-lui.</p>')+'<label>'+_T_('Option')+'<select id="adm-f">'+L.map(x=>'<option value="'+x.f+'">'+escA(_T_(x.n||x.id))+'</option>').join('')+'</select></label>'+_T_('<label>Pseudo ou code ami<input id="adm-c" maxlength="30" placeholder="Pseudo exact ou ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
- let step=0,off=false;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent=_T_('Vérifier')};$('adm-c').addEventListener('input',reset);$('adm-f').addEventListener('change',()=>{reset();m.textContent=''});
- go.onclick=async()=>{const q=$('adm-c').value.trim(),f=$('adm-f').value,nm=(L.find(x=>x.f===f)||{}).n||f;if(q.length<2){m.textContent=_T_('⚠️ Écris son pseudo ou son code ami.');return}
-  go.disabled=true;m.textContent=step?_T_('Envoi…'):_T_('Recherche du joueur…');const r=await admApi('admunl',{q,f,off:off?1:0,dry:step?0:1});const code=r&&r.code||'';go.disabled=false;
+function admUnlModal(){const L=SHOP.unlock||[];const d=admBox(_T_('<h3>💳 Options payantes</h3><p>Offre à un joueur un changement d’écran d’ouverture (sans qu’il paie), ou retire-lui tout : ses changements restants et son choix (retour à la Roue).</p>')+'<label>'+_T_('Option')+'<select id="adm-f">'+L.map(x=>'<option value="'+x.f+'">'+escA(_T_(x.n||x.id))+'</option>').join('')+'</select></label>'+_T_('<label>Code ami<input id="adm-c" maxlength="30" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button class="warn" id="adm-off" hidden>Retirer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
+ let step=0;const m=$('adm-m'),go=$('adm-go'),offB=$('adm-off'),reset=()=>{step=0;go.textContent=_T_('Vérifier');offB.hidden=true};$('adm-c').addEventListener('input',reset);$('adm-f').addEventListener('change',()=>{reset();m.textContent=''});
+ const SN={wheel:_T_('Roue'),rank:_T_('Classements'),friends:_T_('Amis'),chat:_T_('Discussions'),play:_T_('Jeux')};
+ const send=async off=>{const q=$('adm-c').value.trim(),f=$('adm-f').value;if(q.length<2){m.textContent=_T_('⚠️ Écris son code ami.');return}
+  go.disabled=offB.disabled=true;m.textContent=step?_T_('Envoi…'):_T_('Recherche du joueur…');const r=await admApi('admunl',{q,f,off:off?1:0,dry:step?0:1});const code=r&&r.code||'';go.disabled=offB.disabled=false;
   if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));reset();return}
-  if(!step){step=1;off=!!r.has;m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') · '+escA(_T_(nm))+' : '+(off?_T_('déjà activée. La lui <b>retirer</b> ?'):_T_('pas activée. La lui <b>offrir</b> ?'));go.textContent=off?_T_('Retirer'):_T_('Offrir');return}
-  m.innerHTML=(r.on?_T_('🎁 Option offerte à <b>'):_T_('Option retirée à <b>'))+escA(r.pseudo)+_T_('</b>. Elle s’applique à sa prochaine ouverture de la Roue ou de l’appli.');$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
+  if(!step){step=1;m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') · '+_T_('écran : ')+escA(SN[r.st]||SN.wheel)+' · '+_T_('changements dispo : ')+(r.n|0);go.textContent=_T_('🎁 Offrir +1');offB.hidden=!r.has;return}
+  m.innerHTML=(r.on?_T_('🎁 Changement offert à <b>'):_T_('Option retirée à <b>'))+escA(r.pseudo)+'</b>'+(r.on?' ('+_T_('dispo : ')+r.n+')':_T_(' : il revient sur la Roue.'));$('adm-c').value='';reset();chord([523,659,784,1047],70,.12)};
+ go.onclick=()=>send(false);offB.onclick=()=>send(true);
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 function admCofoModal(){const d=admBox(_T_('<h3>👑 Co-fondateur</h3><p>Le joueur reçoit les 8 objets Co-fondateur d’un coup. Ils n’apparaissent dans la boutique que pour lui.</p><label>Pseudo ou code ami<input id="adm-c" maxlength="30" placeholder="Pseudo exact ou ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
  let step=0,off=false;const m=$('adm-m'),go=$('adm-go'),reset=()=>{step=0;go.textContent=_T_('Vérifier')};$('adm-c').addEventListener('input',reset);

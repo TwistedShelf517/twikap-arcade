@@ -239,7 +239,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), ss: bval(f, 'ss'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
 }
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
@@ -581,7 +581,7 @@ async function tmAct(env, uid, b, t) {
 // ===== Achat d'Éclats avec Google Play (produits « eclats_… » créés dans la Play Console)
 // le téléphone envoie le jeton d'achat ; le serveur le vérifie chez Google, crédite une seule fois (doc iap/<empreinte>), puis consomme l'achat
 const IAP = Object.fromEntries((SHOP.iap || []).map(p => [p.id, p.e]));
-// options payées une seule fois (produit non consommable) : champ booléen du portefeuille, ex. « ecran_ouverture » → ss (choix de l'écran d'ouverture)
+// options payées à l'usage : chaque achat ajoute 1 au compteur du portefeuille, ex. « ecran_ouverture » → sc (1 achat = 1 changement d'écran d'ouverture)
 const UNL = Object.fromEntries((SHOP.unlock || []).map(p => [p.id, p.f]));
 const PKG = 'com.twikap.arcade';
 const acctOf = async uid => (await sha256hex('twikap:' + uid)).slice(0, 40);
@@ -603,15 +603,13 @@ async function iapAct(env, uid, b, t) {
   const n = unl ? 0 : IAP[product] * Math.max(1, Math.min(10, p.quantity || 1));
   for (let tries = 0; tries < 4; tries++) {
     const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
-    const up = unl ? { [unl]: bv(true) } : { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n) };
+    const up = unl ? { [unl]: iv(ival(f, unl) + Math.max(1, Math.min(10, p.quantity || 1))) } : { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n) };
     const res = await commitRaw(env, [
       { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), n: iv(n), o: sv(String(p.orderId || '')) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
       { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
     if (res.ok) {
       let consumed = false;
-      // option : achat gardé (non consommé) mais confirmé chez Google, sinon Google le rembourse au bout de 3 jours
-      if (unl) { if (p.acknowledgementState !== 1) try { await fetch(base + ':acknowledge', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {} }
-      else try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
+      try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
       const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, unlock: unl || undefined, w: walletView(env, { ...f, ...up }, cos, t) };
     }
     if (await getDoc(env, 'iap/' + hid)) return { ok: true, already: true, got: 0, unlock: unl || undefined };
@@ -620,6 +618,24 @@ async function iapAct(env, uid, b, t) {
   return { error: 'Réessaie', status: 503 };
 }
 // Panel fondateur › Options payantes : offrir ou retirer une option payante (ex. écran d'ouverture) à un joueur, sans achat
+// Écran d'ouverture : le joueur dépense 1 changement (acheté 0,50 € ou offert) pour choisir l'écran sur lequel l'appli s'ouvre
+const STARTS = ['wheel', 'rank', 'friends', 'chat', 'play'];
+async function startSet(env, uid, b, t) {
+  const v = String(b.v || '');
+  if (!STARTS.includes(v)) return { error: 'Écran inconnu', status: 400 };
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, cur = str(f, 'st') || 'wheel';
+    const cos = () => getDoc(env, 'cos/' + uid);
+    if (cur === v) return { ok: true, same: true, w: walletView(env, f, await cos(), t) };
+    const ss = bval(f, 'ss'), n = ival(f, 'sc');
+    if (!ss && n < 1) return { error: 'Il faut acheter un changement d’écran d’ouverture', status: 402, w: walletView(env, f, await cos(), t) };
+    const up = ss ? { ss: bv(false), st: sv(v) } : { sc: iv(n - 1), st: sv(v) };
+    const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+    if (r.ok) return { ok: true, w: walletView(env, { ...f, ...up }, await cos(), t) };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 async function admUnl(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const f = String(b.f || ''), opt = (SHOP.unlock || []).find(p => p.f === f);
@@ -632,13 +648,14 @@ async function admUnl(env, uid, b) {
   if (found.length > 1) return { error: 'Plusieurs joueurs correspondent : utilise son code ami', status: 409 };
   const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur', code = str(found[0].f, 'code');
   for (let tries = 0; tries < 4; tries++) {
-    const w = await getRaw(env, 'wallet/' + to), has = bval(w.fields || {}, f);
-    if (b.dry) return { ok: true, pseudo, code, has };
-    const on = !b.off;
+    const wf = (await getRaw(env, 'wallet/' + to)), w = wf, ff = wf.fields || {}, n = ival(ff, f) + (bval(ff, 'ss') ? 1 : 0), has = n > 0 || !!str(ff, 'st');
+    if (b.dry) return { ok: true, pseudo, code, has, n, st: str(ff, 'st') };
+    // Offrir = 1 changement en plus ; Retirer = plus aucun changement et retour à l'écran par défaut (Roue)
+    const on = !b.off, nf = on ? { [f]: iv(n + 1), ss: bv(false) } : { [f]: iv(0), ss: bv(false), st: sv('') };
     const r = await commitRaw(env, [
-      { update: { name: DOCS + '/wallet/' + to, fields: { [f]: bv(on) } }, updateMask: { fieldPaths: [f] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
+      { update: { name: DOCS + '/wallet/' + to, fields: nf }, updateMask: { fieldPaths: Object.keys(nf) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
       { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), unl: sv(f), on: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
-    if (r.ok) return { ok: true, pseudo, code, on };
+    if (r.ok) return { ok: true, pseudo, code, on, n: on ? n + 1 : 0 };
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
   }
   return { error: 'Réessaie', status: 503 };
@@ -1085,6 +1102,7 @@ async function wheel(env, uid, b) {
   if (act === 'admfx') return await admFx(env, uid, b);
   if (act === 'admcofo') return await admCofo(env, uid, b);
   if (act === 'admunl') return await admUnl(env, uid, b);
+  if (act === 'startset') return await startSet(env, uid, b, t);
   if (act === 'admtm') return await admTm(env, uid, b);
   if (act === 'vote') return await voteAct(env, uid, b);
   if (act === 'admvote') return await admVote(env, uid, b);
@@ -1329,7 +1347,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|recharge|tm|iap|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
