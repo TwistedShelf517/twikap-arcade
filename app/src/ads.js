@@ -15,7 +15,7 @@ export const adError = () => lastErr;
 // Régie de la dernière pub montrée : 'g' (AdMob) ou 'u' (Unity), envoyée au serveur pour la vérification
 export const adProvider = () => usedProv;
 
-const hasAdMob = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AdMob');
+const hasAdMob = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AdMob') && !(CFG.androidOff && Capacitor.getPlatform() === 'android');
 const hasUnity = () => Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('UnityAds');
 export const adsSupported = () => hasAdMob() || hasUnity();
 export const privacyNeeded = () => privacy;
