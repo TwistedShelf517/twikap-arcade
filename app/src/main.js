@@ -1072,6 +1072,7 @@ function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  for(const id in keepVals){const e=$(id);if(e&&id!=='s-q'&&id!=='s-ps2')e.value=keepVals[id]}
  if(keep){const e=$(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}
  const m=$('s-msgs');if(m&&chatWith){m.style.background=chatBg();m._h=msgsHtml(chatWith);m.scrollTop=m.scrollHeight;m._stick=true;markSeen()}
+ try{navAfterRender(inChat)}catch(_){}
  if(cur==='social')hud()}
 const code=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');
 root.addEventListener('input',e=>{if(e.target.id==='s-q'){q=e.target.value;render()}});
@@ -1080,7 +1081,7 @@ root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dat
  if(f==='email'){const em=$('s-em').value.trim(),pw=$('s-pw').value;err='';try{mode==='up'?await on.emailUp(em,pw):await on.emailIn(em,pw)}catch(x){err=errMsg(x);render()}}
  else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;const a=b.dataset.act,v=b.dataset.v;
- if(a==='tab'){if(window.__bubClose)window.__bubClose();if(v==='wheel'){if(window.__wheelOpen&&!wOv)window.__wheelOpen();return}if(window.__wheelClose&&wOv)window.__wheelClose();if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
+ if(a==='tab'){clearTimeout(window.__wAuto);if(window.__bubClose&&bubOv)window.__bubClose();if(v==='wheel'){if(window.__wheelOpen&&!wOv)window.__wheelOpen();return}if(wOv)wheelClose();if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
  else if(a==='rg'){rankG=v;render()}else if(a==='rf'){rankF=v;render()}
  else if(a==='google'){err='';try{await on.google()}catch(x){const m=String(x&&(x.message||x.code)||x);err=Capacitor.isNativePlatform()&&!ERR[x&&x.code]?(/cancel/i.test(m)?_T_('Connexion annulée.'):_T_('La connexion Google n’a pas marché sur cet appareil. Utilise ton e-mail juste en dessous, ça prend 10 secondes.')):errMsg(x);render()}}
  else if(a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
@@ -1253,6 +1254,27 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
 let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
 const ads=async()=>adsMod||(adsMod=await import('./ads.js'));
+// Roue et TWIKAP+ s'affichent entre le haut de l'écran et la barre du bas de Social. La place libre (--navy) est mesurée sur la vraie barre
+// et remesurée dès que l'écran bouge (rotation, clavier, nouvel affichage) : rien ne passe par-dessus la barre ni sous l'encoche.
+let wTab0='rank',wRetryN=0,navT=null;
+function navY(){const a=$('appv'),nb=a&&!a.hidden&&cur==='social'&&status==='ok'?a.querySelector('.stabs'):null;if(!nb)return -1;
+ let y=nb.getBoundingClientRect().top;const pb=nb.querySelector('.play svg');if(pb)y=Math.min(y,pb.getBoundingClientRect().top-5);return Math.round(y-6)}
+// place réelle pour le panneau de la Roue (hors marges) : la roue rétrécit sur les petits écrans pour que le bouton « Tourner » reste visible sans défiler
+function wFit(){if(!wOv)return;const cs=getComputedStyle(wOv),a=Math.round(wOv.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));if(a>0&&wOv.__a!==a){wOv.__a=a;wOv.style.setProperty('--wavail',a+'px')}}
+function navSync(){const bc=document.body.classList;if(!wOv&&!bubOv){bc.remove('wheelon','navov');return false}
+ const y=navY(),ok=y>120,r=document.documentElement.style;if(ok)r.setProperty('--navy',y+'px');else r.removeProperty('--navy');
+ for(const o of [wOv,bubOv])if(o)o.classList.toggle('intab',ok);bc.toggle('wheelon',!!(wOv&&ok));bc.toggle('navov',ok);wFit();return ok}
+function navWatch(){const any=!!(wOv||bubOv);if(any&&!navT)navT=setInterval(navSync,400);else if(!any&&navT){clearInterval(navT);navT=null;document.documentElement.style.removeProperty('--navy')}}
+addEventListener('resize',navSync);addEventListener('orientationchange',navSync);if(window.visualViewport)visualViewport.addEventListener('resize',navSync);
+function wheelClose(){if(!wOv||wBusy)return false;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null;navSync();navWatch();return true}
+window.__wheelClose=wheelClose;
+// après chaque affichage de Social : la Roue posée sur la barre se ferme si la page change sans passer par la barre (discussion, carte, hors ligne, notification…)
+function navAfterRender(inChat){if(wOv&&wOv.classList.contains('intab')&&(status!=='ok'||inChat||cardId||tab!==wTab0))wheelClose();if(wOv||bubOv)navSync()}
+// À l'arrivée dans Social la Roue s'ouvre toute seule, sauf si on est venu pour autre chose (profil, TWIKAP+, discussion, notification…)
+function wheelAuto(){clearTimeout(window.__wAuto);const s0=[tab,chatWith,cardId];let n=0;
+ const go=()=>{if(cur!=='social'||wOv)return;if(status==='load'&&n++<30){window.__wAuto=setTimeout(go,150);return}
+  if(status!=='ok'||tab!==s0[0]||chatWith!==s0[1]||cardId!==s0[2]||chatWith||bubOv||shOv||navY()<=120)return;wheelOpen()};
+ window.__wAuto=setTimeout(go,450)}window.__wheelAuto=wheelAuto;
 function wheelBadge(){const b=$('wbadge');if(!b)return;let n=wal?wal.left+(wal.superReady?1:0)+(wal.gd===false?1:0):0;
  // plus de tours mais recharge dispo (appli Android, avec pubs) : petite pile sur le bouton 🎡
  if(!n&&wal&&!wal.rc&&window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android')n='🔋';b.textContent=n;b.style.display=n?'grid':'none'}
@@ -1285,10 +1307,10 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  PV.hidden=!(adsMod&&adsMod.privacyNeeded())}
 function wheelOpen(){if(wOv)return;if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}trkScreen('wheel');
  wOv=document.createElement('div');wOv.className='whl-ov';
- wOv.innerHTML=_T_('<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><div class="wstats"><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div></div><p class="wmode" id="w-mode"></p><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><div class="wodds" id="w-odds"></div><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div>');
- document.body.appendChild(wOv);{const nb=document.querySelector('.stabs');if(nb&&cur==='social'){wOv.style.bottom=Math.max(0,Math.round(innerHeight-nb.getBoundingClientRect().top+6))+'px';wOv.style.zIndex=80;document.body.classList.add('wheelon')}}
- const close=()=>{if(wBusy)return;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null;document.body.classList.remove('wheelon')};window.__wheelClose=close;
- wOv.addEventListener('click',e=>{if(e.target===wOv)close()});wOv.querySelector('.wx').onclick=close;
+ wOv.innerHTML=_T_('<div class="whl wh2"><button class="wx" aria-label="Fermer">×</button><div class="whb"><h3>🎡 Roue TWIKAP</h3><div class="wbal">💎 <b id="w-e">…</b> Éclats</div><div class="wgift" id="w-gift" hidden></div><div class="wwrap')+(wTh()?' '+wTh():'')+'"><i class="wptr"></i>'+wSvg()+_T_('<b class="wlogo">T</b></div><div class="wstats"><p class="wleft" id="w-left"></p><div class="wsup" id="w-sup"></div></div><p class="wmode" id="w-mode"></p><button class="wbig" id="w-go"></button><button class="wbig rch" id="w-rch" hidden></button><button class="wbig sup" id="w-super" hidden>⚡ SUPER TWIST · sans pub, gains ×2</button><button class="wlink wfree" id="w-free" hidden>Tourner sans pub (gains ÷3)</button><div class="wodds" id="w-odds"></div><div class="wrow"><button class="wlink" id="w-shop">🛍️ Boutique</button><button class="wlink" id="w-priv" hidden>Confidentialité des pubs</button></div></div></div>');
+ document.body.appendChild(wOv);wTab0=tab;wRetryN=0;navSync();navWatch();
+ const close=wheelClose;
+ wOv.addEventListener('click',e=>{if(e.target===wOv&&!wOv.classList.contains('intab'))close()});wOv.querySelector('.wx').onclick=close;
  $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-rch').onclick=wRecharge;$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());$('w-gift').onclick=e=>{if(e.target.closest('#w-gb'))giftClaim()};
  wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);
  wReady=null;ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();wLoad()}).catch(()=>{});
@@ -1298,7 +1320,7 @@ let wRetry=null;
 let wPaid=null;try{wPaid=JSON.parse(localStorage.getItem('twk_wpaid')||'null');if(wPaid&&Date.now()-wPaid.t>36e5)wPaid=null}catch(e){}
 const setPaid=v=>{wPaid=v;try{v?localStorage.setItem('twk_wpaid',JSON.stringify(v)):localStorage.removeItem('twk_wpaid')}catch(e){}};
 const isPaid=()=>!!(wPaid&&wPaid.u===me&&Date.now()-wPaid.t<36e5);
-function wLoad(){clearTimeout(wRetry);if(!wAds||!wOv||!adsMod)return;wReady=null;wUpd();adsMod.preloadAd(me).then(ok=>{if(!wOv)return;wReady=!!ok;wUpd();if(!ok)wRetry=setTimeout(wLoad,6000)})}
+function wLoad(){clearTimeout(wRetry);if(!wAds||!wOv||!adsMod)return;if(document.hidden){wRetry=setTimeout(wLoad,15000);return}wReady=null;wUpd();adsMod.preloadAd(me).then(ok=>{if(!wOv)return;wReady=!!ok;wUpd();if(ok)wRetryN=0;else wRetry=setTimeout(wLoad,Math.min(6000*Math.pow(2,wRetryN++),90000))})}
 // Recharge des tours : 3 pubs → les tours reviennent (1 fois par période de 12 h), ensuite chaque tour demande sa pub comme d'habitude
 async function wRecharge(){if(wBusy||!wal||!wAds||wReady!==true)return;wBusy=true;wUpd();let prov='';
  try{const r=await (await ads()).showRewarded(me);
@@ -1347,7 +1369,7 @@ const shPrice=(it,w)=>w&&w.deal===it.id&&w.dp?w.dp:it.price;
 const shSync=w=>{cos[me]=Object.assign({},cos[me],{b:w.b,f:w.f,n:w.n,t:w.t,m:w.m,s:w.s,o:w.o,g:w.g,c:w.c,r:w.r,u:w.u});consSet(w.c||'');uiSet(w.u||'');wThApply()};
 function shopOpen(){if(!me||!myP){notify(_T_('Boutique'),_T_('Connecte-toi d’abord.'));openApp('social');return}if(shOv)return;trkScreen('shop');shPv=SH0();shConf='';
  shOv=document.createElement('div');shOv.className='whl-ov shp';shOv.innerHTML=_T_('<div class="whl"><button class="wx" aria-label="Fermer">×</button><h3>🛍️ Boutique</h3><div class="wbal">💎 <b id="sh-e">…</b> Éclats</div><div class="scol" id="sh-col"></div><div id="sh-pc"></div><div id="sh-deal"></div><div class="stabs2 s4">')+SHT.map(([k,ic,l])=>'<button data-t="'+k+'"><i>'+ic+'</i>'+l+'<u data-tc="'+k+'"></u></button>').join('')+'</div><div class="sgrid" id="sh-g"></div><div class="sbar" id="sh-bar"></div></div>';
- document.body.appendChild(shOv);const close=()=>{shOv.remove();shOv=null;shConf=''};
+ document.body.appendChild(shOv);const close=()=>{if(!shOv)return;shOv.remove();shOv=null;shConf=''};window.__shopClose=close;
  shOv.addEventListener('click',async e=>{if(e.target===shOv||e.target.classList.contains('wx')){close();return}const t=e.target.closest('[data-t]');if(t){shTab=t.dataset.t;shConf='';shDraw();return}
   const sl=e.target.closest('[data-sel]');if(sl){const it=SHOPI[sl.dataset.sel];if(!it)return;shTab=it.slot;shPv[shTab]=it.id;shConf='';if(it.slot==='o')playO(it.id);else snd(700,.04,'triangle',.03);if(it.slot==='s')playSendFx(it.id);shDraw();if(sl.classList.contains('sdeal'))$('sh-bar').scrollIntoView({block:'nearest',behavior:'smooth'});return}
   if(e.target.closest('[data-roue]')){close();wheelOpen();return}
@@ -1420,8 +1442,8 @@ function bubRender(){if(!bubOv)return;const w=wkD,P=bubOv.querySelector('.bubb')
   _T_('<h4>🏆 Défis de la semaine</h4>')+ch+ct+
   _T_('<h4>💱 Échanger contre des Éclats</h4>')+xs+'<div class="bxcap"><div class="wcbar"><u style="width:'+(w&&XG.cap?Math.round((XG.cap-xl)/XG.cap*100):0)+'%"></u></div><p class="mut tiny">'+_T_('Échangés aujourd’hui : ')+(w?nfr(XG.cap-xl):'…')+' / '+nfr(XG.cap)+' 💎</p></div>'+
   iapHtml()+_T_('<div class="bubr"><h4>➕ Plus de TWIKAP</h4><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>')+(window.__bubMore?window.__bubMore():'')+'</div>'}
-function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML=_T_('<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>');document.body.appendChild(bubOv);{const nb=document.querySelector('.stabs');if(nb){bubOv.style.bottom=Math.max(0,Math.round(innerHeight-nb.getBoundingClientRect().top+6))+'px'}}
- const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null};window.__bubClose=close;
+function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML=_T_('<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>');document.body.appendChild(bubOv);navSync();navWatch();
+ const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null;navSync();navWatch()};window.__bubClose=close;
  bubOv.addEventListener('click',async e=>{if(e.target===bubOv||e.target.closest('.x')){close();return}const b=e.target.closest('[data-b]');if(!b||b.disabled)return;const a=b.dataset.b;
   if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(window.__bubAct&&window.__bubAct(a,close))return;
   b.disabled=true;try{
@@ -1431,7 +1453,7 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
  bubRender();iapLoad();weekGet(true).then(bubRender)}
 {bubEl=document.createElement('button');bubEl.className='tbub';bubEl.setAttribute('aria-label',_T_('TWIKAP+ : défis, concours, échanges'));bubEl.innerHTML='<b>T</b><i></i>';bubEl.hidden=true;document.body.appendChild(bubEl);
  window.__bubOpen=()=>bubOpen();window.__walE=()=>wal&&wal.e!=null?nfr(wal.e):'…';window.__profOpen=()=>{tab='me';chatWith=null;err='';render()};window.__bubN=()=>{const i=bubEl.querySelector('i');return i.style.display!=='none'?i.textContent:''};
- window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk())iapLoad();const h=hide||!me;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h)weekGet()}if(h&&bubOv){bubOv.remove();bubOv=null}};
+ window.__bubVis=hide=>{if(me&&!iapRec&&iapSt===null&&iapOk())iapLoad();const h=hide||!me;if(h!==bubHide){bubHide=h;bubEl.hidden=h;if(!h)weekGet()}if(h&&bubOv&&window.__bubClose)window.__bubClose()};
  setInterval(()=>{if(!bubHide)weekGet()},5*60e3)}
 // ----- TwikapMaster (version test : Fondateur, Co-fondateurs et joueurs invités par l’admin) : machine à sous + village, tout est calculé par le serveur -----
 const COFOI=SHOP.items.filter(i=>i.adm).map(i=>i.id);
@@ -1444,7 +1466,7 @@ function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('
 window.__tmOpen=tmOpen;
 window.__bubMore=()=>st.get('tm')!==0&&window.__tmRole()?_T_('<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>'):'';
 window.__bubAct=(a,close)=>{if(a!=='tm')return false;close();tmOpen();return true};
-window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;
+window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{if(shOv){window.__shopClose&&window.__shopClose();return true}if(bubOv&&window.__bubClose){window.__bubClose();return true}if(wOv&&!wOv.classList.contains('intab'))return wheelClose();return false};
 G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
 
@@ -1733,7 +1755,7 @@ function openC3d(join){if(window.__c3dBack&&!join)return;snd(520,.06,'triangle',
 function openTong(){if(window.__tkBack)return;snd(520,.06,'triangle',.04,200);gameMode(true,false);window.__presAct&&window.__presAct(_T_('Tongkitong'));import('./games/tong/index.js').then(m=>m.launch({sound:!mute,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:v=>{if(v>(st.get('tong')||0)){st.set('tong',v);if(syncHook)syncHook('tong',v)}}})).catch(e=>{gameMode(false);notify(_T_('Tongkitong'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
 const SCN={wheel:_T_('Roue'),shop:_T_('Boutique'),carnage:_T_('Carnage'),tong:_T_('Tongkitong'),social:_T_('Social'),settings:_T_('Paramètres')};
 function trkScreen(id){try{window.TWKStats.screen(SCN[id]||(G[id]&&G[id].title)||id,id)}catch(_){}}
-function openApp(id){if(id==='social'&&cur!=='social'&&G.social.online&&G.social.online())setTimeout(()=>{if(cur==='social'&&window.__wheelOpen)window.__wheelOpen()},600);if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
+function openApp(id){if(id==='social'&&cur!=='social'&&window.__wheelAuto)window.__wheelAuto();if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':/^\W{1,3}$/u.test(l)?' class="ico"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
@@ -1826,8 +1848,27 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  b.className=force?'upd force':'upd';
  b.innerHTML='<div><b>'+(force?_T_('Mise à jour obligatoire'):_T_('Nouvelle version de l’appli'))+_T_('</b><span>Version ')+String(nm||'').replace(/[<>&"]/g,'')+_T_(' disponible')+(force?_T_(' : installe-la pour continuer à jouer.'):'.')+_T_('</span></div><button id="upd-go">Mettre à jour</button>')+(force?'':_T_('<button id="upd-x" aria-label="Fermer">×</button>'));
  $('upd-go').onclick=go;const x=$('upd-x');if(x)x.onclick=()=>b.remove()}
+// Fond de page = couleur de l'écran ouvert (Social, Réglages…) : si iOS laisse une bande sous l'appli, elle est de la même couleur que l'écran, plus l'orange de la console
+(function(){const a=$('appv'),R=document.documentElement,B=document.body;if(!a)return;let q=0;
+ const sync=()=>{q=0;let c='';if(!a.hidden){const cs=getComputedStyle(a),im=cs.backgroundImage;c=im&&im!=='none'?((im.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}/gi)||[]).pop()||''):cs.backgroundColor}R.style.backgroundColor=c;B.style.backgroundColor=c};
+ const later=()=>{if(!q)q=requestAnimationFrame(sync)};
+ new MutationObserver(later).observe(a,{attributes:true,attributeFilter:['hidden','data-app','class']});new MutationObserver(later).observe(R,{attributes:true,attributeFilter:['class']});later()})();
+// iPhone, appli ajoutée à l'écran d'accueil : après le premier clavier, iOS peut garder la page ~60 px trop courte jusqu'au prochain lancement
+// (barre du bas remontée, bande vide dessous). Quand la page est plus courte que l'écran : la marge du bas (zone de la barre d'accueil, hors page)
+// est retirée, puis on oblige iOS à remesurer la page (écran caché puis réaffiché d'un coup, défilement gardé). Ne fait rien ailleurs.
+(function(){if(!navigator.standalone||!/iPhone|iPod/.test(navigator.userAgent))return;const R=document.documentElement;let tries=0,w0=innerWidth,tm=0;
+ const short=()=>{const f=innerWidth<innerHeight?Math.max(screen.width,screen.height):0;return f>0&&innerHeight<f-20};
+ const mark=()=>{if(innerWidth!==w0){w0=innerWidth;tries=0}const s=short();R.classList.toggle('vpshort',s);if(!s)tries=0;return s};
+ const fix=()=>{if(!mark()||tries>=2)return;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;tries++;
+  const els=[$('app'),$('appv')].filter(e=>e&&!e.hidden),keep=[],wy=scrollY;
+  for(const e of els){keep.push([e,e.scrollTop]);e.querySelectorAll('.spane *,#s-msgs').forEach(n=>{if(n.scrollTop)keep.push([n,n.scrollTop])})}
+  for(const e of els)e.style.display='none';void R.offsetHeight;for(const e of els)e.style.display='';
+  for(const [n,t] of keep)n.scrollTop=t;if(wy)scrollTo(0,wy);setTimeout(mark,350)};
+ const later=d=>{clearTimeout(tm);tm=setTimeout(fix,d)};
+ addEventListener('resize',mark);document.addEventListener('focusout',e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName))later(160)},true);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)later(500)});later(1500)})();
 if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
+initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(window.__ovBack&&window.__ovBack())return true;if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&G[cur]&&G[cur].bg)try{G[cur].bg()}catch(_){}});
 // bandeau « statistiques anonymes » : une seule fois, hors des jeux, quand aucune fenêtre n'est ouverte
 setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);
