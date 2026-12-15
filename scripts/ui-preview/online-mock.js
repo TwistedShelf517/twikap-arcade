@@ -7,7 +7,7 @@ const TMV = { c: 1040, s: 50, st: now, next: 0, max: 50, sh: 0, lv: 1, b: [1, 1,
   chests: { bois: { e: 20, n: 2, min: 0 }, or: { e: 60, n: 3, min: 3 }, magie: { e: 150, n: 4, min: 4 } }, packs: [[25, 30], [80, 80], [250, 200]],
   daily: true, dnext: now + 3e6, dgift: 15, log: [] };
 const W = { e: 608650, tot: 9000, left: 4, per: 5, next: now + 5e6, ads: 1, need: 3, superReady: false, superUsed: false, rc: false, ra: 0, rn: 3, own: ['f_neon', 'b_gold'],
-  b: '', f: '', n: '', t: '', m: '', s: '', o: '', g: '', c: '', r: '', u: '', deal: '', dp: 0, cr: 0, ssv: false, gm: 0, ns: 0, fx: false, tma: true, exn: 0, gd: false, gs: 3, gn: 15, ss: (() => { try { return localStorage.getItem('mock_ss') === '1'; } catch (e) { return false; } })() };
+  b: '', f: '', n: '', t: '', m: '', s: '', o: '', g: '', c: '', r: '', u: '', deal: '', dp: 0, cr: 0, ssv: false, gm: 0, ns: 0, fx: false, tma: true, exn: 0, gd: false, gs: 3, gn: 15, sc: (() => { try { return +localStorage.getItem('mock_sc') || 0; } catch (e) { return 0; } })(), st: (() => { try { return localStorage.getItem('mock_st') || ''; } catch (e) { return ''; } })() };
 const WEEK = { wk: '2026-12-14', next: '2026-12-21', contest: null, list: [
   { label: 'Joue 10 parties', n: 10, r: 50, v: 4, ok: false, got: false }, { label: 'Ouvre 1 coffre', n: 1, r: 40, v: 1, ok: true, got: false },
   { label: 'Tourne la roue 25 fois', n: 25, r: 100, v: 0, ok: false, got: false }, { label: 'Échange 2 fois la monnaie d’un jeu', n: 2, r: 50, v: 2, ok: true, got: true }],
@@ -21,6 +21,8 @@ export async function api(op, b = {}) {
     return { ok: true, list: VL.map(x => ({ ...x })), max: 3 };
   }
   if (op === 'wheel') return { ok: true, w: W };
+  if (op === 'startset') { if (W.st === b.v) return { ok: true, same: true, w: W }; if (W.sc < 1) return { error: 'Il faut acheter un changement d’écran d’ouverture', w: W }; W.sc--; W.st = b.v; return { ok: true, w: W }; }
+  if (op === 'admunl') return b.dry ? { ok: true, pseudo: 'Luna', code: 'XYZ987', has: true, n: 1, st: 'rank' } : { ok: true, pseudo: 'Luna', code: 'XYZ987', on: !b.off, n: b.off ? 0 : 2 };
   if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };
