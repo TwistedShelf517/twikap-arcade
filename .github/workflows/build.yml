@@ -78,22 +78,11 @@ jobs:
           npx cap sync android
           node scripts/patch-android.mjs
 
-      - name: Clé de signature (créée une seule fois)
+      - name: Clé de signature (secret KEYSTORE_B64)
         if: env.KEYSTORE_PASSWORD != ''
-        run: |
-          if [ ! -f keystore/release.p12 ]; then
-            mkdir -p keystore
-            keytool -genkeypair -v -storetype PKCS12 -keystore keystore/release.p12 -alias twikap \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" \
-              -dname "CN=TWIKAP Arcade, O=TWIKAP, C=FR"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add keystore/release.p12
-            git commit -m "Ajout de la clé de signature de l'appli [skip ci]"
-            git push
-          fi
-          keytool -list -v -keystore keystore/release.p12 -storepass "$KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:" | tee fingerprints.txt
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: bash scripts/keystore.sh
 
       - name: Construire l'APK
         if: env.KEYSTORE_PASSWORD != ''
