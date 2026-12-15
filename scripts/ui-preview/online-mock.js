@@ -12,7 +12,14 @@ const WEEK = { wk: '2026-12-14', next: '2026-12-21', contest: null, list: [
   { label: 'Joue 10 parties', n: 10, r: 50, v: 4, ok: false, got: false }, { label: 'Ouvre 1 coffre', n: 1, r: 40, v: 1, ok: true, got: false },
   { label: 'Tourne la roue 25 fois', n: 25, r: 100, v: 0, ok: false, got: false }, { label: 'Échange 2 fois la monnaie d’un jeu', n: 2, r: 50, v: 2, ok: true, got: true }],
   x: { cap: 100, left: 100, g: { tong: 500, carnage: 1000 } } };
+const VL = [{ id: 'a'.repeat(20), title: 'Jeu de cartes', desc: 'Belote et uno entre amis', cat: 'game', st: 'open', n: 12, me: false }, { id: 'b'.repeat(20), title: 'Nouveaux skins', desc: '', cat: 'content', st: 'open', n: 7, me: true }, { id: 'c'.repeat(20), title: 'Mode sombre auto', desc: '', cat: 'feature', st: 'done', n: 30, me: false }];
 export async function api(op, b = {}) {
+  if (op === 'vote' || op === 'admvote') {
+    if (b.op === 'vote' || b.op === 'unvote') { const x = VL.find(y => y.id === b.id); x.me = b.op === 'vote'; x.n += x.me ? 1 : -1; }
+    if (b.op === 'add') VL.push({ id: 'd'.repeat(20), title: b.title, desc: b.desc, cat: b.cat, st: 'open', n: 0, me: false });
+    if (b.op === 'status') VL.find(y => y.id === b.id).st = b.st;
+    return { ok: true, list: VL.map(x => ({ ...x })), max: 3 };
+  }
   if (op === 'wheel') return { ok: true, w: W };
   if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };

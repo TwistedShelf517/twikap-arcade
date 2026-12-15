@@ -886,6 +886,73 @@ async function admBans(env, uid, b) {
 const spinLast = new Map();
 // ---------- Groupes : création et ajout de membres vérifiés par le serveur (seulement ses amis, pas les sanctionnés) ----------
 const ID_RE = /^[A-Za-z0-9]{1,64}$/;
+// ---- Vote des futures mises à jour : propositions créées par l'admin (« vote »), une voix par compte et par proposition (« votev/{id}_{uid} »), 3 voix à la fois ----
+const VOTE_CATS = ['content', 'game', 'feature'], VOTE_ST = ['open', 'planned', 'done', 'closed'], VOTE_MAX = 3, VOTE_ID = /^[A-Za-z0-9]{20}$/;
+const voteLock = new Map();
+const voteView = (id, f, mine) => ({ id, title: str(f, 'title'), desc: str(f, 'desc'), cat: str(f, 'cat'), st: str(f, 'st'), n: Math.max(0, ival(f, 'n')), me: mine.has(id) });
+async function voteList(env, uid, all) {
+  const [props, mine] = await Promise.all([listQ(env, 'vote', null, 100), uid ? listQ(env, 'votev', eqF('u', uid), 100) : []]);
+  const mi = new Set(mine.map(x => str(x.f, 'p')));
+  return props.filter(p => all || str(p.f, 'st') !== 'closed').map(p => voteView(p.id, p.f, mi)).sort((a, b) => (a.st === 'open' ? 0 : 1) - (b.st === 'open' ? 0 : 1) || b.n - a.n);
+}
+async function voteAct(env, uid, b) {
+  const op = String(b.op || '');
+  if (op === 'list') return { ok: true, list: await voteList(env, uid, false), max: VOTE_MAX };
+  if (op !== 'vote' && op !== 'unvote') return { error: 'requête', status: 400 };
+  const id = String(b.id || ''); if (!VOTE_ID.test(id)) return { error: 'requête', status: 400 };
+  // il faut un vrai compte TWIKAP (profil créé), pas juste une connexion vide
+  if (!(await getDoc(env, 'users/' + uid))) return { error: 'Crée ton profil dans Social pour voter.', status: 403 };
+  if (voteLock.has(uid)) return { error: 'Doucement !', status: 429 };
+  voteLock.set(uid, 1);
+  try {
+    const p = await getRaw(env, 'vote/' + id); if (!p.fields) return { error: 'Proposition introuvable', status: 404 };
+    const vd = DOCS + '/votev/' + id + '_' + uid, pd = DOCS + '/vote/' + id;
+    if (op === 'vote') {
+      if (str(p.fields, 'st') !== 'open') return { error: 'Le vote est fermé pour cette idée.', status: 400 };
+      const mine = await listQ(env, 'votev', eqF('u', uid), 100);
+      if (mine.some(x => str(x.f, 'p') === id)) return { ok: true, already: true };
+      const open = new Set((await listQ(env, 'vote', eqF('st', 'open'), 100)).map(x => x.id));
+      if (mine.filter(x => open.has(str(x.f, 'p'))).length >= VOTE_MAX) return { error: 'Tu as déjà utilisé tes ' + VOTE_MAX + ' voix. Retire-en une pour changer.', status: 400 };
+      const r = await commitRaw(env, [
+        { update: { name: vd, fields: { p: sv(id), u: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
+        { update: { name: pd, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'n', increment: iv(1) }], currentDocument: { exists: true } }]);
+      if (!r.ok) return r.status === 409 || r.status === 400 ? { ok: true, already: true } : (() => { throw new Error('vote ' + r.status); })();
+    } else {
+      if (str(p.fields, 'st') !== 'open') return { error: 'Le vote est fermé pour cette idée.', status: 400 };
+      const r = await commitRaw(env, [
+        { delete: vd, currentDocument: { exists: true } },
+        { update: { name: pd, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'n', increment: iv(-1) }], currentDocument: { exists: true } }]);
+      if (!r.ok && r.status !== 404 && r.status !== 400 && r.status !== 409) throw new Error('vote ' + r.status);
+    }
+    return { ok: true, list: await voteList(env, uid, false), max: VOTE_MAX };
+  } finally { voteLock.delete(uid); }
+}
+async function admVote(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const op = String(b.op || 'list'), id = String(b.id || '');
+  if (op === 'list') return { ok: true, list: await voteList(env, '', true) };
+  if (op === 'add') {
+    const title = String(b.title || '').trim().slice(0, 60), desc = String(b.desc || '').trim().slice(0, 200), cat = String(b.cat || '');
+    if (title.length < 3) return { error: 'Titre trop court', status: 400 };
+    if (!VOTE_CATS.includes(cat)) return { error: 'Catégorie inconnue', status: 400 };
+    if ((await listQ(env, 'vote', eqF('st', 'open'), 100)).length >= 30) return { error: 'Déjà 30 idées ouvertes : ferme-en une.', status: 400 };
+    await commit(env, [{ update: { name: DOCS + '/vote/' + rid(), fields: { title: sv(title), desc: sv(desc), cat: sv(cat), st: sv('open'), n: iv(0) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
+    return { ok: true, list: await voteList(env, '', true) };
+  }
+  if (!VOTE_ID.test(id)) return { error: 'requête', status: 400 };
+  if (op === 'status') {
+    const st = String(b.st || ''); if (!VOTE_ST.includes(st)) return { error: 'Statut inconnu', status: 400 };
+    await commit(env, [{ update: { name: DOCS + '/vote/' + id, fields: { st: sv(st) } }, updateMask: { fieldPaths: ['st'] }, currentDocument: { exists: true } }]);
+    return { ok: true, list: await voteList(env, '', true) };
+  }
+  if (op === 'del') {
+    const vs = await listQ(env, 'votev', eqF('p', id), 500);
+    for (let i = 0; i < vs.length; i += 400) await commit(env, vs.slice(i, i + 400).map(x => ({ delete: DOCS + '/votev/' + id + '_' + str(x.f, 'u') })));
+    await commit(env, [{ delete: DOCS + '/vote/' + id }]);
+    return { ok: true, list: await voteList(env, '', true) };
+  }
+  return { error: 'requête', status: 400 };
+}
 async function grpAct(env, uid, b) {
   const op = String(b.op || '');
   if (op !== 'create' && op !== 'add') return { error: 'requête', status: 400 };
@@ -988,6 +1055,8 @@ async function wheel(env, uid, b) {
   if (act === 'admfx') return await admFx(env, uid, b);
   if (act === 'admcofo') return await admCofo(env, uid, b);
   if (act === 'admtm') return await admTm(env, uid, b);
+  if (act === 'vote') return await voteAct(env, uid, b);
+  if (act === 'admvote') return await admVote(env, uid, b);
   if (act === 'admreset') {
     if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
     const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
