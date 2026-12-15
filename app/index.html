@@ -908,6 +908,9 @@ html.vpshort{--sab:0px}
 html.vpfull{--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}
 html.vpfull #appv{bottom:auto;height:var(--fullh,100%)}
 html.vpfull body{min-height:var(--fullh,100%)}
+/* iPhone (appli écran d'accueil) : appli et TwikapMaster à la hauteur réelle de l'écran ; barre du bas posée juste au-dessus de la barre d'accueil */
+html.iosa #appv,html.iosa .tm2{bottom:auto;height:var(--fullh,100%)}
+html.iosa #appv[data-app=social] .soc:not(.chat) .stabs,html.iosa .t2nav{padding-bottom:max(18px,calc(var(--sab,0px) - 14px))}
 /* panel fondateur : quantité à offrir */
 .admq{display:flex;gap:6px;align-items:center;margin-top:4px}.admq input{flex:1;margin:0!important;text-align:center;font-weight:800}.admq button{flex:none;width:44px;height:44px;border-radius:12px;border:0;background:#ffffff1f;color:#fff;font:900 20px Rubik,sans-serif;cursor:pointer}
 .admqs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0}.admqs button{flex:1 1 0;min-width:60px;border:0;border-radius:10px;padding:7px 4px;background:#ffffff14;color:#fde68a;font:800 12.5px Rubik,sans-serif;cursor:pointer}

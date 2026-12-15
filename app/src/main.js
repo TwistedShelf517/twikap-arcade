@@ -1921,7 +1921,7 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  const col=el=>{const cs=getComputedStyle(el),im=cs.backgroundImage;return im&&im!=='none'?((im.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}/gi)||[]).pop()||''):cs.backgroundColor};
  const sync=()=>{q=0;let c='';if(!a.hidden){c=col(a);
   // iPhone, page raccourcie par iOS : la bande sous l'appli prend la couleur de la barre du bas de Social (la barre a l'air d'aller jusqu'en bas)
-  if(R.classList.contains('vpshort')&&a.dataset.app==='social'){const s=a.querySelector('.soc:not(.chat) .stabs');if(s&&s.offsetParent){rt=0;const b=col(s);if(b&&!/^(transparent|rgba\(0, 0, 0, 0\))$/.test(b))c=b}else if(rt<8){rt++;setTimeout(later,600)}}}
+  if((R.classList.contains('vpshort')||R.classList.contains('iosa'))&&a.dataset.app==='social'){const s=a.querySelector('.soc:not(.chat) .stabs');if(s&&s.offsetParent){rt=0;const b=col(s);if(b&&!/^(transparent|rgba\(0, 0, 0, 0\))$/.test(b))c=b}else if(rt<8){rt++;setTimeout(later,600)}}}
   R.style.backgroundColor=c;B.style.backgroundColor=c};
  const later=()=>{if(!q)q=requestAnimationFrame(sync)};window.__bgSync=later;
  new MutationObserver(later).observe(a,{attributes:true,attributeFilter:['hidden','data-app','class']});new MutationObserver(later).observe(R,{attributes:true,attributeFilter:['class']});later()})();
@@ -1929,13 +1929,15 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
 // (barre du bas remontée, bande vide dessous). Quand la page est plus courte que l'écran : la marge du bas (zone de la barre d'accueil, hors page)
 // est retirée, puis on oblige iOS à remesurer la page (écran caché puis réaffiché d'un coup, défilement gardé). Ne fait rien ailleurs.
 (function(){if(!navigator.standalone||!/iPhone|iPod/.test(navigator.userAgent))return;const R=document.documentElement;let tries=0,w0=innerWidth,tm=0,kb=0,fx=0,fl='',mx=innerHeight;
+ // iOS (appli plein écran) peut caler « top:0;bottom:0 » ~60 px au-dessus du bas de l'écran (bug WebKit connu) : l'appli prend la hauteur réelle de l'écran (portrait)
+ R.classList.add('iosa');const fh=()=>{if(innerWidth<innerHeight)R.style.setProperty('--fullh',Math.max(screen.width,screen.height)+'px');else R.style.removeProperty('--fullh')};fh();
  const short=()=>{const f=innerWidth<innerHeight?Math.max(screen.width,screen.height):0;return f>0&&innerHeight<f-20};
  const mark=()=>{if(innerWidth!==w0){w0=innerWidth;tries=0}if(innerWidth<innerHeight&&innerHeight>mx)mx=innerHeight;const s=short();R.classList.toggle('vpshort',s);
   // page trop courte : l'appli est quand même étirée sur toute la hauteur de l'écran (plus de bande vide sous la barre du bas)
-  if(s)R.style.setProperty('--fullh',Math.max(screen.width,screen.height)+'px');else R.style.removeProperty('--fullh');R.classList.toggle('vpfull',s);if(!s)tries=0;return s};
+  fh();R.classList.toggle('vpfull',s);if(!s)tries=0;return s};
  const fix=()=>{if(!mark()||tries>=2)return;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;tries++;fx++;const h0=innerHeight;
   // pendant la remesure, l'écran doit faire pile la hauteur de la page (sinon iOS ne la refait pas) : l'étirement est retiré le temps du basculement
-  R.classList.remove('vpfull');
+  R.classList.remove('vpfull','iosa');
   const els=[$('app'),$('appv')].filter(e=>e&&!e.hidden),keep=[],wy=scrollY;
   for(const e of els){keep.push([e,e.scrollTop]);e.querySelectorAll('.spane *,#s-msgs').forEach(n=>{if(n.scrollTop)keep.push([n,n.scrollTop])})}
   for(const e of els)e.style.display='none';void R.offsetHeight;for(const e of els)e.style.display='';
@@ -1943,13 +1945,15 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
   try{scrollTo(0,0);const mv=document.querySelector('meta[name=viewport]');if(mv){const c0=mv.content;mv.content=c0+',height=device-height';setTimeout(()=>{mv.content=c0},60)}}catch(_){}
   for(const [n,t] of keep)n.scrollTop=t;if(wy)scrollTo(0,wy);
   // vérifié 350 ms plus tard ; toujours courte (clavier pas fini de se fermer) : 2e essai
-  setTimeout(()=>{fl=h0+'>'+innerHeight;if(mark()&&tries<2)later(300)},350)};
+  setTimeout(()=>{R.classList.add('iosa');fl=h0+'>'+innerHeight;if(mark()&&tries<2)later(300)},350)};
  const later=d=>{clearTimeout(tm);tm=setTimeout(fix,d)};
  // mesures pour le diagnostic (Paramètres, Fondateur et Co-fondateurs) : hauteur de la page / de l'écran, zones de sécurité, clavier ouvert, essais de remesure
  document.addEventListener('focusin',e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName))kb++},true);
  window.__vpInfo=()=>{const p=document.createElement('i');p.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';document.body.appendChild(p);
   const cs=getComputedStyle(p),z=v=>Math.round(parseFloat(v)||0),st=z(cs.paddingTop),sb=z(cs.paddingBottom);p.remove();const v=window.visualViewport;
-  return 'page '+innerHeight+'/'+screen.height+' max '+mx+' · vv '+(v?Math.round(v.height)+'+'+Math.round(v.offsetTop):'-')+' · safe '+st+'/'+sb+' · kb '+kb+' · fix '+fx+(fl?' ('+fl+')':'')+' · '+(R.classList.contains('vpshort')?'short':'ok')+(R.classList.contains('vpfull')?'+full':'')};
+  const hp=css=>{const e=document.createElement('i');e.style.cssText='visibility:hidden;width:0;left:0;'+css;document.body.appendChild(e);const h=Math.round(e.getBoundingClientRect().height);e.remove();return h},fi=hp('position:fixed;top:0;bottom:0'),vh=hp('position:absolute;top:0;height:100vh');
+  const ap=$('appv'),ab=ap&&!ap.hidden?Math.round(ap.getBoundingClientRect().bottom):'-';
+  return 'page '+innerHeight+'/'+screen.height+' max '+mx+' · fixed '+fi+' · vh '+vh+' · app '+ab+' · vv '+(v?Math.round(v.height)+'+'+Math.round(v.offsetTop):'-')+' · safe '+st+'/'+sb+' · kb '+kb+' · fix '+fx+(fl?' ('+fl+')':'')+' · '+(R.classList.contains('vpshort')?'short':'ok')+(R.classList.contains('vpfull')?'+full':'')};
  const vpShow=()=>{const a=$('appv'),v=document.querySelector('#v-settings [data-set=ver]');if(!a||a.hidden||a.dataset.app!=='settings'||!v||!(window.__tmRole&&window.__tmRole()))return;let e=v.nextElementSibling;if(!e||!e.classList.contains('vpi')){e=document.createElement('p');e.className='mut tiny center vpi';v.after(e)}e.textContent='📐 '+window.__vpInfo()};
  if($('appv'))new MutationObserver(()=>setTimeout(vpShow,60)).observe($('appv'),{attributes:true,attributeFilter:['data-app','hidden']});
  addEventListener('resize',mark);document.addEventListener('focusout',e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName))later(160)},true);
