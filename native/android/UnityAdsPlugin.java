@@ -123,6 +123,13 @@ public class UnityAdsPlugin extends Plugin {
     private BannerView banner = null;
     private int baseTop = 0;
 
+    private void status(String state, String msg) {
+        JSObject r = new JSObject();
+        r.put("state", state);
+        r.put("msg", msg == null ? "" : msg);
+        notifyListeners("bannerStatus", r);
+    }
+
     private void moveWeb(int extra) {
         View web = getBridge().getWebView();
         ViewGroup.LayoutParams lp = web.getLayoutParams();
@@ -143,10 +150,10 @@ public class UnityAdsPlugin extends Plugin {
             baseTop = wl instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) wl).topMargin : 0;
             BannerView b = new BannerView(act, placement, new UnityBannerSize(320, 50));
             b.setListener(new BannerView.IListener() {
-                @Override public void onBannerLoaded(BannerView v) { act.runOnUiThread(() -> moveWeb(h)); }
+                @Override public void onBannerLoaded(BannerView v) { act.runOnUiThread(() -> moveWeb(h)); status("loaded", ""); }
                 @Override public void onBannerShown(BannerView v) { }
                 @Override public void onBannerClick(BannerView v) { }
-                @Override public void onBannerFailedToLoad(BannerView v, BannerErrorInfo info) { act.runOnUiThread(() -> moveWeb(0)); }
+                @Override public void onBannerFailedToLoad(BannerView v, BannerErrorInfo info) { act.runOnUiThread(() -> moveWeb(0)); status("failed", info != null ? info.errorCode + " " + info.errorMessage : "?"); }
                 @Override public void onBannerLeftApplication(BannerView v) { }
             });
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(320 * d), h, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
