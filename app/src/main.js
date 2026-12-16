@@ -1477,7 +1477,7 @@ function bnWant(){if(noAds()||document.querySelector('.whl-ov,.bubov,.news,.bugv
  if(window.__tkBack||TMX.isOpen())return true;
  if(cur==='social')return !(tab==='chat'||tab==='rank');
  return !cur||cur==='settings'}
-let bnSeen='';setInterval(()=>{if(document.hidden||!STORE)return;ads().then(a=>{if(a.bannerSupported())a.bannerSet(bnWant());const i=a.bannerInfo();if(i&&i!==bnSeen){bnSeen=i;if(isAdm())toast(_T_('Bandeau pub : ')+i)}}).catch(e=>{if(isAdm()&&bnSeen!=='x'){bnSeen='x';toast('Bandeau pub : '+String(e&&e.message||e).slice(0,80))}})},1500);
+let bnSeen='';setInterval(()=>{if(document.hidden||!STORE)return;ads().then(a=>{if(a.bannerSupported())a.bannerSet(bnWant());const i=a.bannerInfo();if(i&&i!==bnSeen){bnSeen=i;if(isAdm())toast(_T_('Bandeau pub : ')+i+' [natif '+(window.__nb||'?')+']')}}).catch(e=>{if(isAdm()&&bnSeen!=='x'){bnSeen='x';toast('Bandeau pub : '+String(e&&e.message||e).slice(0,80))}})},1500);
 let subSt=null,subProds=[],subBusy=false;
 async function subLoad(){if(subSt==='ok'||subSt==='load')return;if(!(Capacitor.getPlatform()==='android'&&STORE)){subSt='web';return}if(!iapOk()){subSt='old';return}
  subSt='load';try{iapMod=iapMod||await import('@capgo/native-purchases');const P=iapMod.NativePurchases;const sup=await P.isBillingSupported();if(!sup||!sup.isBillingSupported){subSt='off';return}
