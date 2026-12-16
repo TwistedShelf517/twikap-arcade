@@ -233,6 +233,8 @@ html.th-light .fadd{background:#e3f1ee}html.th-light .fsh{background:#fff}html.t
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#222!important}.or{display:flex;align-items:center;gap:10px;color:#9fb8b5;margin:14px 0 4px;font-size:13px}.or:before,.or:after{content:"";flex:1;height:1px;background:#1f4d4a}
 .lnk{border:0;background:none;color:#5eead4;font:600 14px Rubik,sans-serif;padding:8px 2px;cursor:pointer;text-decoration:underline}.sbig.out{background:#3b1d1d;color:#fca5a5;margin-top:16px}
 html{--sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}
+/* bandeau pub Unity en haut (Android) : le natif décale l'appli de 50 px sous le bandeau, qui couvre déjà la barre d'état */
+html.bntop{--sat:max(0px,calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) - 50px))}
 body{padding-top:var(--sat)}#appv{padding-top:var(--sat);padding-bottom:var(--sab)}
 h1,.help,.ahelp{display:none}main{padding-top:8px;padding-bottom:calc(16px + var(--sab))}
 .qbtn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font:800 18px Rubik,sans-serif;cursor:pointer;flex:none}
