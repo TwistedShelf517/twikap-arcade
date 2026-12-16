@@ -125,7 +125,7 @@ export async function bannerSet(show) {
   if (!bannerSupported() || bnBusy || show === bnShown) return;
   bnBusy = true;
   try {
-    if (show) { await initUnity(); if (!bnHook) { bnHook = true; try { Unity.addListener('bannerStatus', e => { bnInfo = e.state === 'loaded' ? 'chargé' : 'échec ' + (e.msg || ''); }); } catch (x) {} } await Unity.showBanner({ placement: UCFG.banner }); bnShown = true; }
+    if (show) { await initUnity(); if (!bnHook) { bnHook = true; try { Unity.addListener('bannerStatus', e => { bnInfo = e.state === 'loaded' ? 'chargé' : 'échec ' + (e.msg || ''); }); } catch (x) {} } await Unity.showBanner({ placement: UCFG.banner }); bnShown = true; if (!bnInfo) bnInfo = 'demandé à Unity (attente)'; }
     else { await Unity.hideBanner(); bnShown = false; }
   } catch (e) { bnShown = false; bnInfo = 'erreur ' + errMsg(e).slice(0, 80); if (/not implemented|unimplemented/i.test(errMsg(e))) bnDead = true; } finally { bnBusy = false; }
 }
