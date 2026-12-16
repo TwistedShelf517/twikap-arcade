@@ -142,7 +142,7 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     tick(dt) {
       if (anim > 0) anim = Math.max(0, anim - dt / (state === 'sink' ? 125 : AD)); if (bump > 0) bump -= dt;
       if (anim <= 0) { if (state === 'sink') sinkStep(); else if (state === 'play' && drag) follow(); }
-      if (state === 'win' && sinkWait > 0 && (sinkWait -= dt) <= 0) show('lizard', _T_('Niveau ') + lvl + _T_(' réussi !'), moves + _T_(' déplacements<span class="mb">') + btn('next', _T_('Niveau suivant')) + '</span>');
+      if (state === 'win' && sinkWait > 0 && (sinkWait -= dt) <= 0) { window.__adRound && window.__adRound(); show('lizard', _T_('Niveau ') + lvl + _T_(' réussi !'), moves + _T_(' déplacements<span class="mb">') + btn('next', _T_('Niveau suivant')) + '</span>'); }
     },
     draw(dt) {
       const T = performance.now();

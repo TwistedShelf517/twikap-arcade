@@ -195,3 +195,24 @@ export async function bannerSet(show) {
     else { bnFails++; bnNext = Date.now() + bnDelay(); }
   } finally { bnBusy = false; }
 }
+
+// ----- Pub plein écran Unity (Android) : une tous les 4 niveaux / parties finies dans les jeux de l'arcade -----
+// Pas dans les jeux 3D (Carnage, Tongkitong, Bolide) ni TwikapMaster : main.js n'appelle adRound que depuis les autres jeux.
+// Le bouton « Passer » (5 s) se règle dans Unity, sur l'emplacement UCFG.interstitial.
+let isReady = false, isBusy = false;
+export const interSupported = () => !!UCFG.interstitial && hasUnity();
+export async function preloadInter() {
+  if (!interSupported() || isReady || isBusy) return isReady;
+  isBusy = true;
+  try { await initUnity(); await Unity.load({ placement: UCFG.interstitial }); isReady = true; } catch (e) { isReady = false; }
+  finally { isBusy = false; }
+  return isReady;
+}
+// true si une pub a été montrée
+export async function showInter() {
+  if (!interSupported()) return false;
+  if (!isReady && !(await preloadInter())) return false;
+  isReady = false;
+  try { await Unity.show({ placement: UCFG.interstitial, sid: '' }); return true; } catch (e) { return false; }
+  finally { setTimeout(() => preloadInter(), 3000); }
+}

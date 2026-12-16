@@ -133,7 +133,7 @@ function place(){let p;do p={x:Math.random()*N|0,y:Math.random()*N|0};while(s.so
 function move(){
  if(q.length)d=q.shift();
  const h={x:s[0].x+d.x,y:s[0].y+d.y},eat=h.x===f.x&&h.y===f.y,body=eat?s:s.slice(0,-1);
- if(h.x<0||h.y<0||h.x>=N||h.y>=N||body.some(e=>e.x===h.x&&e.y===h.y)){over=true;hud();snd(220,.45,'sawtooth',.06,-170);shake(true);buzz(150);fx.burst(s[0].x*S+10,s[0].y*S+10,'#b6f7a8',24,3.5);show('snake',_T_('Perdu ! ')+g.score+_T_(' pts'),_T_('Touche l’écran pour rejouer'));return}
+ if(h.x<0||h.y<0||h.x>=N||h.y>=N||body.some(e=>e.x===h.x&&e.y===h.y)){over=true;hud();window.__adRound&&window.__adRound();snd(220,.45,'sawtooth',.06,-170);shake(true);buzz(150);fx.burst(s[0].x*S+10,s[0].y*S+10,'#b6f7a8',24,3.5);show('snake',_T_('Perdu ! ')+g.score+_T_(' pts'),_T_('Touche l’écran pour rejouer'));return}
  ps=s.map(e=>({x:e.x,y:e.y}));if(eat)ps.push({...ps[ps.length-1]});
  s.unshift(h);
  if(eat){g.score+=10;step=Math.max(65,step-4);fx.burst(f.x*S+10,f.y*S+10,'#ff5d5d',16,3);fx.text(f.x*S+10,f.y*S-4,'+10','#ffe066');snd(620,.07,'square',.05,380);buzz(15);if(s.length<N*N)f=place();hud()}else s.pop()}
@@ -243,9 +243,9 @@ function step(){
  for(let r=RO-1;r>=0;r--)for(let cc=0;cc<CO;cc++)if(grid[r][cc]&&tryMerge(r,cc))return;
  if(purgeQ.length){purge(purgeQ.shift());return}
  busy=false;focus=[];
- if(mode==='goal'&&maxTile()>=goal){state='win';hud();chord([523,659,784,1047,1319],90,.16);shake();buzz(100);
+ if(mode==='goal'&&maxTile()>=goal){state='win';hud();window.__adRound&&window.__adRound();chord([523,659,784,1047,1319],90,.16);shake();buzz(100);
   SV.del('g2048goal');show('g2048',_T_('Objectif ')+goal+_T_(' atteint !'),_T_('Score : ')+g.score+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+btn('menu',_T_('Menu'))+'</span>');return}
- if(grid[0].every(t=>t&&t.v!==curV)){state='over';hud();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);
+ if(grid[0].every(t=>t&&t.v!==curV)){state='over';hud();window.__adRound&&window.__adRound();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);
   if(!undos)SV.del('g2048'+mode);show('g2048',_T_('Plus de place ! ')+g.score+_T_(' pts'),(undos&&snap?_T_('B pour annuler le dernier coup (')+undos+_T_(' restant')+(undos>1?'s':'')+')':_T_('Plus d’annulation possible'))+'<span class="mb">'+btn(mode,_T_('Rejouer'))+btn('menu',_T_('Menu'))+'</span>')}
  else save2048()}
 function undo(){if(!snap||busy||state==='menu'||state==='win')return;if(undos<=0){fx.text(150,TOP+150,_T_('Plus d’annulation !'),'#ff8fab',22);snd(110,.15,'sawtooth',.05);return}undos--;updUndo();grid=snap.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=snap.s;curV=snap.c;nextV=snap.n;minV=snap.minV;nextMile=snap.nextMile;snap=null;state='play';hide('g2048');updNext();updSide();hud();snd(400,.1,'triangle',.05,-200);save2048()}
@@ -289,7 +289,7 @@ function cell(ctx,a,b,s,col){if(col[0]==='#'&&col.length===7){ART.gem(ctx,a,b,s,
 function pick(){if(!bag.length)bag='IOTSZJL'.split('').sort(()=>Math.random()-.5);return bag.pop()}
 function hit(m,px,py){for(let r=0;r<m.length;r++)for(let cc=0;cc<m.length;cc++){if(!m[r][cc])continue;const X=px+cc,Y=py+r;if(X<0||X>=W||Y>=H)return true;if(Y>=0&&bd[Y][X])return true}return false}
 function spawn(){const t=nxt;nxt=pick();const m=P[t].map(r=>r.slice());p={t,m,x:(W-m.length)/2|0,y:t==='I'?-1:0};if(hit(p.m,p.x,p.y))end();drawNext()}
-function end(){over=true;SV.del('blocs');hud();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);show('blocs',_T_('Perdu ! ')+g.score+_T_(' pts'),_T_('Touche l’écran pour rejouer'))}
+function end(){over=true;SV.del('blocs');hud();window.__adRound&&window.__adRound();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);show('blocs',_T_('Perdu ! ')+g.score+_T_(' pts'),_T_('Touche l’écran pour rejouer'))}
 function shift(dx,dy){if(!hit(p.m,p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;return true}return false}
 function rot(){const m=p.m[0].map((_,i)=>p.m.map(r=>r[i]).reverse());for(const k of[0,-1,1,-2,2])if(!hit(m,p.x+k,p.y)){p.m=m;p.x+=k;snd(440,.04,'triangle',.04);return}}
 function hard(){let n=0;while(shift(0,1))n++;g.score+=n*2;if(n>2){shake();buzz(20)}lock()}
@@ -361,7 +361,7 @@ const g=G.arrows={score:0,key:'arrows',app:true,title:_T_('Flèches'),labels:[''
  tick(dt){if(hitT>0)hitT-=dt;if(!anim)return;const sp=dt*.034;
   if(anim.block<0){anim.o+=sp*(1+anim.o*.06);if(anim.o>=anim.path.length-anim.L){const a=arrows[anim.id];a.gone=true;a.cells.forEach(([p,q])=>occ[q][p]=-1);
     const e=cpt(anim.exit);fx.burst(e[0],e[1],COL,12,2.5);anim=null;
-    if(arrows.every(a=>a.gone)){state='win';hud();chord([523,659,784,1047],80,.15);buzz(80);show('arrows',_T_('Niveau ')+lvl+_T_(' réussi !'),(hearts===(lvl<8?3:lvl<20?2:1)?_T_('Sans faute !'):_T_('Il te restait ')+hearts+_T_(' cœur')+(hearts>1?'s':''))+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}}}
+    if(arrows.every(a=>a.gone)){state='win';hud();window.__adRound&&window.__adRound();chord([523,659,784,1047],80,.15);buzz(80);show('arrows',_T_('Niveau ')+lvl+_T_(' réussi !'),(hearts===(lvl<8?3:lvl<20?2:1)?_T_('Sans faute !'):_T_('Il te restait ')+hearts+_T_(' cœur')+(hearts>1?'s':''))+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}}}
   else if(anim.phase==='go'){anim.o+=sp;if(anim.o>=anim.block+.3){anim.o=anim.block+.3;anim.phase='back';bump()}}
   else{anim.o-=sp*.7;if(anim.o<=0)anim=null}},
  draw(dt){
@@ -438,7 +438,7 @@ const g=G.potions={score:0,key:'potions',app:true,title:_T_('Fioles'),hudText:()
   if(pour.t>=1){const {from,to,amt}=pour;for(let q=0;q<amt;q++){b[to].push(b[from].pop());hid[from].pop();hid[to].push(false)}
    if(hid[from].length)hid[from][hid[from].length-1]=false;pour=null;
    if(complete(to)){const q=pos[to];fx.burst(q.x+q.w/2,q.y+q.h/2,COLS[b[to][0]],22,3);chord([659,784,1047],60,.1);buzz(25)}
-   if(b.every((t,i)=>!t.length||complete(i))){tq=[];state='win';hud();const stars=undos===0&&!extra?3:undos<=3?2:1;chord([523,659,784,1047,1319],80,.15);buzz(80);
+   if(b.every((t,i)=>!t.length||complete(i))){tq=[];state='win';hud();window.__adRound&&window.__adRound();const stars=undos===0&&!extra?3:undos<=3?2:1;chord([523,659,784,1047,1319],80,.15);buzz(80);
     show('potions',_T_('Niveau ')+lvl+_T_(' réussi !'),'<span style="color:#ffe066;font-size:30px;letter-spacing:4px">'+'★'.repeat(stars)+'<span style="opacity:.3">'+'★'.repeat(3-stars)+'</span></span><span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}
    while(tq.length&&!pour&&state==='play')tap(tq.shift())}},
  draw(dt){
@@ -763,7 +763,7 @@ function hitBoss(d,quiet){const b=boss;if(!b)return;b.hp-=d;b.hit=quiet?30:60;if
  fx.text(b.x,b.y,'+'+pts,'#ffe066',24);flash=.7;shake(true);buzz(200);chord([523,659,784,1047,1319],90,.18);
  pows.push({x:b.x-24,y:b.y,t:['S','L','M'][Math.random()*3|0]},{x:b.x+24,y:b.y,t:'+'});boss=null;ebul=[]}
 function hurt(){if(inv>0||shield>0||state!=='play')return;lives--;inv=2000;wl=Math.max(1,wl-1);fx.burst(ship.x,ship.y,SH.col,20,3);shake(true);buzz(120);snd(120,.4,'sawtooth',.06,-80);
- if(lives<=0){state='over';beam=null;fx.burst(ship.x,ship.y,'#ff9e00',30,4);hud();show('space',_T_('Game over'),_T_('Vague ')+wave+' · '+g.score+_T_(' pts<span class="mb">')+btn('retry',_T_('Rejouer'))+btn('menu',_T_('Vaisseaux'))+'</span>')}}
+ if(lives<=0){state='over';beam=null;window.__adRound&&window.__adRound();fx.burst(ship.x,ship.y,'#ff9e00',30,4);hud();show('space',_T_('Game over'),_T_('Vague ')+wave+' · '+g.score+_T_(' pts<span class="mb">')+btn('retry',_T_('Rejouer'))+btn('menu',_T_('Vaisseaux'))+'</span>')}}
 function getPow(t){const W2={S:'spread',L:'laser',M:'missile'}[t];
  if(W2){if(weapon===W2)wl=Math.min(3,wl+1);else weapon=W2;fx.text(ship.x,ship.y-26,WN[W2]+' '+wl,'#ff8fab',14)}
  else if(t==='B'){shield=7000;fx.text(ship.x,ship.y-26,_T_('BOUCLIER'),'#4cc9f0',14)}
@@ -1318,7 +1318,7 @@ function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup')
  SP.hidden=!w.superReady||wBusy;const paid=isPaid(),need=wAds&&wReady!==true&&!paid;GO.disabled=wBusy||!w.left||need;GO.classList.toggle('paid',paid&&!!w.left&&!wBusy);const FR=$('w-free');if(FR)FR.hidden=!(wAds&&w.left&&!wBusy&&!paid);
  const RC=$('w-rch');if(RC){const can=wAds&&!w.left&&!w.rc&&!paid;RC.hidden=!can;RC.disabled=wBusy||wReady!==true;RC.innerHTML=wBusy?_T_('Recharge en cours…'):wReady===true?_T_('🔋 Recharger ')+w.per+' tours · pub '+((w.ra||0)+1)+'/'+(w.rn||3):_T_('Chargement de la pub…')}
  GO.textContent=!w.left?_T_('Plus de tours · reviens dans ')+fmtLeft(w.next-Date.now()):paid?(wBusy?_T_('La roue tourne…'):_T_('🎡 Lancer la roue !')):wAds?(wReady===true?_T_('🎬 Regarder une pub et tourner'):wReady===false?_T_('Aucune pub dispo · nouvel essai…'):_T_('Chargement de la pub…')):_T_('🎡 Tourner (sans pub : gains ÷3)');
- O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+(wAds?(wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
+ O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+'<p class="wlife">'+_T_('🚫 Stop pub à vie : {0} % de chance par tour',(100/139838160).toLocaleString(LOC,{maximumSignificantDigits:3}))+'<br>'+_T_('1 chance sur 139 838 160 : la même que pour gagner le jackpot de l’EuroMillions !')+'</p>'+(wAds?(wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
  const MD=$('w-mode');if(MD){const k=!w.left?'':paid?'paid':wAds?'ad':'free';MD.className='wmode '+k;MD.innerHTML=k==='paid'?_T_('✅ Pub regardée : gains ×3'):k==='ad'?_T_('🎬 Mode pub : gains ×3'):k==='free'?_T_('Mode sans pub : gains ÷3'):'';MD.hidden=!k}
  PV.hidden=!(adsMod&&adsMod.privacyNeeded());wSize()}
 function wheelOpen(){if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}
@@ -1369,7 +1369,7 @@ async function wSpin(sup,free){if(wBusy||!wal)return;const paid=!sup&&!free&&isP
   wRot=wRot+1800+(((target-wRot)%360)+360)%360;g.style.transition='transform 4.6s cubic-bezier(.12,.72,.08,1),--wr 4.6s cubic-bezier(.12,.72,.08,1)';g.style.transform='rotate('+wRot+'deg)';g.style.setProperty('--wr',wRot+'deg');
   [0,90,180,270,360,460,570,690,820,960,1110,1280,1470,1690,1940,2230,2570,2960,3420,3950].forEach(t=>setTimeout(()=>snd(900,.02,'square',.025),t));
   await new Promise(r=>setTimeout(r,4700));
-  wal=res.w;walAt=Date.now();wheelBadge();if(res.noads)setTimeout(()=>{toast(_T_('🚫 JACKPOT RARE ! 1 mois sans bandeaux de pub !'));chord([523,659,784,1047,1319,1568],80,.12);buzz([60,40,60,40,120])},900);chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
+  wal=res.w;walAt=Date.now();wheelBadge();if(res.life)setTimeout(()=>{toast(_T_('🏆 INCROYABLE ! Stop pub à vie : plus jamais de pub hors de la roue !'));chord([523,659,784,1047,1319,1568,2093],90,.14);buzz([80,40,80,40,80,40,200]);if(wOv)confetti(wOv.querySelector('.whl'),200)},900);else if(res.noads)setTimeout(()=>{toast(_T_('🚫 JACKPOT RARE ! 1 mois sans bandeaux de pub !'));chord([523,659,784,1047,1319,1568],80,.12);buzz([60,40,60,40,120])},900);chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
   if(wOv){const d=document.createElement('div');d.className='wwin';d.innerHTML=(mode==='super'?_T_('<em>⚡ SUPER TWIST ⚡</em>'):'')+'<b>+'+res.win+_T_('</b><span>Éclats 💎</span>')+(note?'<small>'+note+'</small>':'')+_T_('<small>Touche pour continuer</small>');d.onclick=()=>d.remove();wOv.querySelector('.whl').appendChild(d);setTimeout(()=>d.remove(),3500);if(res.win>=200||mode==='super')confetti(wOv.querySelector('.whl'),mode==='super'||res.win>=500?150:90)}
   if(cur==='social'&&tab==='me')render()
  }finally{wBusy=false;wLabels();wUpd();wLoad()}}
@@ -1474,6 +1474,12 @@ function iapHtml(){const L=iapSt;if(L==='web')return '';let h=_T_('<h4>💳 Ache
  return h+'<div class="biap">'+IAPL.map(x=>{const pr=iapProds.find(p=>p.identifier===x.id),bn=pr&&r0&&+pr.price>0?Math.round((x.e/+pr.price/r0-1)*100):0;return pr?'<button class="wlink" data-b="iap" data-p="'+x.id+'"'+(iapBusy?' disabled':'')+'>'+(bn>=5?'<em>+'+bn+' %</em>':'')+uiImg(x.e>=8000?'ch-royal':x.e>=3500?'ch-purple':x.e>=1200?'gempile':'gems2','biapi')+'<b>💎 '+nfr(x.e)+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+_T_('</div><p class="mut tiny">Paiement sécurisé par Google Play. Les Éclats servent seulement dans TWIKAP.</p>')}
 // ----- Sans pub : bandeau en haut des menus et de TwikapMaster (aucune pub dans les jeux de l'arcade) ; retiré par l'abonnement Google Play ou le lot « Stop pub » de la roue (wal.af = date de fin) -----
 const noAds=()=>!!(wal&&wal.af>Date.now());
+// Pub plein écran (Unity, Android) : 1 tous les 4 niveaux réussis ou parties finies, dans les jeux de l'arcade sauf 3D et TwikapMaster.
+// Montrée 1 s après l'écran de fin, seulement s'il est encore affiché ; sinon (ou pas de pub prête) elle attend la fin suivante.
+const AD_EVERY=4;let adBusy=false;
+window.__adRound=()=>{if(noAds()||adBusy)return;const n=st.get('adn')+1;st.set('adn',n);const id=cur;
+ ads().then(m=>{if(!m.interSupported())return;if(n<AD_EVERY-1)return;if(n<AD_EVERY){m.preloadInter();return}
+  adBusy=true;setTimeout(async()=>{try{if(cur!==id||!msgEl.classList.contains('on')||noAds())return;if(await m.showInter())st.set('adn',0)}catch(_){}finally{adBusy=false}},1000)}).catch(()=>{})};
 function bnWant(){if(noAds()||window.__tkBack||window.__c3dBack||document.querySelector('.whl-ov,.bubov,.news,.bugv,#upd,.cv-top'))return false;
  if(TMX.isOpen())return true;
  if(cur==='social')return !(tab==='chat'||tab==='rank');
@@ -1495,6 +1501,7 @@ async function subBuy(plan){if(subBusy||!iapMod||!me)return;subBusy=true;bubRend
  catch(x){const m=String(x&&x.message||x||'');toast(/cancel|annul/i.test(m)?_T_('Achat annulé.'):_T_('Achat impossible : ')+m.slice(0,80))}
  finally{subBusy=false;bubRender()}}
 function subHtml(){if(subSt==='web'||subSt==='old'||subSt==='off'||subSt==='none')return '';let h=_T_('<h4>🚫 Sans pub</h4>');
+ if(noAds()&&wal.af>2e14)return h+_T_('<p class="mut tiny">✅ Pubs retirées à vie 🏆 (lot « Stop pub à vie » de la roue). Les pubs de la roue restent : elles te donnent des Éclats.</p>');
  if(noAds())return h+_T_('<p class="mut tiny">✅ Bandeaux retirés jusqu’au ')+new Date(wal.af).toLocaleDateString(LOC,{day:'numeric',month:'long',year:'numeric'})+_T_('. Les pubs de la roue restent : elles te donnent des Éclats.</p>');
  if(subSt!=='ok')return h+_T_('<p class="mut tiny">Chargement…</p>');
  return h+'<div class="biap">'+[['hebdo',_T_('1 semaine')],['mensuel',_T_('1 mois')],['semestriel',_T_('6 mois')],['annuel',_T_('1 an')]].map(([pl,lb])=>{const pr=subProds.find(p=>p.identifier===pl);return pr?'<button class="wlink" data-b="sub" data-p="'+pl+'"'+(subBusy?' disabled':'')+'><b>'+lb+'</b><small>'+esc(pr.priceString||'')+'</small></button>':''}).join('')+_T_('</div><p class="mut tiny">Retire les bandeaux. Renouvelé automatiquement, annulable à tout moment dans Google Play.</p>')}

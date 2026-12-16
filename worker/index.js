@@ -585,6 +585,8 @@ async function tmAct(env, uid, b, t) {
 }
 // ===== Abonnement « sans pub » (Google Play) : le serveur vérifie le jeton chez Google et note la date de fin dans wallet.af (ms)
 const NOADS_ODDS = 1000;
+// lot « Stop pub à vie » : même chance que le jackpot EuroMillions (1 sur 139 838 160 par tour) ; af = an 9999
+const LIFE_ODDS = 139838160n, AF_LIFE = 253402300799000;
 const SUBS = { sans_pub: 1 }; // un seul abonnement « sans_pub » avec 4 formules : hebdo (0,50 €), mensuel (0,99 €), semestriel (2,99 €), annuel (4,99 €)
 async function subAct(env, uid, b, t) {
   const product = String(b.product || ''), token = String(b.token || '');
@@ -602,7 +604,7 @@ async function subAct(env, uid, b, t) {
   const exp = li && live ? Date.parse(li.expiryTime) : 0;
   for (let tries = 0; tries < 4; tries++) {
     const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
-    const af = Math.max(ival(f, 'af'), exp > t ? exp : 0), up = { af: iv(af) };
+    const af = Math.max(ival(f, 'af'), exp > t ? exp : 0), up = { af: ivL(af) };
     const res = await commitRaw(env, [
       { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), x: iv(exp || 0) } } },
       { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['af'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
@@ -1261,9 +1263,12 @@ async function wheel(env, uid, b) {
         own: { arrayValue: { values: arr(f, 'own').map(sv) } } };
       // lot très rare : 1 mois sans bandeaux (1 chance sur NOADS_ODDS par tour)
       const noads = !unverified && crypto.getRandomValues(new Uint32Array(1))[0] % NOADS_ODDS === 0;
-      if (noads) fields.af = iv(Math.max(ival(f, 'af'), t) + 30 * 864e5);
+      if (noads) fields.af = ivL(Math.max(ival(f, 'af'), t) + 30 * 864e5);
+      // lot « Stop pub à vie » (1 chance sur LIFE_ODDS par tour, tirage sur 64 bits)
+      const life = !unverified && crypto.getRandomValues(new BigUint64Array(1))[0] % LIFE_ODDS === 0n;
+      if (life) fields.af = ivL(AF_LIFE);
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
-      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, unverified, noads, w: walletView(env, { ...fields }, cos, t) }; }
+      if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, idx, win, mode, unverified, noads, life, w: walletView(env, { ...fields }, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
     }
     return { error: 'Réessaie', status: 503 };

@@ -125,6 +125,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
   }
   function finishAI() {
     const w = over;
+    window.__adRound && window.__adRound(); 
     if (w.v === 1) { chord([523, 659, 784, 1047], 80, .14); buzz(60); if (ai === 2 && window.__p4Win) window.__p4Win(); st.set('p4ai' + ai, st.get('p4ai' + ai) + 1); }
     else if (w.v === 2) { snd(200, .4, 'sawtooth', .05, -120); shake(); }
     setTimeout(() => show('p4', w.v === 1 ? _T_('Tu as gagné ! 🎉') : w.v === 2 ? _T_('L’ordi a gagné') : _T_('Match nul'), (w.v === 1 && ai < 2 ? _T_('Essaie le niveau supérieur !') : '') + '<span class="mb">' + btn('ai' + ai, _T_('Rejouer')) + (w.v === 1 && ai < 2 ? btn('ai' + (ai + 1), _T_('Niveau ') + [_T_('moyen'), _T_('difficile')][ai]) : '') + btn('menu', _T_('Menu')) + '</span>'), 900);
