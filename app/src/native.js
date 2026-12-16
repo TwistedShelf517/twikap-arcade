@@ -31,7 +31,7 @@ export async function initNative(api) {
   const [{ App }, { CapacitorUpdater }, { Browser }] = await Promise.all([
     import('@capacitor/app'), import('@capgo/capacitor-updater'), import('@capacitor/browser')
   ]);
-  try { await CapacitorUpdater.notifyAppReady(); } catch (e) {}
+  try { await CapacitorUpdater.notifyAppReady(); window.__twkReady = 1; } catch (e) {}
   App.addListener('backButton', () => { if (!api.back()) App.exitApp(); });
   const Apk = registerPlugin('ApkUpdater');
   try { Apk.addListener('progress', p => api.progress && api.progress(p.percent)); } catch (e) {}
