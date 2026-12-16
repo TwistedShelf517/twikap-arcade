@@ -119,13 +119,21 @@ public class UnityAdsPlugin extends Plugin {
         }));
     }
 
-    // ----- Bandeau en bas de l'écran : l'appli (webview) est raccourcie de la hauteur du bandeau -----
+    // ----- Bandeau en haut de l'écran, sous la barre d'état : l'appli (webview) est décalée vers le bas de la hauteur du bandeau -----
     private BannerView banner = null;
+    private int baseTop = 0;
 
-    private void shrinkWeb(int px) {
+    private void status(String state, String msg) {
+        JSObject r = new JSObject();
+        r.put("state", state);
+        r.put("msg", msg == null ? "" : msg);
+        notifyListeners("bannerStatus", r);
+    }
+
+    private void moveWeb(int extra) {
         View web = getBridge().getWebView();
         ViewGroup.LayoutParams lp = web.getLayoutParams();
-        if (lp instanceof ViewGroup.MarginLayoutParams) { ((ViewGroup.MarginLayoutParams) lp).bottomMargin = px; web.setLayoutParams(lp); }
+        if (lp instanceof ViewGroup.MarginLayoutParams) { ((ViewGroup.MarginLayoutParams) lp).topMargin = baseTop + extra; web.setLayoutParams(lp); }
     }
 
     @PluginMethod
@@ -137,16 +145,20 @@ public class UnityAdsPlugin extends Plugin {
             if (banner != null) { call.resolve(); return; }
             final float d = act.getResources().getDisplayMetrics().density;
             final int h = Math.round(50 * d);
+            View web = getBridge().getWebView();
+            ViewGroup.LayoutParams wl = web.getLayoutParams();
+            baseTop = wl instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) wl).topMargin : 0;
             BannerView b = new BannerView(act, placement, new UnityBannerSize(320, 50));
             b.setListener(new BannerView.IListener() {
-                @Override public void onBannerLoaded(BannerView v) { act.runOnUiThread(() -> shrinkWeb(h)); }
+                @Override public void onBannerLoaded(BannerView v) { act.runOnUiThread(() -> moveWeb(h)); status("loaded", ""); }
                 @Override public void onBannerShown(BannerView v) { }
                 @Override public void onBannerClick(BannerView v) { }
-                @Override public void onBannerFailedToLoad(BannerView v, BannerErrorInfo info) { act.runOnUiThread(() -> shrinkWeb(0)); }
+                @Override public void onBannerFailedToLoad(BannerView v, BannerErrorInfo info) { act.runOnUiThread(() -> moveWeb(0)); status("failed", info != null ? info.errorCode + " " + info.errorMessage : "?"); }
                 @Override public void onBannerLeftApplication(BannerView v) { }
             });
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(320 * d), h, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            ((ViewGroup) getBridge().getWebView().getParent()).addView(b, lp);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(320 * d), h, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = baseTop;
+            ((ViewGroup) web.getParent()).addView(b, lp);
             banner = b;
             b.load();
             call.resolve();
@@ -159,7 +171,7 @@ public class UnityAdsPlugin extends Plugin {
         if (act == null) { call.resolve(); return; }
         act.runOnUiThread(() -> {
             if (banner != null) { try { ((ViewGroup) banner.getParent()).removeView(banner); banner.destroy(); } catch (Exception e) { } banner = null; }
-            shrinkWeb(0);
+            moveWeb(0);
             call.resolve();
         });
     }
