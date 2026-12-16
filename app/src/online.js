@@ -1,6 +1,7 @@
 import { t as _T_ } from './i18n.js';
 // Couche en ligne : Firebase (connexion, profils, amis, discussions privées)
 import { initializeApp } from 'firebase/app';
+import { LANG } from './i18n.js';
 import {
   getAuth, initializeAuth, indexedDBLocalPersistence, onAuthStateChanged,
   GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential,
@@ -133,7 +134,8 @@ export function callCands(id, me, cb) {
 }
 
 // --- Notifications push (appli fermée) ---
-export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p || 'web', up: serverTimestamp() });
+// l : langue de l'appli, pour que le serveur envoie les notifs dans la bonne langue
+export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p || 'web', l: LANG, up: serverTimestamp() });
 export const getPushUrl = () => pushUrl || '';
 let pushUrl = null, pushState = native ? 'inconnu' : (typeof Notification !== 'undefined' ? 'web-' + Notification.permission : 'web-absent');
 export const pushStatus = () => pushState;
