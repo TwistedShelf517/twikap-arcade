@@ -1530,7 +1530,8 @@ function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200)
  setInterval(()=>{if(!bubHide)weekGet()},5*60e3)}
 // ----- TwikapMaster (version test : Fondateur, Co-fondateurs et joueurs invités par l’admin) : machine à sous + village, tout est calculé par le serveur -----
 const COFOI=SHOP.items.filter(i=>i.adm).map(i=>i.id);
-window.__tmRole=()=>isAdm()||(!STORE&&!!(wal&&(wal.tma||wal.own&&COFOI.some(id=>wal.own.includes(id)))));
+const TM_ALL=true; // TwikapMaster ouvert à tous les joueurs connectés (mettre false pour revenir à « sur invitation »)
+window.__tmRole=()=>isAdm()||(TM_ALL&&!!me)||(!STORE&&!!(wal&&(wal.tma||wal.own&&COFOI.some(id=>wal.own.includes(id)))));
 const tmKey=()=>{try{return localStorage.getItem('twk_admin')||''}catch(_){return ''}},tmApi=(op,x)=>on.api('tm',Object.assign({op},tmKey()?{admin:tmKey()}:{},x||{}));
 // TwikapMaster v2 (machine, 200 villages, cartes, coffres, événements) : écrans dans tm.js, règles et argent côté serveur
 const TMX=tmMake({onClose:()=>walletGet(),api:tmApi,wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}});

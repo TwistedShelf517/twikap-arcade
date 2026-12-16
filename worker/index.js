@@ -416,10 +416,11 @@ function tmEvent(t) {
 }
 const tmList = (f, k, n) => { const a = (str(f, k) || '').split(',').map(x => +x || 0); while (a.length < n) a.push(0); return a.slice(0, n); };
 function tmLog(f) { try { const l = JSON.parse(str(f, 'lg') || '[]'); return Array.isArray(l) ? l.slice(-8) : []; } catch (_) { return []; } }
+const TM_PUBLIC = true; // TwikapMaster ouvert à tous les joueurs connectés (false = sur invitation)
 async function tmRole(env, uid, b) {
   if (b.admin && (await isAdmin(uid, b.admin))) return 'fondateur';
   const w = await getDoc(env, 'wallet/' + uid), own = arr(w, 'own');
-  return COFO.some(id => own.includes(id)) ? 'co-fondateur' : bval(w, 'tma') ? 'invité' : '';
+  return COFO.some(id => own.includes(id)) ? 'co-fondateur' : bval(w, 'tma') ? 'invité' : TM_PUBLIC ? 'joueur' : '';
 }
 function tmView(f, t, c) {
   let s = f.s ? ival(f, 's') : TM.max, st = +((f.st && f.st.integerValue) || t);
