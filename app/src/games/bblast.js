@@ -33,7 +33,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
   function checkOver() {
     if (tray.every(p => !p)) return;
     if (!tray.some(p => p && anyFit(p.sh))) {
-      over = true; svSet(null); hud(); buzz(120); snd(160, .4, 'sawtooth', .05, -100);
+      over = true; svSet(null); hud(); window.__adRound && window.__adRound(); buzz(120); snd(160, .4, 'sawtooth', .05, -100);
       show('bblast', _T_('Plus de place !'), _T_('Score : ') + fmt(G.bblast.score) + '<span class="mb">' + btn('retry', _T_('Rejouer')) + '</span>');
     }
   }

@@ -119,7 +119,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   }
   function win() {
     state = 'win'; const bonus = 500 + Math.max(0, Math.round((200 - time / 1000) * 5));
-    g.score += bonus; hud(); chord([523, 659, 784, 1047, 1319], 90, .15); buzz(80);
+    g.score += bonus; hud(); window.__adRound && window.__adRound(); chord([523, 659, 784, 1047, 1319], 90, .15); buzz(80);
     show('plat', princess ? _T_('Lumi est sauvée !') : _T_('Niveau ') + lvl + _T_(' terminé !'),
       (princess ? _T_('Bravo Kap ! Mais une nouvelle aventure commence…<br>') : _T_('La princesse est dans un autre château… continue !<br>')) + '+' + bonus + _T_(' points<span class="mb">') + btn('next', _T_('Niveau suivant')) + '</span>');
   }
