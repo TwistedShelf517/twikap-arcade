@@ -691,7 +691,8 @@ async function admUnl(env, uid, b) {
     if (b.dry) return { ok: true, pseudo, code, has, n, end, st: str(ff, 'st') };
     const on = !b.off;
     let nf;
-    if (opt.k === 'd') nf = { [f]: iv(on ? Math.max(end, t) + qty * 864e5 : 0) };
+    // date en ms : ivL (iv tronque sur 32 bits) ; b.life sur « Sans pub » = à vie (même valeur que le lot de la roue)
+    if (opt.k === 'd') nf = { [f]: ivL(!on ? 0 : f === 'af' && b.life ? AF_LIFE : Math.max(end, t) + qty * 864e5) };
     else if (f === 'sc') nf = on ? { sc: iv(n + qty), ss: bv(false) } : { sc: iv(0), ss: bv(false), st: sv('') };
     else nf = { [f]: iv(on ? n + qty : 0) };
     const r = await commitRaw(env, [
