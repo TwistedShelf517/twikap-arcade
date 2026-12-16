@@ -9,7 +9,7 @@ const IOS = Capacitor.getPlatform() === 'ios', REWARD = IOS ? CFG.iosReward : CF
 const Unity = registerPlugin('UnityAds');
 
 let AdMob = null, ready = null, canAds = false, npa = false, privacy = false, prepared = null, lastErr = '';
-let gReady = false, uReady = false, uInit = null, usedProv = '';
+let gReady = false, uReady = false, uInit = null, usedProv = '', uTestUsed = false;
 // Raison de la dernière pub manquante, en clair (affichée sous la roue pour comprendre ce qui bloque)
 export const adError = () => lastErr;
 // Régie de la dernière pub montrée : 'g' (AdMob) ou 'u' (Unity), envoyée au serveur pour la vérification
@@ -38,11 +38,15 @@ export function initAds() {
   return ready;
 }
 
+// Mode test Unity (Paramètres › Admin, fondateur) : pubs de démonstration sur ce téléphone, pour vérifier que le bandeau s'affiche.
+// Unity ne lit ce réglage qu'au démarrage : il compte au prochain lancement de l'appli.
+export const unityTestOn = () => { try { return localStorage.getItem('twk_unity_test') === '1'; } catch (e) { return false; } };
+
 // Unity démarre après le message de consentement Google, pour pouvoir lire la réponse
 function initUnity() {
   if (!hasUnity()) return Promise.resolve(false);
   if (uInit) return uInit;
-  uInit = (async () => { await initAds(); await Unity.init({ gameId: UCFG.gameId, test: !!UCFG.test }); return true; })();
+  uInit = (async () => { await initAds(); uTestUsed = !!UCFG.test || unityTestOn(); await Unity.init({ gameId: UCFG.gameId, test: uTestUsed }); return true; })();
   uInit.catch(() => { uInit = null; });
   return uInit;
 }
@@ -117,15 +121,77 @@ async function showUnity(uid) {
   } catch (e) { lastErr = _T_('Unity : ') + errMsg(e).slice(0, 60); return 'noad'; }
 }
 
-// ----- Bandeau Unity Ads en bas de l'écran (menus, Tongkitong, TwikapMaster) : Android seulement, nécessite la version native avec showBanner -----
-let bnShown = false, bnBusy = false, bnDead = false, bnInfo = '', bnHook = null;
-export const bannerInfo = () => bnInfo;
+// ----- Bandeau Unity Ads en haut de l'écran (menus, TwikapMaster) : Android, version native 2.7 (code 22) ou plus -----
+// Le natif (UnityAdsPlugin) crée le bandeau avec showBanner, décale l'appli de 50 dp quand Unity a chargé une pub,
+// et garde ce bandeau jusqu'à hideBanner. Ce qui bloquait l'affichage, corrigé ici sans nouvelle version native :
+// - à chaque mise à jour web, la page se recharge au lancement et Capacitor efface les écouteurs, mais le natif gardait son bandeau :
+//   la réponse d'Unity partait dans le vide, et showBanner ne redemandait plus rien (« attente » pour toujours).
+//   → au premier appel de chaque page, on retire le bandeau resté d'avant, puis on en demande un neuf.
+// - l'écouteur des réponses n'était pas attendu avant la demande. → il l'est.
+// - un échec (pas de pub, réseau…) n'était jamais retenté. → nouvel essai tout seul, de plus en plus espacé ; pareil sans réponse en 40 s.
+const BN_MIN_BUILD = 22, BN_WAIT = 40000, BN_RETRY = [30000, 60000, 120000, 300000];
+let bnShown = false, bnBusy = false, bnDead = false, bnFresh = false, bnHooked = false, bnState = '', bnInfo = '', bnT0 = 0, bnNext = 0, bnFails = 0, bnBuild = -1;
+const bnLog = [];
+const bnNote = s => { bnLog.unshift(new Date().toTimeString().slice(0, 8) + ' · ' + s); if (bnLog.length > 8) bnLog.length = 8; };
+const bnDelay = () => BN_RETRY[Math.min(Math.max(bnFails, 1), BN_RETRY.length) - 1];
+// Le natif décale l'appli sous le bandeau : la marge de la barre d'état n'est plus utile en haut de la page (html.bntop dans index.html)
+const bnRoom = on => { try { document.documentElement.classList.toggle('bntop', !!on); } catch (e) {} };
+export const bannerInfo = () => bnInfo + (bnInfo && uTestUsed ? ' · mode test' : '');
+export const bannerLog = () => bnLog.slice();
 export const bannerSupported = () => !bnDead && !!UCFG.banner && hasUnity();
+
+// Réponse d'Unity pour le bandeau en cours (le natif l'envoie avec notifyListeners)
+function bnStatus(e) {
+  if (!bnShown || !bnState) return;
+  if (e && e.state === 'loaded') {
+    if (bnState !== 'loaded') bnNote(_T_('chargé'));
+    bnState = 'loaded'; bnFails = 0; bnInfo = _T_('chargé ✅'); bnRoom(true);
+    return;
+  }
+  const m = String((e && e.msg) || '?').trim().slice(0, 90);
+  bnState = 'failed'; bnFails++; bnInfo = _T_('échec : ') + m; bnRoom(false); bnNote(bnInfo);
+}
+
+async function bnHide() {
+  bnShown = false; bnState = ''; bnRoom(false);
+  await Unity.hideBanner();
+}
+
+async function nativeBuild() {
+  try { const { App } = await import('@capacitor/app'); return parseInt((await App.getInfo()).build, 10) || 0; } catch (e) { return 0; }
+}
+
+// Appelé toutes les 1,5 s par main.js avec show = bandeau voulu sur l'écran actuel
 export async function bannerSet(show) {
-  if (!bannerSupported() || bnBusy || show === bnShown) return;
+  if (!bannerSupported() || bnBusy) return;
+  if (bnFresh && !show && !bnShown) return;
   bnBusy = true;
   try {
-    if (show) { await initUnity(); if (!bnHook) { bnHook = true; try { Unity.addListener('bannerStatus', e => { bnInfo = e.state === 'loaded' ? 'chargé' : 'échec ' + (e.msg || ''); }); } catch (x) {} } await Unity.showBanner({ placement: UCFG.banner }); bnShown = true; if (!bnInfo) bnInfo = 'demandé à Unity (attente)'; }
-    else { await Unity.hideBanner(); bnShown = false; }
-  } catch (e) { bnShown = false; bnInfo = 'erreur ' + errMsg(e).slice(0, 80); if (/not implemented|unimplemented/i.test(errMsg(e))) bnDead = true; } finally { bnBusy = false; }
+    if (bnBuild < 0) bnBuild = await nativeBuild();
+    if (bnBuild < BN_MIN_BUILD) { bnDead = true; bnInfo = _T_('version native trop ancienne (') + bnBuild + ')'; return; }
+    // bandeau natif resté d'avant un rechargement de la page : on le retire (et l'appli reprend sa place)
+    if (!bnFresh) { bnRoom(false); await Unity.hideBanner(); bnFresh = true; bnShown = false; }
+    if (!show) { if (bnShown) await bnHide(); return; }
+    const now = Date.now();
+    if (bnShown) {
+      if (bnState === 'wait' && now - bnT0 > BN_WAIT) { bnFails++; bnInfo = _T_('pas de réponse d’Unity'); bnNote(bnInfo); }
+      else if (bnState !== 'failed') return;
+      await bnHide();
+      bnNext = now + bnDelay();
+      return;
+    }
+    if (now < bnNext) return;
+    await initUnity();
+    if (!bnHooked) { await Unity.addListener('bannerStatus', bnStatus); bnHooked = true; }
+    bnShown = true; bnState = 'wait'; bnT0 = Date.now();
+    if (!bnInfo) bnInfo = _T_('demandé à Unity (attente)');
+    bnNote(_T_('demandé à Unity'));
+    await Unity.showBanner({ placement: UCFG.banner });
+  } catch (e) {
+    const m = errMsg(e);
+    bnShown = false; bnState = ''; bnRoom(false);
+    bnInfo = _T_('erreur ') + m.slice(0, 80); bnNote(bnInfo);
+    if (/not implemented|unimplemented/i.test(m)) bnDead = true;
+    else { bnFails++; bnNext = Date.now() + bnDelay(); }
+  } finally { bnBusy = false; }
 }
