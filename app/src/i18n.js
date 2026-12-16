@@ -82,7 +82,11 @@ export async function initI18n() {
   if (LANG === 'fr') return;
   const ld = DICTS['./i18n/' + LANG + '.json'];
   if (!ld) return;
-  try { const m = await ld(); D = m.default || m; PRE = Object.keys(D).filter(k => k.length >= 6); } catch (_) { D = null; }
+  try {
+    const m = await ld(); D = m.default || m;
+    // texte pas encore traduit dans cette langue : anglais plutôt que français
+    if (LANG !== 'en' && DICTS['./i18n/en.json']) { try { const e = await DICTS['./i18n/en.json'](); D = Object.assign({}, e.default || e, D); } catch (_) {} }
+    PRE = Object.keys(D).filter(k => k.length >= 6); } catch (_) { D = null; }
   window.__t = t; window.__tr = tr;
 }
 export function setLang(code) {
