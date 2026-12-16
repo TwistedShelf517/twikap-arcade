@@ -4,6 +4,7 @@
 import SHOP from '../app/src/shop.json';
 import ADMOB from '../app/src/admob.json';
 import { perksOn, catalog } from './perks.js';
+import { nt } from './notif-i18n.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -118,40 +119,40 @@ async function deliver(env, ctx, uid, to, type, b) {
   if (!me || !them) return { error: 'profil introuvable', status: 404 };
   const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
   if ((arr(them, 'dec').includes(uid) || arr(pv, 'dec').includes(uid)) && type !== 'test') return { ok: true, blocked: 1 };
-  const bdg = ITEMS[str(mc, 'g')], name = (str(me, 'pseudo') || 'Un joueur') + (bdg && bdg.slot === 'g' && bdg.x ? ' ' + bdg.x : ''), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
+  const bdg = ITEMS[str(mc, 'g')], name = (str(me, 'pseudo') || 'Un joueur') + (bdg && bdg.slot === 'g' && bdg.x ? ' ' + bdg.x : ''), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy', lg = str(tok, 'l');
   const v2 = /^android[23]$/.test(plat), soc = /3$/.test(plat) ? 'social3' : v2 ? 'social2' : 'social';
   if (!token) return { ok: true, notoken: 1 };
   let title, body, channel, data = { type, sender: uid, name };
-  if (type === 'test') { title = 'TWIKAP Arcade'; body = 'Les notifications marchent ! 🎉'; channel = v2 ? soc : 'msgs'; }
-  else if (type === 'msg') { if (!friends) return { error: 'amis', status: 403 }; title = name; body = String(b.text || '📷 Photo').slice(0, 120); channel = 'msgs'; data.text = body; }
+  if (type === 'test') { title = 'TWIKAP Arcade'; body = nt(lg, 'test'); channel = v2 ? soc : 'msgs'; }
+  else if (type === 'msg') { if (!friends) return { error: 'amis', status: 403 }; title = name; body = String(b.text || nt(lg, 'photo')).slice(0, 120); channel = 'msgs'; data.text = body; }
   else if (type === 'call' || type === 'callend') {
     if (!friends) return { error: 'amis', status: 403 };
     const call = await getDoc(env, 'calls/' + String(b.callId || 'x'));
     if (!call || str(call, 'from') !== uid || str(call, 'to') !== to) return { error: 'appel', status: 400 };
     if (type === 'call' && str(call, 'state') !== 'ringing') return { error: 'appel terminé', status: 400 };
     if (type === 'callend' && !v2) return { ok: true, skipped: 1 };
-    title = (b.video ? '🎥 Appel vidéo de ' : '📞 Appel de ') + name; body = 'Touche pour répondre'; channel = 'calls';
+    title = nt(lg, b.video ? 'vcall' : 'call', { n: name }); body = nt(lg, 'answer'); channel = 'calls';
     data.callId = String(b.callId); data.video = b.video ? '1' : '0';
   } else if (type === 'race') {
     if (!friends) return { error: 'amis', status: 403 };
     const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (code.length < 4) return { error: 'code', status: 400 };
-    title = '🏁 ' + name + ' t’invite sur Carnage'; body = 'Salon ' + code + ' · touche pour rejoindre la course'; channel = soc; data.code = code;
+    title = nt(lg, 'race', { n: name }); body = nt(lg, 'raceB', { c: code }); channel = soc; data.code = code;
   } else if (type === 'beat') {
     if (!friends) return { error: 'amis', status: 403 };
     const game = String(b.game || 'un jeu').slice(0, 30), more = Math.min(20, b.more | 0);
-    title = '🏆 ' + name + ' a battu ton record !'; body = 'À ' + game + (b.score ? ' avec ' + String(b.score).slice(0, 16) : '') + (more ? ' (et ' + more + ' autre' + (more > 1 ? 's' : '') + ')' : '') + '. Viens te venger !';
+    title = nt(lg, 'beat', { n: name }); body = nt(lg, 'beatB', { g: game, s: b.score ? nt(lg, 'with', { k: String(b.score).slice(0, 16) }) : '', m: more ? nt(lg, 'more', { k: more }) : '' });
     channel = soc; data.key = String(b.key || '').slice(0, 20);
   } else if (type === 'gmsg') {
     const gid = String(b.gid || '').slice(0, 40), grp = gid && await getDoc(env, 'groups/' + gid);
     if (!grp || !arr(grp, 'm').includes(uid) || !arr(grp, 'm').includes(to)) return { error: 'groupe', status: 403 };
-    title = '👥 ' + (str(grp, 'n') || 'Groupe'); body = name + ' : ' + String(b.text || '📷 Photo').slice(0, 110); channel = 'msgs'; data.gid = gid;
+    title = '👥 ' + (str(grp, 'n') || nt(lg, 'group')); body = name + ' : ' + String(b.text || nt(lg, 'photo')).slice(0, 110); channel = 'msgs'; data.gid = gid;
   } else if (type === 'duel') {
     if (!friends) return { error: 'amis', status: 403 };
     const k = String(b.k || 'turn');
-    title = k === 'new' ? '🔴 ' + name + ' te défie à Puissance 4 !' : k === 'end' ? '🔴 Partie terminée contre ' + name : '🔴 À toi de jouer !';
-    body = k === 'new' ? 'Touche pour jouer ton premier coup' : k === 'end' ? String(b.text || 'Touche pour voir le résultat').slice(0, 80) : name + ' a joué, c’est ton tour';
+    title = nt(lg, k === 'new' ? 'duelNew' : k === 'end' ? 'duelEnd' : 'duelTurn', { n: name });
+    body = k === 'new' ? nt(lg, 'duelNewB') : k === 'end' ? (lg && lg !== 'fr' ? nt(lg, 'duelEndB') : String(b.text || nt(lg, 'duelEndB')).slice(0, 80)) : nt(lg, 'duelTurnB', { n: name });
     channel = soc; data.id = String(b.id || '').slice(0, 40);
-  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = 'Nouvelle demande d’ami'; body = name + ' veut devenir ton ami sur TWIKAP Arcade'; channel = soc; }
+  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = nt(lg, 'req'); body = nt(lg, 'reqB', { n: name }); channel = soc; }
   const dataOnly = v2 && (type === 'msg' || type === 'call' || type === 'callend');
   const ttl = type === 'call' || type === 'callend' ? 45 : 86400;
   const message = { token, data, android: { priority: 'HIGH', ttl: ttl + 's' }, webpush: { headers: { Urgency: 'high', TTL: String(ttl) } } };
@@ -352,9 +353,12 @@ async function usersByCode(env, code) {
   if (!r.ok) throw new Error('recherche ' + r.status);
   return (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
 }
+// title / body : texte, ou [clé, variables] de notif-i18n.js pour l'écrire dans la langue du joueur
 async function pushOne(env, to, title, body, data) {
-  const tok = await getDoc(env, 'tokens/' + to), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy';
+  const tok = await getDoc(env, 'tokens/' + to), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy', lg = str(tok, 'l');
   if (!token) return { notoken: 1 };
+  if (Array.isArray(title)) title = nt(lg, title[0], title[1]);
+  if (Array.isArray(body)) body = nt(lg, body[0], body[1]);
   const soc = /3$/.test(plat) ? 'social3' : /^android2$/.test(plat) ? 'social2' : 'social';
   const message = { token, notification: { title, body }, data: Object.assign({ type: 'eclats' }, data || {}),
     android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: soc, sound: 'default', tag: 'eclats' } }, webpush: { headers: { TTL: '172800' } } };
@@ -716,7 +720,7 @@ async function admCofo(env, uid, b) {
     writes.push({ update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), cofo: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } });
     const r = await commitRaw(env, writes);
     if (r.ok) {
-      let push = {}; if (on) try { push = await pushOne(env, to, '👑 Tu es Co-fondateur de TWIKAP !', 'Ta collection Co-fondateur t’attend dans la boutique : bannière, effet photo, titre…', { cofo: '1' }); } catch (e) {}
+      let push = {}; if (on) try { push = await pushOne(env, to, ['cofo'], ['cofoB'], { cofo: '1' }); } catch (e) {}
       return { ok: true, pseudo, code, on, push };
     }
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
@@ -749,7 +753,7 @@ async function admTm(env, uid, b) {
       { update: { name: DOCS + '/wallet/' + to, fields: { tma: bv(on) } }, updateMask: { fieldPaths: ['tma'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
       { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), tma: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
     if (r.ok) {
-      let push = {}; if (on) try { push = await pushOne(env, to, '🎰 TwikapMaster est débloqué !', 'Tu fais partie des testeurs : ouvre la bulle TWIKAP+ pour jouer.', { tm: '1' }); } catch (e) {}
+      let push = {}; if (on) try { push = await pushOne(env, to, ['tm'], ['tmB'], { tm: '1' }); } catch (e) {}
       return { ok: true, pseudo, code, on, push };
     }
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
@@ -770,7 +774,7 @@ async function admFx(env, uid, b) {
     { update: { name: DOCS + '/wallet/' + to, fields: { fx: bv(on) } }, updateMask: { fieldPaths: ['fx'] } },
     { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), fx: bv(on), r: sv(String(b.r || '').slice(0, 60)), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
   let push = {};
-  if (on) try { push = await pushOne(env, to, '⚜️ Droit Fondateur débloqué !', 'Tu peux acheter les objets Fondateur dans la boutique TWIKAP', { fx: '1' }); } catch (e) {}
+  if (on) try { push = await pushOne(env, to, ['fx'], ['fxB'], { fx: '1' }); } catch (e) {}
   return { ok: true, pseudo, code, on, push };
 }
 async function admGift(env, uid, b) {
@@ -792,7 +796,7 @@ async function admGift(env, uid, b) {
       { update: { name: DOCS + '/wallet/' + to, fields: up }, updateMask: { fieldPaths: ['e', 'tot', 'gm', 'gr'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
       { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(n), r: sv(r), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
     if (res.ok) {
-      let push = {}; try { push = await pushOne(env, to, '🎁 Tu as gagné ' + n + ' Éclats !', r + ' · ouvre la roue TWIKAP pour les voir 💎', { n: String(n) }); } catch (e) {}
+      let push = {}; try { push = await pushOne(env, to, ['gift', { k: n }], ['giftB', { r }], { n: String(n) }); } catch (e) {}
       return { ok: true, pseudo, code, n, push };
     }
     if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
@@ -954,7 +958,7 @@ async function admMod(env, uid, b) {
   let auth = '';
   if (act === 'ban') auth = await setDisabled(env, to, true);
   else if (act === 'lift') auth = await setDisabled(env, to, false);
-  if (act === 'm1' || act === 'm7') { try { await pushOne(env, to, '🔇 Mode muet ' + (act === 'm1' ? '24 h' : '7 jours'), 'Suite à des signalements, tu ne peux plus envoyer de messages pour le moment.', { type: 'mod' }); } catch (e) {} }
+  if (act === 'm1' || act === 'm7') { try { await pushOne(env, to, [act === 'm1' ? 'mute1' : 'mute7'], ['muteB'], { type: 'mod' }); } catch (e) {} }
   return { ok: true, pseudo, code, auth };
 }
 async function admBans(env, uid, b) {
@@ -1017,13 +1021,14 @@ async function voteAct(env, uid, b) {
 async function votePush(env, id, page) {
   const p = await getRaw(env, 'vote/' + id); if (!p.fields) return { error: 'Proposition introuvable', status: 404 };
   if (!bval(p.fields, 'notif') || str(p.fields, 'st') !== 'open') return { ok: true, sent: 0, next: null };
-  const title = '🗳️ TWIKAP · Nouveau vote', body = str(p.fields, 'title').slice(0, 120) + ' : donne ton avis !';
+  const vt = str(p.fields, 'title').slice(0, 120);
   const q = new URLSearchParams({ pageSize: '35' }); if (page) q.set('pageToken', String(page));
   const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS + '/tokens?' + q, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
   if (!r.ok) return { error: 'liste ' + r.status, status: 502 };
   const d = await r.json(), docs = d.documents || [], dead = []; let sent = 0;
   await Promise.all(docs.map(async doc => {
-    const f = doc.fields || {}, token = str(f, 't'), plat = str(f, 'p') || 'legacy'; if (!token) return;
+    const f = doc.fields || {}, token = str(f, 't'), plat = str(f, 'p') || 'legacy', lg = str(f, 'l'); if (!token) return;
+    const title = nt(lg, 'vote'), body = nt(lg, 'voteB', { t: vt });
     const message = { token, notification: { title, body }, data: { type: 'vote', id },
       android: { priority: 'HIGH', ttl: '172800s', notification: { channel_id: /3$/.test(plat) ? 'social3' : plat === 'android2' ? 'social2' : 'social', sound: 'default', tag: 'vote' } }, webpush: { headers: { TTL: '172800' } } };
     const res = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ message }) });

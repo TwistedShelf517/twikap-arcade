@@ -1,20 +1,31 @@
 // Langues de l'appli : le français est la langue d'origine (les textes du code sont en français).
 // t('texte') renvoie la traduction dans la langue choisie (ou le texte tel quel en français / si pas traduit).
 // Les dictionnaires sont dans ./i18n/<langue>.json : { "texte français": "traduction" }, chargés seulement pour la langue choisie.
+// les 20 langues les plus parlées au monde (classement Ethnologue ; le pidgin nigérian est remplacé par le coréen, ses locuteurs lisent l'anglais)
 export const LANGS = [
-  ['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português'], ['de', 'Deutsch'], ['it', 'Italiano'],
-  ['tr', 'Türkçe'], ['id', 'Bahasa Indonesia'], ['hi', 'हिन्दी'], ['ja', '日本語'], ['ko', '한국어'], ['zh', '中文'],
+  ['fr', 'Français'], ['en', 'English'], ['zh', '中文（简体）'], ['zt', '中文（繁體）'], ['hi', 'हिन्दी'], ['es', 'Español'],
+  ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português'], ['ru', 'Русский'], ['id', 'Bahasa Indonesia'], ['ur', 'اردو'],
+  ['de', 'Deutsch'], ['ja', '日本語'], ['mr', 'मराठी'], ['te', 'తెలుగు'], ['tr', 'Türkçe'], ['ta', 'தமிழ்'], ['vi', 'Tiếng Việt'], ['ko', '한국어'],
 ];
+// langues qui s'écrivent de droite à gauche
+export const RTL = new Set(['ar', 'ur']);
 const DICTS = import.meta.glob('./i18n/*.json');
 // seules les langues vraiment traduites sont proposées (sinon le joueur verrait du français) : français + celles qui ont un dictionnaire
 const HAS = new Set(['fr', ...Object.keys(DICTS).map(k => k.replace(/^.*\/(\w+)\.json$/, '$1'))]);
 export const LANGS_OK = () => LANGS.filter(l => HAS.has(l[0]));
-const LOCS = { fr: 'fr-FR', en: 'en-US', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', it: 'it-IT', tr: 'tr-TR', id: 'id-ID', hi: 'hi-IN', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN' };
+const LOCS = { fr: 'fr-FR', en: 'en-US', zh: 'zh-CN', zt: 'zh-TW', hi: 'hi-IN', es: 'es-ES', ar: 'ar', bn: 'bn-IN', pt: 'pt-BR', ru: 'ru-RU', id: 'id-ID', ur: 'ur-PK',
+  de: 'de-DE', ja: 'ja-JP', mr: 'mr-IN', te: 'te-IN', tr: 'tr-TR', ta: 'ta-IN', vi: 'vi-VN', ko: 'ko-KR' };
+// code HTML de la langue (lang="…")
+const HTML_LANG = { zt: 'zh-Hant', zh: 'zh-Hans' };
 const OK = new Set(LANGS.map(l => l[0]).filter(c => HAS.has(c)));
 function detect() {
   try { const s = localStorage.getItem('twk_lang'); if (s && OK.has(s)) return s; } catch (_) {}
   const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'fr']).map(x => String(x || '').toLowerCase());
-  for (const l of list) { const c = l.split('-')[0]; if (OK.has(c)) return c; }
+  for (const l of list) {
+    // chinois traditionnel : Taïwan, Hong Kong, Macao ou « Hant »
+    if (/^zh/.test(l) && /hant|-tw|-hk|-mo/.test(l)) { if (OK.has('zt')) return 'zt'; continue; }
+    const c = l.split('-')[0]; if (OK.has(c)) return c;
+  }
   return 'en'; // langue du téléphone pas (encore) traduite : anglais
 }
 export let LANG = 'fr', LOC = 'fr-FR';
@@ -67,11 +78,15 @@ export function trObj(o, keys) {
 }
 export async function initI18n() {
   LANG = detect(); LOC = LOCS[LANG] || 'en-US'; window.__loc = LOC;
-  try { document.documentElement.lang = LANG; } catch (_) {}
+  try { const h = document.documentElement; h.lang = HTML_LANG[LANG] || LANG; h.dir = RTL.has(LANG) ? 'rtl' : 'ltr'; h.classList.toggle('rtl', RTL.has(LANG)); } catch (_) {}
   if (LANG === 'fr') return;
   const ld = DICTS['./i18n/' + LANG + '.json'];
   if (!ld) return;
-  try { const m = await ld(); D = m.default || m; PRE = Object.keys(D).filter(k => k.length >= 6); } catch (_) { D = null; }
+  try {
+    const m = await ld(); D = m.default || m;
+    // texte pas encore traduit dans cette langue : anglais plutôt que français
+    if (LANG !== 'en' && DICTS['./i18n/en.json']) { try { const e = await DICTS['./i18n/en.json'](); D = Object.assign({}, e.default || e, D); } catch (_) {} }
+    PRE = Object.keys(D).filter(k => k.length >= 6); } catch (_) { D = null; }
   window.__t = t; window.__tr = tr;
 }
 export function setLang(code) {
