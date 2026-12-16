@@ -58,6 +58,7 @@ export async function initNative(api) {
       let v = await r.json();
       const info = await App.getInfo();
       const build = parseInt(info.build, 10) || 0;
+      window.__nb = info.version + " (" + build + ")";
       const apkUrl = SITE + (v.apk || 'twikap-arcade.apk');
       // version Play Store : c'est le Store qui met à jour l'appli, on ne propose pas d'APK
       const store = !Capacitor.isPluginAvailable('ApkUpdater');
