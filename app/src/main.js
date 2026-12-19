@@ -1480,11 +1480,11 @@ const AD_EVERY=4;let adBusy=false;
 window.__adRound=()=>{if(noAds()||adBusy)return;const n=st.get('adn')+1;st.set('adn',n);const id=cur;
  ads().then(m=>{if(!m.interSupported())return;if(n<AD_EVERY-1)return;if(n<AD_EVERY){m.preloadInter();return}
   adBusy=true;setTimeout(async()=>{try{if(cur!==id||!msgEl.classList.contains('on')||noAds())return;if(await m.showInter())st.set('adn',0)}catch(_){}finally{adBusy=false}},1000)}).catch(()=>{})};
-function bnWant(){if(noAds()||window.__tkBack||window.__c3dBack||document.querySelector('.whl-ov,.bubov,.news,.bugv,#upd,.cv-top'))return false;
- if(TMX.isOpen())return true;
- if(cur==='social')return !(tab==='chat'||tab==='rank');
- return !cur||cur==='settings'}
-let bnSeen='';setInterval(()=>{if(document.hidden||!STORE)return;ads().then(a=>{if(a.bannerSupported())a.bannerSet(bnWant());const i=a.bannerInfo();if(i&&i!==bnSeen){bnSeen=i;if(isAdm())toast(_T_('Bandeau pub : ')+i+' [natif '+(window.__nb||'?')+']')}}).catch(e=>{if(isAdm()&&bnSeen!=='x'){bnSeen='x';toast('Bandeau pub : '+String(e&&e.message||e).slice(0,80))}})},1500);
+function bnWant(){let why='';if(noAds())why='option sans publicité';else if(window.__tkBack)why='jeu Tongkitong actif';else if(window.__c3dBack)why='jeu Carnage actif';else {const ov=document.querySelector('.whl-ov,.bubov,.news,.bugv,#upd,.cv-top');if(ov)why='surcouche active : '+ov.className+' / '+ov.id;}
+ if(why){window.__bnReason=why;return false;}if(TMX.isOpen()){window.__bnReason='';return true;}
+ if(cur==='social'){const ok=!(tab==='chat'||tab==='rank');window.__bnReason=ok?'':'onglet social exclu : '+tab;return ok;}
+ const ok=!cur||cur==='settings';window.__bnReason=ok?'':'écran exclu : '+cur;return ok;}
+let bnSeen='';setInterval(()=>{if(document.hidden||!STORE)return;ads().then(a=>{if(a.bannerSupported())a.bannerSet(bnWant(),window.__bnReason||'');const i=a.bannerInfo();if(i&&i!==bnSeen){bnSeen=i;if(isAdm())toast(_T_('Bandeau pub : ')+i+' [natif '+(window.__nb||'?')+']')}}).catch(e=>{if(isAdm()&&bnSeen!=='x'){bnSeen='x';toast('Bandeau pub : '+String(e&&e.message||e).slice(0,80))}})},1500);
 let subSt=null,subProds=[],subBusy=false;
 async function subLoad(){if(subSt==='ok'||subSt==='load')return;if(!(Capacitor.getPlatform()==='android'&&STORE)){subSt='web';return}if(!iapOk()){subSt='old';return}
  subSt='load';try{iapMod=iapMod||await import('@capgo/native-purchases');const P=iapMod.NativePurchases;const sup=await P.isBillingSupported();if(!sup||!sup.isBillingSupported){subSt='off';return}
