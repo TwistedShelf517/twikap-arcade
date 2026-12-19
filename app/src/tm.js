@@ -649,7 +649,7 @@ export function tmMake(ctx) {
     if (go) { go.disabled = busy && !auto; go.classList.toggle('auto', auto); go.querySelector('b').textContent = auto ? 'AUTO' : D.s < bet ? (D.s ? _T_('MISE') : _T_('PLUS DE TOURS')) : _T_('JOUER'); go.querySelector('small').textContent = auto ? _T_('Touche pour arrêter') : D.s < bet ? (D.s ? _T_('Baisse la mise') : _T_('Touche pour en acheter')) : _T_('Maintiens : tours auto'); }
     clock();
   }
-  function msg(h, big) { const m = q('#t2msg'); if (!m) return; m.className = 't2msg o' + (big ? ' big' : ''); m.innerHTML = h; }
+  function msg(h, big) { const m = q('#t2msg'); if (!m) return; m.className = 't2msg o' + (big ? ' big' : ''); m.textContent = h; }
   function clock() {
     if (!root || !D) return; const now = Date.now();
     const nx = q('#t2nx'); if (nx) nx.textContent = D.next ? _T_('+1 tour dans ') + hms(D.next - now) : D.s >= D.max ? _T_('Réserve pleine') : '';
