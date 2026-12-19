@@ -13,8 +13,10 @@ fs.copyFileSync('app/src/stats.js', 'public/stats.js'); // même bandeau « stat
 fs.copyFileSync('app/src/news.json', 'public/news.json'); // lu par la CI pour savoir s'il faut prévenir tout le monde
 
 const apk = 'android/app/build/outputs/apk/release/app-release.apk';
+const apkName = 'twikap-arcade.apk';
 const hasApk = fs.existsSync(apk);
-if (hasApk) fs.copyFileSync(apk, 'public/twikap-arcade.apk');
+if (hasApk) fs.copyFileSync(apk, 'public/' + apkName);
+const apkSha256 = hasApk ? crypto.createHash('sha256').update(fs.readFileSync('public/' + apkName)).digest('hex') : '';
 
 const zip = 'app-' + web + '.zip';
 execSync('cd dist && zip -qr ../public/' + zip + ' .');
@@ -32,7 +34,8 @@ const bt = Date.now();
 let sig = '';
 if (process.env.UPDATE_SIGN_KEY) {
   const key = crypto.createPrivateKey(process.env.UPDATE_SIGN_KEY);
-  sig = crypto.sign('sha256', Buffer.from([web, zip, cs, bt].join('|')), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
+  const payload = [web, zip, cs, bt, ...(hasApk ? [apkName, apkSha256] : [])].join('|');
+  sig = crypto.sign('sha256', Buffer.from(payload), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
 } else console.log('::warning::Secret UPDATE_SIGN_KEY absent : mise à jour publiée sans signature');
 // garde-fou : la signature doit correspondre à la clé publique de l'appli, et l'appli qui exige une signature n'est jamais publiée sans
 {
@@ -41,13 +44,14 @@ if (process.env.UPDATE_SIGN_KEY) {
   if (required && !sig) throw new Error('Signature obligatoire mais secret UPDATE_SIGN_KEY absent : publication annulée');
   if (sig && pubB64) {
     const pub = crypto.createPublicKey({ key: Buffer.from(pubB64, 'base64'), format: 'der', type: 'spki' });
-    if (!crypto.verify('sha256', Buffer.from([web, zip, cs, bt].join('|')), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64')))
+    const payload = [web, zip, cs, bt, ...(hasApk ? [apkName, apkSha256] : [])].join('|');
+    if (!crypto.verify('sha256', Buffer.from(payload), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64')))
       throw new Error('UPDATE_SIGN_KEY ne correspond pas à la clé publique de l’appli : publication annulée');
     console.log('Signature de la mise à jour vérifiée');
   }
 }
 const version = {
-  web, zip, cs, bt, sig, apk: 'twikap-arcade.apk', hasApk,
+  web, zip, cs, bt, sig, apk: apkName, as: apkSha256, hasApk,
   native: nv.code, nativeName: nv.name, minNative: nv.min, playNew: nv.playNew || 0, playMin: nv.playMin || 0,
   date: new Date().toISOString()
 };
