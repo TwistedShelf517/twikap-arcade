@@ -1,0 +1,49 @@
+name: Audit technique (sans publication)
+
+on:
+  push:
+    branches: [audit/fixes-2026-12-19]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-technique
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Installer les dépendances
+        run: npm ci
+      - name: Vérifier la syntaxe JavaScript
+        run: |
+          node --check app/src/native.js
+          node --check app/src/online.js
+          node --check app/src/main.js
+          node --check app/src/tm.js
+          node --check scripts/make-site.mjs
+          node --check worker/index.js
+      - name: Construire la version Web
+        run: npm run build
+      - name: Préparer Android sans signer ni publier
+        run: |
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-android.mjs
+      - name: Compiler Android en debug
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
