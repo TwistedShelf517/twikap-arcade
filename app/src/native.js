@@ -14,7 +14,11 @@ async function signedOk(v) {
   if (!(window.crypto && crypto.subtle)) return !SIGN_REQUIRED;
   try {
     const key = await crypto.subtle.importKey('spki', unb64(SIGN_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.sig), new TextEncoder().encode([v.web, v.zip, v.cs, v.bt].join('|')));
+    // Les anciennes versions signaient le manifeste Web uniquement. Les nouveaux manifestes
+    // lient aussi le nom et le SHA-256 de l'APK à la même signature.
+    if (v.as && (v.apk !== 'twikap-arcade.apk' || !/^[a-f0-9]{64}$/i.test(v.as))) return false;
+    const payload = v.as ? [v.web, v.zip, v.cs, v.bt, v.apk, v.as] : [v.web, v.zip, v.cs, v.bt];
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.sig), new TextEncoder().encode(payload.join('|')));
   } catch (e) { return false; }
 }
 
@@ -35,10 +39,11 @@ export async function initNative(api) {
   App.addListener('backButton', () => { if (!api.back()) App.exitApp(); });
   const Apk = registerPlugin('ApkUpdater');
   try { Apk.addListener('progress', p => api.progress && api.progress(p.percent)); } catch (e) {}
-  const openApk = async url => {
+  const openApk = async (url, sha256) => {
+    if (!/^[a-f0-9]{64}$/i.test(sha256 || '')) { api.notify(_T_('Mise à jour'), _T_('Fichier APK non vérifiable : mise à jour annulée.')); return; }
     if (/SM-|Samsung/i.test(navigator.userAgent)) api.notify(_T_('Téléphone Samsung'), _T_('Si l’installation est bloquée : Paramètres › Sécurité et confidentialité › Blocage automatique, désactive-le le temps de la mise à jour, puis réactive-le.'));
     try {
-      const r = await Apk.install({ url });
+      const r = await Apk.install({ url, sha256 });
       if (r && r.needsPermission) {
         api.notify(_T_('Une seule fois'), _T_('Autorise TWIKAP Arcade à installer ses mises à jour (active l’interrupteur), puis reviens et appuie encore sur « Mettre à jour ».'));
         await Apk.openSettings();
@@ -68,8 +73,12 @@ export async function initNative(api) {
         if (build < (v.playMin || 0)) { api.updateBanner(true, v.nativeName, go); if (startup && !playOpened) { playOpened = true; setTimeout(go, 1500); } return; }
         if (build < (v.playNew || 0)) { api.updateBanner(false, v.nativeName, go); }
       }
-      if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, () => openApk(apkUrl)); return; }
-      if (!store && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, () => openApk(apkUrl)); return; }
+      const installApk = async () => {
+        if (!v.as || !(await signedOk(v))) { api.notify(_T_('Mise à jour'), _T_('APK refusé : signature ou empreinte absente/invalide.')); return; }
+        await openApk(apkUrl, v.as);
+      };
+      if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, installApk); return; }
+      if (!store && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, installApk); return; }
       if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify(_T_('Tout est à jour'), _T_('Tu as la dernière version (') + api.webVersion + ').'); return; }
       // jamais de retour à une version plus ancienne, et seulement des mises à jour signées par TWIKAP
       if (v.bt && v.bt <= BUILD_T) return;
