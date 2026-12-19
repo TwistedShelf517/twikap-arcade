@@ -129,7 +129,7 @@ async function showUnity(uid) {
 //   → au premier appel de chaque page, on retire le bandeau resté d'avant, puis on en demande un neuf.
 // - l'écouteur des réponses n'était pas attendu avant la demande. → il l'est.
 // - un échec (pas de pub, réseau…) n'était jamais retenté. → nouvel essai tout seul, de plus en plus espacé ; pareil sans réponse en 40 s.
-const BN_MIN_BUILD = 22, BN_WAIT = 40000, BN_RETRY = [30000, 60000, 120000, 300000];
+const BN_MIN_BUILD = 22, BN_WAIT = 40000, BN_SHOW_WAIT = 10000, BN_RETRY = [30000, 60000, 120000, 300000];
 let bnShown = false, bnBusy = false, bnDead = false, bnFresh = false, bnHooked = false, bnState = '', bnInfo = '', bnT0 = 0, bnNext = 0, bnFails = 0, bnBuild = -1;
 const bnLog = [];
 const bnNote = s => { bnLog.unshift(new Date().toTimeString().slice(0, 8) + ' · ' + s); if (bnLog.length > 8) bnLog.length = 8; };
@@ -145,7 +145,7 @@ function bnStatus(e) {
   if (!bnShown || !bnState) return;
   if (e && e.state === 'loaded') {
     if (bnState !== 'loaded' && bnState !== 'shown') bnNote(_T_('chargé'));
-    bnState = 'loaded'; bnFails = 0; bnInfo = _T_('chargé, affichage en cours'); bnRoom(true);
+    bnState = 'loaded'; bnT0 = Date.now(); bnFails = 0; bnInfo = _T_('chargé, affichage en cours'); bnRoom(true);
     return;
   }
   if (e && e.state === 'shown') {
@@ -178,7 +178,8 @@ export async function bannerSet(show) {
     if (!show) { if (bnShown) await bnHide(); return; }
     const now = Date.now();
     if (bnShown) {
-      if (bnState === 'wait' && now - bnT0 > BN_WAIT) { bnFails++; bnInfo = _T_('pas de réponse d’Unity'); bnNote(bnInfo); }
+      if (bnState === 'wait' && now - bnT0 > BN_WAIT) { bnState = 'failed'; bnInfo = _T_('pas de réponse d’Unity'); bnNote(bnInfo); }
+      else if (bnState === 'loaded' && now - bnT0 > BN_SHOW_WAIT) { bnState = 'failed'; bnInfo = _T_('pub chargée mais non affichée'); bnNote(bnInfo); }
       else if (bnState !== 'failed') return;
       await bnHide();
       bnNext = now + bnDelay();
