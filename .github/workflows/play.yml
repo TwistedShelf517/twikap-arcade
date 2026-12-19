@@ -1,6 +1,7 @@
 name: Version store (Amazon / Google Play)
 
-# Se lance tout seul à chaque mise à jour du contenu de l'appli (ou à la main : Actions › « Version store » › Run workflow).
+# Se lance pour les changements qui affectent réellement le binaire Android / les dépendances natives,
+# ou à la main. Le contenu Web/JS est livré par l'OTA signée et ne doit pas reconstruire un AAB.
 # Produit la version sans mise à jour d'APK intégrée (exigée par les stores) :
 # - .apk et .aab publiés dans la release « store » (lien direct, sans connexion)
 # - .aab aussi dans les « Artifacts » de l'exécution
@@ -8,7 +9,23 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['app/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'native-version.json', 'scripts/patch-android.mjs', '.github/workflows/play.yml']
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'scripts/patch-android.mjs'
+      - 'native-version.json'
+      - 'native/android/ApkUpdaterPlugin.java'
+      - 'native/android/MainActivity.java'
+      - 'native/android/Notif.java'
+      - 'native/android/NotifActionReceiver.java'
+      - 'native/android/TwikapMessagingService.java'
+      - 'native/android/TwikapNativePlugin.java'
+      - 'native/android/UnityAdsPlugin.java'
+      - 'native/android/res/raw/twikap.wav'
+      - 'app/src/admob.json'
+      - 'app/src/unityads.json'
+      - '.github/workflows/play.yml'
 
 permissions:
   contents: write

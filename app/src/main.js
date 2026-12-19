@@ -1049,7 +1049,7 @@ function msgsHtml(f){const all=(chats[f]||[]).filter(m=>!hidMsgs.has(m.id));if(!
   if(hidMsgs.has(m.id))return;
   if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?_T_('Tu as supprimé ce message'):_T_('Message supprimé'))+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
   const voice=m.au?'<button class="vmsg" data-act="vplay" data-v="'+i+'"><i>▶</i><span class="vbars">'+'<b></b>'.repeat(18)+'</span><em>'+fmtDur(m.ad)+'</em></button>':'';
-  const rx=Object.values(m.re||{}).filter(e=>typeof e==='string'&&e.length<=8),rxh=rx.length?_T_('<span class="reac" role="button" aria-label="Voir qui a réagi">')+[...new Set(rx)].slice(0,4).join('')+(rx.length>1?'<small>'+rx.length+'</small>':'')+'</span>':'';
+  const rx=Object.values(m.re||{}).filter(e=>typeof e==='string'&&e.length<=8),rxh=rx.length?_T_('<span class="reac" role="button" aria-label="Voir qui a réagi">')+[...new Set(rx)].slice(0,4).map(esc).join('')+(rx.length>1?'<small>'+rx.length+'</small>':'')+'</span>':'';
   const vid=m.vd?'<div class="bvid"><video controls playsinline preload="none" poster="'+vEsc(vPoster(m.vd))+'"><source src="'+vEsc(v720(m.vd))+'" type="video/mp4"><source src="'+vEsc(m.vd)+'"></video>'+(m.vdur?'<em>'+fmtDur(m.vdur)+'</em>':'')+'</div>':'';
   const img=m.img&&IMGRE.test(m.img)?'<img class="bimg" data-act="viewimg" data-v="'+i+'" alt="Photo" src="'+m.img+'">':'';
   const rd=reads[f]||{},tk=m.from!==me?'':m.p?'<i class="tick">🕓</i>':rd.r>=m.t?'<i class="tick seen">✓✓</i>':rd.d>=m.t?'<i class="tick">✓✓</i>':'<i class="tick">✓</i>';

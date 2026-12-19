@@ -13,8 +13,10 @@ fs.copyFileSync('app/src/stats.js', 'public/stats.js'); // même bandeau « stat
 fs.copyFileSync('app/src/news.json', 'public/news.json'); // lu par la CI pour savoir s'il faut prévenir tout le monde
 
 const apk = 'android/app/build/outputs/apk/release/app-release.apk';
+const apkName = 'twikap-arcade.apk';
 const hasApk = fs.existsSync(apk);
-if (hasApk) fs.copyFileSync(apk, 'public/twikap-arcade.apk');
+if (hasApk) fs.copyFileSync(apk, 'public/' + apkName);
+const apkSha256 = hasApk ? crypto.createHash('sha256').update(fs.readFileSync('public/' + apkName)).digest('hex') : '';
 
 const zip = 'app-' + web + '.zip';
 execSync('cd dist && zip -qr ../public/' + zip + ' .');
@@ -29,25 +31,31 @@ if (fs.existsSync('fingerprints.txt')) {
 // date de construction (pas de retour à une ancienne version) et signature avec la clé privée (secret GitHub UPDATE_SIGN_KEY)
 const cs = crypto.createHash('sha256').update(fs.readFileSync('public/' + zip)).digest('hex');
 const bt = Date.now();
-let sig = '';
+let sig = '', asig = '';
 if (process.env.UPDATE_SIGN_KEY) {
   const key = crypto.createPrivateKey(process.env.UPDATE_SIGN_KEY);
+  // Signature OTA historique : ne pas la modifier, les anciennes APK doivent continuer à la vérifier.
   sig = crypto.sign('sha256', Buffer.from([web, zip, cs, bt].join('|')), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
+  // Signature distincte pour l'APK : elle lie son nom et son empreinte au manifeste.
+  if (hasApk) asig = crypto.sign('sha256', Buffer.from([web, zip, cs, bt, apkName, apkSha256].join('|')), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
 } else console.log('::warning::Secret UPDATE_SIGN_KEY absent : mise à jour publiée sans signature');
 // garde-fou : la signature doit correspondre à la clé publique de l'appli, et l'appli qui exige une signature n'est jamais publiée sans
 {
   const nsrc = fs.readFileSync('app/src/native.js', 'utf8');
   const pubB64 = (nsrc.match(/SIGN_PUB = '([^']+)'/) || [])[1], required = /SIGN_REQUIRED = true/.test(nsrc);
   if (required && !sig) throw new Error('Signature obligatoire mais secret UPDATE_SIGN_KEY absent : publication annulée');
+  if (required && hasApk && !asig) throw new Error('Signature APK obligatoire absente : publication annulée');
   if (sig && pubB64) {
     const pub = crypto.createPublicKey({ key: Buffer.from(pubB64, 'base64'), format: 'der', type: 'spki' });
     if (!crypto.verify('sha256', Buffer.from([web, zip, cs, bt].join('|')), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64')))
       throw new Error('UPDATE_SIGN_KEY ne correspond pas à la clé publique de l’appli : publication annulée');
-    console.log('Signature de la mise à jour vérifiée');
+    if (hasApk && !crypto.verify('sha256', Buffer.from([web, zip, cs, bt, apkName, apkSha256].join('|')), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(asig, 'base64')))
+      throw new Error('Signature de l’APK invalide : publication annulée');
+    console.log('Signatures de mise à jour vérifiées');
   }
 }
 const version = {
-  web, zip, cs, bt, sig, apk: 'twikap-arcade.apk', hasApk,
+  web, zip, cs, bt, sig, asig, apk: apkName, as: apkSha256, hasApk,
   native: nv.code, nativeName: nv.name, minNative: nv.min, playNew: nv.playNew || 0, playMin: nv.playMin || 0,
   date: new Date().toISOString()
 };

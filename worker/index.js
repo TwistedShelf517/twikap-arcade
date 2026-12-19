@@ -324,7 +324,7 @@ const admFail = new Map();
 async function sha256hex(x) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(x))), v => v.toString(16).padStart(2, '0')).join(''); }
 // Anti-spam fiable : limites de Cloudflare partagées entre toutes les copies du serveur (par ville de Cloudflare).
 // Si la limite n'est pas configurée, on laisse passer (les petites limites en mémoire restent en plus).
-async function rl(env, name, key) { const b = env[name]; if (!b || !b.limit) return true; try { return (await b.limit({ key: String(key) })).success; } catch (e) { return true; } }
+async function rl(env, name, key, strict = false) { const b = env[name]; if (!b || !b.limit) return !strict; try { return (await b.limit({ key: String(key) })).success; } catch (e) { return !strict; } }
 const tooMany = () => json({ error: 'Trop de demandes d’un coup, attends un peu.' }, 429);
 // jeton Firebase des connexions temps réel : dans l'en-tête de sous-protocole (« twk, <jeton> ») plutôt que dans l'adresse (qui finit dans les journaux)
 function wsToken(req, url) {
@@ -1408,7 +1408,7 @@ export default {
       }
       const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
       if (!(await rl(env, 'RL_API', uid))) return tooMany();
-      if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid))) return tooMany();
+      if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid, true))) return tooMany();
       if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
       // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
       if (type === 'vsign') {
