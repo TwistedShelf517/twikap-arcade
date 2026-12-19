@@ -144,8 +144,12 @@ export const bannerSupported = () => !bnDead && !!UCFG.banner && hasUnity();
 function bnStatus(e) {
   if (!bnShown || !bnState) return;
   if (e && e.state === 'loaded') {
-    if (bnState !== 'loaded') bnNote(_T_('chargé'));
-    bnState = 'loaded'; bnFails = 0; bnInfo = _T_('chargé ✅'); bnRoom(true);
+    if (bnState !== 'loaded' && bnState !== 'shown') bnNote(_T_('chargé'));
+    bnState = 'loaded'; bnFails = 0; bnInfo = _T_('chargé, affichage en cours'); bnRoom(true);
+    return;
+  }
+  if (e && e.state === 'shown') {
+    bnState = 'shown'; bnFails = 0; bnInfo = _T_('affiché ✅'); bnRoom(true); bnNote(bnInfo);
     return;
   }
   const m = String((e && e.msg) || '?').trim().slice(0, 90);
