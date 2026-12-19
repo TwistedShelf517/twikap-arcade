@@ -79,3 +79,34 @@ Artefact AAB du workflow : https://github.com/TwistedShelf517/twikap-arcade/acti
 ## Conclusion opérationnelle
 
 **Les builds Android 2.9 / code 24 sont générés et les workflows sont au vert.** L'AAB a passé la vérification de signature locale. Le site a été déployé. La version est prête pour une phase de test réel sur appareil, mais elle ne doit pas être annoncée comme entièrement validée ni comme publiée sur Google Play avant la recette Android et la soumission Play.
+
+
+## Correctif bandeau publicitaire — 19/12/2026 (web, sans changement natif)
+
+### Symptôme rapporté
+- Sur Android natif 2.9 (build 24), le bandeau apparaît réellement pendant moins de deux secondes puis disparaît.
+- Le panneau d'administration indiquait « affiché mode test », « chargé » et « demandé à Unity » au même instant.
+- Le SDK peut donc charger/afficher le bandeau ; le « No fill » observé sur d'autres tentatives reste un échec distinct de remplissage publicitaire.
+
+### Analyse du code
+- `app/src/main.js` évalue `bnWant()` toutes les 1,5 secondes et transmet le résultat à `bannerSet()`.
+- `bnWant()` dépend de l'état de navigation, de l'onglet social et de plusieurs overlays DOM. Un état transitoire pendant le rendu/navigation pouvait renvoyer `false` pendant un seul sondage.
+- Avant correctif, un seul `false` déclenchait immédiatement `bnHide()`, qui appelle `Unity.hideBanner()` et détruit la vue native. Cela correspond au symptôme de disparition rapide.
+
+### Modification appliquée
+- Fichier : `app/src/ads.js`.
+- Ajout de `BN_HIDE_DEBOUNCE = 3500` ms et d'un horodatage `bnFalseSince`.
+- Un état `show=false` doit maintenant persister 3,5 secondes avant de masquer le bandeau.
+- Si le prochain sondage revient à `show=true`, le délai est annulé et le bandeau reste affiché.
+- Un masquage réellement demandé par une exclusion d'écran continue donc de se produire, avec un délai maximal d'environ 3,5 secondes.
+- Aucun changement de design/UX, aucun changement Android natif, aucune modification du placement Unity ou des publicités récompensées.
+
+### Commit
+- `0a78a4a9cd1f00dc1879019d77333f3c1d5a9dff`
+- Message : `Prevent transient banner hide during screen-state polling`.
+
+### Validation / limites
+- Modification enregistrée sur `main` via GitHub.
+- Pas encore de test runtime Android effectué après ce commit : le correctif n'est pas déclaré validé tant que l'application n'a pas été rechargée et le bandeau observé.
+- Le changement est dans le code web partagé. Il ne nécessite pas de nouvel AAB Android si le site sert bien le bundle web à jour et que l'application native charge ce bundle distant/actualisé. Si l'APK/AAB embarque les assets web localement, il faudra reconstruire cette version Android pour intégrer le changement.
+- Prochain test : relancer Twikapp, rester sur l'accueil sans ouvrir d'overlay, observer le bandeau au-delà de 10 secondes ; puis ouvrir un écran explicitement exclu et vérifier qu'il se masque après confirmation. Consigner les heures « demandé », « chargé », « affiché » et « masquage confirmé ».
