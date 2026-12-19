@@ -149,3 +149,13 @@ Artefact AAB du workflow : https://github.com/TwistedShelf517/twikap-arcade/acti
 - Commit : `36b91fe53a34a5909c570ee814a02282cdc33b4e` — `Only suppress banner for visible overlays`.
 - Correction limitée au JavaScript web ; aucun changement natif et aucun nouvel AAB demandé.
 - Le test réel sur Android reste nécessaire. Vérifier que le bandeau tient sur l'accueil sans surcouche, et qu'il se masque bien lorsqu'une fenêtre exclue est réellement ouverte. La correction n'est pas déclarée validée avant ce test.
+
+
+## Exclusion du bandeau pendant l'écran de démarrage — 19/12/2026
+
+- Demande produit : ne jamais afficher le bandeau pendant l'écran de chargement initial (`#splash`).
+- `app/src/main.js`, `bnWant()` : ajout d'une exclusion prioritaire tant que `#splash` existe, n'a pas la classe `hide` et possède une boîte de rendu. La raison de diagnostic est `écran de chargement actif`.
+- Une fois le splash masqué/retiré, l'éligibilité normale est réévaluée ; les autres règles et exclusions sont inchangées.
+- Commit : `60fab422b1a1e9835db9d21a667badf417bb4fd6` — `Keep banner hidden during startup splash screen`.
+- Correctif JavaScript uniquement, aucun changement UX visible hors absence du bandeau pendant le chargement, aucun changement Android natif.
+- Validation réelle au lancement à effectuer après déploiement/rechargement du bundle.
