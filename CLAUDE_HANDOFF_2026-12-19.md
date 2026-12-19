@@ -131,3 +131,21 @@ Artefact AAB du workflow : https://github.com/TwistedShelf517/twikap-arcade/acti
 ### Prochain contrôle
 - Après rechargement du bundle web, lire le panneau Admin > Bandeau pub. Le journal doit afficher `masquage en attente : ...` puis `masquage confirmé : ...`.
 - Corriger ensuite la condition fautive identifiée. Ne pas reconstruire l'AAB tant que le bundle web est bien mis à jour à distance ; vérifier la stratégie de chargement des assets Android avant toute conclusion.
+
+
+## Correctif de détection des surcouches — 19/12/2026
+
+### Diagnostic confirmé
+- Le journal du téléphone indiquait `masquage confirmé : surcouche active : whl-ov wscreen /`.
+- `bnWant()` utilisait `document.querySelector(...)`, qui détecte un élément présent dans le DOM même lorsqu'il est masqué et ne recouvre plus l'écran. Cela pouvait donc maintenir à tort l'exclusion du bandeau.
+
+### Modification appliquée
+- Fichier : `app/src/main.js`.
+- La recherche examine maintenant les éléments correspondant aux sélecteurs d'exclusion et ne retient que ceux dont le style calculé n'est ni `display:none` ni `visibility:hidden`, et qui possèdent une boîte de rendu (`getClientRects().length > 0`).
+- Le journal indique désormais `surcouche visible` pour distinguer cette condition de l'ancienne détection par simple présence dans le DOM.
+- Les exclusions restent en place lorsqu'une surcouche est réellement visible. Les pubs récompensées de la roue et les règles de placement n'ont pas été modifiées.
+
+### Commit et validation
+- Commit : `36b91fe53a34a5909c570ee814a02282cdc33b4e` — `Only suppress banner for visible overlays`.
+- Correction limitée au JavaScript web ; aucun changement natif et aucun nouvel AAB demandé.
+- Le test réel sur Android reste nécessaire. Vérifier que le bandeau tient sur l'accueil sans surcouche, et qu'il se masque bien lorsqu'une fenêtre exclue est réellement ouverte. La correction n'est pas déclarée validée avant ce test.
