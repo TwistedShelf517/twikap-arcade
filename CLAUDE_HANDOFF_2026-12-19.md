@@ -110,3 +110,24 @@ Artefact AAB du workflow : https://github.com/TwistedShelf517/twikap-arcade/acti
 - Pas encore de test runtime Android effectué après ce commit : le correctif n'est pas déclaré validé tant que l'application n'a pas été rechargée et le bandeau observé.
 - Le changement est dans le code web partagé. Il ne nécessite pas de nouvel AAB Android si le site sert bien le bundle web à jour et que l'application native charge ce bundle distant/actualisé. Si l'APK/AAB embarque les assets web localement, il faudra reconstruire cette version Android pour intégrer le changement.
 - Prochain test : relancer Twikapp, rester sur l'accueil sans ouvrir d'overlay, observer le bandeau au-delà de 10 secondes ; puis ouvrir un écran explicitement exclu et vérifier qu'il se masque après confirmation. Consigner les heures « demandé », « chargé », « affiché » et « masquage confirmé ».
+
+
+## Suivi du bandeau — disparition après ~6 secondes
+
+### Nouveau retour de test
+- L'utilisateur constate que le bandeau reste visible environ 6 secondes puis disparaît.
+- Cela indique que le délai anti-faux-positif de 3,5 s n'a pas suffi : la condition d'éligibilité semble rester à false, plutôt qu'être un simple faux négatif très bref.
+
+### Instrumentation ajoutée (web)
+- `app/src/main.js` : `bnWant()` conserve désormais la raison exacte de l'exclusion dans `window.__bnReason` (sans pub, jeu Tongkitong/Carnage actif, surcouche active avec classe/id, onglet social exclu, écran exclu).
+- L'appel périodique transmet cette raison à `bannerSet(show, reason)`.
+- `app/src/ads.js` : le journal de diagnostic consigne la raison lors du début du masquage différé et lors du masquage confirmé.
+- But : identifier précisément quelle condition reste vraie pendant les 6 secondes, sans toucher au natif Android ni à l'UX.
+
+### Commits
+- `f730c6f989fa906ae461d291a3ff83d5d1af32ba` — journaliser la raison exacte du masquage.
+- `10512b012e958b0e8c00cf69ef7e24a20a064927` — exposer la raison d'exclusion dans le diagnostic.
+
+### Prochain contrôle
+- Après rechargement du bundle web, lire le panneau Admin > Bandeau pub. Le journal doit afficher `masquage en attente : ...` puis `masquage confirmé : ...`.
+- Corriger ensuite la condition fautive identifiée. Ne pas reconstruire l'AAB tant que le bundle web est bien mis à jour à distance ; vérifier la stratégie de chargement des assets Android avant toute conclusion.
