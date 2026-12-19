@@ -14,11 +14,18 @@ async function signedOk(v) {
   if (!(window.crypto && crypto.subtle)) return !SIGN_REQUIRED;
   try {
     const key = await crypto.subtle.importKey('spki', unb64(SIGN_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    // Les anciennes versions signaient le manifeste Web uniquement. Les nouveaux manifestes
-    // lient aussi le nom et le SHA-256 de l'APK à la même signature.
-    if (v.as && (v.apk !== 'twikap-arcade.apk' || !/^[a-f0-9]{64}$/i.test(v.as))) return false;
-    const payload = v.as ? [v.web, v.zip, v.cs, v.bt, v.apk, v.as] : [v.web, v.zip, v.cs, v.bt];
-    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.sig), new TextEncoder().encode(payload.join('|')));
+    // Signature historique conservée pour que les anciennes APK puissent encore faire l'OTA.
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.sig), new TextEncoder().encode([v.web, v.zip, v.cs, v.bt].join('|')));
+  } catch (e) { return false; }
+}
+
+async function apkSignedOk(v) {
+  if (!v.as || !v.asig || v.apk !== 'twikap-arcade.apk' || !/^[a-f0-9]{64}$/i.test(v.as)) return false;
+  if (!(window.crypto && crypto.subtle)) return false;
+  try {
+    const key = await crypto.subtle.importKey('spki', unb64(SIGN_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const payload = [v.web, v.zip, v.cs, v.bt, v.apk, v.as].join('|');
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.asig), new TextEncoder().encode(payload));
   } catch (e) { return false; }
 }
 
@@ -74,7 +81,7 @@ export async function initNative(api) {
         if (build < (v.playNew || 0)) { api.updateBanner(false, v.nativeName, go); }
       }
       const installApk = async () => {
-        if (!v.as || !(await signedOk(v))) { api.notify(_T_('Mise à jour'), _T_('APK refusé : signature ou empreinte absente/invalide.')); return; }
+        if (!(await apkSignedOk(v))) { api.notify(_T_('Mise à jour'), _T_('APK refusé : signature ou empreinte absente/invalide.')); return; }
         await openApk(apkUrl, v.as);
       };
       if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, installApk); return; }
