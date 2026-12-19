@@ -168,7 +168,7 @@ async function nativeBuild() {
 }
 
 // Appelé toutes les 1,5 s par main.js avec show = bandeau voulu sur l'écran actuel
-export async function bannerSet(show) {
+export async function bannerSet(show, reason = '') {
   if (!bannerSupported() || bnBusy) return;
   if (bnFresh && !show && !bnShown) return;
   bnBusy = true;
@@ -180,10 +180,10 @@ export async function bannerSet(show) {
     const now = Date.now();
     if (!show) {
       if (!bnShown) { bnFalseSince = 0; return; }
-      if (!bnFalseSince) { bnFalseSince = now; bnNote(_T_('masquage en attente de confirmation')); return; }
+      if (!bnFalseSince) { bnFalseSince = now; bnNote(_T_('masquage en attente : ') + (reason || 'cause non précisée')); return; }
       if (now - bnFalseSince < BN_HIDE_DEBOUNCE) return;
       bnFalseSince = 0;
-      bnNote(_T_('masquage confirmé : écran exclu'));
+      bnNote(_T_('masquage confirmé : ') + (reason || 'écran exclu'));
       await bnHide();
       return;
     }
