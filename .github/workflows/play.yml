@@ -14,6 +14,8 @@ on:
       - 'package-lock.json'
       - 'capacitor.config.json'
       - 'scripts/patch-android.mjs'
+      - 'native-version.json'
+      - 'native/android/ApkUpdaterPlugin.java'
       - 'native/android/MainActivity.java'
       - 'native/android/Notif.java'
       - 'native/android/NotifActionReceiver.java'
