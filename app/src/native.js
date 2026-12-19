@@ -84,8 +84,8 @@ export async function initNative(api) {
         if (!(await apkSignedOk(v))) { api.notify(_T_('Mise à jour'), _T_('APK refusé : signature ou empreinte absente/invalide.')); return; }
         await openApk(apkUrl, v.as);
       };
-      if (!store && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, installApk); return; }
-      if (!store && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, installApk); return; }
+      if (!store && v.hasApk && build < (v.minNative || 0)) { api.updateBanner(true, v.nativeName, installApk); return; }
+      if (!store && v.hasApk && build < (v.native || 0)) { api.updateBanner(false, v.nativeName, installApk); return; }
       if (!(v.web && v.web !== api.webVersion && v.zip)) { if (manual === true) api.notify(_T_('Tout est à jour'), _T_('Tu as la dernière version (') + api.webVersion + ').'); return; }
       // jamais de retour à une version plus ancienne, et seulement des mises à jour signées par TWIKAP
       if (v.bt && v.bt <= BUILD_T) return;
