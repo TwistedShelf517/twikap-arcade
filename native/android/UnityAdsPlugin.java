@@ -121,6 +121,8 @@ public class UnityAdsPlugin extends Plugin {
 
     // ----- Bandeau en haut de l'écran, sous la barre d'état : l'appli (webview) est décalée vers le bas de la hauteur du bandeau -----
     private BannerView banner = null;
+    private ViewGroup bannerParent = null;
+    private FrameLayout.LayoutParams bannerParams = null;
     private int baseTop = 0;
 
     private void status(String state, String msg) {
@@ -148,18 +150,51 @@ public class UnityAdsPlugin extends Plugin {
             View web = getBridge().getWebView();
             ViewGroup.LayoutParams wl = web.getLayoutParams();
             baseTop = wl instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) wl).topMargin : 0;
+            ViewGroup parent = (ViewGroup) web.getParent();
             BannerView b = new BannerView(act, placement, new UnityBannerSize(320, 50));
-            b.setListener(new BannerView.IListener() {
-                @Override public void onBannerLoaded(BannerView v) { act.runOnUiThread(() -> moveWeb(h)); status("loaded", ""); }
-                @Override public void onBannerShown(BannerView v) { }
-                @Override public void onBannerClick(BannerView v) { }
-                @Override public void onBannerFailedToLoad(BannerView v, BannerErrorInfo info) { act.runOnUiThread(() -> moveWeb(0)); status("failed", info != null ? info.errorCode + " " + info.errorMessage : "?"); }
-                @Override public void onBannerLeftApplication(BannerView v) { }
-            });
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(320 * d), h, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             lp.topMargin = baseTop;
-            ((ViewGroup) web.getParent()).addView(b, lp);
             banner = b;
+            bannerParent = parent;
+            bannerParams = lp;
+            b.setVisibility(View.INVISIBLE);
+            b.setListener(new BannerView.IListener() {
+                @Override public void onBannerLoaded(BannerView v) {
+                    act.runOnUiThread(() -> {
+                        if (banner != v || bannerParent == null) return;
+                        try {
+                            ViewParent oldParent = v.getParent();
+                            if (oldParent instanceof ViewGroup && oldParent != bannerParent) {
+                                ((ViewGroup) oldParent).removeView(v);
+                            }
+                            if (v.getParent() == null) bannerParent.addView(v, bannerParams);
+                            v.setVisibility(View.VISIBLE);
+                            v.bringToFront();
+                            bannerParent.invalidate();
+                            moveWeb(h);
+                            status("loaded", "");
+                        } catch (Exception e) {
+                            moveWeb(0);
+                            status("failed", "attach: " + e.getMessage());
+                        }
+                    });
+                }
+                @Override public void onBannerShown(BannerView v) {
+                    act.runOnUiThread(() -> {
+                        if (banner == v) status("shown", "");
+                    });
+                }
+                @Override public void onBannerClick(BannerView v) { }
+                @Override public void onBannerFailedToLoad(BannerView v, BannerErrorInfo info) {
+                    act.runOnUiThread(() -> {
+                        if (banner == v) {
+                            moveWeb(0);
+                            status("failed", info != null ? info.errorCode + " " + info.errorMessage : "?");
+                        }
+                    });
+                }
+                @Override public void onBannerLeftApplication(BannerView v) { }
+            });
             b.load();
             call.resolve();
         });
@@ -170,7 +205,15 @@ public class UnityAdsPlugin extends Plugin {
         Activity act = getActivity();
         if (act == null) { call.resolve(); return; }
         act.runOnUiThread(() -> {
-            if (banner != null) { try { ((ViewGroup) banner.getParent()).removeView(banner); banner.destroy(); } catch (Exception e) { } banner = null; }
+            if (banner != null) {
+                try {
+                    if (banner.getParent() instanceof ViewGroup) ((ViewGroup) banner.getParent()).removeView(banner);
+                    banner.destroy();
+                } catch (Exception e) { }
+                banner = null;
+                bannerParent = null;
+                bannerParams = null;
+            }
             moveWeb(0);
             call.resolve();
         });
