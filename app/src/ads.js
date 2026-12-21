@@ -146,7 +146,9 @@ export const bannerSupported = () => !bnDead && !!UCFG.banner && hasUnity();
 function bnStatus(e) {
   if (!bnShown || !bnState) return;
   if (e && e.state === 'loaded') {
-    if (bnState !== 'loaded' && bnState !== 'shown') bnNote(_T_('chargé'));
+    // Rechargement automatique d'Unity (~30 s) d'un bandeau déjà affiché : on reste « affiché », sinon la minuterie de 10 s le détruisait
+    if (bnState === 'shown') { bnRoom(true); return; }
+    if (bnState !== 'loaded') bnNote(_T_('chargé'));
     bnState = 'loaded'; bnT0 = Date.now(); bnFails = 0; bnInfo = _T_('chargé, affichage en cours'); bnRoom(true);
     return;
   }
