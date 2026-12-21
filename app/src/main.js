@@ -930,7 +930,7 @@ const DREW=k=>({xp:40+10*Math.min(k,10)*(k%7===0?2:1),c3:(150+50*Math.min(k,7))*
 function addMoney(key,n,def){try{const s0=JSON.parse(localStorage.getItem(key)||'null')||{money:def|0};s0.money=(s0.money|0)+n;localStorage.setItem(key,JSON.stringify(s0))}catch(_){}}
 let dlyW=0;
 function dailyOnce(){const o=dly();let nw='';try{nw=localStorage.getItem('arc_news')||''}catch(_){}if(o.d===today()||document.querySelector('.news,.dly')||nw!==NEWS.id)return;if(on&&me&&!wal&&!dlyW){dlyW=1;walletGet(true).then(()=>dailyOnce());return}const k=o.d===yday()?o.s+1:1,r=DREW(k);
- const d=document.createElement('div');d.className='news dly';d.innerHTML=_T_('<div class="newsc"><h3>🎁 Récompense du jour</h3><p class="mut2">Série : <b>')+k+_T_(' jour')+(k>1?'s':'')+'</b>'+(k%7===0?_T_(' · <b>bonus x2 !</b>'):_T_(' · reviens demain pour plus'))+'</p><div class="dlyd">'+[1,2,3,4,5,6,7].map(i=>{const n=k-((k-1)%7)+i-1;return '<i class="'+(n<k?'ok':n===k?'now':'')+'">'+(i===7?'🎁':'J'+n)+'</i>'}).join('')+'</div><div class="dlyr"><span>⭐ +'+r.xp+' XP</span><span>🏎️ +'+r.c3+' $ Carnage</span><span>🩴 +'+r.tk+' $ Tongkitong</span>'+(on&&me?(wal&&wal.gd===false?'<span class="dgem">💎 +'+wal.gn+_T_(' Éclats</span>'):''):_T_('<span class="dgem off">💎 Crée ton compte pour gagner aussi des Éclats</span>'))+_T_('</div><button>Récupérer</button></div>');
+ const d=document.createElement('div');d.className='news dly';d.innerHTML=_T_('<div class="newsc"><h3>🎁 Récompense du jour</h3><p class="mut2">Série : <b>')+k+_T_(' jour')+(k>1?'s':'')+'</b>'+(k%7===0?_T_(' · <b>bonus x2 !</b>'):_T_(' · reviens demain pour plus'))+'</p><div class="dlyd">'+[1,2,3,4,5,6,7].map(i=>{const n=k-((k-1)%7)+i-1;return '<i class="'+(n<k?'ok':n===k?'now':'')+'">'+(i===7?'🎁':'J'+n)+'</i>'}).join('')+'</div><div class="dlyr"><span>⭐ +'+r.xp+' XP</span><span>🏎️ +'+r.c3+' $ Carnage</span><span>🩴 +'+r.tk+' $ Tongkitong</span>'+(on&&me?(wal&&wal.gd===false&&navigator.onLine?'<span class="dgem">💎 +'+wal.gn+_T_(' Éclats</span>'):''):_T_('<span class="dgem off">💎 Crée ton compte pour gagner aussi des Éclats</span>'))+_T_('</div><button>Récupérer</button></div>');
  d.querySelector('button').onclick=()=>{const o2=dly();if(o2.d===today()){d.remove();return}o2.s=k;o2.sm=Math.max(o2.sm,k);o2.d=today();o2.b+=r.xp;dlySave(o2);addMoney('arc_c3d',r.c3,600);addMoney('arc_tong',r.tk,0);if(on&&me)giftClaim(true);chord([523,659,784,1047],70,.12);buzz(40);d.classList.add('out');setTimeout(()=>d.remove(),250);render();lvlUp()};
  document.body.appendChild(d)}
 function lvlUp(){if(!myP)return;const l=lvlOf(xpOf(me)),o=+localStorage.getItem('arc_lvl')||0;if(o&&l>o)setTimeout(()=>{notify(_T_('⭐ Niveau ')+l+' !',_T_('Bravo, tu passes au niveau ')+l+_T_('. Regarde tes succès dans ton profil.'));chord([659,784,1047,1319],70,.12)},400);try{localStorage.setItem('arc_lvl',l)}catch(_){}}
@@ -1281,7 +1281,7 @@ function navAfterRender(inChat){if(bubOv)navSync()}
 // écran Roue : la roue (créée une seule fois) est posée dans la page de Social ; elle s'arrête dès qu'on change d'écran
 const wKey=()=>(navigator.onLine?1:0)+'|'+modBan();
 function wMount(){const host=root.querySelector('#w-host');
- if(host&&status==='ok'&&!cardId){const fresh=!wOv;if(fresh)wBuild();host.appendChild(wOv);if(fresh)wInit();root.dataset.wk=wKey();wFit();requestAnimationFrame(wFit);return}
+ if(host&&status==='ok'&&!cardId){const fresh=!wOv;if(fresh)wBuild();host.appendChild(wOv);if(fresh)wInit();else if(!wBusy){wLabels();wUpd()}root.dataset.wk=wKey();wFit();requestAnimationFrame(wFit);return}
  root.dataset.wk='';if(wOv&&!root.contains(wOv))wheelClose()}
 addEventListener('resize',wFit);if(window.visualViewport)visualViewport.addEventListener('resize',wFit);
 // Écran d'ouverture : Social s'ouvre sur la Roue. Avec l'option payante « Écran d'ouverture » (Paramètres), le joueur choisit un autre écran.
@@ -1297,11 +1297,27 @@ function wheelBadge(){const b=$('wbadge');if(!b)return;let n=wal?wal.left+(wal.s
 let walP=null;
 // Éclats offerts par l'admin (concours) : petite annonce une seule fois, puis le serveur l'efface
 let gmBusy=false;function gmNotice(){if(gmBusy||!wal||!(wal.gm>0)||!on)return;const sp=$('splash');if(sp&&!sp.classList.contains('hide')){setTimeout(gmNotice,1500);return}gmBusy=true;const n=wal.gm,why=wal.gr||_T_('Cadeau TWIKAP');notify('🎁 +'+n+_T_(' Éclats !'),why+_T_(' : ils sont déjà sur ton compte 💎'));chord([523,659,784,1047],70,.12);buzz(40);on.api('gmack',{n}).then(x=>{if(x&&x.ok&&wal)wal.gm=Math.max(0,(wal.gm||0)-n)}).catch(()=>{}).finally(()=>{gmBusy=false})}
-function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();walP=(async()=>{try{const r=await on.api('wheel');if(r&&r.w){wal=r.w;ssSync();if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{walP=null}return wal})();return walP}
+/* Roue hors ligne : dernier solde et tours « sans pub » préparés par le serveur, gardés sur le téléphone. Sans réseau, la roue se joue en gains ÷3 ;
+   au retour du réseau, le serveur recalcule et ajoute les Éclats (demande « spinoff »). wof = {u:joueur, w:solde, of:[[période,fin,résultats]…], p:{période: joué jusqu'au tour n}} */
+let wof=null,wofB=null;
+const wofSave=()=>{try{localStorage.setItem('twk_wof_'+wof.u,JSON.stringify(wof))}catch(_){}};
+function wofLoad(){if(wof&&wof.u===me)return wof;wof=null;try{const o=JSON.parse(localStorage.getItem('twk_wof_'+me)||'null');if(o&&o.u===me&&o.w&&o.of&&o.p)wof=o}catch(_){}return wof}
+const wofN=()=>me&&wofLoad()?Object.keys(wof.p).length:0; // périodes jouées sans réseau, pas encore envoyées
+window.__walKeep=r=>{if(!me)return;const o=wofLoad();wof={u:me,w:r.w,of:r.of||(o&&o.of)||[],p:(o&&o.p)||{}};wofSave()}; // appelé par online.js à chaque solde reçu
+// pas de réponse du serveur : on repart du dernier solde connu ; les tours reviennent à midi et à minuit comme d'habitude
+function wofUse(){if(!me||!wofLoad())return false;if(!wal)wal=Object.assign({},wof.w);
+ const n=Date.now(),x=wof.of.find(o=>o[1]>n);if(x&&n>wal.next){const p=wof.of.find(o=>Math.abs(o[1]-wal.next)<6e4);wal=Object.assign({},wal,{left:wal.per,rc:false,ra:0,next:x[1]},p&&p[0].slice(0,10)===x[0].slice(0,10)?{}:{ads:0,superReady:false,superUsed:false})}return true}
+// joue le prochain tour préparé ; même forme de réponse que le serveur
+function wofSpin(){if(!wofUse()||!(wal.left>0))return null;const n=Date.now(),x=wof.of.find(o=>o[1]>n),u=(wal.rc?wal.per:0)+wal.per-wal.left,i=x?+x[2][u]:NaN,win=WH.free[i];if(!win)return null;
+ wof.w=Object.assign({},wal,{e:wal.e+win,tot:wal.tot+win,left:wal.left-1,ns:(wal.ns||0)+1});wof.p[x[0]]=u+1;wofSave();return{ok:true,idx:i,win,mode:'free',off:true,w:Object.assign({},wof.w)}}
+function wofSync(){if(wofB)return wofB;if(!wofN()||!navigator.onLine)return Promise.resolve();const o=Object.entries(wof.p),u=me;
+ return wofB=on.api('spinoff',{o}).then(r=>{if(!r||!r.ok||!wof||wof.u!==u)return;for(const[h,k]of o)if(wof.p[h]===k)delete wof.p[h];wofSave();if(r.n)toast('🎡 +'+nfr(r.win)+_T_(' Éclats ajoutés'));wRare(r)}).catch(()=>{}).finally(()=>{wofB=null})}
+addEventListener('online',()=>{if(wofN())setTimeout(()=>walletGet(true),1200)});
+function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();const late=setTimeout(()=>{if(!wal&&wofUse()){wheelBadge();wUpd()}},5000);walP=(async()=>{try{await wofSync();const r=await on.api('wheel');if(!(r&&r.w)&&wofUse()){wheelBadge();wUpd()}if(r&&r.w){wal=r.w;ssSync();if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{clearTimeout(late);walP=null}return wal})();return walP}
 // au retour dans l'appli : nouveaux tours (midi / minuit) et nouveau cadeau du jour
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wal&&Date.now()>wal.next)walletGet(true)});
 const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0'):m+_T_(' min')};
-const wVals=mode=>mode==='super'?WH.super:mode==='free'?WH.free:mode==='ad'?WH.ad:wAds?WH.ad:WH.free;
+const wVals=mode=>mode==='super'?WH.super:mode==='free'?WH.free:mode==='ad'?WH.ad:wAds&&navigator.onLine?WH.ad:WH.free;
 function wSegs(nt){let o='';for(let i=0;i<5;i++){const a0=(i*72-126)*Math.PI/180,a1=(i*72-54)*Math.PI/180,r=100,P_=a=>(r*Math.cos(a)).toFixed(2)+' '+(r*Math.sin(a)).toFixed(2);
  o+='<path class="wsg" d="M0 0L'+P_(a0)+'A100 100 0 0 1 '+P_(a1)+'Z" fill="'+WCOL[i]+'" style="fill:var(--w'+i+','+WCOL[i]+')" stroke="#0b0b14" stroke-width="2"/>'+(nt?'':'<g class="wlab" style="--a:'+i*72+'deg"><text class="wt" x="0" y="2" text-anchor="middle" dominant-baseline="middle">'+WH.ad[i]+'</text><image class="wd" href="ui/gem.webp" x="-10" y="12" width="20" height="20"/></g>')}
  for(let i=0;i<20;i++){const a=(i*18-90)*Math.PI/180;o+='<circle cx="'+(96*Math.cos(a)).toFixed(1)+'" cy="'+(96*Math.sin(a)).toFixed(1)+'" r="2.4" class="wled'+(i%2?' b':'')+'"/>'}return o}
@@ -1309,17 +1325,17 @@ const wTh=()=>{const v=(cos[me]&&cos[me].r)||(wal&&wal.r)||'';return v&&SHOPI[v]
 const wSvg=(nt,pv)=>'<svg viewBox="-104 -104 208 208"><circle class="wrim" r="103" fill="#0b0b14"/><g id="w-g" style="transform:rotate('+(nt||pv?0:wRot)+'deg);--wr:'+(nt||pv?0:wRot)+'deg">'+wSegs(nt)+'</g><circle class="wcen" r="21" fill="#0b0b14" stroke="#fff" stroke-width="3"/></svg>';
 function wThApply(){const W_=wOv&&wOv.querySelector('.wwrap');if(W_)W_.className='wwrap'+(wTh()?' '+wTh():'')}
 function wLabels(mode){if(!wOv)return;const v=wVals(mode);wOv.querySelectorAll('.wt').forEach((t,i)=>{t.textContent=v[i]});wOv.querySelector('.whl').classList.toggle('super',mode==='super')}
-function wUpd(){if(!wOv)return;const w=wal,E=$('w-e'),L=$('w-left'),S=$('w-sup'),GO=$('w-go'),SP=$('w-super'),O=$('w-odds'),PV=$('w-priv');if(E)E.textContent=w?nfr(w.e):'…';
+function wUpd(){if(!wOv)return;const w=wal,off=!navigator.onLine,A=wAds&&!off,E=$('w-e'),L=$('w-left'),S=$('w-sup'),GO=$('w-go'),SP=$('w-super'),O=$('w-odds'),PV=$('w-priv');if(E)E.textContent=w?nfr(w.e):'…';
  const GF=$('w-gift');if(GF){GF.hidden=!w||w.gd===undefined;if(w&&w.gd!==undefined)GF.innerHTML=w.gd?_T_('<span>✅ Cadeau du jour récupéré<small>Série de ')+w.gs+_T_(' jour')+(w.gs>1?'s':'')+' · demain : +'+w.gn+' 💎</small></span>':_T_('<span>🎁 Cadeau du jour<small>Série de ')+w.gs+_T_(' jour')+(w.gs>1?'s':'')+(w.gs%7===0?_T_(' · gros cadeau !'):'')+'</small></span><button id="w-gb"'+(giftBusy?' disabled':'')+'>+'+w.gn+' 💎</button>';GF.classList.toggle('on',!!(w&&w.gd===false))}
  if(w&&Date.now()>w.next&&Date.now()-walAt>15000)walletGet(true);
- if(!w){L.textContent=_T_('Chargement…');GO.disabled=true;GO.textContent=_T_('🎡 Tourner');return}
+ if(!w){L.textContent=off?_T_('Connecte-toi une fois à internet : ensuite la roue marche aussi hors ligne.'):_T_('Chargement…');GO.disabled=true;GO.textContent=_T_('🎡 Tourner');return}
  L.innerHTML=_T_('<small>🎟️ Tours</small><b>')+w.left+'/'+w.per+'</b><small>'+(w.left<w.per?'+'+w.per+_T_(' dans ')+fmtLeft(w.next-Date.now()):_T_('Réserve pleine'))+'</small>';
  S.innerHTML=_T_('<small>⚡ Super Twist</small><div class="wbar"><i style="width:')+Math.min(100,w.ads/w.need*100)+'%"></i></div><small>'+(w.superUsed?_T_('utilisé, reviens demain'):w.superReady?_T_('prêt !'):Math.min(w.ads,w.need)+'/'+w.need+_T_(' pubs'))+'</small>';S.classList.toggle('on',!!w.superReady);
- SP.hidden=!w.superReady||wBusy;const paid=isPaid(),need=wAds&&wReady!==true&&!paid;GO.disabled=wBusy||!w.left||need;GO.classList.toggle('paid',paid&&!!w.left&&!wBusy);const FR=$('w-free');if(FR)FR.hidden=!(wAds&&w.left&&!wBusy&&!paid);
- const RC=$('w-rch');if(RC){const can=wAds&&!w.left&&!w.rc&&!paid;RC.hidden=!can;RC.disabled=wBusy||wReady!==true;RC.innerHTML=wBusy?_T_('Recharge en cours…'):wReady===true?_T_('🔋 Recharger ')+w.per+' tours · pub '+((w.ra||0)+1)+'/'+(w.rn||3):_T_('Chargement de la pub…')}
- GO.textContent=!w.left?_T_('Plus de tours · reviens dans ')+fmtLeft(w.next-Date.now()):paid?(wBusy?_T_('La roue tourne…'):_T_('🎡 Lancer la roue !')):wAds?(wReady===true?_T_('🎬 Regarder une pub et tourner'):wReady===false?_T_('Aucune pub dispo · nouvel essai…'):_T_('Chargement de la pub…')):_T_('🎡 Tourner (sans pub : gains ÷3)');
- O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+'<p class="wlife">'+_T_('🚫 Stop pub à vie : {0} % de chance par tour',(100/139838160).toLocaleString(LOC,{maximumSignificantDigits:3}))+'<br>'+_T_('1 chance sur 139 838 160 : la même que pour gagner le jackpot de l’EuroMillions !')+'</p>'+(wAds?(wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
- const MD=$('w-mode');if(MD){const k=!w.left?'':paid?'paid':wAds?'ad':'free';MD.className='wmode '+k;MD.innerHTML=k==='paid'?_T_('✅ Pub regardée : gains ×3'):k==='ad'?_T_('🎬 Mode pub : gains ×3'):k==='free'?_T_('Mode sans pub : gains ÷3'):'';MD.hidden=!k}
+ SP.hidden=!w.superReady||wBusy||off;const paid=isPaid()&&!off,need=A&&wReady!==true&&!paid;GO.disabled=wBusy||!w.left||need;GO.classList.toggle('paid',paid&&!!w.left&&!wBusy);const FR=$('w-free');if(FR)FR.hidden=!(A&&w.left&&!wBusy&&!paid);
+ const RC=$('w-rch');if(RC){const can=A&&!w.left&&!w.rc&&!paid;RC.hidden=!can;RC.disabled=wBusy||wReady!==true;RC.innerHTML=wBusy?_T_('Recharge en cours…'):wReady===true?_T_('🔋 Recharger ')+w.per+' tours · pub '+((w.ra||0)+1)+'/'+(w.rn||3):_T_('Chargement de la pub…')}
+ GO.textContent=!w.left?_T_('Plus de tours · reviens dans ')+fmtLeft(w.next-Date.now()):paid?(wBusy?_T_('La roue tourne…'):_T_('🎡 Lancer la roue !')):A?(wReady===true?_T_('🎬 Regarder une pub et tourner'):wReady===false?_T_('Aucune pub dispo · nouvel essai…'):_T_('Chargement de la pub…')):_T_('🎡 Tourner (sans pub : gains ÷3)');
+ O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+'<p class="wlife">'+_T_('🚫 Stop pub à vie : {0} % de chance par tour',(100/139838160).toLocaleString(LOC,{maximumSignificantDigits:3}))+'<br>'+_T_('1 chance sur 139 838 160 : la même que pour gagner le jackpot de l’EuroMillions !')+'</p>'+(wAds?(!off&&wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
+ const MD=$('w-mode');if(MD){const k=!w.left?'':paid?'paid':A?'ad':'free';MD.className='wmode '+k;MD.innerHTML=k==='paid'?_T_('✅ Pub regardée : gains ×3'):k==='ad'?_T_('🎬 Mode pub : gains ×3'):k==='free'?_T_('Mode sans pub : gains ÷3'):'';MD.hidden=!k}
  PV.hidden=!(adsMod&&adsMod.privacyNeeded());wSize()}
 function wheelOpen(){if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}
  if(shOv&&window.__shopClose)window.__shopClose();if(bubOv&&window.__bubClose)window.__bubClose();if(cur!=='social')openApp('social');
@@ -1353,23 +1369,25 @@ async function wRecharge(){if(wBusy||!wal||!wAds||wReady!==true)return;wBusy=tru
   else{toast(_T_('🔋 Pub ')+res.ra+'/'+(wal.rn||3)+' — encore '+((wal.rn||3)-res.ra)+_T_(' pour recharger'));chord([660,880],60,.06)}
  }catch(x){toast(_T_('Erreur, réessaie.'))}
  finally{wBusy=false;wheelBadge();wUpd();wLoad()}}
-async function wSpin(sup,free){if(wBusy||!wal)return;const paid=!sup&&!free&&isPaid();if(!sup&&wAds&&!free&&!paid&&wReady!==true)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='',prov='';
+const wRare=res=>{if(res.life)setTimeout(()=>{toast(_T_('🏆 INCROYABLE ! Stop pub à vie : plus jamais de pub hors de la roue !'));chord([523,659,784,1047,1319,1568,2093],90,.14);buzz([80,40,80,40,80,40,200]);if(wOv)confetti(wOv.querySelector('.whl'),200)},900);else if(res.noads)setTimeout(()=>{toast(_T_('🚫 JACKPOT RARE ! 1 mois sans bandeaux de pub !'));chord([523,659,784,1047,1319,1568],80,.12);buzz([60,40,60,40,120])},900)};
+async function wSpin(sup,free){if(wBusy||!wal)return;const off=!navigator.onLine,A=wAds&&!off,paid=!sup&&!free&&!off&&isPaid();if(!sup&&A&&!free&&!paid&&wReady!==true)return;wBusy=true;wUpd();let mode=sup?'super':'free',note='',prov='';
  try{
   if(paid){mode='ad';prov=wPaid.p||''}
-  else if(!sup&&wAds&&!free){const r=await (await ads()).showRewarded(me);
+  else if(!sup&&A&&!free){const r=await (await ads()).showRewarded(me);
    if(r==='cancel'){toast(_T_('Pub fermée avant la fin : pas de tour cette fois.'));return}
    if(r!=='ok'){toast(_T_('La pub n’a pas pu se lancer, réessaie.'));return}
    // pas de lancement automatique : le joueur lance la roue quand il est revenu dessus
    setPaid({p:adsMod&&adsMod.adProvider?adsMod.adProvider():'',t:Date.now(),u:me});chord([660,880,1047],60,.08);buzz(30);return}
   else if(!sup)note=_T_('Tour sans pub : gains ÷3.')
   let res=null;for(let k=0;k<7;k++){res=await on.api('spin',{mode,last:k===6,p:prov});if(!(res&&res.wait))break;if(k===1&&$('w-go'))$('w-go').textContent=_T_('Vérification de la pub…');await new Promise(r=>setTimeout(r,1500))}
+  if(res&&res.net&&mode==='free'&&(res=wofSpin()||res).off)note=_T_('Hors ligne · gains ÷3 · ajoutés à ton compte au retour du réseau.');
   if(!res||!res.ok){if(res&&res.w)wal=res.w;toast((res&&res.wait)?_T_('La pub n’est pas encore confirmée, réessaie dans un instant.'):(res&&res.error)||_T_('Erreur, réessaie.'));return}
   if(paid)setPaid(null);
   if(!wOv)return;if(res.unverified)note=_T_('Pub pas confirmée à temps : gains ÷3.');mode=res.mode||mode;wLabels(mode);if($('w-go'))$('w-go').textContent=_T_('La roue tourne…');$('w-super').hidden=true;const g=$('w-g'),target=-res.idx*72+(Math.random()*44-22);
   wRot=wRot+1800+(((target-wRot)%360)+360)%360;g.style.transition='transform 4.6s cubic-bezier(.12,.72,.08,1),--wr 4.6s cubic-bezier(.12,.72,.08,1)';g.style.transform='rotate('+wRot+'deg)';g.style.setProperty('--wr',wRot+'deg');
   [0,90,180,270,360,460,570,690,820,960,1110,1280,1470,1690,1940,2230,2570,2960,3420,3950].forEach(t=>setTimeout(()=>snd(900,.02,'square',.025),t));
   await new Promise(r=>setTimeout(r,4700));
-  wal=res.w;walAt=Date.now();wheelBadge();if(res.life)setTimeout(()=>{toast(_T_('🏆 INCROYABLE ! Stop pub à vie : plus jamais de pub hors de la roue !'));chord([523,659,784,1047,1319,1568,2093],90,.14);buzz([80,40,80,40,80,40,200]);if(wOv)confetti(wOv.querySelector('.whl'),200)},900);else if(res.noads)setTimeout(()=>{toast(_T_('🚫 JACKPOT RARE ! 1 mois sans bandeaux de pub !'));chord([523,659,784,1047,1319,1568],80,.12);buzz([60,40,60,40,120])},900);chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
+  wal=res.w;walAt=Date.now();wheelBadge();wRare(res);chord(mode==='super'?[523,659,784,1047,1319]:[523,659,784,1047],70,.12);buzz([40,40,80]);
   if(wOv){const d=document.createElement('div');d.className='wwin';d.innerHTML=(mode==='super'?_T_('<em>⚡ SUPER TWIST ⚡</em>'):'')+'<b>+'+res.win+_T_('</b><span>Éclats 💎</span>')+(note?'<small>'+note+'</small>':'')+_T_('<small>Touche pour continuer</small>');d.onclick=()=>d.remove();wOv.querySelector('.whl').appendChild(d);setTimeout(()=>d.remove(),3500);if(res.win>=200||mode==='super')confetti(wOv.querySelector('.whl'),mode==='super'||res.win>=500?150:90)}
   if(cur==='social'&&tab==='me')render()
  }finally{wBusy=false;wLabels();wUpd();wLoad()}}

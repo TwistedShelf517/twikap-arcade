@@ -164,15 +164,17 @@ export async function push(type, to, extra = {}) {
     return await r.json().catch(() => ({ error: _T_('réponse ') + r.status }));
   } catch (e) { return { error: _T_('réseau') }; }
 }
-// Roue de la fortune et boutique (tout est calculé par le serveur)
+// Roue de la fortune et boutique (tout est calculé par le serveur). net : la demande n'est pas arrivée jusqu'au serveur (hors ligne)
 export async function api(type, extra = {}) {
   try {
-    if (!(await pushBase())) return { error: _T_('serveur introuvable') };
+    if (!(await pushBase())) return { error: navigator.onLine ? _T_('serveur introuvable') : _T_('pas de connexion internet'), net: true };
     if (!auth.currentUser) return { error: _T_('pas connecté') };
     const tok = await auth.currentUser.getIdToken();
     const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type }, extra)) });
-    return await r.json().catch(() => ({ error: _T_('réponse ') + r.status }));
-  } catch (e) { return { error: _T_('pas de connexion internet') }; }
+    const j = await r.json().catch(() => ({ error: _T_('réponse ') + r.status }));
+    if (j && j.w && window.__walKeep) window.__walKeep(j);
+    return j;
+  } catch (e) { return { error: _T_('pas de connexion internet'), net: true }; }
 }
 // Bannières et effets équipés par tous les joueurs (écrits seulement par le serveur)
 export function watchCos(cb) {

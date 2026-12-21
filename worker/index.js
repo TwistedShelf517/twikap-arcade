@@ -245,6 +245,46 @@ function walletView(env, f, cos, t) {
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
 const RCH = 3;
+// Roue hors ligne : le serveur prépare d'avance les tours « sans pub » (gains ÷3) des 7 prochains jours. Le téléphone les joue sans réseau,
+// puis dit seulement « joué jusqu'au tour n » : le serveur recalcule tout, jamais plus de tours qu'en ligne, un double envoi ne change rien.
+const OFN = 14; // périodes de 12 h
+let halvesC = null; // [[période, fin]…] : la même liste pour tous les joueurs, refaite à chaque nouvelle période
+function halvesFrom(t) {
+  const c = clockNow(t);
+  if (!halvesC || halvesC[0][0] !== c.half) { halvesC = []; for (let i = 0, at = t; i < OFN; i++) { const x = clockNow(at); halvesC.push([x.half, x.next]); at = x.next + 1000; } }
+  return halvesC;
+}
+// les 10 résultats d'une période (5 tours + 5 après une recharge), toujours les mêmes pour un joueur donné
+async function offDraws(env, uid, half) {
+  const b = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('roue|' + uid + '|' + half))), tot = W.odds.reduce((a, x) => a + x, 0), out = [];
+  for (let i = 0; i < W.perHalf * 2; i++) { let n = (b[i * 3] << 16 | b[i * 3 + 1] << 8 | b[i * 3 + 2]) % tot, k = 0; while (n >= W.odds[k]) n -= W.odds[k++]; out.push(k); }
+  return out;
+}
+const offList = (env, uid, t) => Promise.all(halvesFrom(t).map(async ([h, end]) => [h, end, (await offDraws(env, uid, h)).join('')]));
+async function spinOff(env, uid, b, t) {
+  const now = clockNow(t).half, old = clockNow(t - OFN * 12 * 3600e3).half;
+  const l = (Array.isArray(b.o) ? b.o.slice(0, 30) : []).filter(x => Array.isArray(x) && /^\d{4}-\d\d-\d\d[ab]$/.test(x[0]) && x[0] <= now && x[0] >= old && x[1] > 0).sort((x, y) => x[0] < y[0] ? -1 : 1);
+  for (let tries = 0; tries < 4; tries++) {
+    const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
+    let hk = str(f, 'hk') || '', hn = ival(f, 'hn'), af = 0, win = 0, n = 0, last = 0, noads = false, life = false;
+    for (const [h, to] of l) {
+      if (h < hk) continue; // des tours plus récents sont déjà comptés
+      const d = await offDraws(env, uid, h), base = str(f, 'rk') === h ? W.perHalf : 0, max = Math.min(W.perHalf, Math.floor(to) - base);
+      for (let u = h === hk ? hn : 0; u < max; u++) {
+        last = d[base + u]; win += W.free[last]; n++; hk = h; hn = u + 1;
+        // mêmes lots rares qu'en ligne, tirés ici
+        if (crypto.getRandomValues(new Uint32Array(1))[0] % NOADS_ODDS === 0) { noads = true; af = Math.max(af, ival(f, 'af'), t) + 30 * 864e5; }
+        if (crypto.getRandomValues(new BigUint64Array(1))[0] % LIFE_ODDS === 0n) life = true;
+      }
+    }
+    const up = n ? { e: iv(ival(f, 'e') + win), tot: iv(ival(f, 'tot') + win), wt: iv(ival(f, 'wt') + win), hk: sv(hk), hn: iv(hn), last: iv(last), ns: iv(ival(f, 'ns') + n) } : {};
+    if (life) up.af = ivL(AF_LIFE); else if (noads) up.af = ivL(af);
+    const r = n ? await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]) : { ok: true };
+    if (r.ok) return { ok: true, n, win, noads, life, w: walletView(env, { ...f, ...up }, await getDoc(env, 'cos/' + uid), t), of: await offList(env, uid, t) };
+    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 // Bulle TWIKAP : défis de la semaine (les mêmes pour tout le monde, renouvelés chaque lundi à minuit, heure de Paris),
 // concours annoncé par l'admin, échange des monnaies des jeux contre des Éclats (plafonné par jour)
 const XCH = SHOP.xchg;
@@ -1146,8 +1186,9 @@ async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
   if (act === 'wheel') {
     const [w, cos] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]);
-    return { ok: true, w: walletView(env, w.fields, cos, t) };
+    return { ok: true, w: walletView(env, w.fields, cos, t), of: await offList(env, uid, t) };
   }
+  if (act === 'spinoff') return await spinOff(env, uid, b, t);
   if (act === 'gift') {
     for (let tries = 0; tries < 4; tries++) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t);
@@ -1423,7 +1464,7 @@ export default {
         const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
         return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
       }
-      if (/^(wheel|spin|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
