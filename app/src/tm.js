@@ -76,7 +76,41 @@ const TH = [
   ['#f8d545', '#fff7cc', '#e7b928', '#b88a0c', ['🏰', '💎', '👑', '💰', '🪙'], '✨💫'],
 ];
 const ROM = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
-const BAT = new Set([0]), bat = (v, i, k, dm) => '<img class="t2im" alt="" decoding="sync" src="tm/b/' + String(v).padStart(2, '0') + '-' + i + '-' + (k < 3 ? 1 : k < 5 ? 2 : 3) + (dm ? 'x' : '') + '.webp">'; // bâtiments dessinés (Blender)
+// Bâtiments dessinés (Blender) : 3 étapes, chacune avec sa version cassée. Le village 1 est dans l'appli ; les 39 autres sont des paquets
+// de 30 images (0,5 Mo, site/tm/b/NN.bin) téléchargés une seule fois puis gardés sur le téléphone : ils s'affichent ensuite sans réseau.
+const BU = location.hostname === 'twistedshelf517.github.io' ? '../tm/b/' : 'https://twistedshelf517.github.io/twikap-arcade/tm/b/', BC = 'tmb1', BP = {};
+const BV = {}; // village -> numéro à augmenter quand ses images changent (sinon le téléphone garde les anciennes)
+const burl = v => BU + String(v).padStart(2, '0') + '.bin' + (BV[v] ? '?' + BV[v] : '');
+async function bget(v) {
+  const u = burl(v); let c = null, r = null;
+  try { c = await caches.open(BC); r = await c.match(u); } catch (_) {}
+  const neuf = !r; if (neuf) { r = await fetch(u); if (!r.ok) throw new Error('tmb ' + r.status); }
+  const b = await r.arrayBuffer(), d = new DataView(b), L = []; let t = 120;
+  for (let j = 0; j < 30; j++) { const n = d.getUint32(j * 4, true); L.push([t, n]); t += n; }
+  if (t !== b.byteLength) { if (c) c.delete(u).catch(() => {}); throw new Error('tmb incomplet'); }
+  if (neuf && c) await c.put(u, new Response(b.slice(0))).catch(() => {});
+  return [b, L];
+}
+const bpack = v => BP[v] || (BP[v] = bget(v).then(([b, L]) => (BP[v].u = L.map(([o, n]) => URL.createObjectURL(new Blob([new Uint8Array(b, o, n)], { type: 'image/webp' })))), e => { delete BP[v]; throw e; }));
+const bsrc = (v, j) => v ? BP[v] && BP[v].u ? BP[v].u[j] : '' : 'tm/b/00-' + (j / 6 | 0) + '-' + ((j % 6 >> 1) + 1) + (j & 1 ? 'x' : '') + '.webp';
+const bat = (v, i, k, dm) => { const j = i * 6 + (k < 3 ? 0 : k < 5 ? 2 : 4) + (dm ? 1 : 0), s = bsrc(v, j); return '<img class="t2im" alt="" decoding="sync" data-v="' + v + '" data-j="' + j + '"' + (s ? ' src="' + s + '"' : '') + '>'; };
+function bemo(im) { // paquet introuvable (jamais téléchargé et pas de réseau) : l'emoji reprend sa place
+  const i = document.createElement('i'), b = im.closest('.t2bd'); i.textContent = TH[+im.dataset.v][4][im.dataset.j / 6 | 0];
+  if (b) { b.classList.remove('im'); i.style.fontSize = 26 + 7 * +((/\bk(\d)/.exec(b.className) || [0, 3])[1]) + 'px'; }
+  im.replaceWith(i);
+}
+const bfill = el => el && el.querySelectorAll('.t2im:not([src])').forEach(im => bpack(+im.dataset.v).then(o => { im.src = o[im.dataset.j]; }, () => bemo(im)));
+let bwT = 0;
+function bwarm(v) { // garde les villages suivants sur le téléphone, un par un : tous en Wi-Fi, les 2 prochains sinon
+  if (bwT) return; bwT = setTimeout(async () => {
+    const cx = navigator.connection, n = cx && (cx.type === 'wifi' || cx.type === 'ethernet') && !cx.saveData ? TH.length - 1 : 2;
+    try {
+      const c = await caches.open(BC);
+      for (let q = 1; q <= n; q++) { const w = (v + q) % TH.length; if (w && !(await c.match(burl(w)))) { await bget(w); await new Promise(r => setTimeout(r, 400)); } }
+    } catch (_) {}
+    bwT = 0;
+  }, 4000);
+}
 const SPOT = [[24, 52], [50, 40], [76, 52], [34, 74], [66, 74]]; // emplacements des 5 bâtiments (% de la scène)
 // îles dessinées par Gemini pour les 10 premiers décors (app/public/tm/isl-XX.webp) : emplacements des 5 terrains en % de l'image
 const ISL = [[[50,37],[25,49],[50,49],[75,49],[50,61]],[[50,37],[23,50],[50,50],[77,50],[50,62]],[[31,41],[68,41],[50,48],[31,57],[68,57]],[[34,43],[66,43],[50,50],[34,58],[66,58]],[[33,41],[67,41],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[32,42],[68,42],[50,50],[32,58],[68,58]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]],[[35,43],[67,43],[50,50],[35,57],[67,57]],[[28,45],[50,38],[72,45],[35,57],[65,57]],[[27,43],[50,36],[73,43],[34,57],[66,57]],[[25,50],[39,40],[63,40],[40,60],[75,50]],[[32,40],[68,40],[50,49],[32,58],[68,58]],[[31,38],[69,38],[50,47],[31,56],[69,56]],[[32,40],[68,40],[50,49],[32,59],[68,59]],[[32,41],[68,41],[50,49],[31,58],[69,58]],[[31,41],[69,41],[50,50],[31,58],[69,58]],[[32,41],[67,41],[50,50],[32,59],[67,59]],[[31,39],[68,39],[50,48],[31,56],[68,56]],[[32,41],[67,41],[50,49],[32,59],[68,59]],[[31,37],[69,37],[50,46],[31,55],[69,55]],[[31,40],[69,40],[50,49],[31,59],[69,59]],[[32,40],[68,40],[50,48],[31,57],[69,57]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[31,41],[68,41],[50,49],[31,58],[68,58]],[[32,40],[67,40],[50,48],[32,56],[67,56]],[[33,43],[68,43],[50,50],[33,58],[68,58]],[[31,41],[69,41],[50,49],[31,59],[69,59]],[[31,41],[69,41],[50,49],[31,58],[69,58]],[[31,40],[69,40],[50,50],[31,60],[69,60]],[[31,41],[69,41],[49,49],[31,58],[69,58]],[[31,41],[69,41],[50,50],[31,59],[69,59]],[[32,43],[68,43],[50,50],[32,58],[68,58]],[[25,47],[50,34],[75,46],[50,59],[50,47]],[[34,43],[67,43],[50,51],[34,58],[67,58]],[[27,48],[36,35],[64,35],[50,57],[73,48]],[[28,45],[50,36],[72,45],[37,57],[64,57]],[[30,43],[50,37],[70,43],[34,56],[66,56]]];
@@ -312,7 +346,7 @@ function css() {
 .t2sea:after{top:22px;opacity:.35;animation-duration:9s;animation-direction:reverse}
 @keyframes t2wave{to{transform:translateX(40px)}}
 .t2scene .t2isl{bottom:11%;box-shadow:inset 0 -14px 0 var(--e),inset 0 10px 18px #fff6,0 14px 0 #0003,0 0 0 8px #fde68a99}
-.t2bd.im{width:24%;aspect-ratio:1;transform:translate(-50%,-78.6%);display:block;pointer-events:none}.t2bd.im:after{content:'';position:absolute;left:12%;right:12%;top:30%;bottom:0;pointer-events:auto}.t2bd.im:before,.t2bd.im .boom,.t2bd.im .smk{display:none}.t2bd.im .t2im{width:100%;height:100%;display:block}.t2bd.im.k0 .t2im{opacity:.3;filter:grayscale(.7)}.t2st{position:absolute;transform:translate(-50%,-50%);z-index:3;pointer-events:none;text-decoration:none;white-space:nowrap;font-size:12px;letter-spacing:-1px;padding:0 4px;border-radius:8px;background:#0006;color:#fde047;-webkit-text-stroke:1px ${O};paint-order:stroke fill}.t2bd.im.up .t2im{animation:t2grow .6s}.t2bc .t2im{width:58px;height:58px;margin:-4px 0 -2px;object-fit:contain}
+.t2bd.im{width:24%;aspect-ratio:1;transform:translate(-50%,-78.6%);display:block;pointer-events:none}.t2bd.im:after{content:'';position:absolute;left:12%;right:12%;top:30%;bottom:0;pointer-events:auto}.t2bd.im:before,.t2bd.im .boom,.t2bd.im .smk{display:none}.t2bd.im .t2im{width:100%;height:100%;display:block}.t2bd.im .t2im:not([src]){background:radial-gradient(ellipse 34% 15% at 50% 78%,#0005 55%,#0000);animation:t2att 1s infinite}@keyframes t2att{50%{opacity:.3}}.t2foe .t2bd.im{width:31%}.t2bd.im.k0 .t2im{opacity:.3;filter:grayscale(.7)}.t2st{position:absolute;transform:translate(-50%,-50%);z-index:3;pointer-events:none;text-decoration:none;white-space:nowrap;font-size:12px;letter-spacing:-1px;padding:0 4px;border-radius:8px;background:#0006;color:#fde047;-webkit-text-stroke:1px ${O};paint-order:stroke fill}.t2bd.im.up .t2im{animation:t2grow .6s}.t2bc .t2im{width:58px;height:58px;margin:-4px 0 -2px;object-fit:contain}
 .t2bd:before{content:'';position:absolute;left:50%;bottom:6px;width:70%;height:12px;transform:translateX(-50%);border-radius:50%;background:#0003;z-index:-1}
 .t2bd.k5 i{filter:drop-shadow(0 4px 0 #0003) drop-shadow(0 0 8px #fde047)}
 .t2spark{position:absolute;z-index:6;pointer-events:none;font-size:18px;animation:t2spk .9s ease-out forwards}
@@ -529,7 +563,7 @@ export function tmMake(ctx) {
     api('state').then(r => {
       if (!root) return;
       if (!r || !r.ok) { msg((r && _TR_(r.error)) || _T_('Erreur de chargement')); return; }
-      D = r.tm; lastCd = D.cd.slice(); drawAll(); msg(_T_('Aligne 3 symboles !'));
+      D = r.tm; lastCd = D.cd.slice(); drawAll(); msg(_T_('Aligne 3 symboles !')); if (D.vi) bpack(D.vi).catch(() => {}); bwarm(D.vi || 0);
       const n = (r.news || []).length ? r.news : (D.log || []).filter(x => x.k === 'gift' && x.t > (+localStorage.getItem('t2seen') || 0));
       if (n && n.length) newsPop(n);
       if (r.series) seriesPop(r.series);
@@ -592,16 +626,17 @@ export function tmMake(ctx) {
         return;
       }
       const t = th(), vi = D ? D.vi : 0, art = ISL[vi], pos = art || SPOT;
-      const bds = D ? D.b.map((k, i) => '<button class="t2bd k' + k + (BAT.has(vi) ? ' im' : '') + (D.dm[i] ? ' dm' : '') + '" data-b="' + i + '" style="left:' + pos[i][0] + '%;top:' + pos[i][1] + '%">' + (BAT.has(vi) ? bat(vi, i, k, D.dm[i]) : '<i style="font-size:' + (art ? 26 + k * 7 : 30 + k * 9) + 'px">' + t[4][i] + '</i>') + (BAT.has(vi) ? '' : '<u>' + stars(k, D.stars) + '</u>') + (D.dm[i] ? '<span class="boom">💥</span><span class="smk">💨</span>' : '') + '</button>').join('') + (BAT.has(vi) ? D.b.map((k, i) => '<u class="t2st" style="left:' + pos[i][0] + '%;top:' + (pos[i][1] + 4.6) + '%">' + stars(k, D.stars) + '</u>').join('') : '') : '';
+      const bds = D ? D.b.map((k, i) => '<button class="t2bd im k' + k + (D.dm[i] ? ' dm' : '') + '" data-b="' + i + '" style="left:' + pos[i][0] + '%;top:' + pos[i][1] + '%">' + bat(vi, i, k, D.dm[i]) + (D.dm[i] ? '<span class="boom">💥</span><span class="smk">💨</span>' : '') + '</button>').join('') + D.b.map((k, i) => '<u class="t2st" style="left:' + pos[i][0] + '%;top:' + (pos[i][1] + 4.6) + '%">' + stars(k, D.stars) + '</u>').join('') : '';
       const src = art ? 'tm/isl-' + String(vi).padStart(2, '0') + '.webp' : '';
       const sc = art ? '<div class="t2scene art"><div class="t2artbg" style="background-image:url(' + src + ')"></div><div class="t2art" style="background-image:url(' + src + ')">' + bds + '</div></div>'
         : '<div class="t2scene" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')"><div class="t2sea"></div>' + '<div class="t2isl" style="background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
         [...t[5]].filter(x => x.trim()).slice(0, 2).map((x, i) => '<span class="t2deco" style="left:' + (i ? 86 : 6) + '%;top:' + (i ? 70 : 64) + '%">' + x + '</span>').join('') + bds + '</div>';
       m.innerHTML = side() + '<div class="t2vhd">' + banner() + '</div>' + sc + '<div class="t2bcs">' + (D ? D.b.map((k, i) => {
         const dm = D.dm[i], done = k >= D.stars && !dm, price = dm ? D.rep[i] : D.costs[i];
-        return '<button class="t2bc' + (done ? ' done' : dm ? ' rep' : D.c >= price ? ' can' : '') + '" data-b="' + i + '"><span class="ss">' + stars(k, D.stars, '<b>★</b>', '★') + '</span>' + (BAT.has(vi) ? bat(vi, i, dm || done ? k : k + 1, dm) : '<i>' + t[4][i] + '</i>') + '<em>' + (done ? _T_('FINI') : dm ? '🔧 ' + fmt(price) : '🪙 ' + fmt(price)) + '</em></button>';
+        return '<button class="t2bc' + (done ? ' done' : dm ? ' rep' : D.c >= price ? ' can' : '') + '" data-b="' + i + '"><span class="ss">' + stars(k, D.stars, '<b>★</b>', '★') + '</span>' + bat(vi, i, dm || done ? k : k + 1, dm) + '<em>' + (done ? _T_('FINI') : dm ? '🔧 ' + fmt(price) : '🪙 ' + fmt(price)) + '</em></button>';
       }).join('') : '') + '</div>';
       fitArt(); requestAnimationFrame(fitArt);
+      bfill(m); if (D) bwarm(vi);
     } else if (tab === 'cards') {
       const unl = D ? D.unl : 1; if (ser < 0 || ser >= unl) ser = Math.max(0, Math.min(unl - 1, SER.findIndex((x, k) => k < unl && D && !(D.sr & (1 << k)))));
       const ids = [...Array(9)].map((_, j) => ser * 9 + j), got = D ? ids.filter(i => D.cd[i] > 0).length : 0, full = D && D.sr & (1 << ser), dup = D ? D.cd.reduce((a, x) => a + Math.max(0, x - 1), 0) : 0;
@@ -710,7 +745,7 @@ export function tmMake(ctx) {
       for (let k = 0; k < 3; k++) stopReel(k, SK[k]);
       busy = false; auto = false; mach(''); if (r && r.tm) D = r.tm; drawEnergy(); toast((r && r.error) || _T_('Erreur, réessaie.')); return;
     }
-    D.s = r.tm.s; drawEnergy();
+    D.s = r.tm.s; drawEnergy(); if (r.fv) bpack(r.fv).catch(() => {}); // village à attaquer : chargé pendant que les rouleaux s'arrêtent
     for (let k = 0; k < 3; k++) { await wait(k ? 300 : 80); stopReel(k, r.reels[k]); snd(520 + k * 90, .05, 'triangle', .04); }
     await wait(420); if (!root) return;
     D = r.tm; if (r.e != null && ctx.wal()) ctx.wal().e = r.e;
@@ -751,17 +786,17 @@ export function tmMake(ctx) {
   function foeScene(fv, hit) {
     const t = TH[fv % TH.length];
     return '<div class="t2foe" style="background:linear-gradient(' + t[0] + ',' + t[1] + ')"><div class="t2isl" style="top:26%;background:radial-gradient(ellipse at 50% 30%,' + t[2] + ',' + t[3] + ');--e:' + t[3] + '"></div>' +
-      t[4].map((x, i) => '<button class="t2bd k3" data-p="' + i + '" style="left:' + SPOT[i][0] + '%;top:' + (SPOT[i][1] + 8) + '%"><i style="font-size:40px">' + x + '</i></button>').join('') + (hit != null ? '' : '') + '</div>';
+      t[4].map((x, i) => '<button class="t2bd im k3" data-p="' + i + '" style="left:' + SPOT[i][0] + '%;top:' + (SPOT[i][1] + 8) + '%">' + bat(fv % TH.length, i, 3) + '</button>').join('') + (hit != null ? '' : '') + '</div>';
   }
   function attack(r) {
     snd(220, .2, 'sawtooth', .06, -60); buzz([60, 40, 60]);
     return pop('<h3 class="o">' + _T_('🔨 Attaque !') + '</h3><p>' + _T_('Choisis un bâtiment de ') + '<b>' + esc(_TR_(r.foe)) + '</b>' + _T_(' à démolir') + '</p>' + foeScene(r.fv || 0) + '<p id="t2ag"></p>', {
       x: false,
-      init: (o, done) => { if (auto) setTimeout(() => { const b = o.querySelectorAll('[data-p]')[Math.floor(Math.random() * 5)]; if (b) b.click(); }, 700); o._done = done; },
+      init: (o, done) => { bfill(o); if (auto) setTimeout(() => { const b = o.querySelectorAll('[data-p]')[Math.floor(Math.random() * 5)]; if (b) b.click(); }, 700); o._done = done; },
       onPick: (p, o, done) => {
         if (o.dataset.hit) return false; o.dataset.hit = 1; const b = o.querySelector('[data-p="' + p + '"]'), sc = o.querySelector('.t2foe');
         const h = document.createElement('span'); h.className = 't2hit'; h.textContent = '🔨'; h.style.left = b.style.left; h.style.top = b.style.top; sc.appendChild(h);
-        setTimeout(() => { b.classList.add('dm'); b.insertAdjacentHTML('beforeend', '<span class="boom">💥</span><span class="smk">💨</span>'); root && root.classList.add('shake'); setTimeout(() => root && root.classList.remove('shake'), 450); snd(90, .25, 'sawtooth', .08, -40); buzz([80, 30, 80]); o.querySelector('#t2ag').innerHTML = '<b style="font-size:22px">+' + fmt(r.gain) + ' 🪙</b>'; }, 430);
+        setTimeout(() => { b.classList.add('dm'); const im = b.querySelector('.t2im'), cas = im && bsrc(+im.dataset.v, +im.dataset.j + 1); if (cas) im.src = cas; b.insertAdjacentHTML('beforeend', '<span class="boom">💥</span><span class="smk">💨</span>'); root && root.classList.add('shake'); setTimeout(() => root && root.classList.remove('shake'), 450); snd(90, .25, 'sawtooth', .08, -40); buzz([80, 30, 80]); o.querySelector('#t2ag').innerHTML = '<b style="font-size:22px">+' + fmt(r.gain) + ' 🪙</b>'; }, 430);
         setTimeout(() => done(p), auto ? 1300 : 1700); return false;
       },
     });
