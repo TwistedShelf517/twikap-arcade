@@ -944,12 +944,13 @@ function newGroupUI(){const fr=friends();if(fr.length<2){notify(_T_('Groupe'),_T
   const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value).slice(0,11),nm=(dd.querySelector('#g-name').value||'').trim()||sel.map(name).slice(0,3).join(', ');
   if(sel.length<2){notify(_T_('Groupe'),_T_('Coche au moins 2 amis.'));return}
   try{const ref=await on.newGroup(me,nm.slice(0,24),[me,...sel]);groups[ref.id]={id:ref.id,n:nm.slice(0,24),m:[me,...sel],o:me};dd.remove();tab='chat';chatWith='g:'+ref.id;render();for(const u of sel)on.push('gmsg',u,{gid:ref.id,text:_T_('t’a ajouté au groupe « ')+nm.slice(0,24)+' »'})}catch(x){notify(_T_('Groupe impossible'),errMsg(x))}})}
-function groupMenu(k){const g=groups[k.slice(2)];if(!g)return;const fr=friends().filter(f=>!g.m.includes(f));
- chooser('<h3>👥 '+esc(g.n)+'</h3><p class="mut tiny">'+g.m.length+_T_(' membres</p><div class="gmem">')+g.m.map(u=>'<div>'+av(u,30)+'<span>'+esc(u===me?_T_('Toi'):name(u))+(u===g.o?_T_(' · créateur'):'')+'</span></div>').join('')+'</div>'+
+function groupMenu(k){const g=groups[k.slice(2)];if(!g)return;const chef=(g.m.includes(g.o)?g.o:g.m[0])===me,fr=friends().filter(f=>!g.m.includes(f));
+ chooser('<h3>👥 '+esc(g.n)+'</h3><p class="mut tiny">'+g.m.length+_T_(' membres</p><div class="gmem">')+g.m.map(u=>'<div>'+av(u,30)+'<span>'+esc(u===me?_T_('Toi'):name(u))+(u===g.o?_T_(' · créateur'):'')+'</span>'+(chef&&u!==me?'<button class="gkick" data-c="k:'+u+'">'+_T_('Retirer')+'</button>':'')+'</div>').join('')+'</div>'+
   _T_('<label class="lab">Renommer<input id="g-ren" maxlength="24" value="')+esc(g.n)+_T_('"></label><button class="sbig" data-c="ren">Enregistrer le nom</button>')+
   (fr.length&&g.m.length<12?_T_('<p class="mut tiny">Ajouter :</p><div class="gpick">')+fr.slice(0,30).map(f=>'<label><input type="checkbox" value="'+f+'">'+av(f,30)+'<span>'+nmc(f)+'</span></label>').join('')+_T_('</div><button class="sbig" data-c="add">Ajouter au groupe</button>'):'')+
-  _T_('<button class="sbig danger" data-c="leave">🚪 Quitter le groupe</button>'),async(c,dd)=>{
-  try{if(c==='ren'){const n=(dd.querySelector('#g-ren').value||'').trim();if(n){await on.setGroup(g.id,{n:n.slice(0,24)});dd.remove()}}
+  _T_('<button class="sbig danger" data-c="leave">🚪 Quitter le groupe</button>'),async(c,dd,b)=>{
+  try{if(c.startsWith('k:')){if(!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');return}b.disabled=true;const r=await on.api('grp',{op:'kick',g:g.id,u:c.slice(2)});if(r&&r.ok){b.closest('div').remove()}else{b.disabled=false;notify(_T_('Groupe'),_TR_((r&&r.error)||'Erreur, réessaie'))}}
+   else if(c==='ren'){const n=(dd.querySelector('#g-ren').value||'').trim();if(n){await on.setGroup(g.id,{n:n.slice(0,24)});dd.remove()}}
    else if(c==='add'){const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value);if(!sel.length)return;await on.addGroup(g.id,sel);for(const u of sel)on.push('gmsg',u,{gid:g.id,text:_T_('t’a ajouté au groupe')});dd.remove()}
    else if(c==='leave'){await on.setGroup(g.id,{m:g.m.filter(u=>u!==me)});dd.remove();chatWith=null;render()}}catch(x){notify(_T_('Groupe'),errMsg(x))}})}
 // ----- Niveau de joueur, succès et récompense du jour -----
@@ -1926,7 +1927,7 @@ const ICONS={
  tong:[_T_('Tongkitong'),'#0ea5e9','<rect y="40" width="58" height="18" fill="#f1d39a"/><path d="M29 8c9 0 12 9 10 18s4 14 2 20-20 6-24 0 3-12 2-20S20 8 29 8z" fill="#ff3d7f"/><path d="M29 16 L20 30 M29 16 L38 30" stroke="#00d1ff" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="34" r="3.4" fill="#fff"/><circle cx="34" cy="34" r="3.4" fill="#fff"/><circle cx="24.5" cy="34.5" r="1.6" fill="#111"/><circle cx="34.5" cy="34.5" r="1.6" fill="#111"/><path d="M23 41q6 4 12 0" stroke="#5a0020" stroke-width="2" fill="none"/>'],
  carnage:[_T_('Carnage'),'#1c0a0a','<defs><linearGradient id="cg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs><path d="M10 40 Q14 18 22 28 Q24 12 32 24 Q38 10 44 30 Q50 22 48 40Z" fill="url(#cg1)" opacity=".9"/><path d="M8 44 L14 36 H40 L50 42 V48 H8Z" fill="#111"/><path d="M18 37 L22 31 H34 L38 37Z" fill="#333"/><circle cx="17" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/><circle cx="42" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/>'],
  race:[_T_('Bolide'),'#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
-const ORDER=[[_T_('Bonus'),['wheel']],[_T_('Arcade'),['snake','g2048','blocs','space']],[_T_('Jeux'),['bblast','arrows','potions','lizard','race','plat','p4']],['3D',['carnage','tong']]];
+const ORDER=[[_T_('Bonus'),['wheel']],['3D',['carnage','tong']],[_T_('Arcade'),['snake','g2048','blocs','space']],[_T_('Jeux'),['bblast','arrows','potions','lizard','race','plat','p4']]];
 const FLAT=ORDER.flatMap(o=>o[1]);let hsel=0;
 const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[1].slice(i,i+4));return r});
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
