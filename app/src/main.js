@@ -36,7 +36,7 @@ const KOFI='https://ko-fi.com/twikap';
 document.addEventListener('click',e=>{const a=e.target.closest('a[target=_blank]');if(a){e.preventDefault();openUrl(a.href)}});
 const WEB_VERSION = typeof __WEB_VERSION__ !== 'undefined' ? __WEB_VERSION__ : 'dev';
 // Conditions d'utilisation (à accepter avant de discuter) : monter CGU_V si le texte change beaucoup
-const CGU_V = 1, CGU_URL = 'https://twistedshelf517.github.io/twikap-arcade/conditions.html';
+const CGU_V = 2, CGU_URL = 'https://twistedshelf517.github.io/twikap-arcade/conditions.html';
 // vieux navigateurs (tablettes Fire, anciens Android) sans l'unité dvh : on la remplace par vh
 try{if(window.CSS&&CSS.supports&&!CSS.supports('height','1dvh'))document.querySelectorAll('style').forEach(e=>{e.textContent=e.textContent.replace(/(\d)dvh/g,'$1vh')})}catch(_){}
 {
