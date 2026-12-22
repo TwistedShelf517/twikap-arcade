@@ -11,9 +11,11 @@ const base = { ['users/' + A]: prof(), ['users/' + B]: prof({ pseudo: 'Max', cod
 const maj = (o, plus = {}) => ({ op: 'update', chemin: 'users/' + A, moi: A, donnees: neuf(o), base: { ...base, ...plus } });
 
 // profil
-oui('créer son profil', { op: 'create', chemin: 'users/' + U(5), moi: U(5), donnees: neuf({ pseudo: 'Nouveau', code: 'NOUVEA', out: [], sc: {} }), base });
-non('créer le profil d’un autre', { op: 'create', chemin: 'users/' + U(5), moi: A, donnees: neuf({ out: [], sc: {} }), base });
-non('créer un profil avec des scores', { op: 'create', chemin: 'users/' + U(5), moi: U(5), donnees: neuf({ out: [] }), base });
+oui('créer son profil', { op: 'create', chemin: 'users/' + U(5), moi: U(5), donnees: neuf({ pseudo: 'Nouveau', code: 'NOUVEA', out: [], sc: {}, created: T0 - 3600e3 }), base });
+for (const [n, c] of [['d’avant la règle', 1790000000000], ['du futur', T0 + 9 * 864e5], ['en texte', '2027'], ['absente', undefined]]) { const d = neuf({ pseudo: 'Nouveau', code: 'NOUVEA', out: [], sc: {}, created: c }); if (c === undefined) delete d.created; non('créer un profil avec une date ' + n, { op: 'create', chemin: 'users/' + U(5), moi: U(5), donnees: d, base }); }
+non('changer sa date de création', maj({ created: 1700000000000 })); { const s = prof(); delete s.created; const d = neuf(); delete d.created; oui('vieux compte sans date', { op: 'update', chemin: 'users/' + A, moi: A, donnees: { ...d, av: 5 }, base: { ...base, ['users/' + A]: s } }); }
+non('créer le profil d’un autre', { op: 'create', chemin: 'users/' + U(5), moi: A, donnees: neuf({ out: [], sc: {}, created: T0 }), base });
+non('créer un profil avec des scores', { op: 'create', chemin: 'users/' + U(5), moi: U(5), donnees: neuf({ out: [], created: T0 }), base });
 oui('ajouter un ami', maj({ out: [B, C] })); oui('200 amis', maj({ out: Array.from({ length: 200 }, (_, i) => U(100 + i)) })); non('201 amis', maj({ out: Array.from({ length: 201 }, (_, i) => U(100 + i)) }));
 oui('nouveau record', maj({ sc: { snake: 120 } })); oui('changer de pseudo et de bio', maj({ pseudo: 'Étoile ✨', bio: 'Salut' })); oui('photo', maj({ ph: true })); oui('ancienne liste de refusés', maj({ dec: [C] }));
 non('changer de code ami', maj({ code: 'AUTRE1' })); non('score au-dessus du maximum', maj({ sc: { snake: 999999 } })); non('jeu inconnu', maj({ sc: { snake: 90, triche: 1 } })); non('champ inconnu', maj({ admin: true })); non('bio trop longue', maj({ bio: 'x'.repeat(151) }));
@@ -21,7 +23,7 @@ non('modifier le profil d’un autre', { ...maj({}), chemin: 'users/' + B }); no
 non('liste d’amis remplie de textes énormes', maj({ out: Array.from({ length: 200 }, () => 'x'.repeat(4000)) })); non('liste d’amis avec autre chose que du texte', maj({ out: [{ a: 1 }] })); non('ancienne liste de refusés énorme', maj({ dec: Array.from({ length: 500 }, () => 'x'.repeat(1500)) })); non('date de création remplacée par un long texte', maj({ created: 'x'.repeat(100000) }));
 for (const p of ['Twist', 'TWIST', ' twist ', 'Tw1st', 'Twist.', 'TWIKAP', 'Twikap Arcade']) non('pseudo réservé « ' + p + ' »', maj({ pseudo: p }));
 for (const p of ['Twister', 'Twisted', 'Kap', 'Twix']) oui('pseudo libre « ' + p + ' »', maj({ pseudo: p }));
-non('pseudo réservé à la création', { op: 'create', chemin: 'users/' + U(5), moi: U(5), donnees: neuf({ pseudo: 'Twist', code: 'NOUVEA', out: [], sc: {} }), base });
+non('pseudo réservé à la création', { op: 'create', chemin: 'users/' + U(5), moi: U(5), donnees: neuf({ pseudo: 'Twist', code: 'NOUVEA', out: [], sc: {}, created: T0 }), base });
 oui('le Fondateur garde son pseudo', { op: 'update', chemin: 'users/' + ADM, moi: ADM, donnees: neuf({ pseudo: 'Twist', code: 'TWK517', out: [A] }), base }); oui('le Fondateur peut le reprendre', { op: 'update', chemin: 'users/' + ADM, moi: ADM, donnees: neuf({ pseudo: 'Twist', code: 'TWK517', out: [] }), base: { ...base, ['users/' + ADM]: prof({ pseudo: 'Autre', code: 'TWK517', out: [] }) } });
 oui('sans compte admin lié, les autres pseudos marchent', { ...maj({ pseudo: 'Étoile' }), base: { ['users/' + A]: prof() } });
 { const mu = { ['mod/' + A]: { m: T0 + 9e5 } }, ba = { ['mod/' + A]: { b: true } }, sr = { ['mod/' + A]: { sr: true } }; non('muet : pas de nouveau pseudo', maj({ pseudo: 'Autre' }, mu)); oui('muet : ses records comptent', maj({ sc: { snake: 200 } }, mu)); non('banni : rien', maj({ av: 1 }, ba)); non('records bloqués : pas de nouveau record', maj({ sc: { snake: 200 } }, sr)); oui('records bloqués : le reste marche', maj({ av: 1 }, sr)); }
@@ -35,6 +37,11 @@ non('message vide', ecrire(msg({ x: '' }))); non('message trop long', ecrire(msg
 oui('lire sa discussion', { op: 'list', chemin: chat + '/messages/m1', moi: B, base: { ...base, [chat + '/messages/m1']: msg({ t: avant }) } }); non('lire celle des autres', { op: 'get', chemin: chat + '/messages/m1', moi: C, base: { ...base, [chat + '/messages/m1']: msg({ t: avant }) } });
 { const m = msg({ t: avant }), b = { ...base, [chat + '/messages/m1']: m }, u = (moi, d) => ({ op: 'update', chemin: chat + '/messages/m1', moi, donnees: d, base: b }); oui('supprimer son message pour tous', u(A, { from: A, x: '', del: true, t: avant })); non('supprimer celui de l’autre', u(B, { from: A, x: '', del: true, t: avant })); non('modifier son texte', u(A, { ...m, x: 'Autre' })); oui('réagir', u(B, { ...m, re: { [B]: '❤️' } })); non('réagir à la place d’un autre', u(B, { ...m, re: { [A]: '❤️' } })); }
 oui('accusé de lecture', { op: 'create', chemin: chat + '/reads/' + A, moi: A, donnees: { r: H }, base }); non('accusé pour un autre', { op: 'create', chemin: chat + '/reads/' + B, moi: A, donnees: { r: H }, base });
+
+// nouveaux comptes : e-mail confirmé avant d'écrire ou d'appeler (les anciens comptes et les comptes Google n'ont rien à faire)
+{ const nv = { ...base, ['users/' + A]: prof({ created: T0 - 3600e3 }), 'groups/g1': { n: 'Les bolides', m: [A, B, C], o: A, t: avant } }, G1 = { op: 'create', chemin: 'groups/g1/messages/m1', moi: A, donnees: { from: A, x: 'Salut', t: H }, base: nv }, AP = { op: 'create', chemin: 'calls/c1', moi: A, donnees: { from: A, to: B, video: false, offer: 'v=0', state: 'ringing', ct: T0, t: H }, base: nv };
+  for (const [n, d] of [['message', { ...ecrire(msg()), base: nv }], ['message de groupe', G1], ['appel', AP]]) { non(n + ' : e-mail pas confirmé', d); oui(n + ' : e-mail confirmé', { ...d, mail: true }); }
+  oui('jouer et sauver ses scores sans e-mail confirmé', { ...maj({ created: T0 - 3600e3, sc: { snake: 120 } }), base: nv }); oui('répondre à un message d’un clic (réaction)', { op: 'update', chemin: chat + '/messages/m1', moi: A, donnees: { ...msg({ from: B, t: avant }), re: { [A]: '👍' } }, base: { ...nv, [chat + '/messages/m1']: msg({ from: B, t: avant }) } }); }
 
 // groupes, duels, course du jour, appels
 const G = { n: 'Les bolides', m: [A, B, C], o: A, t: avant }, bg = { ...base, 'groups/g1': G }, gr = (moi, d) => ({ op: 'update', chemin: 'groups/g1', moi, donnees: { ...G, t: H, ...d }, base: bg });

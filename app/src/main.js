@@ -840,6 +840,12 @@ function modBan(){return modSt.b?_T_('🚫 Compte suspendu pour non-respect des 
 function modBlock(){if(modSt.b){notify(_T_('Compte suspendu'),_T_('Ton compte a été suspendu pour non-respect des conditions d’utilisation.'));return true}
  if(modSt.m>Date.now()){notify(_T_('Mode muet'),_T_('Suite à des signalements, tu pourras de nouveau écrire le ')+fmtDT(modSt.m)+'.');return true}
  if(!cguOk()){cguAsk();return true}return false}
+// nouveaux comptes : e-mail à confirmer avant d'écrire ou d'appeler
+let meMail='',mailT=0;const mailTodo=()=>!!(on&&myP&&on.mailToDo(myP.created));
+function mailBlock(){if(!mailTodo())return false;notify(_T_('📧 Confirme ton e-mail'),_T_('Ouvre le lien reçu par e-mail, puis reviens ici. Regarde aussi dans les spams.'));return true}
+const mailBar=()=>mailTodo()?'<div class="offb mailb"><span>'+_T_('📧 Confirme ton e-mail pour écrire et appeler : ouvre le lien envoyé à ')+'<b>'+esc(meMail)+'</b></span><button data-act="mailok">'+_T_('C’est fait')+'</button><button data-act="mailre">'+_T_('Renvoyer')+'</button></div>':'';
+async function mailVerif(dire){if(!mailTodo()||Date.now()-mailT<3000)return;mailT=Date.now();let ok=false;try{ok=await on.mailCheck()}catch(_){}if(ok){notify(_T_('✅ E-mail confirmé'),_T_('Tu peux écrire et appeler tes amis.'));root.dataset.cw='';render()}else if(dire)notify(_T_('Pas encore confirmé'),_T_('Ouvre le lien reçu par e-mail, puis reviens ici. Regarde aussi dans les spams.'))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)mailVerif(false)});
 function flagAsk(to,mid,gid){chooser(_T_('<h3>🚩 Signaler ')+esc(name(to))+_T_('</h3><p class="mut">Pourquoi ? Ce joueur ne saura pas que c’est toi.</p><div class="pickc">')+FLAGR.map(([k,l])=>'<button class="sbig" data-c="'+k+'">'+l+'</button>').join('')+'</div>',async(c,d)=>{d.remove();
  const r=await on.api('flag',{to,why:c,mid:mid||'',gid:gid||''});if(r&&r.ok){buzz(12);notify(_T_('Merci, c’est envoyé'),_T_('On va regarder. Tu peux aussi bloquer ce joueur depuis sa carte.'))}else notify(_T_('Signalement non envoyé'),(r&&r.error)||_T_('Réessaie plus tard.'))})}
 const sc=(id,k)=>((P(id).sc||{})[k])|0;
@@ -894,7 +900,7 @@ let groups={},gUnsub=null;const gsubs={};
 const unread=f=>(chats[f]||[]).filter(m=>(isG(f)?m.from!==me&&!m.del:m.from===f)&&m.t>(seen[f]||0)).length;
 const n9=n=>n>9?'9+':n; // pastilles : « 9+ » au-delà de 9 (seuls les 12 derniers messages d'une conversation fermée sont chargés)
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const ERR={'auth/invalid-credential':_T_('E-mail ou mot de passe incorrect.'),'auth/wrong-password':_T_('Mot de passe incorrect.'),'auth/user-not-found':_T_('Aucun compte avec cet e-mail.'),'auth/email-already-in-use':_T_('Un compte existe déjà avec cet e-mail : connecte-toi.'),'auth/weak-password':_T_('Mot de passe trop court (6 caractères minimum).'),'auth/invalid-email':_T_('Adresse e-mail invalide.'),'auth/operation-not-allowed':_T_('Ce mode de connexion n’est pas encore activé dans Firebase.'),'auth/unauthorized-domain':_T_('Ce site n’est pas encore autorisé dans Firebase (domaines autorisés).'),'auth/popup-closed-by-user':_T_('Connexion annulée.'),'auth/network-request-failed':_T_('Pas de connexion internet.'),'UNIMPLEMENTED':_T_('La connexion Google n’est pas encore activée dans l’appli : utilise l’e-mail pour l’instant.'),'permission-denied':_T_('Action refusée par le serveur (règles de sécurité).'),'auth/user-disabled':_T_('Ce compte a été suspendu pour non-respect des conditions d’utilisation.')};
+const ERR={'auth/invalid-credential':_T_('E-mail ou mot de passe incorrect.'),'auth/wrong-password':_T_('Mot de passe incorrect.'),'auth/user-not-found':_T_('Aucun compte avec cet e-mail.'),'auth/email-already-in-use':_T_('Un compte existe déjà avec cet e-mail : connecte-toi.'),'auth/weak-password':_T_('Mot de passe trop court (6 caractères minimum).'),'auth/invalid-email':_T_('Adresse e-mail invalide.'),'auth/operation-not-allowed':_T_('Ce mode de connexion n’est pas encore activé dans Firebase.'),'auth/unauthorized-domain':_T_('Ce site n’est pas encore autorisé dans Firebase (domaines autorisés).'),'auth/popup-closed-by-user':_T_('Connexion annulée.'),'auth/network-request-failed':_T_('Pas de connexion internet.'),'auth/too-many-requests':_T_('Trop d’essais : attends quelques minutes.'),'UNIMPLEMENTED':_T_('La connexion Google n’est pas encore activée dans l’appli : utilise l’e-mail pour l’instant.'),'permission-denied':_T_('Action refusée par le serveur (règles de sécurité).'),'auth/user-disabled':_T_('Ce compte a été suspendu pour non-respect des conditions d’utilisation.')};
 const errMsg=e=>ERR[e&&e.code]||(e&&e.message&&/not implemented/i.test(e.message)?ERR.UNIMPLEMENTED:_T_('Erreur : ')+esc((e&&(e.code||e.message))||e));
 function save(patch){if(!on||!me)return Promise.resolve();
  myP=Object.assign({},myP||{},patch);profs[me]=myP;render();badge();
@@ -1015,7 +1021,7 @@ addEventListener('offline',()=>{if(cur==='social')render()});addEventListener('o
  try{on=await import('./online.js')}catch(e){clearTimeout(tm);status='off';render();return}
 calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone()},nameOf:id=>name(id),avOf:(id,sz)=>av(id,sz),nat:TN?{cancel:id=>TN.cancelCall({callId:id}).catch(()=>{}),unlock:()=>TN.clearLock().catch(()=>{})}:null});
  if(TN){TN.addListener('action',natAction).catch(()=>{});TN.getPendingAction().then(natAction).catch(()=>{})}
- on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;
+ on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;meMail=u?u.email:'';
   calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
   if(TN){if(u)on.push('replykey',u.uid).then(r=>{if(r&&r.key)TN.setReplyKey({key:r.key,url:on.getPushUrl()}).catch(()=>{})});else TN.setReplyKey({key:'',url:''}).catch(()=>{})}
   if(u&&natQ){const o=natQ;natQ=null;setTimeout(()=>{seenAct.clear();natAction(o)},400)}
@@ -1113,7 +1119,7 @@ function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;if
  const keepVals={};root.querySelectorAll('input[id]').forEach(i=>{keepVals[i.id]=i.value});
  const sp=root.querySelector('.spane'),top=sp?sp.scrollTop:0;
  const mb=status==='ok'?modBan():'';if(status==='ok'&&cur==='social'&&modSt.ready&&!cguOk())setTimeout(cguAsk,250);
- root.innerHTML='<div class="soc'+(inChat?' chat':'')+'">'+(status==='ok'&&!navigator.onLine?_T_('<div class="offb">Hors ligne · messages et appels en pause</div>'):'')+(mb?'<div class="offb modb">'+mb+'</div>':'')+'<div class="spane">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
+ root.innerHTML='<div class="soc'+(inChat?' chat':'')+'">'+(status==='ok'&&!navigator.onLine?_T_('<div class="offb">Hors ligne · messages et appels en pause</div>'):'')+(mb?'<div class="offb modb">'+mb+'</div>':'')+(status==='ok'&&!cardId?mailBar():'')+'<div class="spane">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
  root.querySelector('.spane').scrollTop=top;
  for(const id in keepVals){const e=$(id);if(e&&id!=='s-q'&&id!=='s-ps2')e.value=keepVals[id]}
  if(keep){const e=$(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}
@@ -1131,7 +1137,7 @@ root.addEventListener('input',e=>{if(e.target.id==='s-q'){q=e.target.value;findG
 root.addEventListener('change',e=>{if(e.target.id==='s-cgu')cguChk=e.target.checked});
 root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dataset.act;
  if(f==='email'){const em=$('s-em').value.trim(),pw=$('s-pw').value;err='';try{mode==='up'?await on.emailUp(em,pw):await on.emailIn(em,pw)}catch(x){err=errMsg(x);render()}}
- else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
+ else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock()||mailBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;const a=b.dataset.act,v=b.dataset.v;
  if(a==='tab'){if(window.__bubClose&&bubOv)window.__bubClose();if(wBusy&&tab==='wheel'&&v!=='wheel')return;if(v==='wheel'){wheelOpen();return}if(v==='tm'){if(window.__tmOpen)window.__tmOpen();return}if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
  else if(a==='rg'){rankG=v;render()}else if(a==='rf'){rankF=v;render()}
@@ -1144,7 +1150,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='logout'){err='';tab='rank';chatWith=null;presClose();pres={};consSet('');uiSet('');await on.logout()}
  else if(a==='pickav'){pickAv=+v;render()}
  else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(psRes(ps)){err=_T_('Ce pseudo est réservé, choisis-en un autre.');render();return}if(!cguChk){err=_T_('Coche « J’accepte les conditions d’utilisation » pour continuer.');render();return}err='';cguAccept();
-  await save({pseudo:ps.slice(0,16),av:pickAv,code:code(),out:[],sc:{},created:Date.now()});chord([523,659,784],60,.1);syncHook()}
+  await save({pseudo:ps.slice(0,16),av:pickAv,code:code(),out:[],sc:{},created:await on.serverNow()});chord([523,659,784],60,.1);syncHook()}
  else if(a==='add'||a==='acc'){const pr=save({out:[...new Set([...(myP.out||[]),v])].slice(-200)});if(myDec.includes(v))setDec(myDec.filter(x=>x!==v));if(a==='add')pr.then(()=>on.push('friend',v));a==='acc'?chord([659,880],60,.08):snd(660,.06,'triangle',.04);setTimeout(subFriends,300)}
  else if(a==='dec'){setDec([...myDec,v])}
  else if(a==='cancel'){save({out:(myP.out||[]).filter(x=>x!==v)})}
@@ -1152,6 +1158,9 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='open'){fMenu=null;cardId=null;tab='chat';chatWith=v;render();const i=$('s-msg');if(i)i.focus()}
  else if(a==='closechat'){chatWith=null;render();badge()}
  else if(a==='bug'){openBugReport()}
+ else if(a==='mailok'){mailT=0;mailVerif(true)}
+ else if(a==='mailre'){b.disabled=true;try{await on.mailSend();notify(_T_('📧 E-mail envoyé'),_T_('Ouvre le lien reçu par e-mail, puis reviens ici. Regarde aussi dans les spams.'))}catch(x){notify(_T_('E-mail non envoyé'),errMsg(x))}setTimeout(()=>{b.disabled=false},20000)}
+ else if(/^(call|cammenu|mic|newgrp)$/.test(a)&&mailBlock())return;
  else if(a==='call'){if(calls&&chatWith)calls.start(chatWith,v==='v')}
  else if(a==='cammenu'){camMenu()}
  else if(a==='newgrp'){newGroupUI()}

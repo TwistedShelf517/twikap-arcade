@@ -130,8 +130,8 @@ function calc(e, x) {
 }
 const OPS = { read: ['get', 'list'], write: ['create', 'update', 'delete'] };
 // demande : { op, chemin, moi, donnees (après écriture), base (documents existants, chemin → champs), heure }
-export function autorise(regles, { op, chemin, moi, donnees, base = {}, heure = 1.8e12, trace }) {
-  const avant = base[chemin], req = { auth: moi ? { uid: moi, token: {} } : null, time: new Ts(heure), method: op, path: chemin };
+export function autorise(regles, { op, chemin, moi, mail, donnees, base = {}, heure = 1.8e12, trace }) {
+  const avant = base[chemin], req = { auth: moi ? { uid: moi, token: { email_verified: !!mail } } : null, time: new Ts(heure), method: op, path: chemin };
   if (donnees) req.resource = { data: donnees, id: chemin.split('/').pop() };
   const lus = new Set(); let ok = false; const segs = ['databases', '(default)', 'documents', ...chemin.split('/')];
   const va = (b, reste, ctx) => {

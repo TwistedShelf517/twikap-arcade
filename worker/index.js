@@ -51,7 +51,7 @@ async function bugReport(env, req, b) {
   return json({ ok: true });
 }
 
-async function verifyIdToken(tok) {
+async function verifyIdToken(tok, tout) {
   const [h, p, s] = tok.split('.'); if (!s) throw new Error('jeton');
   const head = JSON.parse(new TextDecoder().decode(ub64u(h))), pay = JSON.parse(new TextDecoder().decode(ub64u(p)));
   if (!jwks || Date.now() - jwksAt > 3600e3) { jwks = (await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')).json()).keys; jwksAt = Date.now(); }
@@ -60,8 +60,10 @@ async function verifyIdToken(tok) {
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, ub64u(s), enc.encode(h + '.' + p));
   const now = Date.now() / 1000;
   if (!ok || pay.aud !== PROJECT || pay.iss !== 'https://securetoken.google.com/' + PROJECT || pay.exp < now || !pay.sub) throw new Error('jeton invalide');
-  return pay.sub;
+  return tout ? pay : pay.sub;
 }
+// Nouveaux comptes : e-mail confirmé avant d'écrire à quelqu'un (compte Google : toujours bon ; comptes créés avant cette date : dispensés). Même date dans firestore.rules.
+const MAIL_CUT = Date.UTC(2026, 11, 23), MAIL_NON = { error: 'Confirme ton e-mail pour écrire aux autres joueurs.', status: 403 };
 // Clé de réponse : permet au téléphone de répondre / refuser depuis la notif sans être dans l'appli
 async function hmacKey(env) {
   if (hkey) return hkey;
@@ -126,10 +128,11 @@ async function friendOnce(env, uid, to) {
   return (await commitRaw(env, [{ update: { name: DOCS + '/fq/' + uid, fields: { d: sv(day), l: sv([...l, to].join(',')) } }, currentDocument: q.updateTime ? { updateTime: q.updateTime } : { exists: false } }])).ok;
 }
 // Construit et envoie la notif. Android : messages et appels en « data » (l'appli affiche sa notif native avec boutons).
-async function deliver(env, ctx, uid, to, type, b) {
+async function deliver(env, ctx, uid, to, type, b, ev) {
   const [me, them, tok, mc, pv, md] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null), getDoc(env, 'priv/' + to).catch(() => null), getDoc(env, 'mod/' + uid)]);
   if (type !== 'test' && type !== 'callend' && sanctioned(md)) return { error: 'Action impossible pendant une sanction', status: 403 };
   if (!me || !them) return { error: 'profil introuvable', status: 404 };
+  if (!ev && type !== 'test' && type !== 'callend' && ival(me, 'created') >= MAIL_CUT) return MAIL_NON;
   const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
   if ((arr(them, 'dec').includes(uid) || arr(pv, 'dec').includes(uid)) && type !== 'test') return { ok: true, blocked: 1 };
   const bdg = ITEMS[str(mc, 'g')], name = (str(me, 'pseudo') || 'Un joueur') + (bdg && bdg.slot === 'g' && bdg.x ? ' ' + bdg.x : ''), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy', lg = str(tok, 'l');
@@ -1609,13 +1612,13 @@ export default {
         if (!me || !them || !arr(me, 'out').includes(to) || !arr(them, 'out').includes(uid)) return json({ error: 'amis' }, 403);
         const cid = [uid, to].sort().join('_');
         await commit(env, [{ update: { name: DOCS + '/chats/' + cid + '/messages/' + rid(), fields: { from: { stringValue: uid }, x: { stringValue: text } } }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
-        const r = await deliver(env, ctx, uid, to, 'msg', { text });
+        const r = await deliver(env, ctx, uid, to, 'msg', { text }, true);
         return json({ ok: true, push: r });
       }
-      const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
+      const id = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''), true), uid = id.sub, ev = id.email_verified === true;
       if (!(await rl(env, 'RL_API', uid))) return tooMany();
       if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid, true))) return tooMany();
-      if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
+      if (type === 'replykey') { if (!ev && ival(await getDoc(env, 'users/' + uid), 'created') >= MAIL_CUT) return json(MAIL_NON, 403); return json({ ok: true, key: await makeReplyKey(env, uid) }); }
       // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
       if (type === 'vsign') {
         if (!env.CLOUDINARY_SECRET) return json({ error: 'Les vidéos ne sont pas encore activées.' }, 503);
@@ -1631,7 +1634,7 @@ export default {
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
       if (!(await rl(env, 'RL_PUSH', uid))) return tooMany();
-      const r = await deliver(env, ctx, uid, to, type, b);
+      const r = await deliver(env, ctx, uid, to, type, b, ev);
       return json(r, r.status || 200);
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }
   }

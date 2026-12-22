@@ -5,7 +5,7 @@ import { LANG } from './i18n.js';
 import {
   getAuth, initializeAuth, indexedDBLocalPersistence, onAuthStateChanged,
   GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, deleteUser
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, reload, signOut, deleteUser
 } from 'firebase/auth';
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocs, documentId, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
@@ -43,7 +43,14 @@ export async function google() {
   }
 }
 export const emailIn = (e, p) => signInWithEmailAndPassword(auth, e, p);
-export const emailUp = (e, p) => createUserWithEmailAndPassword(auth, e, p);
+export const emailUp = async (e, p) => { const r = await createUserWithEmailAndPassword(auth, e, p); mailSend().catch(() => {}); return r; };
+// Nouveaux comptes : e-mail à confirmer avant d'écrire à quelqu'un (même date dans firestore.rules et sur le serveur ; compte Google : déjà confirmé)
+const MAIL_CUT = Date.UTC(2026, 11, 23);
+export const mailToDo = created => !!auth.currentUser && !auth.currentUser.emailVerified && (+created || 0) >= MAIL_CUT;
+export const mailSend = () => { auth.languageCode = { zh: 'zh-CN', zt: 'zh-TW' }[LANG] || LANG; return sendEmailVerification(auth.currentUser); };
+export async function mailCheck() { await reload(auth.currentUser); const ok = auth.currentUser.emailVerified; if (ok) await auth.currentUser.getIdToken(true); return ok; }
+// heure du serveur (le téléphone peut être mal réglé) : celle du dernier jeton de connexion
+export async function serverNow() { try { return Date.parse((await auth.currentUser.getIdTokenResult()).issuedAtTime) || Date.now(); } catch (e) { return Date.now(); } }
 export const resetPwd = e => sendPasswordResetEmail(auth, e);
 // Suppression du compte (exigée par le Play Store) : le serveur efface tout, puis l'identité de connexion.
 // S'il n'a pas pu effacer l'identité, l'appli le fait elle-même (Firebase peut alors demander une reconnexion).

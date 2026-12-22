@@ -54,3 +54,6 @@ export const sendVideo = async () => {}, sendVoice = async () => {}, reactMsg = 
 export const savePhoto = async () => {}, delPhoto = async () => {}, callCreate = async () => ({}), callUpdate = async () => {}, callWatch = noop, callIncoming = noop, callCand = async () => {}, callCands = noop;
 export const saveToken = async () => {}, getPushUrl = () => '', pushStatus = async () => ({}), idToken = async () => '', pushBase = async () => '', push = async () => ({}), enablePush = async () => {}, enableWebPush = async () => {}, reportBug = async () => {};
 export const search = async () => [], lock = async () => {}, unlock = async () => {}, reload = async () => {}, protocol = '', png = async () => '';
+
+let mailOk = !(() => { try { return localStorage.getItem('mock_mail'); } catch (e) { return ''; } })();
+export const mailToDo = () => !mailOk, mailSend = async () => {}, mailCheck = async () => { try { mailOk = localStorage.getItem('mock_mail') !== '1'; } catch (e) {} return mailOk; }, serverNow = async () => Date.now();

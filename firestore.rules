@@ -56,6 +56,14 @@ service cloud.firestore {
         && d.upd == request.time;
     }
 
+    // écrire ou appeler : e-mail confirmé (compte Google : toujours bon ; comptes créés avant le 23/12/2026 : dispensés)
+    function mailOk() {
+      let c = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('created', 0);
+      return request.auth.token.get('email_verified', false) == true || !(c is number) || c < 1797984000000;
+    }
+    // date de création : celle d'aujourd'hui (à 2 jours près, pour les téléphones mal réglés), puis elle ne change plus
+    function newCreated(d) { return d.created is number && d.created > request.time.toMillis() - 172800000 && d.created < request.time.toMillis() + 172800000; }
+
     function areFriends(a, b) {
       let A = get(/databases/$(database)/documents/users/$(a)).data;
       let B = get(/databases/$(database)/documents/users/$(b)).data;
@@ -65,11 +73,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn();
       allow create: if isMe(uid) && okProfile(request.resource.data) && request.resource.data.sc.size() == 0 && notBanned()
-        && (!reserved(request.resource.data.pseudo) || isAdminAccount());
+        && (!reserved(request.resource.data.pseudo) || isAdminAccount()) && newCreated(request.resource.data);
       allow update: if isMe(uid) && okProfile(request.resource.data) && notBanned()
         && ((request.resource.data.pseudo == resource.data.pseudo && request.resource.data.get('bio', '') == resource.data.get('bio', '')) || canTalk())
         && (request.resource.data.pseudo == resource.data.pseudo || !reserved(request.resource.data.pseudo) || isAdminAccount())
-        && request.resource.data.code == resource.data.code
+        && request.resource.data.code == resource.data.code && request.resource.data.get('created', 0) == resource.data.get('created', 0)
         && okScores(request.resource.data.sc, resource.data.sc)
         && (request.resource.data.sc == resource.data.sc || !recLocked())
         && request.time > resource.data.upd + duration.value(2, 's');
@@ -111,7 +119,7 @@ service cloud.firestore {
       }
       allow read: if member();
       // écrire : seulement entre deux amis (un inconnu ou un joueur bloqué ne peut plus écrire)
-      allow create: if member() && chatId.split('_').size() == 2 && okMsg(request.resource.data) && canTalk()
+      allow create: if member() && chatId.split('_').size() == 2 && okMsg(request.resource.data) && canTalk() && mailOk()
         && areFriends(chatId.split('_')[0], chatId.split('_')[1]);
       // « Supprimer pour tout le monde » : seul l'auteur peut vider son message (texte et photo effacés, la date reste)
       allow update: if member() && resource.data.from == request.auth.uid && !('k' in resource.data)
@@ -200,7 +208,7 @@ service cloud.firestore {
             && (!('au' in m) || (m.au is string && m.au.size() < 300000 && m.au.matches('^data:audio/[a-z0-9]+(;codecs=[a-z0-9.]+)?;base64,.*') && m.ad is int && m.ad >= 1 && m.ad <= 120));
         }
         allow read: if gm();
-        allow create: if gm() && okGMsg(request.resource.data) && canTalk();
+        allow create: if gm() && okGMsg(request.resource.data) && canTalk() && mailOk();
         allow update: if gm() && resource.data.from == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del', 'au', 'vd', 'vdur'])
           && request.resource.data.del == true && request.resource.data.x == '' && !('img' in request.resource.data) && !('au' in request.resource.data) && !('vd' in request.resource.data);
@@ -252,7 +260,7 @@ service cloud.firestore {
         && request.resource.data.to is string && request.resource.data.to != request.auth.uid
         && request.resource.data.keys().hasOnly(['from','to','video','offer','state','ct','t'])
         && request.resource.data.state == 'ringing'
-        && canTalk() && areFriends(request.auth.uid, request.resource.data.to);
+        && canTalk() && mailOk() && areFriends(request.auth.uid, request.resource.data.to);
       // raccrocher / refuser / manqué : toujours possible pour les deux
       allow update: if inCall() && same()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
