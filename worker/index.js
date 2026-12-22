@@ -1060,6 +1060,17 @@ async function lbAct(env, uid, b, t) {
   const nb = await countQ(env, 'users').catch(() => 0); // nombre de joueurs inscrits, affiché dans le profil
   await lbSave(env, 'all', t, l, nb); return vue(t, l, false, nb);
 }
+// profils publics des joueurs affichés (carte, groupe, demande envoyée) ; am : ce joueur m'a ajouté
+async function profAct(env, uid, b) {
+  const ids = [...new Set(Array.isArray(b.u) ? b.u : [])].filter(x => typeof x === 'string' && ID_RE.test(x)).slice(0, 30), l = {};
+  if (ids.length) for (const { found } of await fsPost(env, ':batchGet', { documents: ids.flatMap(u => [DOCS + '/users/' + u, DOCS + '/cos/' + u]) })) if (found) {
+    const [c, u] = found.name.split('/').slice(-2), f = found.fields || {}, o = l[u] = l[u] || {};
+    if (c === 'cos') o.c = Object.fromEntries(Object.keys(f).filter(k => str(f, k)).map(k => [k, str(f, k)]));
+    else { const sc = (f.sc && f.sc.mapValue && f.sc.mapValue.fields) || {}; o.p = { pseudo: str(f, 'pseudo'), av: ival(f, 'av'), code: str(f, 'code'), bio: str(f, 'bio'), sc: Object.fromEntries(Object.keys(sc).map(k => [k, lbVal(sc[k])])), ph: bval(f, 'ph') }; if (arr(f, 'out').includes(uid)) o.am = true; }
+  }
+  for (const u in l) if (!l[u].p) delete l[u];
+  return { ok: true, l };
+}
 // recherche : code ami exact, ou début de pseudo (la base distingue les majuscules : on essaie les écritures courantes)
 async function findAct(env, uid, b) {
   const q = typeof b.q === 'string' ? b.q.trim().replace(/^#/, '').slice(0, 16) : ''; if (q.length < 2) return { ok: true, l: [] };
@@ -1332,6 +1343,7 @@ async function wheel(env, uid, b) {
   if (act === 'lb') return await lbAct(env, uid, b, t);
   if (act === 'lbme') return await lbMe(env, uid, b);
   if (act === 'find') return await findAct(env, uid, b);
+  if (act === 'prof') return await profAct(env, uid, b);
   if (act === 'calldel') return await callDel(env, uid, b);
   if (act === 'p4') return await p4Move(env, uid, b);
   if (act === 'admgift') return await admGift(env, uid, b);
@@ -1585,7 +1597,7 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

@@ -796,14 +796,17 @@ function openP4(id){whenOnline(()=>{openApp('p4');setTimeout(()=>{window.__p4Ope
 function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}else if(d.type==='update'){setTimeout(()=>newsOnce(true),400)}else if(d.type==='vote'){setTimeout(()=>{if(window.__voteOpen)window.__voteOpen()},500)}else if(d.type==='eclats'){setTimeout(()=>{if(window.__wheelOpen)window.__wheelOpen()},500)}else if(d.type==='beat'&&d.key){const id=/^g2048/.test(d.key)?'g2048':/^race/.test(d.key)?'race':d.key;setTimeout(()=>openApp(id),300)}else if(d.type==='gmsg'&&d.gid){openApp('social');tab='chat';chatWith='g:'+d.gid;cardId=null;render()}else if(d.type==='duel'){setTimeout(()=>openP4(d.id||''),300)}else if(d.type==='race'&&d.code){openRace(d.code)}}
 let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||'',code:qp.get('code')||''}}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.twkOpen)openFromNotif(e.data.twkOpen)});try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
-// Profils : « ins » = les joueurs qui m'ont ajouté (amis et demandes), suivis en direct ; un joueur inconnu est lu dans la base la première fois qu'on l'affiche
-let ins={},insS={},insX={},insOk=false,insP=null,insT=null,nqT=null;const vus=new Set(),nq=new Set(),cosL=new Set();
-function need(id){if(!on||!me||!id||id===me||vus.has(id)||!/^[A-Za-z0-9]{2,128}$/.test(id))return;vus.add(id);nq.add(id);if(!nqT)nqT=setTimeout(needGo,30)}
-async function needGo(){nqT=null;const l=[...nq],moi=me;nq.clear();if(!l.length)return;
- try{const [u,c]=await Promise.all([on.getMany('users',l.filter(id=>!ins[id])),on.getMany('cos',l.filter(id=>!cosL.has(id)))]);if(me!==moi)return;
-  Object.assign(profs,u);Object.assign(cos,c);let ami=false;for(const id in u)if((u[id].out||[]).includes(me)){insX[id]=ins[id]=u[id];ami=true}
-  if(ami){subFriends();subPhotos()}render();badge()}
- catch(_){l.forEach(id=>vus.delete(id))}}
+// Profils : « ins » = les joueurs qui m'ont ajouté (amis et demandes), suivis en direct ; un inconnu est demandé au serveur la première fois
+// qu'on l'affiche, puis gardé un jour sur le téléphone. « vus » : joueur → heure de lecture
+let ins={},insS={},insX={},insOk=false,insP=null,insT=null,nqT=null;const vus=new Map(),nq=new Set(),cosL=new Set();
+let pubs={};try{pubs=JSON.parse(localStorage.getItem('twk_pr')||'{}')}catch(_){}
+function pubsUse(){for(const id in pubs){const x=pubs[id];if(Date.now()-x.t>864e5||id===me)continue;vus.set(id,x.t);if(!profs[id])profs[id]=x.p;if(x.c&&!cos[id])cos[id]=x.c}}
+function need(id,frais){if(!on||!me||!id||id===me||Date.now()-(vus.get(id)||0)<(frais?60e3:864e5)||!/^[A-Za-z0-9]{2,128}$/.test(id))return;vus.set(id,Date.now());nq.add(id);if(!nqT)nqT=setTimeout(needGo,30)}
+async function needGo(){nqT=null;const l=[...nq],moi=me;nq.clear();
+ for(let i=0;i<l.length;i+=30){const lot=l.slice(i,i+30),r=await on.api('prof',{u:lot});if(me!==moi)return;if(!r||!r.ok){lot.forEach(id=>vus.delete(id));continue}
+  let ami=false;for(const id in r.l){const {p,c,am}=r.l[id];if(!ins[id])profs[id]=p;if(!cosL.has(id))cos[id]=c||{};pubs[id]={t:Date.now(),p,c};if(am&&!ins[id]){insX[id]=ins[id]=p;ami=true}}
+  try{const k=Object.keys(pubs).sort((a,b)=>pubs[b].t-pubs[a].t);k.slice(150).forEach(id=>delete pubs[id]);localStorage.setItem('twk_pr',JSON.stringify(pubs))}catch(_){}
+  if(ami){subFriends();subPhotos()}render();badge()}}
 function gotProf(k,o,fc){
  if(k==='in'){for(const id in insS)if(!o[id]){delete insX[id];delete profs[id];vus.delete(id)}insS=o;ins=Object.assign({},insX,o);Object.assign(profs,o);
   if(!insOk){insOk=true;if(insP){const p=insP;insP=null;clearTimeout(insT);return gotProf('me',...p)}}if(!myP)return}
@@ -1009,7 +1012,7 @@ calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone
   if(u){on.enablePush(u.uid,openFromNotif,n=>{const d=n.data||{},snd_=d.sender||d.from;if(d.type==='call'||d.type==='callend')return;if(d.type==='vote')setTimeout(()=>{if(window.__voteCount)window.__voteCount()},800);if(d.type==='msg'&&cur==='social'&&chatWith===snd_)return;notify(n.title||d.name||_T_('TWIKAP Arcade'),n.body||d.text||'')}).then(askFullScreen);on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
   if(!u){status=navigator.onLine?'auth':'off';render();badge();return}
   status='load';render();setTimeout(()=>{if(status==='load'&&!navigator.onLine){status='off';render()}},3000);
-  walletGet(true);
+  pubsUse();walletGet(true);
   if(!unsubPriv)unsubPriv=on.watchPriv(me,d=>{if(d===null)return;myDec=d;privOk=true;decMigrate();if(status==='ok')render()});
   unsubUsers=on.watchMine(me,gotProf,
    e=>{err=errMsg(e);status='off';render()})})})();
@@ -1107,6 +1110,8 @@ function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;if
  const m=$('s-msgs');if(m&&chatWith){m.style.background=chatBg();m._h=msgsHtml(chatWith);m.scrollTop=m.scrollHeight;m._stick=true;markSeen()}
  try{wMount();navAfterRender(inChat)}catch(_){}
  if(cur==='social')hud()}
+// pseudos réservés à TWIKAP (même règle que dans firestore.rules)
+const psRes=p=>/^[^a-z0-9]*(tw[i1l]st|twi[ck]ap([^a-z0-9]*(arcade|corp|admin|support|staff|team|officiel|official))?)[^a-z0-9]*$/.test(p.toLowerCase());
 const code=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');
 // recherche d'un joueur (code ami ou début de pseudo) : faite par le serveur, une demi-seconde après la dernière lettre
 let fRes=[],fEtat='',fT=null;
@@ -1128,7 +1133,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='delacc'){if(!confirmDel){confirmDel=true;render();setTimeout(()=>{confirmDel=false;render()},6000);return}confirmDel=false;try{presClose();await on.deleteAccount(me);consSet('');uiSet('');notify(_T_('Compte supprimé'),_T_('Ton profil, ta photo et tes stats ont été effacés.'))}catch(x){if(x&&x.code==='auth/requires-recent-login'){notify('Reconnecte-toi',_T_('Par sécurité, déconnecte-toi puis reconnecte-toi, et recommence la suppression.'))}else notify(_T_('Suppression impossible'),errMsg(x))}}
  else if(a==='logout'){err='';tab='rank';chatWith=null;presClose();pres={};consSet('');uiSet('');await on.logout()}
  else if(a==='pickav'){pickAv=+v;render()}
- else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(!cguChk){err=_T_('Coche « J’accepte les conditions d’utilisation » pour continuer.');render();return}err='';cguAccept();
+ else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(psRes(ps)){err=_T_('Ce pseudo est réservé, choisis-en un autre.');render();return}if(!cguChk){err=_T_('Coche « J’accepte les conditions d’utilisation » pour continuer.');render();return}err='';cguAccept();
   await save({pseudo:ps.slice(0,16),av:pickAv,code:code(),out:[],sc:{},created:Date.now()});chord([523,659,784],60,.1);syncHook()}
  else if(a==='add'||a==='acc'){const pr=save({out:[...new Set([...(myP.out||[]),v])].slice(-200)});if(myDec.includes(v))setDec(myDec.filter(x=>x!==v));if(a==='add')pr.then(()=>on.push('friend',v));a==='acc'?chord([659,880],60,.08):snd(660,.06,'triangle',.04);setTimeout(subFriends,300)}
  else if(a==='dec'){setDec([...myDec,v])}
@@ -1145,14 +1150,14 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='vplay'){voicePlay(b)}
  else if(a==='viewimg'){const mm=(chats[chatWith]||[])[+v];if(mm&&IMGRE.test(mm.img))showImg(mm.img)}
  else if(a==='setav'){save({av:+v})}
- else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if((ps!==myP.pseudo||bio!==(myP.bio||''))&&modBlock())return;if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}err='';const chg=ps!==myP.pseudo;await save({pseudo:ps.slice(0,16),bio});if(chg)on.api('lbme',{k:Object.keys(myP.sc||{})});notify(_T_('Profil enregistré'),_T_('Ta carte de profil est à jour.'))}
+ else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if((ps!==myP.pseudo||bio!==(myP.bio||''))&&modBlock())return;if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(ps!==myP.pseudo&&psRes(ps)&&!isAdm()){err=_T_('Ce pseudo est réservé, choisis-en un autre.');render();return}err='';const chg=ps!==myP.pseudo;await save({pseudo:ps.slice(0,16),bio});if(chg)on.api('lbme',{k:Object.keys(myP.sc||{})});notify(_T_('Profil enregistré'),_T_('Ta carte de profil est à jour.'))}
  else if(a==='cpy'){const ps=v==='ps',txt=ps?(myP&&myP.pseudo||''):(myP&&myP.code||'');if(txt)copyTxt(txt,ps?_T_('Ton pseudo « ')+txt+' »':_T_('Ton code ami #')+txt)}
  else if(a==='cpya'&&(isAdm()||String(v).split('|')[1]===me)){const [k,id]=String(v).split('|'),pp=P(id),ps=k==='ps',txt=ps?(pp.pseudo||''):(pp.code||'');if(txt)copyTxt(txt,ps?'Pseudo « '+txt+' »':_T_('Code ami #')+txt)}
  else if(a==='invite'){const code=myP&&myP.code||'',url='https://twistedshelf517.github.io/twikap-arcade/?ami='+code;
   const text=_T_('Viens jouer avec moi sur TWIKAP Arcade ! Snake, 2048, Bolide, Astro… et on peut se défier dans les classements. Mon code ami : #')+code+_T_('. Télécharge l’appli ici :');
   try{const {Share}=await import('@capacitor/share');await Share.share({title:_T_('TWIKAP Arcade'),text,url,dialogTitle:_T_('Inviter un ami')})}
   catch(x){if(x&&/cancel|abort/i.test(String(x.message||x.name)))return;try{await navigator.clipboard.writeText(text+' '+url);notify(_T_('Invitation copiée'),_T_('Colle-la dans un message à ton ami.'))}catch(_){notify(_T_('Ton lien d’invitation'),url)}}}
- else if(a==='card'){fMenu=null;cardId=v;if(!ins[v])need(v);render()}
+ else if(a==='card'){fMenu=null;cardId=v;if(!ins[v])need(v,true);render()}
  else if(a==='faddt'){fAdd=!fAdd;q='';render();if(fAdd){const i=$('s-q');if(i)i.focus()}}
  else if(a==='fmenu'){fMenu=v;fConf=null;render()}
  else if(a==='fmclose'){fMenu=null;fConf=null;render()}
