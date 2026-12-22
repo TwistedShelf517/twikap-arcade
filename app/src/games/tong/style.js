@@ -30,7 +30,7 @@ export const CSS = `
 .tkshop{top:50%;max-height:92vh;overflow-y:auto;width:min(440px,94vw)}.tkst{display:flex;align-items:center;gap:10px}.tkst b{flex:1;font:900 22px Impact,sans-serif}
 .tkshop h4{margin:6px 0 0;font-size:13px;letter-spacing:1px;color:#f9a8d4;text-transform:uppercase}
 .tkskins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tkskin{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
-.tkskin.on{border-color:#fde047}.tkskin i{width:34px;height:52px;border-radius:9px}.tkskin span{font-size:11px;color:#fde047;font-weight:800}
+.tkskin.on{border-color:#fde047}.tkskin i{width:34px;height:52px;border-radius:9px}.tkskin img{height:84px;width:100%;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}.tkskin span{font-size:11px;color:#fde047;font-weight:800}
 .tkb{background:rgba(255,255,255,.15)!important;border-radius:10px;padding:7px 10px;font-weight:800;font-size:12px}.tkb.buy{background:#facc15!important;color:#111!important}.tkb:disabled{opacity:.35}
 .tkrow{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.3);border-radius:12px;padding:8px 10px}.tkrow div{flex:1}.tkrow b{display:block;font-size:14px}.tkrow small{font-size:11px;opacity:.7}
 .tkover{position:absolute;inset:0;background:rgba(10,5,20,.75);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}

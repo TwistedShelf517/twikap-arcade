@@ -1,6 +1,43 @@
 import { t as _T_ } from '../../i18n.js';
-// TONGKITONG — modèles 3D faits en code (héros, tong géante, tonneaux, décor de plage)
+// TONGKITONG — modèles 3D : pièces Blender (c3d/tong-*.glb), et en secours les modèles faits en code
 import * as THREE from 'three';
+import { glb, lis, forme, vc } from '../glb3d.js';
+
+// ---------- pièces Blender ----------
+let T = null; // { h: héros, b: tong géante, o: objets } ; null = fichiers absents, on garde les modèles en code
+export const charge = () => T ? Promise.resolve() : Promise.all(['tong-heros', 'tong-boss', 'tong-objets'].map(glb)).then(([h, b, o]) => { T = { h, b, o }; }).catch(() => {});
+export const pret = () => !!T, sans = () => { T = null; };
+const MT = {}, mt = k => MT[k] || (MT[k] = k === 'lum' ? vc('MeshBasicMaterial', {}) : vc('MeshStandardMaterial', k === 'metal' ? { metalness: .85, roughness: .28, envMapIntensity: 1.5 } : { roughness: .62 }));
+const col = c => new THREE.Color(c);
+// réunit les nœuds « noms » autour du pivot du premier (cote -1 : copie en miroir) → un maillage par matière
+function bloc(sc, noms, teintes, cote = 1, mat = mt) {
+  const piv = sc.getObjectByName(noms[0]).getWorldPosition(new THREE.Vector3()), g = new THREE.Group(), sac = {};
+  for (const n of noms) { const o = sc.getObjectByName(n); if (o) lis(o, sac, { pivot: piv, teintes, mir: cote < 0 ? 2 : 0 }); }
+  for (const k in sac) { const m = new THREE.Mesh(forme(sac[k]), mat(k)); m.castShadow = m.receiveShadow = true; g.add(m); }
+  g.position.set(cote * piv.x, piv.y, piv.z); return g;
+}
+const OB = {};
+export const objet = n => T && (OB[n] || (OB[n] = bloc(T.o.getObjectByName(n) ? T.o : T.h, [n]))).clone();
+// un seul appel de dessin pour toutes les copies d'un objet : L = [[x, y, z, angle, sx, sy, sz, couleur]…]
+export function serie(n, L) {
+  const src = objet(n).children, o = new THREE.Object3D(), g = new THREE.Group();
+  for (const s of src) { const m = new THREE.InstancedMesh(s.geometry, s.material, L.length); L.forEach(([x, y, z, rz = 0, sx = 1, sy = 1, sz = 1, c, ry = 0], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (c) m.setColorAt(i, c); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); }
+  return g;
+}
+// planchers, échelles, poteaux, palmiers et accessoires de plage du niveau
+export function decor(L, yAt) {
+  const g = new THREE.Group(), P = [], E = [], Q = [], bois = L.type === 'plage' || L.type === 'jetee', teinte = { plage: '#ffffff', jetee: '#b9c4d4', ascenseurs: '#ff8ec6', rivets: '#ff5a4d' }[L.type];
+  for (const f of L.girders) {
+    const n = Math.max(1, Math.round(Math.hypot(f.x1 - f.x0, f.yR - f.yL))), a = Math.atan2(f.yR - f.yL, f.x1 - f.x0), dx = (f.x1 - f.x0) / n, k = Math.hypot(dx, (f.yR - f.yL) / n);
+    for (let i = 0; i < n; i++) { const x = f.x0 + (i + .5) * dx, v = .93 + ((i * 37 + n * 13) % 10) * .012; P.push([x, yAt(f, x), 0, a, k, 1, 1, col(f.kind === 'goal' ? '#ffd23f' : teinte).multiplyScalar(v)]); }
+    if (f.yL > 1 && L.type !== 'ascenseurs') for (let x = f.x0 + 1.5; x < f.x1; x += 8) Q.push([x, yAt(f, x) - 2.8, -1.2, 0, 1, 2.35, 1, col(bois ? '#ffffff' : '#9aa3b2')]);
+  }
+  for (const l of L.ladders) { const h = l.yt - l.yb, n = Math.max(2, Math.round(h / .55)), c = col(L.type === 'plage' ? '#c07a3e' : L.type === 'rivets' ? '#8fd3ff' : '#cbd5e1'); for (let i = 0; i < n; i++) { const m = (i + .5) / n; if (l.broken && m > .32 && m < .68) continue; E.push([l.x, l.yb + i * h / n, .9, 0, 1, h / n / .55, 1, c]); } }
+  g.add(serie(bois ? 'sol_bois' : 'sol_acier', P)); if (E.length) g.add(serie('echelon', E)); if (Q.length) g.add(serie('poteau', Q));
+  g.add(serie('palmier', [[-5, -3, 9], [-8, -9, 11], [31, -4, 10], [34, -11, 12], [-3, -14, 8], [29, -16, 9]].map(([x, z, h]) => [x, -.1, z, 0, h * .92, h, h * .92, null, x])));
+  for (const [n, x, z, r, k] of [['parasol', 19.5, -5.5, .4, 1.5], ['chateau', 8.5, -4.6, .3, 1.25], ['parasol', 3.2, -8.5, -.5, 1.4]]) { const o = objet(n); o.position.set(x, 0, z); o.rotation.y = r; o.scale.setScalar(k); g.add(o); }
+  return g;
+}
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .6 }, o));
 function cv(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
@@ -40,6 +77,11 @@ export const BOSSES = [
 ];
 export function makeBoss(v = 0) {
   const B = BOSSES[v % BOSSES.length];
+  if (T) {
+    const g = new THREE.Group(), t = { semelle: col(B.sole), bride: col(B.strap), bras: col(B.arm) }, dore = v % 4 === 3, M = k => dore && k === 'mat' ? MT.dore || (MT.dore = vc('MeshStandardMaterial', { metalness: .35, roughness: .38, envMapIntensity: 1.4 })) : mt(k), body = bloc(T.b, ['corps', 'v' + v % 4], t, 1, M); g.add(body);
+    const arms = [-1, 1].map(s => bloc(T.b, ['bras_g'], t, s, M)), eyes = [-1, 1].map(s => { const e = bloc(T.b, ['oeil_g'], t, s); e.userData.x = e.position.x; return e; });
+    arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * .5; }); body.add(...arms, ...eyes); return { g, body, arms, eyes };
+  }
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const sole = new THREE.Mesh(new THREE.ExtrudeGeometry(soleShape(), { depth: .16, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3, curveSegments: 24 }),
     new THREE.MeshStandardMaterial({ color: B.sole, roughness: .55, map: cv(64, 256, x => { const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#ffd2e2'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256); for (let i = 0; i < 26; i++) { x.fillStyle = 'rgba(160,0,60,.18)'; x.fillRect(0, i * 10, 64, 3); } }) }));
@@ -56,7 +98,7 @@ export function makeBoss(v = 0) {
   const eyes = [];
   for (const s of [-1, 1]) {
     const e = new THREE.Mesh(new THREE.SphereGeometry(.42, 18, 14), eyeW); e.position.set(s * .5, -.25, .45); e.scale.z = .5; body.add(e);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 10), eyeB); p.position.set(s * .5, -.3, .66); body.add(p); eyes.push(p);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 10), eyeB); p.position.set(s * .5, -.3, .66); body.add(p); p.userData.x = s * .5; eyes.push(p);
     const br = new THREE.Mesh(new THREE.BoxGeometry(.6, .12, .12), std('#7a0030')); br.position.set(s * .52, .22, .58); br.rotation.z = s * -.35; body.add(br);
   }
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(.42, .08, 8, 20, Math.PI), std('#5a0020')); mouth.position.set(0, -1.15, .5); body.add(mouth);
@@ -86,6 +128,12 @@ export const SKINS = [
 ];
 export function makeHero(skin) {
   const s = SKINS.find(k => k.id === skin) || SKINS[0];
+  if (T) {
+    const g = new THREE.Group(), root = new THREE.Group(), t = { haut: col(s.shirt), bas: col(s.pants), peau: col(s.skin), chapeau: col(s.cap) }, M = k => s.id === 'gold' && k === 'mat' ? MT.or || (MT.or = vc('MeshStandardMaterial', { metalness: .3, roughness: .4, envMapIntensity: 1.3 })) : mt(k), P = (n, c) => bloc(T.h, [n, 'a_' + s.id + '_' + n], t, c, M);
+    const torso = P('torse'), head = P('tete'), armL = P('bras_g'), armR = P('bras_g', -1), legL = P('jambe_g'), legR = P('jambe_g', -1), sw = bloc(T.h, ['tapette']);
+    sw.position.set(-.095, -.5, .06); sw.rotation.x = Math.PI - .25; sw.scale.setScalar(.85); sw.visible = false; armR.add(sw); root.add(torso, head, armL, armR, legL, legR); g.add(root); g.scale.setScalar(1.12);
+    return { g, root, head, torso, armL, armR, legL, legR, swatter: sw, neuf: true };
+  }
   const g = new THREE.Group(), root = new THREE.Group(); g.add(root);
   const m = { shirt: std(s.shirt), pants: std(s.pants), skin: std(s.skin, { roughness: .7 }), cap: std(s.cap), dark: std('#1f2937'), glass: std('#0f172a', { roughness: .1, metalness: .6 }) };
   const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -110,6 +158,7 @@ export function makeHero(skin) {
 
 // ---------- tonneau rempli de tongs ----------
 export function makeBarrel(kind = 0) {
+  if (T) { const g = new THREE.Group(), roll = objet(kind === 1 ? 'tonneau2' : 'tonneau'); g.add(roll); return { g, roll }; }
   const g = new THREE.Group(), roll = new THREE.Group(); g.add(roll);
   const wood = kind === 1 ? std('#2563eb', { roughness: .5 }) : std('#a0622d', { roughness: .8, map: barrelTex() });
   const b = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 1.05, 16, 1), wood); b.rotation.x = Math.PI / 2; roll.add(b);
@@ -126,6 +175,7 @@ function barrelTex() { return _bt || (_bt = cv(128, 64, x => { x.fillStyle = '#a
 
 // ---------- crabe ----------
 export function makeCrab() {
+  if (T) { const g = objet('crabe'), legs = [objet('patte_a'), objet('patte_b')]; g.add(...legs); return { g, legs }; }
   const g = new THREE.Group(), m = std('#ef4444', { roughness: .5 });
   const b = new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), m); b.scale.set(1.2, .6, .9); b.position.y = .35; g.add(b);
   const legs = [];
