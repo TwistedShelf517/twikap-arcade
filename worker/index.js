@@ -384,7 +384,6 @@ function pick(odds) {
   let acc = 0; for (let i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return i; } return odds.length - 1;
 }
 // ---------- Admin (Luca) : offrir des Éclats à un joueur avec son code ami (concours TikTok…) ----------
-// Seule l'empreinte SHA-256 de la clé admin est ici : la clé elle-même n'est que sur le téléphone de l'admin.
 const admFail = new Map();
 async function sha256hex(x) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(x))), v => v.toString(16).padStart(2, '0')).join(''); }
 // Anti-spam fiable : limites de Cloudflare partagées entre toutes les copies du serveur (par ville de Cloudflare).
