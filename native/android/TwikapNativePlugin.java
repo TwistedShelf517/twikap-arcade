@@ -64,6 +64,9 @@ public class TwikapNativePlugin extends Plugin {
     @PluginMethod
     public void setReplyKey(PluginCall call) {
         Notif.prefs(getContext()).edit().putString("key", call.getString("key", "")).putString("url", call.getString("url", "")).apply();
+        // langue de l'appli, pour les textes des notifications (absente des anciennes versions du contenu)
+        String lang = call.getString("lang", "");
+        if (lang != null && !lang.isEmpty()) Notif.prefs(getContext()).edit().putString("lang", lang).apply();
         call.resolve();
     }
 

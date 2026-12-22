@@ -1,4 +1,4 @@
-import { t as _T_ } from '../../i18n.js';
+import { t as _T_, LANG } from '../../i18n.js';
 // CARNAGE — course de combat 3D (plein écran paysage)
 import * as THREE from 'three';
 import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
@@ -26,6 +26,8 @@ const GRADE = {
   fragmentShader: 'uniform sampler2D tDiffuse;uniform float t,sp,hit;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec2 d0=vUv-vec2(.5,.55);float rr=length(d0);vec4 c=texture2D(tDiffuse,vUv);if(sp>.01){float k=sp*smoothstep(.12,.7,rr)*.045;vec3 acc=c.rgb;for(int i=1;i<6;i++){acc+=texture2D(tDiffuse,vUv-d0*k*float(i)/5.).rgb;}c.rgb=acc/6.;float ca=sp*rr*.006;c.r=mix(c.r,texture2D(tDiffuse,vUv+d0*ca).r,.7);c.b=mix(c.b,texture2D(tDiffuse,vUv-d0*ca).b,.7);}vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,1.12);col=(col-.5)*1.06+.5;col*=vec3(1.03,1.,.96);vec2 d=vUv-.5;col*=1.-dot(d,d)*.9;col=mix(col,vec3(.9,.05,.02),hit*smoothstep(.25,.75,rr)*.6);col+=(h(vUv*vec2(1920.,1080.)+t)-.5)*.025;gl_FragColor=vec4(col,c.a);}',
 };
 function flareTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.2, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+// place dans la course : « 3e » en français, « #3 » ailleurs
+const rang = n => (LANG === 'fr' ? n + (n === 1 ? 'er' : 'e') : '#' + n);
 export function launch(ctx = {}) {
   const save = loadSave();
   const sound = ctx.sound !== false;
@@ -111,7 +113,7 @@ export function launch(ctx = {}) {
     ui.innerHTML = _T_('<div class="c3menu"><div class="c3head"><div class="c3logo">CARNAGE<small>combat · course · apocalypse</small></div>') + money() + '</div>' +
       _T_('<div class="c3grid"><button class="c3big c3hero" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3day" data-a="daily">📅 Course du jour</button></div>') +
       '<div class="c3chips2">' + chip('musq', '🎵 ' + (save.music === false ? _T_('Off') : 'On')) + chip('steer', '🎮 ' + STEER[save.steer || 'slide']) + (save.steer === 'tilt' ? chip('tiltinv', _T_('⇄ Inverser') + (save.tiltInv ? ' ✓' : '')) : '') + chip('gfx', '⚙ ' + (save.gfx === 'fluide' ? _T_('Fluide') : _T_('Beau'))) + chip('quit', _T_('✕ Quitter')) + '</div>' +
-      '<div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + _T_(' victoires</div></div>');
+      '<div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + _T_(' courses · ') + save.wins + _T_(' victoires</div></div>');
   }
   const MAP_PRICE = [0, 1500, 3500, 6500, 10000];
   // ----- Course du jour : même carte pour tout le monde, classement au chrono -----
@@ -354,7 +356,7 @@ export function launch(ctx = {}) {
   function hud() {
     const c = race.me(); if (!c) return;
     const p = $('.c3pos b'); if (!p) return;
-    p.textContent = c.place + (c.place === 1 ? 'er' : 'e');
+    p.textContent = rang(c.place);
     $('.c3lap').textContent = _T_('TOUR ') + Math.max(1, Math.min(LAPS, c.lap)) + '/' + LAPS;
     const t = race.state === 'count' ? 0 : race.time - 3.2; $('.c3time').textContent = Math.floor(Math.max(0, t) / 60) + ':' + (Math.max(0, t) % 60).toFixed(1).padStart(4, '0');
     $('.hp s').style.width = Math.max(0, c.hp / c.stats.hp * 100) + '%'; $('.hp').classList.toggle('low', c.hp < c.stats.hp * .3);
@@ -398,7 +400,7 @@ export function launch(ctx = {}) {
       writeSave(save);
       dayHtml = '<div class="c3gain c3dayr">📅 ' + fmtT(ms) + (better ? _T_(' · nouveau record du jour !') : ' · record : ' + fmtT(save.daily.t)) + (first ? _T_('<small>+400 $ première course du jour</small>') : '') + '</div>';
     }
-    ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 VICTOIRE !' : place + 'e place') + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
+    ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 ' + _T_('VICTOIRE !') : _T_('{0} place', rang(place))) + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
       dayHtml + '<div class="c3gain">+ ' + fmt(gain) + ' $<small>' + fmt(REWARD[place - 1]) + ' place · ' + meC.kills + ' destructions · ' + zKills + _T_(' zombies · ×') + map.mult + '</small></div>' +
       '<div class="c3row2">' + (net ? _T_('<button class="c3big" data-a="lobby">↩ Retour au salon</button>') : dailyRun ? _T_('<button class="c3big" data-a="daily">📅 Classement</button>') : _T_('<button class="c3big" data-a="again">↻ Rejouer</button>')) + _T_('<button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>'));
   }

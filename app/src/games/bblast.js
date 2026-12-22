@@ -120,7 +120,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       // en-tête : record + score
       const best = Math.max(st.get('bblast') || 0, g.score);
       x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      x.font = '800 16px Rubik,sans-serif'; x.fillStyle = '#f8d35a'; x.fillText('🏆 RECORD ' + fmt(best), CW / 2, 30);
+      x.font = '800 16px Rubik,sans-serif'; x.fillStyle = '#f8d35a'; x.fillText('🏆 ' + _T_('RECORD') + ' ' + fmt(best), CW / 2, 30);
       x.font = '800 44px Rubik,sans-serif'; x.fillStyle = 'rgba(0,0,0,.25)'; x.fillText(fmt(shown), CW / 2, 80); x.fillStyle = '#fff'; x.fillText(fmt(shown), CW / 2, 77);
       // plateau
       const P = 10, BW = N * CS + 2 * P;

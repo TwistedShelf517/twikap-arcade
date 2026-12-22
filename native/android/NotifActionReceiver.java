@@ -32,7 +32,7 @@ public class NotifActionReceiver extends BroadcastReceiver {
                 final PendingResult pr = goAsync();
                 Notif.post(c, o.toString(),
                     () -> { Notif.showMsg(c, from, name, text, true); pr.finish(); },
-                    () -> { Notif.showMsg(c, from, name, "⚠️ Non envoyé : " + text, true); pr.finish(); });
+                    () -> { Notif.showMsg(c, from, name, "⚠️ " + Textes.t(c, Textes.NON_ENVOYE) + " : " + text, true); pr.finish(); });
             }
         } catch (Exception e) { /* rien */ }
     }

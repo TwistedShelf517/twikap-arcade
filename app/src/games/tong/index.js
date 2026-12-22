@@ -1,3 +1,4 @@
+import { calme } from '../calme.js';
 import { t as _T_ } from '../../i18n.js';
 // TONGKITONG — plateformes 3D : grimpe jusqu'à la Tong d'or en évitant les tonneaux de tongs
 import * as THREE from 'three';
@@ -63,6 +64,7 @@ export function launch(ctx = {}) {
 
   // ---------- état ----------
   let scene, fx, L, hero, H, boss, barrels = [], crabs = [], springs = [], items = [], rivets = [], holes = [], meshes = {};
+  const stable = calme(); // pas de secousses si le joueur ou son téléphone les refuse
   let mode = 'menu', lvl = 1, lives = 3, score = 0, coinsRun = 0, bonus = 5000, bonusT = 0, throwT = 2, flipT = 0, t = 0, shake = 0, deadT = 0, winT = 0, barrelCount = 0, swatMax = 8;
   const input = { l: 0, r: 0, u: 0, d: 0, j: 0 };
   let jumpEdge = false;
@@ -263,7 +265,7 @@ export function launch(ctx = {}) {
   }
   function win() {
     if (mode !== 'play') return; mode = 'win'; winT = 3.2; sfx.win(); buzz(80);
-    const b = Math.round(bonus); score += b; popText('BONUS +' + b, H.x, H.y + 2.5);
+    const b = Math.round(bonus); score += b; popText(_T_('Bonus').toUpperCase() + ' +' + b, H.x, H.y + 2.5);
     for (let k = 0; k < 40; k++) fx.add.add(H.x + (Math.random() - .5) * 4, H.y + 2 + Math.random() * 3, .5, (Math.random() - .5) * 4, Math.random() * 4, 0, 1.4, .8, .2, 1, .4 + Math.random() * .5, .7, 1, -1, .5);
     banner(_T_('NIVEAU RÉUSSI !'), 2600);
   }
@@ -396,7 +398,7 @@ export function launch(ctx = {}) {
     const visH = 2 * needD * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), top = Math.max(...L.girders.map(g => Math.max(g.yL, g.yR))) + 9;
     const ty = Math.max(visH / 2 - 1.2, Math.min(top - visH / 2 + 1.6, H.y + 3));
     cam.y = snap ? ty : cam.y + (ty - cam.y) * Math.min(1, dt * 3);
-    const sh = shake * shake; shake = Math.max(0, shake - dt * 2);
+    const sh = stable ? 0 : shake * shake; shake = Math.max(0, shake - dt * 2);
     const tx = Math.max(W / 2 - 1.5, Math.min(WORLD_W - W / 2 + 1.5, H.x)); cam.x = snap || cam.x == null ? tx : cam.x + (tx - cam.x) * Math.min(1, dt * 3);
     camera.position.set(cam.x + (Math.random() - .5) * sh, cam.y + 2 + (Math.random() - .5) * sh, needD + 1);
     camera.lookAt(cam.x, cam.y, 0);

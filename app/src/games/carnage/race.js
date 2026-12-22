@@ -1,4 +1,5 @@
 // CARNAGE — la course : physique arcade, IA, armes, tours, caméra
+import { calme } from '../calme.js';
 import * as THREE from 'three';
 import { WEAPONS, LAPS } from './data.js';
 import { makeAudio } from './audio.js';
@@ -30,6 +31,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   const proj = [], mines = [];
   const zombies = [];
   let held = !!opts.hold; // multijoueur : on attend que tout le monde ait fini de charger avant le décompte
+  const stable = calme(); // pas de secousses si le joueur ou son téléphone les refuse
   let t = 0, state = 'count', countT = 3.2, finishOrder = [], lastBeep = 4, shake = 0, endT = 0;
   const me = () => cars.find(c => c.local);
   const input = { steer: 0, gas: 0, brake: 0, hand: 0, boost: 0, fire: 0 };
@@ -363,7 +365,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; cam.y += (ty - cam.y) * k;
     const lx = c.x + fx_ * 6 * back, lz = c.z + fz_ * 6 * back;
     cam.lx += (lx - cam.lx) * (snap ? 1 : clamp(dt * 9, 0, 1)); cam.lz += (lz - cam.lz) * (snap ? 1 : clamp(dt * 9, 0, 1)); cam.ly = 1.4;
-    const sh = shake * shake * .9; shake = Math.max(0, shake - dt * 1.8);
+    const sh = stable ? 0 : shake * shake * .9; shake = Math.max(0, shake - dt * 1.8);
     camera.position.set(cam.x + (R() - .5) * sh, cam.y + (R() - .5) * sh, cam.z + (R() - .5) * sh);
     look.set(cam.lx, cam.ly, cam.lz); camera.lookAt(look);
     const fov = 62 + clamp(sp / c.stats.top, 0, 1.4) * 14 + (c.boosting ? 7 : 0);
