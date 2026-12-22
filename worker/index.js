@@ -384,13 +384,24 @@ function wsForward(req, uid, proto) {
 }
 const wsResp = (req, client) => new Response(null, { status: 101, webSocket: client, headers: req.headers.get('X-Proto') === 'twk' ? { 'Sec-WebSocket-Protocol': 'twk' } : {} });
 // Si le secret ADMIN_KEY (longue clé) est installé sur le serveur, il remplace l'ancienne clé dont l'empreinte est publique dans le code
-let ADMIN_SECRET = '';
+let ADMIN_SECRET = '', ADMIN_ENV = null, admLien = null;
 async function isAdmin(uid, key) {
   const n = admFail.get(uid) || 0; if (n >= 8) return false;
-  const norm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const ok = ADMIN_SECRET.length >= 16 ? (await sha256hex(norm(key))) === (await sha256hex(norm(ADMIN_SECRET))) : (await sha256hex(norm(key))) === ADMIN_H;
+  const norm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), h = await sha256hex(norm(key)), longue = norm(ADMIN_SECRET).length >= 16;
+  const ok = longue ? h === (await sha256hex(norm(ADMIN_SECRET))) && (await adminCompte(uid, h)) : h === ADMIN_H;
   if (!ok) admFail.set(uid, n + 1);
   return ok;
+}
+// la longue clé se lie au premier compte qui la tape (cfg/admin) ; en changer permet de relier un autre compte
+async function adminCompte(uid, h) {
+  const e = await sha256hex('compte ' + h);
+  if (admLien && admLien.e === e && Date.now() - admLien.at < 60e3) return admLien.u === uid;
+  for (let i = 0; i < 2; i++) {
+    const d = await getRaw(ADMIN_ENV, 'cfg/admin');
+    if (str(d.fields, 'e') === e && str(d.fields, 'u')) { admLien = { e, u: str(d.fields, 'u'), at: Date.now() }; return admLien.u === uid; }
+    if ((await commitRaw(ADMIN_ENV, [{ update: { name: DOCS + '/cfg/admin', fields: { u: sv(uid), e: sv(e) } }, currentDocument: d.updateTime ? { updateTime: d.updateTime } : { exists: false } }])).ok) return true;
+  }
+  return false;
 }
 async function usersByCode(env, code) {
   const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
@@ -1513,7 +1524,7 @@ export default {
   },
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    ADMIN_SECRET = String(env.ADMIN_KEY || '');
+    ADMIN_SECRET = String(env.ADMIN_KEY || ''); ADMIN_ENV = env;
     // Salons temps réel de Carnage (WebSocket → Durable Object)
     const url = new URL(req.url);
     if (url.pathname.startsWith('/room/')) {
