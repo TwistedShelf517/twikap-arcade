@@ -195,7 +195,7 @@ export function launch(ctx = {}) {
   function resetRun() {
     for (const b of barrels) scene.remove(b.g); for (const c of crabs) scene.remove(c.g); for (const s of springs) scene.remove(s.g);
     barrels = []; crabs = []; springs = [];
-    H = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, mode: 'walk', face: 1, swat: 0, ph: 0, fallY: 0, lad: null, inv: 1.2, stepT: 0 };
+    H = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, mode: 'walk', face: 1, swat: 0, ph: 0, fallY: 0, lad: null, inv: 1.2, cl: mode === 'dead', stepT: 0 };
     if (L.type === 'rivets' || L.type === 'ascenseurs') for (let k = 0; k < L.crabs; k++) spawnCrab(k);
     deadT = 0; winT = 0;
     if (boss) { boss.g.position.y = L.boss.y + 2.95; boss.g.rotation.set(0, 0, 0); }
@@ -407,7 +407,7 @@ export function launch(ctx = {}) {
     if (h.mode !== 'dead') { m.legL.rotation.z *= 1 - k; m.legR.rotation.z *= 1 - k; }
     R.position.y = by; R.scale.set(1 + (1 - sy) * .6, sy, 1 + (1 - sy) * .6);
     m.swatter.visible = h.swat > 0 && (h.swat > 2 || Math.floor(t * 8) % 2 === 0);
-    m.g.visible = !(h.inv > 0 && h.mode !== 'dead' && Math.floor(t * 12) % 2);
+    m.g.visible = !(h.cl && h.inv > 0 && h.mode !== 'dead' && Math.floor(t * 12) % 2); // clignote après une vie perdue, jamais au départ d'un niveau
   }
 
   // ---------- caméra ----------
