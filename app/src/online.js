@@ -45,22 +45,14 @@ export async function google() {
 export const emailIn = (e, p) => signInWithEmailAndPassword(auth, e, p);
 export const emailUp = (e, p) => createUserWithEmailAndPassword(auth, e, p);
 export const resetPwd = e => sendPasswordResetEmail(auth, e);
-// Suppression du compte (exigée par le Play Store) : profil, photo, statistiques, jeton de notif puis le compte lui-même
+// Suppression du compte (exigée par le Play Store) : le serveur efface tout, puis l'identité de connexion.
+// S'il n'a pas pu effacer l'identité, l'appli le fait elle-même (Firebase peut alors demander une reconnexion).
 export async function deleteAccount(uid) {
-  // Ne jamais supprimer l'identité Firebase si le nettoyage des données a échoué.
-  // Le serveur garde certains compteurs anti-abus du portefeuille, même après suppression.
-  const wallet = await api('delwallet');
-  if (!wallet || !wallet.ok) throw new Error((wallet && wallet.error) || 'Suppression du portefeuille impossible.');
-
-  // Les suppressions sont volontairement séquentielles : une erreur arrête le processus
-  // avant la suppression Auth, afin que l'utilisateur puisse réessayer avec son compte.
-  for (const c of ['photos', 'tokens', 'stats', 'priv', 'users']) {
-    await deleteDoc(doc(db, c, uid));
-  }
-
+  const r = await api('delacct');
+  if (!r || !r.ok) throw new Error((r && r.error) || 'Suppression impossible.');
   const u = auth.currentUser;
-  if (u && u.uid === uid) await deleteUser(u);
-  try { if (native) await NativeAuth.signOut(); } catch (e) {}
+  if (r.auth !== 'ok' && u && u.uid === uid) await deleteUser(u);
+  await logout().catch(() => {});
 }
 export async function logout() { try { if (native) await NativeAuth.signOut(); } catch (e) {} return signOut(auth); }
 

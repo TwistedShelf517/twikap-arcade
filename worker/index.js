@@ -905,7 +905,7 @@ async function listQ(env, collectionId, where, n) {
   if (!r.ok) throw new Error('liste ' + r.status);
   return (await r.json()).filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), f: x.document.fields || {} }));
 }
-const eqF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { stringValue: v } } });
+const eqF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { stringValue: v } } }), hasF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'ARRAY_CONTAINS', value: { stringValue: v } } });
 async function admFlags(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const L = await listQ(env, 'flags', eqF('st', 'new'), 80);
@@ -988,6 +988,37 @@ async function purge(env, col, tous, age) {
     if (vieux.length) await commit(env, vieux.map(d => ({ delete: d.name })));
     if (l.length < 400 || !vieux.length) return;
   }
+}
+// ---------- Suppression des données d'un joueur ----------
+// supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge, échanges, défis de la semaine) :
+// sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
+async function walletWipe(env, uid) {
+  const w = await getRaw(env, 'wallet/' + uid), keep = {};
+  for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra', 'rau', 'xk', 'xn', 'wk', 'wc', 'wb']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
+  return [Object.keys(keep).length ? { update: { name: DOCS + '/wallet/' + uid, fields: keep }, currentDocument: { updateTime: w.updateTime } } : { delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }];
+}
+// Compte : tout ce qui porte le joueur est effacé. Restent les messages déjà envoyés (ils appartiennent aussi à ses amis), la preuve des achats, les sanctions et les compteurs ci-dessus.
+async function delAcct(env, uid, t) {
+  const D = x => ({ delete: DOCS + '/' + x }), jour = x => clockNow(x).day.replace(/-/g, '');
+  const [cf, ct, du, vt, gr, wal] = await Promise.all([listQ(env, 'calls', eqF('from', uid), 10), listQ(env, 'calls', eqF('to', uid), 10), listQ(env, 'duels', hasF('p', uid), 100), listQ(env, 'votev', eqF('u', uid), 200), listQ(env, 'groups', hasF('m', uid), 10), walletWipe(env, uid)]);
+  const ws = [...wal, ...[...cf, ...ct].map(x => D('calls/' + x.id)), ...du.map(x => D('duels/' + x.id)), ...vt.map(x => D('votev/' + x.id))];
+  for (const x of [...cf, ...ct]) for (const c of await docsOf(env, '/calls/' + x.id, { collectionId: 'cands' }, 100)) ws.push({ delete: c.name });
+  for (const g of gr) {
+    const m = arr(g.f, 'm').filter(x => x !== uid);
+    if (m.length > 1) ws.push({ update: { name: DOCS + '/groups/' + g.id, fields: { m: { arrayValue: { values: m.map(sv) } }, o: sv(m.includes(str(g.f, 'o')) ? str(g.f, 'o') : m[0]) } }, updateMask: { fieldPaths: ['m', 'o'] } });
+    else { for (const d of await docsOf(env, '/groups/' + g.id, { collectionId: 'messages' }, 300)) ws.push({ delete: d.name }); ws.push(D('groups/' + g.id)); }
+  }
+  for (const d of [jour(t), jour(t - 864e5)]) if (await getDoc(env, 'daily/' + d)) ws.push({ update: { name: DOCS + '/daily/' + d, fields: {} }, updateMask: { fieldPaths: ['t.`' + uid + '`'] } });
+  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'users']) ws.push(D(c + '/' + uid));
+  for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
+  if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
+  // l'identité de connexion en dernier : si une étape rate, le joueur garde son compte et peut recommencer
+  let auth = 'erreur';
+  try {
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT + '/accounts:delete', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await saToken(env, 'https://www.googleapis.com/auth/cloud-platform') }, body: JSON.stringify({ localId: uid }) });
+    auth = r.ok ? 'ok' : 'http ' + r.status;
+  } catch (e) {}
+  return { ok: true, auth };
 }
 // ---------- Groupes : création et ajout de membres vérifiés par le serveur (seulement ses amis, pas les sanctionnés) ----------
 const ID_RE = /^[A-Za-z0-9]{1,64}$/;
@@ -1105,6 +1136,19 @@ async function admVote(env, uid, b) {
 }
 async function grpAct(env, uid, b) {
   const op = String(b.op || '');
+  if (op === 'kick') { // retirer un membre : le créateur du groupe (ou, s'il est parti, le plus ancien membre)
+    const gid = String(b.g || ''), u = String(b.u || ''); if (!ID_RE.test(gid) || !ID_RE.test(u) || u === uid) return { error: 'requête', status: 400 };
+    for (let tries = 0; tries < 3; tries++) {
+      const g = await getRaw(env, 'groups/' + gid), m = arr(g.fields, 'm'), o = str(g.fields, 'o');
+      if (!g.fields) return { error: 'Groupe introuvable', status: 404 };
+      if ((m.includes(o) ? o : m[0]) !== uid) return { error: 'Seul le créateur du groupe peut retirer quelqu’un', status: 403 };
+      if (!m.includes(u)) return { ok: true };
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/groups/' + gid, fields: { m: { arrayValue: { values: m.filter(x => x !== u).map(sv) } } } }, updateMask: { fieldPaths: ['m'] }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { updateTime: g.updateTime } }]);
+      if (r.ok) return { ok: true };
+      if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+    }
+    return { error: 'Réessaie', status: 503 };
+  }
   if (op !== 'create' && op !== 'add') return { error: 'requête', status: 400 };
   const ms = await modState(env, uid);
   if (ms.b || ms.m > Date.now()) return { error: 'Action impossible pendant une sanction', status: 403 };
@@ -1247,14 +1291,8 @@ async function wheel(env, uid, b) {
     }
     return { error: 'Réessaie', status: 503 };
   }
-  if (act === 'delwallet') {
-    // supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge, échanges, défis de la semaine) :
-    // sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
-    const w = await getRaw(env, 'wallet/' + uid), keep = {};
-    for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra', 'rau', 'xk', 'xn', 'wk', 'wc', 'wb']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
-    const ws = Object.keys(keep).length ? [{ update: { name: DOCS + '/wallet/' + uid, fields: keep }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }] : [{ delete: DOCS + '/wallet/' + uid }];
-    await commit(env, [...ws, { delete: DOCS + '/cos/' + uid }]); return { ok: true };
-  }
+  if (act === 'delwallet') { await commit(env, await walletWipe(env, uid)); return { ok: true }; }
+  if (act === 'delacct') return await delAcct(env, uid, t);
   if (act === 'recharge') {
     if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement !', status: 429 };
     for (let tries = 0; tries < 4; tries++) {
@@ -1396,7 +1434,7 @@ async function unityCallback(env, url) {
 export default {
   // chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
-    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
+    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
     if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
   },
   async fetch(req, env, ctx) {
@@ -1462,7 +1500,7 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
@@ -1546,6 +1584,7 @@ export class Presence {
       return new Response(JSON.stringify({ online: on.size, acts, today: today + on.size, week: week + on.size }), { headers: { 'Content-Type': 'application/json' } });
     }
     const uid = req.headers.get('X-Uid') || '', hide = u0.searchParams.get('h') === '1';
+    if (u0.pathname === '/forget') { await this.state.storage.delete('s:' + uid); await this.state.storage.delete('f:' + uid); this.out.delete(uid); return new Response('ok'); } // compte supprimé
     await this.outOf(uid, true);
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     const was = this.status(uid).on;
