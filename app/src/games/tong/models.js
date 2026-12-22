@@ -126,7 +126,7 @@ export const SKINS = [
   { id: 'neon', name: _T_('Néon TM'), price: 1600, shirt: '#ec4899', pants: '#22d3ee', cap: '#a855f7', skin: '#e9b48f' },
   { id: 'mika', name: _T_('Mika'), price: 1200, shirt: '#a78bfa', pants: '#4c1d95', cap: '#f472b6', skin: '#f6caa8' },
 ];
-const chausse = leg => { const b = makeBasket(); b.scale.setScalar(.5); b.position.set(0, -.6, .08); b.visible = false; leg.add(b); return b; };
+const chausse = leg => { const b = makeBasket(); b.scale.setScalar(.6); b.position.set(0, -.5, .08); b.visible = false; leg.add(b); return b; };
 export function makeHero(skin) {
   const s = SKINS.find(k => k.id === skin) || SKINS[0];
   if (T) {

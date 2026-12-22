@@ -146,7 +146,7 @@ export function launch(ctx = {}) {
     // objets
     items = L.items.map(it => {
       let m;
-      if (pret()) { m = new THREE.Group(); const o = it.k === 'basket' ? makeBasket() : objet(it.k === 'coin' ? 'piece' : it.k === 'swat' ? 'tapette' : 'glace'); if (it.k === 'swat') { o.scale.setScalar(.78); o.position.y = -.55; } else if (it.k === 'coin') o.scale.setScalar(1.12); m.add(o); }
+      if (pret()) { m = new THREE.Group(); const o = it.k === 'basket' ? makeBasket() : objet(it.k === 'coin' ? 'piece' : it.k === 'swat' ? 'tapette' : 'glace'); if (it.k === 'swat') { o.scale.setScalar(.78); o.position.y = -.55; } else if (it.k === 'basket') o.scale.setScalar(1.45); else if (it.k === 'coin') o.scale.setScalar(1.12); m.add(o); }
       else if (it.k === 'basket') m = makeBasket();
       else if (it.k === 'coin') { m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .08, 18), new THREE.MeshStandardMaterial({ color: '#facc15', metalness: .8, roughness: .25, emissive: '#5a3d00' })); m.rotation.x = Math.PI / 2; }
       else if (it.k === 'swat') { m = new THREE.Group(); const h = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1, 6), new THREE.MeshStandardMaterial({ color: '#a16207' })); m.add(h); const n = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .07), new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#0a4a1a' })); n.position.y = .7; m.add(n); }
@@ -227,7 +227,7 @@ export function launch(ctx = {}) {
   function updHero(dt) {
     const h = H; if (h.inv > 0) h.inv -= dt; if (h.swat > 0) { h.swat -= dt; if (h.swat <= 0) banner('', 0); }
     if (kickCd > 0) kickCd -= dt; if (kickT > 0) kickT -= dt;
-    if (kickEdge && basket && kickCd <= 0 && h.swat <= 0) { kickT = KICK; kickCd = KICK_CD; sfx.kick(); }
+    if (kickEdge && basket && kickCd <= 0 && h.swat <= 0) { kickT = KICK; kickCd = KICK_CD; sfx.kick(); burst(h.x + (h.mode === 'climb' ? 0 : h.face * 1.1), h.y + .9, [1, .9, .4], 10); }
     for (const o of holes) if (o.neuf && (Math.abs(o.x - h.x) > .75 || Math.abs(o.y - h.y) > .3)) o.neuf = false; // le trou s'ouvre une fois le joueur passé
     const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
     if (h.mode === 'walk') {

@@ -17,7 +17,7 @@ export const CSS = `
 .tkdpad button.on{transform:translateY(4px);box-shadow:0 1px 0 #0b0f19;background:#374151!important}
 .tkdpad .u{left:32%;top:0}.tkdpad .d{left:32%;bottom:0}.tkdpad .l{left:0;top:32%}.tkdpad .r{right:0;top:32%}
 .tkjump{width:min(30vw,128px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fde047,#f59e0b)!important;color:#7c2d12!important;font:900 20px Impact,'Arial Black',sans-serif;letter-spacing:1px;box-shadow:0 7px 0 #92400e;transition:transform .05s}
-.tkkick{position:absolute;right:calc(22px + min(30vw,128px) - 8px);top:12px;width:min(17vw,68px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7dd3fc,#0284c7)!important;box-shadow:0 5px 0 #075985;padding:0;overflow:hidden;font-size:11px}
+.tkkick{position:absolute;right:10px;top:7px;width:min(16vw,62px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7dd3fc,#0284c7)!important;box-shadow:0 5px 0 #075985;padding:0;overflow:hidden;font-size:11px}
 .tkkick[hidden]{display:none}.tkkick img{position:relative;width:78%;display:block;margin:auto;pointer-events:none}.tkkick i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(2,6,23,.72) calc(var(--r,0)*360deg),transparent 0)}.tkkick.wait img{opacity:.55}.tkkick.on{transform:translateY(4px);box-shadow:0 1px 0 #075985}
 .tkjump.on{transform:translateY(5px);box-shadow:0 2px 0 #92400e}
 .tkmoney{position:absolute;left:50%;top:10px;transform:translateX(-50%);font:900 14px Impact,sans-serif;color:#fde047;background:rgba(0,0,0,.25);padding:3px 10px;border-radius:999px}
