@@ -29,6 +29,19 @@ async function apkSignedOk(v) {
   } catch (e) { return false; }
 }
 
+// Mise à jour rapide : seulement les fichiers modifiés (liste signée par TWIKAP, chaque fichier vérifié par son empreinte). Au moindre souci : paquet complet.
+// D'abord sur le téléphone de l'admin ; « delta » à 1 dans native-version.json l'active pour tout le monde.
+async function deltaList(v) {
+  let adm = ''; try { adm = localStorage.getItem('twk_admin') || ''; } catch (e) {}
+  if (!v.mf || !v.ms || !v.msig || !(v.delta === 1 || adm) || !(window.crypto && crypto.subtle)) return null;
+  try {
+    const key = await crypto.subtle.importKey('spki', unb64(SIGN_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.msig), new TextEncoder().encode(['liste', v.web, v.mf, v.ms, v.bt].join('|'))))) return null;
+    const t = await (await fetch(SITE + v.mf, { cache: 'no-store' })).text(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+    return h === v.ms ? JSON.parse(t).map(([f, x, s]) => ({ file_name: f, file_hash: x, download_url: SITE + 'play/' + f.split('/').map(encodeURIComponent).join('/') + '?h=' + x.slice(0, 8), s })) : null;
+  } catch (e) { return null; }
+}
+
 export const SITE = 'https://twistedshelf517.github.io/twikap-arcade/';
 
 // Ouvre un lien externe (navigateur intégré sur Android, nouvel onglet sur le web)
@@ -98,6 +111,15 @@ export async function initNative(api) {
         // supprime une ancienne tentative ratée de la même version
         for (const x of all) if (x.version === v.web) { try { await CapacitorUpdater.delete({ id: x.id }); } catch (e) {} }
         let lastErr = null;
+        const L = await deltaList(v);
+        if (L) try {
+          let info = ''; try { const m = (await CapacitorUpdater.getMissingBundleFiles({ manifest: L })).missing || [], o = new Map(L.map(x => [x.file_name, x.s])); info = m.length + ' fichiers, ' + (m.reduce((a, x) => a + (o.get(x.file_name) || 0), 0) / 1e6).toFixed(1).replace('.', ',') + ' Mo'; } catch (e) {}
+          b = await CapacitorUpdater.download({ url: SITE + v.zip, version: v.web, manifest: L.map(({ s, ...x }) => x) });
+          try { localStorage.setItem('twk_delta', JSON.stringify({ v: v.web, info })); } catch (e) {}
+        } catch (e) {
+          b = null; if (window.__twkReport) window.__twkReport('mise à jour rapide ratée, paquet complet utilisé : ' + String((e && e.message) || e).slice(0, 120));
+          try { for (const x of (await CapacitorUpdater.list()).bundles || []) if (x.version === v.web) await CapacitorUpdater.delete({ id: x.id }); } catch (e2) {}
+        }
         for (let i = 0; i < 4 && !b; i++) {
           if (i) {
             // le site vient peut-être d'être republié : on relit version.json pour avoir le bon fichier
@@ -123,6 +145,8 @@ export async function initNative(api) {
     } catch (e) { api.updating(false); /* hors ligne : on réessaiera plus tard */ }
     finally { checking = false; if (startup && api.checked) api.checked(); }
   }
+  // téléphone de l'admin : dit combien la mise à jour rapide a vraiment téléchargé
+  try { const d = JSON.parse(localStorage.getItem('twk_delta') || 'null'); if (d) { localStorage.removeItem('twk_delta'); if (localStorage.getItem('twk_admin')) api.notify('⚡ Mise à jour rapide', d.v === api.webVersion ? 'Version ' + d.v + ' : ' + (d.info || 'fichiers modifiés seulement') + '.' : 'Version ' + d.v + ' pas installée (ici : ' + api.webVersion + ').'); } } catch (e) {}
   window.__twkCheck = () => check(true);
   check();
   App.addListener('resume', () => check());

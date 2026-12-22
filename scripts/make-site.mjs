@@ -32,11 +32,17 @@ if (fs.existsSync('fingerprints.txt')) {
 // date de construction (pas de retour à une ancienne version) et signature avec la clé privée (secret GitHub UPDATE_SIGN_KEY)
 const cs = crypto.createHash('sha256').update(fs.readFileSync('public/' + zip)).digest('hex');
 const bt = Date.now();
-let sig = '', asig = '';
+let sig = '', asig = '', msig = '';
+// Mise à jour rapide : liste des fichiers de l'appli avec leur empreinte. L'appli ne télécharge que ceux qui ont changé ; cette liste est signée elle aussi.
+const liste = [], tour = (d, r) => { for (const n of fs.readdirSync(d).sort()) { const p = d + '/' + n; if (fs.statSync(p).isDirectory()) tour(p, r + n + '/'); else { const b = fs.readFileSync(p); liste.push([r + n, crypto.createHash('sha256').update(b).digest('hex'), b.length]); } } };
+tour('public/play', '');
+const mf = 'app-' + web + '.json', mt = JSON.stringify(liste), ms = crypto.createHash('sha256').update(mt).digest('hex');
+fs.writeFileSync('public/' + mf, mt);
 if (process.env.UPDATE_SIGN_KEY) {
   const key = crypto.createPrivateKey(process.env.UPDATE_SIGN_KEY);
   // Signature OTA historique : ne pas la modifier, les anciennes APK doivent continuer à la vérifier.
   sig = crypto.sign('sha256', Buffer.from([web, zip, cs, bt].join('|')), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
+  msig = crypto.sign('sha256', Buffer.from(['liste', web, mf, ms, bt].join('|')), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
   // Signature distincte pour l'APK : elle lie son nom et son empreinte au manifeste.
   if (hasApk) asig = crypto.sign('sha256', Buffer.from([web, zip, cs, bt, apkName, apkSha256].join('|')), { key, dsaEncoding: 'ieee-p1363' }).toString('base64');
 } else console.log('::warning::Secret UPDATE_SIGN_KEY absent : mise à jour publiée sans signature');
@@ -56,7 +62,7 @@ if (process.env.UPDATE_SIGN_KEY) {
   }
 }
 const version = {
-  web, zip, cs, bt, sig, asig, apk: apkName, as: apkSha256, hasApk,
+  web, zip, cs, bt, sig, asig, mf, ms, msig, delta: nv.delta || 0, apk: apkName, as: apkSha256, hasApk,
   native: nv.code, nativeName: nv.name, minNative: nv.min, playNew: nv.playNew || 0, playMin: nv.playMin || 0,
   date: new Date().toISOString()
 };
