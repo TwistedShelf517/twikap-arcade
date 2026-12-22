@@ -47,6 +47,8 @@ const msgEl=$('msg'),M={},G={};let msgHome=msgEl.parentNode;
 let cur=null;
 function paint(){const m=cur&&M[cur],lw=document.querySelector('.view.land .pwrap'),tgt=m&&lw?lw:msgHome;if(msgEl.parentNode!==tgt)tgt.appendChild(msgEl);if(m){msgEl.innerHTML='<div>'+m[0]+(m[1]?'<small>'+m[1]+'</small>':'')+'</div>';msgEl.classList.add('on')}else msgEl.classList.remove('on')}
 window.__paint=()=>paint();window.__open=id=>openApp(id);
+// hauteur d'un jeu qui remplit l'écran entre le titre et les boutons (largeur w, hauteur d'origine h0, maximum mx) : pas de vide en dessous sur les téléphones hauts
+const hJeu=(w,h0,mx)=>Math.max(h0,Math.min(mx,Math.round(w*(innerHeight-236)/Math.min(innerWidth-20,500))));window.__hautJeu=hJeu;
 const show=(id,t,s)=>{M[id]=[t,s];if(id===cur)paint()};
 const SV={get(k){try{return JSON.parse(localStorage.getItem('arc_sv_'+k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem('arc_sv_'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('arc_sv_'+k)}catch(e){}}};
 const hide=id=>{M[id]=null;if(id===cur)paint()};
@@ -520,7 +522,7 @@ const g=G.race={score:0,key:'race0',app:true,title:_T_('Bolide'),labels:['',''],
  reset(){state='menu';pg=pb=false;touches={};gas=brake=false;
   show('race',_T_('Bolide'),_T_('Choisis ta zone')+'<span class="mb">'+STAGES.map((s,i)=>btn('st'+i,_T_(s.n)+'<br><small style="margin:0;font-size:12px">'+s.d+' · '+st.get('race'+i)+' m</small>')).join('')+'</span>');hud()},
  start(){if(!B3load){B3load=true;import('./games/bolide3d.js').then(m=>{try{B3=m.create(c)}catch(e){console.error('bolide3d',e);B3=null}}).catch(e=>console.error('bolide3d',e))}SG=STAGES[stg];g.key='race'+stg;const y=ground(100)-R;w1=P(100-DIST/2,y);w2=P(100+DIST/2,y);bd=P(100,y-BH);
-  camX=0;camY=0;pg=pb=false;touches={};gas=brake=false;fuel=1;coins=0;dist=0;state='ready';crashT=0;items=[];nextCoin=420;nextFuel=1400;fuelGap=1500;acc=0;still=0;ang=0;lastAng=0;airRot=0;spin=0;dustT=0;bestM=st.get('race'+stg);
+  camX=0;camY=Math.min(0,y-CH*.58);pg=pb=false;touches={};gas=brake=false;fuel=1;coins=0;dist=0;state='ready';crashT=0;items=[];nextCoin=420;nextFuel=1400;fuelGap=1500;acc=0;still=0;ang=0;lastAng=0;airRot=0;spin=0;dustT=0;bestM=st.get('race'+stg);
   g.score=0;show('race',_T_(SG.n),_T_('Appuie sur GAZ pour démarrer'));hud()},
  input(k){if(k==='rot'){TS.set(!TS.land);return}if(k==='gas+'||k==='right')pg=true;else if(k==='gas-'||k==='right-')pg=false;else if(k==='brake+'||k==='left')pb=true;else if(k==='brake-'||k==='left-')pb=false;upd()},
  pd(p,e){if(state!=='ready'&&state!=='play')return;touches[e.pointerId]=p.x>CW/2?'gas':'brake';upd()},
@@ -530,7 +532,7 @@ const g=G.race={score:0,key:'race0',app:true,title:_T_('Bolide'),labels:['',''],
  tick(dt){if(state!=='play'&&state!=='crash')return;acc+=dt;while(acc>=16.67){acc-=16.67;phys()}},
  draw(dt){if(!w1){x.fillStyle=SG.sky[0];x.fillRect(0,0,CW,CH);return}if(B3&&st.get('bolide2d')!==1){x.clearRect(0,0,CW,CH);try{B3.render({SG,ground,camX,camY,CW,CH,w1,w2,ang,spin,items})}catch(e){console.error('bolide3d',e);B3=null}}else drawScene();fx.draw(x,dt);drawHud()}};
 let B3=null,B3load=false;
-const TS=touchStage('v-race',c,[['brake',_T_('FREIN'),'tl tw'],['gas',_T_('GAZ'),'tj tw']],k=>g.input(k),(land,w,h)=>land?[Math.max(480,Math.min(820,Math.round(360*w/Math.max(1,h)))),360]:[400,440]);TS.onfit=()=>{CW=TS.W;CH=TS.H};
+const TS=touchStage('v-race',c,[['brake',_T_('FREIN'),'tl tw'],['gas',_T_('GAZ'),'tj tw']],k=>g.input(k),(land,w,h)=>land?[Math.max(480,Math.min(820,Math.round(360*w/Math.max(1,h)))),360]:[400,hJeu(400,440,640)]);TS.onfit=()=>{CW=TS.W;CH=TS.H};
 function upd(){const v=Object.values(touches);gas=pg||v.includes('gas');brake=pb||v.includes('brake');if(gas&&state==='ready'){state='play';hide('race');snd(200,.3,'sawtooth',.05,200)}}
 function con(a,b,L){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d/2;a.x+=dx*k;a.y+=dy*k;b.x-=dx*k;b.y-=dy*k}
 function phys(){

@@ -44,7 +44,7 @@ export const CSS = `
 .c3load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(#1c1917,#000)}
 .c3load b{font:900 30px Impact,'Arial Black',sans-serif;letter-spacing:2px}.c3prog{width:min(360px,60%);height:8px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden}.c3prog s{display:block;height:100%;width:0;background:linear-gradient(90deg,#b91c1c,#facc15);transition:width .2s}.c3load small{color:#a8a29e}
 /* HUD */
-.c3hud{position:absolute;left:calc(14px + var(--sl));top:10px;text-shadow:0 2px 4px #000;pointer-events:none}
+.c3hud{position:absolute;left:calc(12px + var(--sl));top:10px;padding:5px 13px 8px 11px;border-radius:14px;background:rgba(0,0,0,.45);text-shadow:0 2px 4px #000;pointer-events:none}
 .c3pos b{font:900 46px/1 Impact,'Arial Black',sans-serif;color:#fde047}.c3pos span{font:900 20px Impact,sans-serif;opacity:.8;margin-left:2px}
 .c3lap{font:800 14px Rubik,sans-serif;letter-spacing:1px;margin-top:2px}.c3time{font:600 13px ui-monospace,monospace;opacity:.85}
 .c3tr{position:absolute;right:calc(14px + var(--sr));top:10px;display:flex;gap:6px;align-items:flex-start}

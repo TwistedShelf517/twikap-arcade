@@ -1,5 +1,6 @@
 import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
+import { decor } from './decor.js';
 // Aventure : plateformer original. Kap traverse les mondes pour retrouver la princesse Lumi.
 export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
   const c = $('platC'), x = c.getContext('2d'), fx = FX(), T = 24, ROWS = 12;
@@ -9,7 +10,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   wrap.insertAdjacentHTML('beforeend', _T_('<div class="tc"><button class="tcb tl" data-t="left" aria-label="Gauche">◀</button><button class="tcb tr" data-t="right" aria-label="Droite">▶</button><button class="tcb tj" data-t="jump" aria-label="Sauter">⤒</button><button class="tcx" data-t="rot" aria-label="Plein écran">⤢</button></div>'));
   function fit() {
     if (land) { const r = wrap.getBoundingClientRect(), rotd = host.classList.contains('rot'), w = rotd ? r.height : r.width, h = rotd ? r.width : r.height; CH = 360; CW = Math.max(480, Math.min(820, Math.round(360 * (w / Math.max(1, h))))); }
-    else { CW = 384; CH = 460; }
+    else { CW = 384; CH = window.__hautJeu ? window.__hautJeu(384, 460, 640) : 460; } // écran haut : plus de ciel, pas de vide sous le jeu
     OY = CH - ROWS * T - (land ? 0 : 104); c._lw = CW; c._lh = CH; wrap.style.setProperty('--pa', CW + '/' + CH);
     const rr = c.getBoundingClientRect(), k = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * (rr.width || CW) / CW));
     c.width = Math.round(CW * k); c.height = Math.round(CH * k); x.setTransform(k, 0, 0, k, 0, 0);
@@ -226,11 +227,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
       // décor parallaxe : soleil, montagnes, collines, nuages, oiseaux, particules
       const tt = performance.now();
       if (th.n !== 'Château') { x.fillStyle = 'rgba(255,240,170,.35)'; x.beginPath(); x.arc(CW - 60, 46, 34 + Math.sin(tt / 700) * 3, 0, 7); x.fill(); x.fillStyle = '#fff7c2'; x.beginPath(); x.arc(CW - 60, 46, 22, 0, 7); x.fill(); }
-      x.fillStyle = th.n === 'Château' ? '#1e1b4b' : th.n === 'Banquise' ? '#cbd5e1' : th.n === 'Désert' ? '#f59e0b55' : '#64748b55';
-      x.beginPath(); x.moveTo(0, CH); for (let i = -1; i < CW / 90 + 2; i++) { const mx = i * 90 - (cam * .1 % 90); x.lineTo(mx, CH - 150 - ((i * 37 + Math.floor(cam * .1 / 90) * 37) % 60 + 60) * (CH > 400 ? 1.4 : 1)); x.lineTo(mx + 45, CH - 110); } x.lineTo(CW, CH); x.fill();
       if (th.n !== 'Château') { x.strokeStyle = '#1f2937'; x.lineWidth = 2; for (let i = 0; i < 3; i++) { const bx = ((tt / 30 + i * 170) % (CW + 80)) - 40, by = 70 + i * 22 + Math.sin(tt / 400 + i) * 6, w = Math.sin(tt / 120 + i) * 4; x.beginPath(); x.moveTo(bx - 7, by - w); x.quadraticCurveTo(bx - 3, by - 3, bx, by); x.quadraticCurveTo(bx + 3, by - 3, bx + 7, by - w); x.stroke(); } }
-      { const hg = x.createLinearGradient(0, CH - 100, 0, CH); hg.addColorStop(0, hex(th.hill, .12)); hg.addColorStop(1, hex(th.hill, -.25)); x.fillStyle = hg; }
-      for (let i = -1; i < 6; i++) { const hx = i * 160 - (cam * .3 % 160); x.beginPath(); x.ellipse(hx + 80, CH - 30, 110, 70, 0, Math.PI, 0); x.fill(); x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.ellipse(hx + 60, CH - 70, 60, 26, -.2, 0, 7); x.fill(); x.restore(); }
       if (th.n === 'Château') { x.fillStyle = '#fef9c3'; x.beginPath(); x.arc(300, 50, 18, 0, 7); x.fill(); }
       else { for (let i = 0; i < 4; i++) { const cx = (i * 140 - cam * .15) % 600, X = cx < -60 ? cx + 600 : cx, Y0 = 40 + i % 2 * 25;
           for (const [dx, dy, r] of [[0, 0, 16], [16, -6, 14], [30, 0, 13], [12, 4, 15]]) { const cg = x.createRadialGradient(X + dx - 4, Y0 + dy - 6, 2, X + dx, Y0 + dy, r); cg.addColorStop(0, 'rgba(255,255,255,.98)'); cg.addColorStop(.7, 'rgba(240,246,255,.85)'); cg.addColorStop(1, 'rgba(210,225,245,0)'); x.fillStyle = cg; x.beginPath(); x.arc(X + dx, Y0 + dy, r, 0, 7); x.fill(); } } }
@@ -238,6 +235,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
         for (let i = 0; i < 26; i++) { const sp = th.n === 'Banquise' ? .03 : .012, px = ((i * 97 + tt * sp * (i % 3 + 1) - cam * .2) % (CW + 20) + CW + 20) % (CW + 20) - 10, py = th.n === 'Banquise' ? ((i * 53 + tt * .04 * (1 + i % 2)) % CH) : (i * 61 % (CH - 40)) + Math.sin(tt / 900 + i) * 8;
           x.globalAlpha = th.n === 'Château' ? .4 + .4 * Math.sin(tt / 300 + i) : th.n === 'Banquise' ? .8 : .25; x.beginPath(); x.arc(px, py, th.n === 'Banquise' ? 1.8 : 1.4, 0, 7); x.fill(); }
         x.globalAlpha = 1; }
+      decor(x, th.n, cam, CW, OY + ROWS * T, c.width / CW, land ? 1 : 1 + Math.max(0, CH - 460) / 400); // trois plans de décor qui défilent à des vitesses différentes
       x.save(); x.translate(-Math.round(cam), OY);
       const c0 = Math.max(0, Math.floor(cam / T)), c1 = Math.min(cols - 1, c0 + Math.ceil(CW / T) + 1);
       for (let cy = 0; cy < ROWS; cy++) for (let cx = c0; cx <= c1; cx++) {

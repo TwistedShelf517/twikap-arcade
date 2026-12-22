@@ -994,12 +994,15 @@ async function admBans(env, uid, b) {
 
 const spinLast = new Map();
 // ---------- Appels : relais réseau et effacement des fiches ----------
-// relais Cloudflare (gratuit jusqu'à 1 000 Go par mois) pour les réseaux qui bloquent la connexion directe ; null = l'appli garde ses serveurs habituels
+// relais pour les réseaux qui bloquent la connexion directe : Cloudflare, ou un compte gratuit à nom et mot de passe fixes ; null = l'appli garde ses serveurs habituels
+const TURN_HOST = 'relay1.expressturn.com:3478';
 async function iceAct(env, uid) {
-  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return { ok: true, ice: null };
+  const cf = env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN;
+  if (!cf && !(env.TURN_USER && env.TURN_PASS)) return { ok: true, ice: null };
   const day = clockNow(Date.now()).day, q = await getDoc(env, 'vq/' + uid), n = str(q, 'cd') === day ? ival(q, 'cn') : 0;
   if (n >= 30) return { ok: true, ice: null };
   await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { cd: sv(day), cn: iv(n + 1) } }, updateMask: { fieldPaths: ['cd', 'cn'] } }]);
+  if (!cf) return { ok: true, ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: ['udp', 'tcp'].map(t => 'turn:' + TURN_HOST + '?transport=' + t), username: env.TURN_USER, credential: env.TURN_PASS }] };
   try {
     const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + env.TURN_KEY_ID + '/credentials/generate-ice-servers', { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 10800, customIdentifier: (await acctOf(uid)).slice(0, 32) }) });
     return { ok: true, ice: r.ok ? (await r.json()).iceServers : null };
