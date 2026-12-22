@@ -4,7 +4,7 @@ import { t as _T_ } from '../../i18n.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { genLevel, yAt, TYPE_NAMES, WORLD_W, rng, TYPES as TYPES_INF } from './level.js';
-import { charge, pret, sans, objet, decor, makeBoss, makeHero, makeBarrel, makeCrab, plankTex, palm, flipflop, SKINS, BOSSES } from './models.js';
+import { charge, pret, sans, objet, decor, makeBoss, makeHero, makeBarrel, makeCrab, makeBasket, plankTex, palm, flipflop, SKINS, BOSSES } from './models.js';
 import { Particles } from '../carnage/fx.js';
 import { CSS } from './style.js';
 import { makeMusic } from '../music.js';
@@ -47,7 +47,7 @@ export function launch(ctx = {}) {
   const tone = (f, d = .1, type = 'square', v = .06, slide = 0) => { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d); };
   const sfx = {
     jump: () => tone(320, .18, 'square', .05, 400), step: () => tone(90, .04, 'triangle', .03), coin: () => { tone(988, .07, 'square', .04); setTimeout(() => tone(1319, .12, 'square', .04), 60); },
-    smash: () => { tone(180, .2, 'sawtooth', .08, -120); tone(90, .3, 'square', .05, -40); }, die: () => { tone(500, .6, 'square', .07, -420); }, throw: () => tone(140, .15, 'triangle', .07, 60),
+    kick: () => tone(240, .12, 'sawtooth', .06, 260), smash: () => { tone(180, .2, 'sawtooth', .08, -120); tone(90, .3, 'square', .05, -40); }, die: () => { tone(500, .6, 'square', .07, -420); }, throw: () => tone(140, .15, 'triangle', .07, 60),
     win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .05), i * 110)), score: () => tone(1200, .06, 'triangle', .04), stomp: () => tone(60, .25, 'sine', .15, -20),
   };
   const music = makeMusic(ac, null, .32);
@@ -66,8 +66,10 @@ export function launch(ctx = {}) {
   let scene, fx, L, hero, H, boss, barrels = [], crabs = [], springs = [], items = [], rivets = [], holes = [], meshes = {};
   const stable = calme(); // pas de secousses si le joueur ou son téléphone les refuse
   let mode = 'menu', lvl = 1, lives = 3, score = 0, coinsRun = 0, bonus = 5000, bonusT = 0, throwT = 2, flipT = 0, t = 0, shake = 0, deadT = 0, winT = 0, barrelCount = 0, swatMax = 8;
-  const input = { l: 0, r: 0, u: 0, d: 0, j: 0 };
-  let jumpEdge = false;
+  const input = { l: 0, r: 0, u: 0, d: 0, j: 0, k: 0 };
+  let jumpEdge = false, kickEdge = false;
+  // basket : ramassée au 1er étage, gardée tout le niveau (même après une vie perdue) ; coup de pied court puis recharge
+  const KICK = .28, KICK_CD = 4; let basket = false, kickT = 0, kickCd = 0;
 
   function buildScene() {
     scene = new THREE.Scene();
@@ -144,7 +146,8 @@ export function launch(ctx = {}) {
     // objets
     items = L.items.map(it => {
       let m;
-      if (pret()) { m = new THREE.Group(); const o = objet(it.k === 'coin' ? 'piece' : it.k === 'swat' ? 'tapette' : 'glace'); if (it.k === 'swat') { o.scale.setScalar(.78); o.position.y = -.55; } else if (it.k === 'coin') o.scale.setScalar(1.12); m.add(o); }
+      if (pret()) { m = new THREE.Group(); const o = it.k === 'basket' ? makeBasket() : objet(it.k === 'coin' ? 'piece' : it.k === 'swat' ? 'tapette' : 'glace'); if (it.k === 'swat') { o.scale.setScalar(.78); o.position.y = -.55; } else if (it.k === 'coin') o.scale.setScalar(1.12); m.add(o); }
+      else if (it.k === 'basket') m = makeBasket();
       else if (it.k === 'coin') { m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .08, 18), new THREE.MeshStandardMaterial({ color: '#facc15', metalness: .8, roughness: .25, emissive: '#5a3d00' })); m.rotation.x = Math.PI / 2; }
       else if (it.k === 'swat') { m = new THREE.Group(); const h = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1, 6), new THREE.MeshStandardMaterial({ color: '#a16207' })); m.add(h); const n = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .07), new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#0a4a1a' })); n.position.y = .7; m.add(n); }
       else { m = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 12), new THREE.MeshStandardMaterial({ color: '#d4a373' })); c.rotation.x = Math.PI; m.add(c); const s = new THREE.Mesh(new THREE.SphereGeometry(.33, 12, 10), new THREE.MeshStandardMaterial({ color: '#f9a8d4' })); s.position.y = .5; m.add(s); }
@@ -169,7 +172,7 @@ export function launch(ctx = {}) {
     return out;
   }
   function liftY(lf, k) { const span = lf.ymax - lf.ymin, p = ((t * lf.speed + k * span / lf.n) % span + span) % span; return lf.ymin + p; }
-  const inHole = (g, x) => holes.some(h => Math.abs(h.y - g.yL) < .1 && Math.abs(h.x - x) < .55);
+  const inHole = (g, x) => holes.some(h => !h.neuf && Math.abs(h.y - g.yL) < .1 && Math.abs(h.x - x) < .55);
   function ground(x, y, up = .35, down = .55) {
     let best = null, by = -1e9;
     for (const s of surfaces()) { if (x < s.x0 || x > s.x1) continue; const sy = yAt(s, x); if (sy > y + up || sy < y - down) continue; if (inHole(s, x)) continue; if (sy > by) { by = sy; best = s; } }
@@ -186,7 +189,7 @@ export function launch(ctx = {}) {
   function startLevel(n, keepScore) {
     lvl = n; L = inf ? genLevel(n, { type: TYPES_INF[(Math.random() * 4) | 0], tier: Math.floor((n - 1) / 2), seed: (Date.now() & 0xffff) + n }) : genLevel(lvl);
     if (scene) { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-    buildScene(); resetRun();
+    basket = false; kickCd = 0; buildScene(); resetRun();
     bonus = L.type === 'rivets' ? 6000 : 5000; bonusT = 0; throwT = 2.2; flipT = L.flip || 0;
     mode = 'play'; t = 0; banner((inf ? '♾ ' : '') + TYPE_NAMES[L.type] + _T_(' · Niveau ') + lvl + (L.type !== 'rivets' && L.bossV ? ' · ' + BOSSES[L.bossV].n : ''), 2000);
     music.play(L.type === 'rivets' ? 'tongboss' : lvl % 2 ? 'tong0' : 'tong1');
@@ -197,7 +200,7 @@ export function launch(ctx = {}) {
     barrels = []; crabs = []; springs = [];
     H = { x: L.start.x, y: L.start.y, vx: 0, vy: 0, mode: 'walk', face: 1, swat: 0, ph: 0, fallY: 0, lad: null, inv: 1.2, cl: mode === 'dead', stepT: 0 };
     if (L.type === 'rivets' || L.type === 'ascenseurs') for (let k = 0; k < L.crabs; k++) spawnCrab(k);
-    deadT = 0; winT = 0;
+    deadT = 0; winT = 0; kickT = 0; jumpEdge = kickEdge = false; if (bonus <= 0) bonus = L.type === 'rivets' ? 6000 : 5000; // bonus épuisé : il repart, sinon la vie suivante est perdue aussitôt
     if (boss) { boss.g.position.y = L.boss.y + 2.95; boss.g.rotation.set(0, 0, 0); }
     hero.root.position.y = 0; hero.root.rotation.set(0, 0, 0);
   }
@@ -223,6 +226,9 @@ export function launch(ctx = {}) {
   }
   function updHero(dt) {
     const h = H; if (h.inv > 0) h.inv -= dt; if (h.swat > 0) { h.swat -= dt; if (h.swat <= 0) banner('', 0); }
+    if (kickCd > 0) kickCd -= dt; if (kickT > 0) kickT -= dt;
+    if (kickEdge && basket && kickCd <= 0 && h.swat <= 0) { kickT = KICK; kickCd = KICK_CD; sfx.kick(); }
+    for (const o of holes) if (o.neuf && (Math.abs(o.x - h.x) > .75 || Math.abs(o.y - h.y) > .3)) o.neuf = false; // le trou s'ouvre une fois le joueur passé
     const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
     if (h.mode === 'walk') {
       const g = ground(h.x, h.y);
@@ -234,10 +240,10 @@ export function launch(ctx = {}) {
       const g2 = ground(h.x, h.y); if (g2) h.y = yAt(g2, h.x); else { h.mode = 'fall'; h.vy = 0; h.fallY = h.y; h.vx = dir * 2; }
       if (dir) { h.ph += dt * 13; h.stepT -= dt; if (h.stepT <= 0) { h.stepT = .22; sfx.step(); } } else h.ph *= .8;
       if (jumpEdge && h.swat <= 0) { h.mode = 'jump'; h.vy = 8.7; h.vx = dir * 5.2 + cvv; h.fallY = h.y; sfx.jump(); for (let k = 0; k < 5; k++) fx.puff.add(h.x, h.y + .1, .3, (Math.random() - .5) * 2, .5, 0, .5, .4, 1.2, .95, .9, .8, .5); }
-      else if (input.u && h.swat <= 0) { const l = nearLadder(true); if (l) { h.mode = 'climb'; h.lad = l; h.x = l.x; } }
-      else if (input.d && h.swat <= 0) { const l = nearLadder(false); if (l) { h.mode = 'climb'; h.lad = l; h.x = l.x; h.y -= .05; } }
+      else if (input.u) { const l = nearLadder(true); if (l) { h.mode = 'climb'; h.lad = l; h.x = l.x; } }
+      else if (input.d) { const l = nearLadder(false); if (l) { h.mode = 'climb'; h.lad = l; h.x = l.x; h.y -= .05; } }
       // rivets
-      for (const r of rivets) if (r.on && Math.abs(r.x - h.x) < .45 && Math.abs(r.y - h.y) < .3) { r.on = false; r.m.visible = false; holes.push({ x: r.x, y: r.y }); score += 100; sfx.score(); popText('+100', r.x, r.y + 1); }
+      for (const r of rivets) if (r.on && Math.abs(r.x - h.x) < .45 && Math.abs(r.y - h.y) < .3) { r.on = false; r.m.visible = false; holes.push({ x: r.x, y: r.y, neuf: true }); score += 100; sfx.score(); popText('+100', r.x, r.y + 1); }
     } else if (h.mode === 'jump' || h.mode === 'fall') {
       const y0 = h.y; h.vy -= 26 * dt; h.y += h.vy * dt; h.x = Math.max(.4, Math.min(WORLD_W - .4, h.x + h.vx * dt));
       if (h.vy <= 0) { const s = landing(h.x, y0, h.y); if (s) { const sy = yAt(s, h.x); const drop = Math.max(h.fallY, y0) - sy; h.y = sy; if (h.mode === 'fall' && drop > 3.6) { die(); return; } if (h.mode === 'jump' && drop > 4.6) { die(); return; } h.mode = 'walk'; h.vy = 0; } }
@@ -259,6 +265,7 @@ export function launch(ctx = {}) {
         it.on = false; it.m.visible = false;
         if (it.k === 'coin') { coinsRun++; score += 50; sfx.coin(); burst(it.x, it.y, [1, .85, .2], 12); }
         else if (it.k === 'swat') { h.swat = swatMax; sfx.coin(); banner(_T_('TAPETTE ! Écrase les tonneaux'), 1300); burst(it.x, it.y, [.3, 1, .4], 18); }
+        else if (it.k === 'basket') { basket = true; kickCd = 0; for (const o of items) if (o.k === 'basket') { o.on = false; o.m.visible = false; } sfx.win(); banner(_T_('BASKET ! Casse les tonneaux'), 1800); burst(it.x, it.y, [.4, .8, 1], 22); hudKick(); }
         else { score += 800; sfx.win(); popText('+800', it.x, it.y + 1); burst(it.x, it.y, [1, .5, .8], 22); }
       }
     }
@@ -329,8 +336,9 @@ export function launch(ctx = {}) {
   function hitTest(o, i, rad, arr, j) {
     if (mode !== 'play') return;
     const dx = o.x - H.x, cy = o.y + rad;
-    if (H.swat > 0 && Math.abs(dx - H.face * .9) < 1.1 && Math.abs(cy - (H.y + 1)) < 1.4) { smash(o); if (arr) { scene.remove(o.g); arr.splice(j, 1); } else if (i >= 0) removeBarrel(i); return; }
-    if (Math.abs(dx) < .45 + rad && cy > H.y - .2 && cy < H.y + 1.8 && H.inv <= 0) { die(); return; }
+    const mur = H.mode === 'climb', casse = kickT > 0 ? Math.abs(dx - (mur ? 0 : H.face * .9)) < 1.5 && Math.abs(cy - (H.y + 1)) < 1.7 : H.swat > 0 && Math.abs(dx - (mur ? 0 : H.face * .9)) < (mur ? 1.3 : 1.1) && Math.abs(cy - (H.y + 1)) < 1.4;
+    if (casse) { smash(o); if (arr) { scene.remove(o.g); arr.splice(j, 1); } else if (i >= 0) removeBarrel(i); return; }
+    if (Math.abs(dx) < .22 + rad && cy > H.y && cy < H.y + 1.8 && H.inv <= 0) { die(); return; }
     if (!o.jumped && (H.mode === 'jump' || H.mode === 'fall') && Math.abs(dx) < .6 && H.y > o.y + rad * 2 - .1 && H.y < o.y + 3.2) { o.jumped = true; score += 100; sfx.score(); popText('+100', o.x, o.y + 2); }
   }
   function smash(o) { score += 300; sfx.smash(); shake = .25; popText('+300', o.x, o.y + 1.5); burst(o.x, o.y + .5, [1, .6, .2], 22); for (let k = 0; k < 6; k++) { const f = flipflop(['#ec4899', '#22d3ee', '#facc15'][k % 3], '#fff', .6); f.position.set(o.x, o.y + .6, .5); scene.add(f); debris.push({ m: f, vx: (Math.random() - .5) * 8, vy: 4 + Math.random() * 5, vr: (Math.random() - .5) * 12, life: 1.6 }); } }
@@ -404,6 +412,8 @@ export function launch(ctx = {}) {
     else if (h.mode === 'dead') { // coup reçu : il saute en tournant, bras et jambes écartés
       R.rotation.z += dt * 9; by = Math.max(0, R.position.y + (deadT > 1.6 ? 4 : -6) * dt); va(m.armL, -1.6, null, 1.1); va(m.armR, -1.6, null, -1.1); va(m.legL, .6, null, .5); va(m.legR, -.6, null, -.5); sy = 1; }
     if (h.swat > 0 && h.mode !== 'dead') m.armR.rotation.set(m.neuf ? -1.7 + Math.sin(t * 18) * 1.05 : -2.2 + Math.sin(t * 18) * 1.2, 0, 0);
+    if (kickT > 0 && h.mode !== 'dead') m.legR.rotation.x = -1.75 * Math.sin(Math.min(1, (1 - kickT / KICK) * 1.6) * Math.PI * .5 + (kickT < KICK * .35 ? .6 : 0));
+    if (m.basket) m.basket.visible = basket;
     if (h.mode !== 'dead') { m.legL.rotation.z *= 1 - k; m.legR.rotation.z *= 1 - k; }
     R.position.y = by; R.scale.set(1 + (1 - sy) * .6, sy, 1 + (1 - sy) * .6);
     m.swatter.visible = h.swat > 0 && (h.swat > 2 || Math.floor(t * 8) % 2 === 0);
@@ -434,7 +444,7 @@ export function launch(ctx = {}) {
       const live = mode === 'play';
       t += dt;
       if (live) {
-        updHero(dt); jumpEdge = false;
+        updHero(dt); jumpEdge = kickEdge = false;
         bonusT += dt; if (bonusT > 1.6) { bonusT = 0; bonus = Math.max(0, bonus - 100); if (bonus <= 0) die(); }
         if (L.flip) { flipT -= dt; if (flipT <= 0) { flipT = L.flip; for (const g of L.girders) if (g.cv) g.cv = -g.cv; } }
       }
@@ -460,22 +470,25 @@ export function launch(ctx = {}) {
   // ---------- HUD + contrôles ----------
   function hudBuild() {
     hudEl.innerHTML = _T_('<div class="tktop"><div><b class="tksc">0</b><small>SCORE</small></div><div><b class="tklv">') + lvl + _T_('</b><small>NIVEAU</small></div><div><b class="tkbo">5000</b><small>BONUS</small></div><div><b class="tkli">♥♥♥</b><small>VIES</small></div></div><div class="tkban"></div><button class="tkpause" data-a="pause">❚❚</button>');
-    pad.innerHTML = '<div class="tkdpad"><button data-k="u" class="u">▲</button><button data-k="l" class="l">◀</button><button data-k="r" class="r">▶</button><button data-k="d" class="d">▼</button></div><div class="tkmoney">' + fmt(save.money) + _T_(' $</div><button class="tkjump" data-k="j">SAUT</button>');
+    pad.innerHTML = '<div class="tkdpad"><button data-k="u" class="u">▲</button><button data-k="l" class="l">◀</button><button data-k="r" class="r">▶</button><button data-k="d" class="d">▼</button></div><div class="tkmoney">' + fmt(save.money) + _T_(' $</div><button class="tkkick" data-k="k" hidden><i></i><img src="' + (import.meta.env.BASE_URL || './') + 'c3d/t-basket.webp" alt="' + _T_('Basket') + '" draggable="false"></button><button class="tkjump" data-k="j">SAUT</button>');
     pad.querySelectorAll('[data-k]').forEach(b => {
       const k = b.dataset.k;
-      const dn = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('on'); input[k] = 1; if (k === 'j') jumpEdge = true; };
+      const dn = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('on'); input[k] = 1; if (k === 'j') jumpEdge = true; else if (k === 'k') kickEdge = true; };
       const up = () => { b.classList.remove('on'); input[k] = 0; };
       b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); b.addEventListener('contextmenu', e => e.preventDefault());
     });
+    hudKick();
   }
+  const hudKick = () => { const b = pad.querySelector('.tkkick'); if (b) b.hidden = !basket; };
   function hudUpd() {
     const q = s => hudEl.querySelector(s); if (!q('.tksc')) return;
     q('.tksc').textContent = fmt(score); q('.tklv').textContent = lvl; q('.tkbo').textContent = bonus; q('.tkbo').classList.toggle('low', bonus <= 1000);
     q('.tkli').textContent = '♥'.repeat(Math.max(0, lives));
+    const kb = basket && pad.querySelector('.tkkick'); if (kb) { kb.style.setProperty('--r', Math.max(0, kickCd / KICK_CD).toFixed(2)); kb.classList.toggle('wait', kickCd > 0); }
     const m = pad.querySelector('.tkmoney'); if (m) m.textContent = fmt(save.money + coinsRun * 10) + ' $';
   }
-  const kmap = { arrowleft: 'l', q: 'l', a: 'l', arrowright: 'r', d: 'r', arrowup: 'u', z: 'u', w: 'u', arrowdown: 'd', s: 'd', ' ': 'j' };
-  const kd = e => { const k = kmap[e.key.toLowerCase()]; if (!k || mode === 'menu') return; if (k === 'j' && !input.j) jumpEdge = true; input[k] = 1; e.preventDefault(); };
+  const kmap = { arrowleft: 'l', q: 'l', a: 'l', arrowright: 'r', d: 'r', arrowup: 'u', z: 'u', w: 'u', arrowdown: 'd', s: 'd', ' ': 'j', x: 'k', e: 'k' };
+  const kd = e => { const k = kmap[e.key.toLowerCase()]; if (!k || mode === 'menu') return; if (k === 'j' && !input.j) jumpEdge = true; if (k === 'k' && !input.k) kickEdge = true; input[k] = 1; e.preventDefault(); };
   const ku = e => { const k = kmap[e.key.toLowerCase()]; if (k) input[k] = 0; };
   addEventListener('keydown', kd); addEventListener('keyup', ku);
 

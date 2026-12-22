@@ -10,9 +10,9 @@ export { yAt };
 
 export function genLevel(lvl, o = {}) {
   const type = o.type || TYPES[(lvl - 1) % 4], tier = o.tier != null ? o.tier : Math.floor((lvl - 1) / 4), r = rng((o.seed || lvl) * 7919 + 3);
-  const d = Math.min(1, tier * .22 + ((lvl - 1) % 4) * .04);
+  const e = tier * 4 + (lvl - 1) % 4, m = Math.min(1, e / 28); // m : difficulté, de 0 (niveau 1) à 1 (niveau 29), montée douce
   const L = { type, lvl, tier, bossV: tier % 4, girders: [], lifts: [], ladders: [], items: [], rivets: [], crabs: 0, springs: false, bucket: null,
-    throwT: Math.max(1.05, 2.7 - tier * .35 - ((lvl - 1) % 4) * .05), barrelSpeed: 4.6 + tier * .7, ladderP: .22 + d * .35, wildP: .06 + d * .14, time: 6000 };
+    throwT: 4.1 - m * 2.6, barrelSpeed: 3.5 + m * 3.1, ladderP: .1 + m * .3, wildP: e < 4 ? 0 : .02 + m * .16, time: 6000 };
   const lad = (x, gb, gt, broken) => L.ladders.push({ x, yb: yAt(gb, x), yt: yAt(gt, x), broken: !!broken });
   const jitter = (a, b) => a + (b - a) * r();
 
@@ -90,6 +90,9 @@ export function genLevel(lvl, o = {}) {
     L.items.push({ k: 'swat', x: 13, y: 8.2 }, { k: 'swat', x: 13, y: 20.2 });
     L.crabs = 3 + Math.min(4, tier); L.throwT = 99;
   }
+  // basket à casser les tonneaux : au 1er étage, gardée jusqu'à la fin du niveau (deux places possibles sur la Jetée, une seule basket)
+  const bk = { plage: [[10, 1]], jetee: [[5.5, 1], [20.5, 2]], ascenseurs: [[2.4, 2]], rivets: [[10.5, 1]] }[type];
+  for (const [x, i] of bk) L.items.push({ k: 'basket', x, y: yAt(L.girders[i], x) + 1.1 });
   // pièces le long des poutres
   for (const g of L.girders) { if (g.kind) continue; const n = Math.floor((g.x1 - g.x0) / 5); for (let k = 0; k < n; k++) { if (r() < .55) { const x = g.x0 + 2 + k * 5 + r() * 2; if (x < g.x1 - 1) L.items.push({ k: 'coin', x, y: yAt(g, x) + 1.1 }); } } }
   if (r() < .7) { const g = L.girders[2 + (r() * (L.girders.length - 4) | 0)]; if (g && !g.kind) L.items.push({ k: 'bonus', x: (g.x0 + g.x1) / 2, y: yAt(g, (g.x0 + g.x1) / 2) + 1.2 }); }

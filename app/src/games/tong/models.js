@@ -5,7 +5,7 @@ import { glb, lis, forme, vc } from '../glb3d.js';
 
 // ---------- pièces Blender ----------
 let T = null; // { h: héros, b: tong géante, o: objets } ; null = fichiers absents, on garde les modèles en code
-export const charge = () => T ? Promise.resolve() : Promise.all(['tong-heros', 'tong-boss', 'tong-objets'].map(glb)).then(([h, b, o]) => { T = { h, b, o }; }).catch(() => {});
+export const charge = () => T ? Promise.resolve() : Promise.all(['tong-heros', 'tong-boss', 'tong-objets'].map(glb)).then(async ([h, b, o]) => { T = { h, b, o, k: await glb('tong-basket').catch(() => null) }; }).catch(() => {});
 export const pret = () => !!T, sans = () => { T = null; };
 const MT = {}, mt = k => MT[k] || (MT[k] = k === 'lum' ? vc('MeshBasicMaterial', {}) : vc('MeshStandardMaterial', k === 'metal' ? { metalness: .85, roughness: .28, envMapIntensity: 1.5 } : { roughness: .62 }));
 const col = c => new THREE.Color(c);
@@ -126,13 +126,14 @@ export const SKINS = [
   { id: 'neon', name: _T_('Néon TM'), price: 1600, shirt: '#ec4899', pants: '#22d3ee', cap: '#a855f7', skin: '#e9b48f' },
   { id: 'mika', name: _T_('Mika'), price: 1200, shirt: '#a78bfa', pants: '#4c1d95', cap: '#f472b6', skin: '#f6caa8' },
 ];
+const chausse = leg => { const b = makeBasket(); b.scale.setScalar(.5); b.position.set(0, -.6, .08); b.visible = false; leg.add(b); return b; };
 export function makeHero(skin) {
   const s = SKINS.find(k => k.id === skin) || SKINS[0];
   if (T) {
     const g = new THREE.Group(), root = new THREE.Group(), t = { haut: col(s.shirt), bas: col(s.pants), peau: col(s.skin), chapeau: col(s.cap) }, M = k => s.id === 'gold' && k === 'mat' ? MT.or || (MT.or = vc('MeshStandardMaterial', { metalness: .3, roughness: .4, envMapIntensity: 1.3 })) : mt(k), P = (n, c) => bloc(T.h, [n, 'a_' + s.id + '_' + n], t, c, M);
     const torso = P('torse'), head = P('tete'), armL = P('bras_g'), armR = P('bras_g', -1), legL = P('jambe_g'), legR = P('jambe_g', -1), sw = bloc(T.h, ['tapette']);
     sw.position.set(-.095, -.5, .06); sw.rotation.x = Math.PI - .25; sw.scale.setScalar(.85); sw.visible = false; armR.add(sw); root.add(torso, head, armL, armR, legL, legR); g.add(root); g.scale.setScalar(1.12);
-    return { g, root, head, torso, armL, armR, legL, legR, swatter: sw, neuf: true };
+    return { g, root, head, torso, armL, armR, legL, legR, swatter: sw, basket: chausse(legR), neuf: true };
   }
   const g = new THREE.Group(), root = new THREE.Group(); g.add(root);
   const m = { shirt: std(s.shirt), pants: std(s.pants), skin: std(s.skin, { roughness: .7 }), cap: std(s.cap), dark: std('#1f2937'), glass: std('#0f172a', { roughness: .1, metalness: .6 }) };
@@ -153,7 +154,7 @@ export function makeHero(skin) {
   const net = new THREE.Mesh(new THREE.BoxGeometry(.55, .55, .06), std('#22c55e', { transparent: true, opacity: .85 })); net.position.y = 1.15; sw.add(net);
   sw.position.y = -.55; sw.visible = false; armR.add(sw);
   shadowAll(g);
-  return { g, root, head, torso, armL, armR, legL, legR, swatter: sw };
+  return { g, root, head, torso, armL, armR, legL, legR, swatter: sw, basket: chausse(legR) };
 }
 
 // ---------- tonneau rempli de tongs ----------
@@ -172,6 +173,14 @@ export function makeBarrel(kind = 0) {
 }
 let _bt = null;
 function barrelTex() { return _bt || (_bt = cv(128, 64, x => { x.fillStyle = '#a0622d'; x.fillRect(0, 0, 128, 64); for (let i = 0; i < 128; i += 11) { x.fillStyle = 'rgba(60,30,10,.5)'; x.fillRect(i, 0, 2, 64); } for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '40,20,5' : '200,140,80'},.15)`; x.fillRect(Math.random() * 128, Math.random() * 64, 6, 1); } })); }
+
+// ---------- basket (casse les tonneaux) ----------
+export function makeBasket() {
+  if (T && T.k) { const g = new THREE.Group(); g.add(bloc(T.k, ['basket'])); return g; }
+  const g = new THREE.Group(), box = (w, h, d, c, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std(c)); m.position.set(0, y, z); g.add(m); };
+  box(.36, .12, .95, '#ffffff', -.24, 0); box(.32, .2, .9, '#ef4444', -.08, 0); box(.3, .26, .42, '#ef4444', .13, -.22); box(.2, .04, .3, '#ffffff', .06, .14);
+  return shadowAll(g);
+}
 
 // ---------- crabe ----------
 export function makeCrab() {
