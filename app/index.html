@@ -286,9 +286,9 @@ html.th-light #appv[data-app=social]{--abg:#eef5f4;--acc:#0f766e;--abtn:#d3ebe7;
 html.th-light #appv[data-app=settings]{--abg:#f1f5f9;--acc:#2563eb;--abtn:#e2e8f0;color:#0f172a}
 html.th-light #appv[data-app=social] .aback,html.th-light #appv[data-app=social] .aic,html.th-light #appv[data-app=social] .qbtn,html.th-light #appv[data-app=settings] .aback,html.th-light #appv[data-app=settings] .qbtn{color:#0b2321}
 html.th-light .sbox,html.th-light .stabs,html.th-light .chips button,html.th-light .seg,html.th-light .rlist li,html.th-light .row,html.th-light .pcard,html.th-light .stats div,html.th-light .soc.chat .chead2,html.th-light .pc{background:#fff;color:#0b2321;box-shadow:0 1px 3px #0b23211a}
-html.th-light .chips button.on{background:#14b8a6;color:#fff}html.th-light .seg button.on,html.th-light .stabs button.on{background:#d3ebe7;color:#0b2321}
+html.th-light .chips button.on{background:#0f766e;color:#fff}html.th-light .pt{color:#0f766e}html.th-light .seg button{color:#4b6b67}html.th-light .rk:not(.r0):not(.r1):not(.r2){color:#4b6b67}html.th-light .freq>b{color:#0b5e57}html.th-light .ptx{color:#4d6662}html.th-light .ptx.on{color:#0f766e}html.th-light .bub:not(.mine) small{color:#55625f;opacity:1}html.th-light .seg button.on,html.th-light .stabs button.on{background:#d3ebe7;color:#0b2321}
 html.th-light .stabs button{color:#4b6b67}html.th-light .stabs button.play svg{box-shadow:0 6px 16px rgba(20,184,166,.35),0 0 0 5px #fff}
-html.th-light .rlist li.me{background:#ccfbf1}html.th-light .mut,html.th-light .nm small,html.th-light .stats div,html.th-light .chwho small{color:#5b7470}html.th-light .stats b,html.th-light .code{color:#0b2321}
+html.th-light .rlist li.me{background:#ccfbf1}html.th-light .mut,html.th-light .nm small,html.th-light .stats div,html.th-light .chwho small{color:#4d6662}html.th-light .stats b,html.th-light .code{color:#0b2321}
 html.th-light .soc h4{color:#0f766e}html.th-light .lab{color:#24413e}
 html.th-light .lab input,html.th-light .send input,html.th-light textarea.bio-in{background:#fff;color:#0b2321;border-color:#b9d9d4}
 html.th-light .sb{background:#d3ebe7;color:#0b2321}html.th-light .sb.ok{background:#14b8a6;color:#fff}html.th-light .sb.no{background:#fee2e2;color:#991b1b}
@@ -872,6 +872,8 @@ html.vpshort{--sab:0px}
 @media (max-width:389px){#appv[data-app=social] .atitle{display:none}}
 /* pendant un jeu et dans les Paramètres : pas de boutons TWIKAP+, Profil ni Vote, la place revient au titre */
 #appv:not([data-app=social]) .awh.inapp{display:none}
+/* Paramètres › Texte plus grand : Social (sauf la roue), Paramètres, cartes et fenêtres ; les jeux gardent leur taille */
+html.bigtxt .spane:not(.sw),html.bigtxt #v-settings>div,html.bigtxt .pc,html.bigtxt .newsc,html.bigtxt .bugc,html.bigtxt .vcard{zoom:1.17}
 #appv:not([data-app=social]) .atitle{flex:0 0 auto;max-width:72%}#appv:not([data-app=social]) .ascore{flex:1 1 0;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:339px){.awh.inapp.vt span{display:none}.awh.inapp.vt{padding:0 9px}}
 @media (max-width:370px){.stabs{gap:2px}.stabs button{font-size:10px}}
