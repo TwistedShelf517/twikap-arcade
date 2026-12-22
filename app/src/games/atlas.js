@@ -13,7 +13,7 @@ export function atlas(src, { e, i: P }) {
   };
   const A = {
     get ok() { return ok; },
-    charge() { if (im) return; im = new Image(); const pret = () => { ok = true; }; im.onload = () => { im.decode ? im.decode().then(pret, pret) : pret(); }; im.onerror = () => { im = null; }; im.src = src; },
+    charge() { if (im) return; im = new Image(); const pret = () => { ok = true; }; im.onload = () => { im.decode ? im.decode().then(pret, pret) : pret(); }; im.onerror = () => { setTimeout(() => { im = null; }, 5000); }; im.src = src; },
     // à appeler au début de chaque image, avec les pixels réels par point de jeu ; répond true quand l'atlas est prêt
     fin(v) { if (Math.abs(v - k) > .01) { k = v; C.clear(); } if (!ok) A.charge(); return ok; },
     // image prête à recopier ; s : agrandissement, m : miroir, b : couleur posée par-dessus (coup reçu)

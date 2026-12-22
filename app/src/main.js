@@ -264,7 +264,7 @@ function step(){
  if(grid[0].every(t=>t&&t.v!==curV)){state='over';hud();window.__adRound&&window.__adRound();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);
   if(!undos)SV.del('g2048'+mode);show('g2048',_T_('Plus de place ! ')+g.score+_T_(' pts'),(undos&&snap?_T_('B pour annuler le dernier coup (')+undos+_T_(undos>1?' restants':' restant')+')':_T_('Plus d’annulation possible'))+'<span class="mb">'+btn(mode,_T_('Rejouer'))+btn('menu',_T_('Menu'))+'</span>')}
  else save2048()}
-function undo(){if(!snap||busy||state==='menu'||state==='win')return;if(undos<=0){fx.text(150,TOP+150,_T_('Plus d’annulation !'),'#ff8fab',22);snd(110,.15,'sawtooth',.05);return}undos--;updUndo();grid=snap.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=snap.s;curV=snap.c;nextV=snap.n;minV=snap.minV;nextMile=snap.nextMile;nt=snap.nt;snap=null;state='play';hide('g2048');updNext();updSide();hud();snd(400,.1,'triangle',.05,-200);save2048()}
+function undo(){if(!snap||busy||state==='menu'||state==='win')return;if(undos<=0){fx.text(150,TOP+150,_T_('Plus d’annulation !'),'#ff8fab',22);snd(110,.15,'sawtooth',.05);return}undos--;updUndo();grid=snap.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=g._ls=snap.s;curV=snap.c;nextV=snap.n;minV=snap.minV;nextMile=snap.nextMile;nt=snap.nt;snap=null;state='play';hide('g2048');updNext();updSide();hud();snd(400,.1,'triangle',.05,-200);save2048()}
 msgEl.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&&cur==='g2048')g.start(b.dataset.mode)});
 }
 
@@ -2011,10 +2011,10 @@ area.addEventListener('pointerup',e=>{if(!cur)return;const gg=G[cur];if(gg.pd){i
  send(k)})}
 document.querySelectorAll('.pad [data-k]').forEach(btn=>{
  const k=btn.dataset.k;let t1,t2;const stop=()=>{clearTimeout(t1);clearInterval(t2)};
- btn.addEventListener('pointerdown',e=>{e.preventDefault();stop();send(k);
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();stop();btn._a=!cur&&k==='a';if(btn._a)return;send(k); // accueil : A agit au relâchement, sinon le même appui touche la fenêtre qui s'ouvre
   if(cur==='blocs'&&(k==='left'||k==='right'||k==='down'))t1=setTimeout(()=>{t2=setInterval(()=>send(k),55)},170)});
  for(const v of['pointerup','pointerleave','pointercancel'])btn.addEventListener(v,stop);
- btn.addEventListener('click',e=>{if(e.detail===0)send(k)})});
+ btn.addEventListener('click',e=>{if(e.detail===0||btn._a){btn._a=false;send(k)}})});
 for(const bar of [$('xb'),$('xb2')]){
  bar.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');if(!b||!cur)return;e.preventDefault();const k=b.dataset.k;
   if('hold' in b.dataset){send(k+'+');try{b.setPointerCapture(e.pointerId)}catch(_){}const up=()=>{send(k+'-');b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',up)};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}else send(k)});
@@ -2177,6 +2177,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&G[cur
 // bandeau « statistiques anonymes » : une seule fois, hors des jeux, quand aucune fenêtre n'est ouverte
 setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);
 let last=performance.now();
-function loop(t){const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}requestAnimationFrame(loop)}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}}
 requestAnimationFrame(loop);
 }

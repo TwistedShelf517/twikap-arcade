@@ -79,7 +79,7 @@ function kap(x, { p, state, map, T, cols }, D, t) {
   const n = state === 'win' ? 'v' + (1 + Math.floor(t / 280) % 2) : !p.on ? (p.vy < 0 ? 'saut' : 'chute') : v > .35 ? 'c' + Math.floor(p.walk / 7) % 8 : t % 3100 < 140 ? 'rf' : 'r' + (1 + Math.floor(t / 520) % 2);
   // sous un bloc, il se tasse au lieu de passer la tête au travers ; à l'atterrissage, petit rebond
   let s = 1; const cy = Math.floor((p.y - 1) / T);
-  for (let cx = Math.floor(p.x / T); cx <= Math.floor((p.x + p.w - 1) / T); cx++) if (cx >= 0 && cx < cols && cy >= 0 && map[cy][cx] && map[cy][cx] !== 3) s = Math.min(s, Math.max(.68, (Y - (cy + 1) * T) / H));
+  for (let cx = Math.floor(p.x / T); cx <= Math.floor((p.x + p.w - 1) / T); cx++) if (cx >= 0 && cx < cols && map[cy] && map[cy][cx] && map[cy][cx] !== 3) s = Math.min(s, Math.max(.68, (Y - (cy + 1) * T) / H));
   const a = (t - tSol) / 150; if (s === 1 && a < 1 && state === 'play') s = 1 - .13 * Math.sin(a * Math.PI);
   if (p.on) ombre(x, X, Y, 9);
   if (s < 1) { x.save(); x.translate(X, Y); x.scale(1 + (1 - s) * .5, s); IM.d(x, 'kap_' + n, 0, .5, 1, g); x.restore(); }

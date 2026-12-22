@@ -554,7 +554,7 @@ export function launch(ctx = {}) {
   function close() {
     clearTimeout(goT); document.removeEventListener('visibilitychange', onVis); alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
     removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
-    audio.stop(); renderer.dispose(); root.remove(); document.documentElement.style.background = bg0[0]; document.body.style.background = bg0[1]; window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
+    audio.stop(); renderer.dispose(); renderer.forceContextLoss(); root.remove(); document.documentElement.style.background = bg0[0]; document.body.style.background = bg0[1]; window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
   }
   window.__c3dBack = back; window.__c3d = { race: () => race, save, close };
   const onVis = () => { if (document.hidden) { if (race && mode === 'race' && !paused && !resultsShown) pauseUI(); audio.pause(); } else if (!race || !paused || net) audio.resume(); };

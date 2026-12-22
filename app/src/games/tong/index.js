@@ -532,9 +532,10 @@ export function launch(ctx = {}) {
   function close() {
     alive = false; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', onVis); removeEventListener('resize', onRz); music.stop();
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    renderer.dispose(); root.remove(); try { ac && ac.close(); } catch (e) {} window.__tkBack = null; window.__tk = null; ctx.onExit && ctx.onExit();
+    renderer.dispose(); renderer.forceContextLoss(); root.remove(); try { ac && ac.close(); } catch (e) {} window.__tkBack = null; window.__tk = null; ctx.onExit && ctx.onExit();
   }
   window.__tkBack = back; window.__tk = { get H() { return H; }, get L() { return L; }, get mode() { return mode; }, get barrels() { return barrels; }, close };
-  charge().then(() => { if (!alive) return; hudBuild(); try { menu(); } catch (e) { console.error('tong', e); sans(); scene = null; menu(); } raf = requestAnimationFrame(frame); });
+  Promise.race([charge(), new Promise(ok => setTimeout(ok, 6000))]).then(() => { if (!alive) return; hudBuild(); // réseau trop lent : modèles de secours
+    try { menu(); } catch (e) { console.error('tong', e); sans(); scene = null; menu(); } raf = requestAnimationFrame(frame); });
   return { close, back };
 }

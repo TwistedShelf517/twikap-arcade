@@ -76,13 +76,15 @@ export function ideesMake(c) {
   // La partie normale sauvegardée est mise de côté ; tout est remis en place quand on rouvre le jeu normalement, ou au prochain lancement.
   // arc_apart = { id : jeu, sv : sauvegarde normale, jour : date si c'est la partie du jour } ; arc_sv_jour = { d, sv } : partie du jour commencée
   let P = null; // défi en cours : { id : jeu, k : record, df : { id, f, v }, att : score prêt à partir (2048, tant qu'on peut annuler un coup), t0 }
+  const cleR = id => (id === 'g2048' ? 'g2048i' : id), avance = t => { try { return JSON.parse(t).s | 0; } catch (e) { return 0; } }; // chrono du jeu ; score d'une partie sauvegardée
   function normal(lancement) {
     const o = lis('arc_apart', null), k = o && SAUVE[o.id]; ecris('arc_apart', null);
-    if (k && o.jour) { const s = localStorage.getItem(k); ecris('arc_sv_jour', s ? { d: o.jour, sv: s } : null); ecris(k, null); } if (k && o.sv) ecris(k, o.sv);
+    if (k && o.jour) { const s = localStorage.getItem(k); ecris('arc_sv_jour', s ? { d: o.jour, sv: s } : null); ecris(k, null); }
+    if (k && o.sv && !(o.fini && avance(localStorage.getItem(k)) > avance(o.sv))) { ecris(k, o.sv); if (o.rt) rt[cleR(o.id)] = o.rt; } // après un défi, on garde la partie la plus avancée
     for (const id of ['snake', ...Object.keys(SAUVE)]) { const g = G[id]; if (!g || !(g.hz || (k && o.id === id && o.sv))) continue; if (g.hz) { g.hz = null; g.key = id === 'g2048' ? 'g2048i' : undefined; } if (!lancement) g.reset(); }
   }
   function deCote(id, jour) {
-    normal(); const k = SAUVE[id]; if (!k) return; ecris('arc_apart', { id, sv: localStorage.getItem(k) || '', jour }); ecris(k, null);
+    normal(); const k = SAUVE[id]; if (!k) return; ecris('arc_apart', { id, sv: localStorage.getItem(k) || '', jour, rt: rt[cleR(id)] }); ecris(k, null);
     if (jour) { const s = lis('arc_sv_jour', null); if (s && s.d === jour) ecris(k, s.sv); }
   }
   normal(true);
@@ -90,7 +92,7 @@ export function ideesMake(c) {
   window.__ouvre = id => { if (!entree && ((G[id] && G[id].hz) || (lis('arc_apart', null) || {}).id === id)) normal(); };
   // une partie normale en pause et pas sauvegardée (Snake, Astro…) serait perdue : on demande d'abord
   function siPause(id, k, va) {
-    if (SAUVE[id] || (G[id] && G[id].hz) || !M[id] || M[id][0] !== _T_('Pause')) { va(); return; }
+    if (SAUVE[id] || (G[id] && G[id].hz) || (M[id] ? M[id][0] !== _T_('Pause') : !(G[id] && G[id].score > 0))) { va(); return; }
     chooser('<h3 class="chx2">' + _T_('Partie en pause') + '</h3><p>' + _T_('Ta partie de {0} en cours sera perdue.', jeu(k)) + '</p><button class="sbig" data-c="oui">' + _T_('Jouer quand même') + '</button>', (a, d) => { if (a === 'oui') { d.remove(); va(); } });
   }
   function jouer(mid, f) {
@@ -105,6 +107,7 @@ export function ideesMake(c) {
   }
   function repond(v) {
     const { id, k, df, t0 } = P, s = id === 'tong' ? (Date.now() - t0) / 1000 : (rt[k] || [0])[0] + 1; P.df = null; P.att = null; P.res = { f: df.f, v, but: df.v };
+    { const o = lis('arc_apart', null); if (o && !o.jour && SAUVE[o.id]) { ecris(SAUVE[o.id], null); o.fini = 1; ecris('arc_apart', o); } }
     attends(df.id, 'defi', { op: 'rep', f: df.f, id: df.id, v, d: [Math.ceil(s)] }, c.uid()); if (v > df.v) { chord([523, 659, 784, 1047, 1319], 80, .12); buzz([30, 40, 80]); }
   }
   window.__quitte = id => { if (G[id] && G[id].hz) noteJour(id); if (P && P.id === id) { if (P.att != null && M[id]) repond(P.att); P = null; } tuile(); };
@@ -112,7 +115,7 @@ export function ideesMake(c) {
   // ---------- partie du jour ----------
   let decal = 0, JR = null; // écart entre l'heure du serveur et celle du téléphone ; dernier classement reçu
   const auj = () => clockNow(Date.now() + decal).day, monJour = d => { const o = lis('arc_jourx', null); return o && o.d === d ? o.v : 0; }; // arc_jourx = { d, v } : mon meilleur score du jour
-  function recuJour(r) { if (!r || !r.ok || !Array.isArray(r.l)) return; if (Math.abs(r.t - Date.now()) > 60e3) decal = r.t - Date.now(); JR = r; tuile(); majJour(); }
+  function recuJour(r) { if (!r || !r.ok || !Array.isArray(r.l)) return; decal = r.t - Date.now(); JR = r; tuile(); majJour(); }
   // garde mon meilleur score et l'envoie (st « jour » et arc_rr.jour = [score, secondes] sont tenus par hud(), comme un record)
   function noteJour(id) {
     const d = G[id].jr, r = lis('arc_rr', {}).jour, v = st.get('jour'); if (!r || r[0] !== v || v <= monJour(d)) return;
