@@ -385,7 +385,6 @@ function pick(odds) {
 }
 // ---------- Admin (Luca) : offrir des Éclats à un joueur avec son code ami (concours TikTok…) ----------
 // Seule l'empreinte SHA-256 de la clé admin est ici : la clé elle-même n'est que sur le téléphone de l'admin.
-const ADMIN_H = '3f227bb33eaadc324bf669b3d3e47b7480000342e2b1a2847eadeae53efa0688';
 const admFail = new Map();
 async function sha256hex(x) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(x))), v => v.toString(16).padStart(2, '0')).join(''); }
 // Anti-spam fiable : limites de Cloudflare partagées entre toutes les copies du serveur (par ville de Cloudflare).
@@ -404,12 +403,12 @@ function wsForward(req, uid, proto) {
   return new Request(u.toString(), { headers: h });
 }
 const wsResp = (req, client) => new Response(null, { status: 101, webSocket: client, headers: req.headers.get('X-Proto') === 'twk' ? { 'Sec-WebSocket-Protocol': 'twk' } : {} });
-// Si le secret ADMIN_KEY (longue clé) est installé sur le serveur, il remplace l'ancienne clé dont l'empreinte est publique dans le code
+// Accès admin : seulement avec le secret ADMIN_KEY (16 caractères minimum) installé sur le serveur
 let ADMIN_SECRET = '', ADMIN_ENV = null, admLien = null;
 async function isAdmin(uid, key) {
   const n = admFail.get(uid) || 0; if (n >= 8) return false;
   const norm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), h = await sha256hex(norm(key)), longue = norm(ADMIN_SECRET).length >= 16;
-  const ok = longue ? h === (await sha256hex(norm(ADMIN_SECRET))) && (await adminCompte(uid, h)) : h === ADMIN_H;
+  const ok = longue && h === (await sha256hex(norm(ADMIN_SECRET))) && (await adminCompte(uid, h));
   if (!ok) admFail.set(uid, n + 1);
   return ok;
 }
@@ -1016,7 +1015,7 @@ async function admBans(env, uid, b) {
 const spinLast = new Map();
 // ---------- Appels : relais réseau et effacement des fiches ----------
 // relais pour les réseaux qui bloquent la connexion directe : Cloudflare, ou un compte gratuit à nom et mot de passe fixes ; null = l'appli garde ses serveurs habituels
-const TURN_HOST = 'relay1.expressturn.com:3478';
+const TURN_HOST = 'free.expressturn.com:3478';
 async function iceAct(env, uid) {
   const cf = env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN;
   if (!cf && !(env.TURN_USER && env.TURN_PASS)) return { ok: true, ice: null };
