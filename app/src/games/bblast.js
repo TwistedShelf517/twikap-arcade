@@ -1,5 +1,6 @@
 import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
+import { cube } from './cube.js';
 // Block Blast : place les pièces sur la grille 8x8, complète lignes et colonnes
 // Style « bonbons dans l'espace » : fond violet étoilé, blocs brillants, gros score, explosions en vague
 export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud }) {
@@ -175,7 +176,8 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
   const cache = new Map();
   const dpr = () => { try { const t = x.getTransform(); return Math.max(1, Math.min(4, Math.hypot(t.a, t.b))); } catch (e) { return 2; } };
   function candyImg(col, s) {
-    const k = dpr(), S = Math.max(8, Math.round(s)), id = col + S + '@' + k;
+    const k = dpr(), S = Math.max(8, Math.round(s)), cu = cube(col, S, k); if (cu) return cu; // dessin ci-dessous : seulement si l'image manque
+    const id = col + S + '@' + k;
     let im = cache.get(id); if (im) return im;
     im = document.createElement('canvas'); im.width = Math.ceil(S * k); im.height = Math.ceil(S * k);
     const q = im.getContext('2d'); q.scale(k, k);

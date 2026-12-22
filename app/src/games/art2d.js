@@ -1,5 +1,6 @@
 // Dessins 2D « réalistes » partagés : blocs vernis, herbe, espace, bois, pierre, verre…
 // Tout est pré-dessiné une fois dans des canvas hors écran (à la résolution réelle de l'écran), puis recopié : rapide sur téléphone.
+import { cube } from './cube.js';
 const cache = new Map();
 const dprOf = ctx => { try { const t = ctx.getTransform(); return Math.max(1, Math.min(4, Math.hypot(t.a, t.b))); } catch (e) { return 2; } };
 function off(key, w, h, k, draw) {
@@ -22,7 +23,7 @@ export const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h /
 
 // Bloc vernis : biseau, dégradé, reflet brillant, ombre portée douce
 export function gem(ctx, X, Y, s, col, o = {}) {
-  const k = dprOf(ctx), r = o.r ?? .2;
+  const k = dprOf(ctx), r = o.r ?? .2, cu = cube(col, Math.round(s), k, o.flat); if (cu) { ctx.drawImage(cu, X, Y, s, s); return; } // dessin ci-dessous : seulement si l'image manque
   const im = off('gem' + col + r + (o.flat ? 'f' : ''), s, s, k, (x, w) => {
     const p = Math.max(1, w * .045), q = w - 2 * p, rr = w * r;
     // ombre

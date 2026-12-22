@@ -1,4 +1,5 @@
 import { t as _T_ } from '../i18n.js';
+import * as P4 from './p42d.js';
 // Puissance 4 : contre l'ordi (3 niveaux) ou contre un ami en ligne, au tour par tour (notif quand c'est ton tour)
 export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud }) {
   const c = $('p4C'), x = c.getContext('2d'), fx = FX(), CW = 360, CH = 520, COLS = 7, ROWS = 6;
@@ -195,6 +196,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
 
   // ---------- dessin ----------
   function disc(cx, cy, who, a = 1) {
+    if (P4.IM.ok) { P4.jeton(x, cx, cy, who, a); return; } // dessin d'avant : seulement si les images manquent
     const [c1, c2] = who === 1 ? RED : YEL, g = x.createRadialGradient(cx - 5, cy - 6, 2, cx, cy, R);
     g.addColorStop(0, c1); g.addColorStop(1, c2); x.globalAlpha = a; x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
     x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, R - 5, 0, 7); x.stroke(); x.globalAlpha = 1;
@@ -223,6 +225,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
     draw(dt) {
       const bg = x.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, '#16213e'); bg.addColorStop(1, '#0b1020'); x.fillStyle = bg; x.fillRect(0, 0, CW, CH);
       if (!bd) bd = empty();
+      const k = c.width / CW, img = P4.IM.fin(k);
       // bandeau joueurs
       const me = myId();
       let n1 = _T_('Toi'), n2 = mode === 'ai' ? _T_('Ordi') : _T_('Ami'), t1 = turn === 1, t2 = turn === 2;
@@ -238,19 +241,22 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
       const myColor = mode === 'duel' && duel ? (duel.a === me ? 1 : 2) : 1;
       const canPlay = !over && !drop && (mode === 'ai' ? turn === 1 : mode === 'duel' && duel && !duel.w && duel.tn === me);
       if (canPlay && hover >= 0 && hover < COLS) disc(BX + hover * S + S / 2, BY - 22, myColor, .55);
+      if (img) P4.fond(x, BX, BY, S, k, R);
       // jeton qui tombe (derrière la grille)
       if (drop) disc(BX + drop.cc * S + S / 2, drop.y + S / 2, drop.who);
       // jetons posés
       for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) { const v = at(bd, cc, r); if (v) disc(BX + cc * S + S / 2, BY + r * S + S / 2, v); }
       // grille bleue trouée
+      if (img) P4.plateau(x, BX, BY, S); else {
       x.save(); x.beginPath(); const rx = BX - 8, ry = BY - 8, rw = COLS * S + 16, rh = ROWS * S + 16;
       if (x.roundRect) x.roundRect(rx, ry, rw, rh, 16); else x.rect(rx, ry, rw, rh);
       for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) { const cx = BX + cc * S + S / 2, cy = BY + r * S + S / 2; x.moveTo(cx + R + 1, cy); x.arc(cx, cy, R + 1, 0, Math.PI * 2, true); }
       const gb = x.createLinearGradient(0, ry, 0, ry + rh); gb.addColorStop(0, '#2f6bff'); gb.addColorStop(1, '#1d3fb8'); x.fillStyle = gb; x.fill('evenodd');
       x.restore();
-      x.fillStyle = '#1a3399'; x.fillRect(BX - 14, BY + ROWS * S + 8, 10, 26); x.fillRect(BX + COLS * S + 4, BY + ROWS * S + 8, 10, 26);
+      x.fillStyle = '#1a3399'; x.fillRect(BX - 14, BY + ROWS * S + 8, 10, 26); x.fillRect(BX + COLS * S + 4, BY + ROWS * S + 8, 10, 26); }
       // ligne gagnante
-      if (line && line.length) { const t = performance.now() / 200; x.strokeStyle = 'rgba(255,255,255,' + (.6 + .4 * Math.sin(t)) + ')'; x.lineWidth = 4; for (const [cc, r] of line) { x.beginPath(); x.arc(BX + cc * S + S / 2, BY + r * S + S / 2, R + 2, 0, 7); x.stroke(); } }
+      if (line && line.length && img) P4.gagne(x, line, BX, BY, S, at(bd, line[0][0], line[0][1]));
+      else if (line && line.length) { const t = performance.now() / 200; x.strokeStyle = 'rgba(255,255,255,' + (.6 + .4 * Math.sin(t)) + ')'; x.lineWidth = 4; for (const [cc, r] of line) { x.beginPath(); x.arc(BX + cc * S + S / 2, BY + r * S + S / 2, R + 2, 0, 7); x.stroke(); } }
       fx.draw(x, dt);
     }
   };
