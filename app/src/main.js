@@ -2040,7 +2040,10 @@ document.querySelectorAll('canvas:not([data-own])').forEach(hiDPI);
 for(const id in G){cur=id;G[id].reset()}cur=null;
 G.snake.title=_T_('Snake');G.g2048.title='2048';G.blocs.title=_T_('Blocs');
 goHome();
-let updBusy=false;function endSplash(){if(updBusy&&performance.now()<20000){setTimeout(endSplash,300);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,3000);
+// écran de lancement : il s'ouvre dès que tout est prêt (0,9 s au moins). On attend la réponse du contrôle de mise à jour (Android) et du compte, 3 s au plus ;
+// pendant une mise à jour, il reste affiché.
+let updBusy=false,updVu=!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+function endSplash(){const t=performance.now();if((updBusy&&t<20000)||(t<3000&&(t<900||!updVu||(t<2200&&G.social.state()==='load')))){setTimeout(endSplash,100);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,100);
 let bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e});
 function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
@@ -2114,7 +2117,7 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  addEventListener('resize',mark);document.addEventListener('focusout',e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName))later(160)},true);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)later(500)});later(1500)})();
 if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(window.__ovBack&&window.__ovBack())return true;if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
+initNative({webVersion:WEB_VERSION,checked(){updVu=true},toast,updateBanner,notify:(t,x)=>{const z=()=>$('splash')?setTimeout(z,300):notify(t,x);z()},canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(window.__ovBack&&window.__ovBack())return true;if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&G[cur]&&G[cur].bg)try{G[cur].bg()}catch(_){}});
 // bandeau « statistiques anonymes » : une seule fois, hors des jeux, quand aucune fenêtre n'est ouverte
 setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);

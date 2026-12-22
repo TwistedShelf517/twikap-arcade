@@ -121,7 +121,7 @@ export async function initNative(api) {
       await CapacitorUpdater.next({ id: b.id });
       if (told !== v.web) { told = v.web; api.notify(_T_('Mise à jour prête'), _T_('Ferme et rouvre l’appli pour avoir la nouvelle version.')); }
     } catch (e) { api.updating(false); /* hors ligne : on réessaiera plus tard */ }
-    finally { checking = false; }
+    finally { checking = false; if (startup && api.checked) api.checked(); }
   }
   window.__twkCheck = () => check(true);
   check();
