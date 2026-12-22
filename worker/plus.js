@@ -109,7 +109,7 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
     }
     if (!/^[A-Za-z0-9]{1,64}$/.test(id)) return ko('requête');
     const [g, c, md, d] = await Promise.all([getDoc(env, 'groups/' + id), getRaw(env, 'clubs/' + id), getDoc(env, 'mod/' + uid), getRaw(env, 'pt/' + uid)]); if (!g || !arr(g, 'm').includes(uid)) return ko('Tu n’es pas dans ce groupe', 403);
-    const chef = str(g, 'o') === uid, nom = str(g, 'n').trim().slice(0, 24);
+    const chef = (arr(g, 'm').includes(str(g, 'o')) ? str(g, 'o') : arr(g, 'm')[0]) === uid, nom = str(g, 'n').trim().slice(0, 24);
     if (op === 'etat') return { ok: true, club: !!c.fields && !ival(c.fields, 'h'), moi: str(d.fields, 'cl') === id, chef, s: c.fields && str(c.fields, 'w') === z.w ? ival(c.fields, 's') : 0, t: ival(c.fields, 't') };
     if (op === 'quitte') { if (str(d.fields, 'cl') === id) await commitRaw(env, [maj('pt/' + uid, { cl: sv('') })]); return { ok: true }; }
     if (op === 'ferme') { if (!chef) return ko('Seul le créateur du groupe peut le retirer du classement', 403); if (c.fields && !ival(c.fields, 'h')) await commitRaw(env, [{ delete: D('clubs/' + id) }]); topC = null; return { ok: true }; }
