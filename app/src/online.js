@@ -8,7 +8,7 @@ import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, deleteUser
 } from 'firebase/auth';
 import {
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocs, documentId, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { firebaseConfig, vapidKey } from './firebase-config.js';
@@ -56,11 +56,17 @@ export async function deleteAccount(uid) {
 }
 export async function logout() { try { if (native) await NativeAuth.signOut(); } catch (e) {} return signOut(auth); }
 
-export function watchUsers(cb, err) {
-  return onSnapshot(query(collection(db, 'users'), limit(500)), s => {
-    const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); cb(o, s.metadata.fromCache);
-  }, err);
+// Profils : le mien et ceux des joueurs qui m'ont ajouté (amis et demandes) sont suivis en direct ; les autres sont lus quand on les affiche
+const plat = s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); return o; };
+export function watchMine(uid, cb, err) {
+  const a = onSnapshot(doc(db, 'users', uid), s => cb('me', s.exists() ? s.data() : null, s.metadata.fromCache), err);
+  const b = onSnapshot(query(collection(db, 'users'), where('out', 'array-contains', uid), limit(300)), s => cb('in', plat(s), s.metadata.fromCache), () => cb('in', {}, true));
+  return () => { a(); b(); };
 }
+// lecture par paquets de 30 (limite de la base)
+const lots = ids => { const l = []; for (let i = 0; i < ids.length; i += 30) l.push(ids.slice(i, i + 30)); return l; };
+const lot = (col, ids) => query(collection(db, col), where(documentId(), 'in', ids));
+export async function getMany(col, ids) { return Object.assign({}, ...(await Promise.all(lots(ids).map(l => getDocs(lot(col, l))))).map(plat)); }
 export function saveProfile(uid, data) {
   const body = {}; for (const k of ALLOWED) if (data[k] !== undefined) body[k] = data[k];
   body.upd = serverTimestamp();
@@ -70,8 +76,8 @@ const chatId = (a, b) => [a, b].sort().join('_');
 // conversation privée (b = uid d'un ami) ou de groupe (b = 'g:' + id du groupe)
 const msgCol = (a, b) => String(b).startsWith('g:') ? collection(db, 'groups', String(b).slice(2), 'messages') : collection(db, 'chats', chatId(a, b), 'messages');
 const msgDoc = (a, b, id) => doc(msgCol(a, b), id);
-export function watchChat(a, b, cb, onErr) {
-  return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
+export function watchChat(a, b, cb, onErr, nb = 60) {
+  return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(nb)), { includeMetadataChanges: true }, s => {
     cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, vd: !del && typeof m.vd === 'string' && /^https:\/\/res\.cloudinary\.com\/ddskcgdng\/video\/upload\/[A-Za-z0-9_\/.,:-]+$/.test(m.vd) ? m.vd : '', vdur: m.vdur | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : m.k === 'p4' ? 'p4' : m.k === 'c3' ? 'c3' : '', g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
@@ -168,9 +174,10 @@ export async function api(type, extra = {}) {
     return j;
   } catch (e) { return { error: _T_('pas de connexion internet'), net: true }; }
 }
-// Bannières et effets équipés par tous les joueurs (écrits seulement par le serveur)
-export function watchCos(cb) {
-  return onSnapshot(query(collection(db, 'cos'), limit(500)), s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); cb(o); }, () => {});
+// Bannières et effets équipés (écrits seulement par le serveur) : suivis en direct pour moi et mes amis
+export function watchCos(ids, cb) {
+  const u = lots(ids).map(l => onSnapshot(lot('cos', l), s => { const o = plat(s); for (const id of l) o[id] = o[id] || null; cb(o); }, () => {}));
+  return () => u.forEach(f => f());
 }
 export async function enablePush(uid, onTap, onFg) {
   if (!native) return;

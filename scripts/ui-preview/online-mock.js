@@ -26,6 +26,8 @@ export async function api(op, b = {}) {
   if (op === 'startset') { if (W.st === b.v) return { ok: true, same: true, w: W }; if (W.sc < 1) return { error: 'Il faut acheter un changement d’écran d’ouverture', w: W }; W.sc--; W.st = b.v; return { ok: true, w: W }; }
   if (op === 'admunl') return b.dry ? { ok: true, pseudo: 'Luna', code: 'XYZ987', has: true, n: b.f === 'af' ? 0 : 1, st: 'rank', end: b.f === 'af' ? now + 5 * 864e5 : 0 } : { ok: true, pseudo: 'Luna', code: 'XYZ987', on: !b.off, n: b.off ? 0 : 1 + (b.n | 0), end: b.f === 'af' && !b.off ? now + (5 + (b.n | 0)) * 864e5 : 0 };
   if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
+  if (op === 'lb') return { ok: true, t: now, n: 2, l: [['u1', 200], ['u2', 90]].map(([u, v]) => ({ u, p: PROF[u].pseudo, a: PROF[u].av, v })) };
+  if (op === 'find') return { ok: true, l: /^#?(l|xyz)/i.test(b.q) ? [{ u: 'u2', p: 'Luna', a: 4 }] : [] };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };
   if (op === 'tm') {
@@ -37,9 +39,10 @@ export async function api(op, b = {}) {
   return { ok: true, w: W };
 }
 export function onUser(cb) { setTimeout(() => cb({ uid: 'u1', email: 'a@b.c' }), 50); return () => {}; }
-const PROF = { u1: { pseudo: 'Twist', code: 'ABC234', av: 2, fr: ['u2'], sc: { snake: 120, g2048: 4096 }, xp: 5400, cgu: 1 }, u2: { pseudo: 'Luna', code: 'XYZ987', av: 4, fr: ['u1'], sc: { snake: 90 }, xp: 1200, cgu: 1 } };
-export function watchUsers(cb) { setTimeout(() => cb(PROF, true), 80); return () => {}; }
-export function watchCos(cb) { setTimeout(() => cb({}), 60); return () => {}; }
+const PROF = { u1: { pseudo: 'Twist', code: 'ABC234', av: 2, out: ['u2'], sc: { snake: 120, g2048: 4096 }, xp: 5400, cgu: 1 }, u2: { pseudo: 'Luna', code: 'XYZ987', av: 4, out: ['u1'], sc: { snake: 90 }, xp: 1200, cgu: 1 } };
+export function watchMine(uid, cb) { setTimeout(() => { cb('in', { u2: PROF.u2 }, true); cb('me', PROF.u1, true); }, 80); return () => {}; }
+export const getMany = async (col, ids) => (col === 'users' ? Object.fromEntries(ids.filter(i => PROF[i]).map(i => [i, PROF[i]])) : {});
+export function watchCos(ids, cb) { setTimeout(() => cb({}), 60); return () => {}; }
 export const watchPriv = (u, cb) => { setTimeout(() => cb([]), 60); return () => {}; };
 export const watchPhoto = (u, cb) => { setTimeout(() => cb(''), 60); return () => {}; };
 export const watchReads = noop, watchChat = noop, watchGroups = (u, cb) => { setTimeout(() => cb([]), 60); return () => {}; };

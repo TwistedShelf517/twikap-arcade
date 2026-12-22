@@ -810,6 +810,7 @@ async function admRec(env, uid, b) {
     { update: { name: DOCS + '/stats/' + tg.to, fields: { p4: iv(0) } }, updateMask: { fieldPaths: ['p4'] } },
     { update: { name: DOCS + '/mod/' + tg.to, fields: { sr: bv(true) } }, updateMask: { fieldPaths: ['sr'] } },
     admLog(tg.to, tg.code, tg.pseudo, 'records effacés (triche)', uid)]);
+  await lbPut(env, tg.to, ['all', ...LBG], null);
   return { ok: true, pseudo: tg.pseudo, code: tg.code };
 }
 const admLog = (to, code, pseudo, r, by) => ({ update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(0), r: sv(r), by: sv(by) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } });
@@ -989,6 +990,75 @@ async function purge(env, col, tous, age) {
     if (l.length < 400 || !vieux.length) return;
   }
 }
+// ---------- Classements et recherche de joueurs ----------
+// L'appli ne charge plus tous les profils : elle demande ici les 50 premiers d'un jeu, gardés dans lb/<jeu> (une seule lecture par affichage).
+// La liste est refaite toutes les 6 heures ; entre-temps, chaque nouveau record annoncé par l'appli (lbme) est glissé à sa place.
+const LBG = ['tong', 'carnage', 'bblast', 'lizard', 'plat', 'snake', 'g2048i', 'g2048goal', 'blocs', 'space', 'arrows', 'potions', 'race0', 'race1', 'race2', 'race3'];
+const LBT = 6 * 3600e3, LBA = 10 * 60e3; // durée de garde : un jeu, le général
+const fsPost = async (env, path, body) => { const r = await fetch(FS + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify(body) }); if (!r.ok) throw new Error('base ' + r.status); return r.json(); };
+const lbRead = f => { try { return f ? { t: ival(f, 't'), l: JSON.parse(str(f, 'j')) } : null; } catch (e) { return null; } };
+const lbSave = (env, g, t, l, n) => commit(env, [{ update: { name: DOCS + '/lb/' + g, fields: { t: ivL(t), j: sv(JSON.stringify(l)), ...(n ? { n: iv(n) } : {}) } } }]);
+const lbVal = v => (v ? Math.floor(+(v.integerValue || v.doubleValue) || 0) : 0), lbCos = f => Object.fromEntries(['f', 'n', 'g', 't'].filter(k => str(f, k)).map(k => [k, str(f, k)]));
+const lbRow = (u, f, g, cos) => { const sc = (f.sc && f.sc.mapValue && f.sc.mapValue.fields) || {}, c = lbCos(cos); return { u, p: str(f, 'pseudo'), a: ival(f, 'av'), v: lbVal(sc[g]), n: LBG.filter(k => lbVal(sc[k]) > 0).length, ...(Object.keys(c).length ? { c } : {}) }; };
+// remet un joueur à sa place dans les listes déjà faites (f : son profil, ou null pour l'en retirer)
+async function lbPut(env, uid, ks, f, cos) {
+  for (let tour = 0; tour < 2; tour++) {
+    const ws = [];
+    for (const { found } of await fsPost(env, ':batchGet', { documents: ks.map(k => DOCS + '/lb/' + k) })) if (found) {
+      const g = found.name.split('/').pop(), c = lbRead(found.fields); if (!c) continue;
+      const r = f && g !== 'all' ? lbRow(uid, f, g, cos) : null, l = c.l.filter(x => x.u !== uid); if (r && r.v > 0 && (c.l.length < 50 || r.v >= l[l.length - 1].v)) l.push(r);
+      const j = JSON.stringify(l.sort((x, y) => y.v - x.v).slice(0, 50));
+      if (j !== str(found.fields, 'j')) ws.push({ update: { name: found.name, fields: { j: sv(j) } }, updateMask: { fieldPaths: ['j'] }, currentDocument: { updateTime: found.updateTime } });
+    }
+    if (!ws.length || (await commitRaw(env, ws)).ok) return;
+  }
+}
+async function lbMe(env, uid, b) {
+  const ks = [...new Set(Array.isArray(b.k) ? b.k : [])].filter(k => LBG.includes(k)); if (!ks.length) return { ok: true };
+  const [f, cos] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'cos/' + uid)]);
+  if (f) await lbPut(env, uid, ks, f, cos);
+  return { ok: true };
+}
+// les 50 premiers d'un jeu, avec leurs effets de pseudo ; n = nombre de jeux où le joueur a un score (pour le général)
+async function lbFill(env, g, t) {
+  const rows = (await fsPost(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'users' }], select: { fields: ['pseudo', 'av', 'sc'].map(f => ({ fieldPath: f })) }, orderBy: [{ field: { fieldPath: 'sc.' + g }, direction: 'DESCENDING' }], limit: 50 } })).filter(x => x.document)
+    .map(({ document: { name, fields } }) => lbRow(name.split('/').pop(), fields, g)).filter(x => x.v > 0);
+  if (rows.length) for (const { found } of await fsPost(env, ':batchGet', { documents: rows.map(x => DOCS + '/cos/' + x.u), mask: { fieldPaths: ['f', 'n', 'g', 't'] } })) if (found) {
+    const c = lbCos(found.fields); if (Object.keys(c).length) rows.find(x => x.u === found.name.split('/').pop()).c = c;
+  }
+  await lbSave(env, g, t, rows); return rows;
+}
+async function lbAct(env, uid, b, t) {
+  const g = String(b.g || 'all'), vue = (t0, l, more, nb) => ({ ok: true, t: t0, l: l.map(({ n, ...x }) => x), ...(nb ? { n: nb } : {}), ...(more ? { more: true } : {}) });
+  if (g !== 'all' && !LBG.includes(g)) return { error: 'Jeu inconnu', status: 400 };
+  const d = await getDoc(env, 'lb/' + g), c = lbRead(d);
+  if (g !== 'all') {
+    const bon = c && t - c.t < LBT, l = bon ? c.l : await lbFill(env, g, t), r = vue(bon ? c.t : t, l), v = Math.min(1e12, Math.floor(+b.v) || 0);
+    // pas dans les 50 premiers : sa place exacte = le nombre de joueurs qui ont mieux que son score
+    if (v > 0 && !l.some(x => x.u === uid)) r.me = 1 + await countQ(env, 'users', { fieldFilter: { field: { fieldPath: 'sc.' + g }, op: 'GREATER_THAN', value: { integerValue: String(v) } } });
+    return r;
+  }
+  if (c && t - c.t < LBA) return vue(c.t, c.l, false, ival(d, 'n'));
+  // général : 1er d'un jeu 100 points, 2e 90… 10 points au minimum par jeu où on a un score ; on remet à jour 4 jeux au plus par demande
+  const B = {}; for (const { found } of await fsPost(env, ':batchGet', { documents: LBG.map(k => DOCS + '/lb/' + k) })) if (found) B[found.name.split('/').pop()] = lbRead(found.fields);
+  const vieux = LBG.filter(k => !B[k] || t - B[k].t >= LBT).sort((x, y) => (B[x] ? B[x].t : 0) - (B[y] ? B[y].t : 0));
+  for (const k of vieux.slice(0, 4)) B[k] = { t, l: await lbFill(env, k, t) };
+  const T = new Map(); for (const k of LBG) if (B[k]) B[k].l.forEach((x, i) => { const o = T.get(x.u) || { ...x, v: 10 * x.n }; if (i < 9) o.v += 90 - 10 * i; if (x.c) o.c = x.c; T.set(x.u, o); });
+  const l = [...T.values()].sort((x, y) => y.v - x.v).slice(0, 50), more = LBG.some(k => !B[k]);
+  if (more) return vue(t, l, more);
+  const nb = await countQ(env, 'users').catch(() => 0); // nombre de joueurs inscrits, affiché dans le profil
+  await lbSave(env, 'all', t, l, nb); return vue(t, l, false, nb);
+}
+// recherche : code ami exact, ou début de pseudo (la base distingue les majuscules : on essaie les écritures courantes)
+async function findAct(env, uid, b) {
+  const q = typeof b.q === 'string' ? b.q.trim().replace(/^#/, '').slice(0, 16) : ''; if (q.length < 2) return { ok: true, l: [] };
+  const code = q.toUpperCase().replace(/[^A-Z0-9]/g, ''), fld = { fieldPath: 'pseudo' }, U = new Map();
+  if (code.length === 6) for (const x of await usersByCode(env, code)) U.set(x.uid, x.f);
+  for (const v of new Set([q, q.toLowerCase(), q[0].toUpperCase() + q.slice(1).toLowerCase(), q.toUpperCase()]))
+    for (const x of await listQ(env, 'users', { compositeFilter: { op: 'AND', filters: [['GREATER_THAN_OR_EQUAL', v], ['LESS_THAN', v + '\uf8ff']].map(([op, s]) => ({ fieldFilter: { field: fld, op, value: { stringValue: s } } })) } }, 8)) U.set(x.id, x.f);
+  U.delete(uid);
+  return { ok: true, l: [...U].slice(0, 20).map(([u, f]) => ({ u, p: str(f, 'pseudo'), a: ival(f, 'av') })) };
+}
 // ---------- Suppression des données d'un joueur ----------
 // supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge, échanges, défis de la semaine) :
 // sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
@@ -1011,6 +1081,7 @@ async function delAcct(env, uid, t) {
   for (const d of [jour(t), jour(t - 864e5)]) if (await getDoc(env, 'daily/' + d)) ws.push({ update: { name: DOCS + '/daily/' + d, fields: {} }, updateMask: { fieldPaths: ['t.`' + uid + '`'] } });
   for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'users']) ws.push(D(c + '/' + uid));
   for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
+  await lbPut(env, uid, ['all', ...LBG], null);
   if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
   // l'identité de connexion en dernier : si une étape rate, le joueur garde son compte et peut recommencer
   let auth = 'erreur';
@@ -1247,6 +1318,9 @@ async function wheel(env, uid, b) {
   if (act === 'admrec') return await admRec(env, uid, b);
   if (act === 'grp') return await grpAct(env, uid, b);
   if (act === 'ice') return await iceAct(env, uid);
+  if (act === 'lb') return await lbAct(env, uid, b, t);
+  if (act === 'lbme') return await lbMe(env, uid, b);
+  if (act === 'find') return await findAct(env, uid, b);
   if (act === 'calldel') return await callDel(env, uid, b);
   if (act === 'p4') return await p4Move(env, uid, b);
   if (act === 'admgift') return await admGift(env, uid, b);
@@ -1500,7 +1574,7 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
