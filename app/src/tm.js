@@ -1,5 +1,6 @@
 // TwikapMaster v2 : machine à sous, 200 villages à construire, collection de cartes, coffres, événements.
 // Tout l'argent (pièces, tours, cartes, Éclats) est calculé par le serveur (worker/index.js, tmAct) : ici, seulement l'affichage.
+import { tmHorsLigne } from './tm-horsligne.js';
 import { t as _T_, tr as _TR_ } from './i18n.js';
 import '@fontsource/lilita-one/400.css';
 
@@ -533,7 +534,10 @@ export function tmMake(ctx) {
   const vTitle = () => D && D.soon ? _T_('À venir') : D ? _TR_(D.vname) + (ROM[D.vr] || (D.vr > 1 ? ' ' + D.vr : '')) : '';
   const stars = (k, n, on, off) => (on || '★').repeat(k) + (off || '☆').repeat(Math.max(0, n - k));
   function toast(t) { if (!root) return; const d = document.createElement('div'); d.className = 't2toast'; d.textContent = _TR_(t); root.appendChild(d); setTimeout(() => d.remove(), 2600); }
-  const api = async (op, x) => { try { return await ctx.api(op, x); } catch (_) { return null; } };
+  // sans réseau, la partie continue sur le téléphone (tm-horsligne.js) ; elle est envoyée au serveur dès que le réseau revient
+  const HL = tmHorsLigne({ api: ctx.api, uid: ctx.uid, plus: ctx.plus, onSync: r => { ctx.walletGet(true).then(() => drawTop()); toast(_T_('Réseau revenu : ta partie est enregistrée ✅')); if (root && !busy && !layer) { D = r.tm; drawAll(); } } });
+  let hl = false;
+  const api = async (op, x) => { try { const r = await HL.api(op, x); if (r && r.ok) { if (r.off && !hl) toast(_T_('Hors ligne : joue normalement, tout sera envoyé au retour du réseau.')); hl = !!r.off; } return r; } catch (_) { return null; } };
   function confetti(n) { if (!root) return; const c = document.createElement('div'); c.className = 't2conf'; const cols = ['#fde047', '#f472b6', '#60a5fa', '#34d399', '#f97316']; for (let i = 0; i < (n || 60); i++) { const e = document.createElement('i'); e.style.left = Math.random() * 100 + '%'; e.style.background = cols[i % cols.length]; e.style.animationDelay = Math.random() * .6 + 's'; c.appendChild(e); } root.appendChild(c); setTimeout(() => c.remove(), 2600); }
   // fenêtre par-dessus le jeu ; renvoie une promesse résolue à la fermeture
   function pop(html, opt) {
@@ -668,11 +672,13 @@ export function tmMake(ctx) {
     }
   }
   async function topLoad() {
-    const r = await api('top'), box = q('#t2tp'); if (!box || tab !== 'top') return;
+    let r = await api('top'), vieux = false; const box = q('#t2tp'); if (!box || tab !== 'top') return;
+    // sans réseau : le dernier classement vu
+    try { if (r && r.ok) localStorage.setItem('t2top', JSON.stringify(r.top)); else if (!r || r.net) { const T = JSON.parse(localStorage.getItem('t2top') || 'null'); if (T) { r = { ok: true, top: T }; vieux = true; } } } catch (_) {}
     if (!r || !r.ok) { box.innerHTML = '<p class="t2note">' + esc((r && _TR_(r.error)) || _T_('Erreur de chargement')) + '</p>'; return; }
     const T = r.top || []; if (!T.length) { box.innerHTML = '<p class="t2note">' + _T_('Personne n’a encore construit : sois le premier !') + '</p>'; return; }
     const med = ['🥇', '🥈', '🥉'], col = ['#f59e0b', '#94a3b8', '#c2763a'], pod = [1, 0, 2].filter(i => T[i]);
-    box.innerHTML = '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');min-height:' + [128, 110, 98][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
+    box.innerHTML = (vieux ? '<p class="t2note">' + _T_('Hors ligne : dernier classement vu.') + '</p>' : '') + '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');min-height:' + [128, 110, 98][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
       T.map((x, i) => '<div class="t2trow' + (x.me ? ' me' : '') + '"><em>' + (med[i] || i + 1) + '</em><span>' + esc(x.p) + '</span><small>' + _T_('Village') + ' ' + x.lv + ' · ' + x.st + '★</small></div>').join('');
   }
   function card(i, cls) {
@@ -958,5 +964,5 @@ export function tmMake(ctx) {
   }
   // bouton retour d'Android : ferme la fenêtre du dessus, puis le jeu (jamais pendant une attaque, un pillage ou un coffre)
   function back() { if (!root) return false; if (layer) { if (!layer._lock) layer._done(null); return true; } if (busy) return true; close(); return true; }
-  return { open, close, back, isOpen: () => !!root };
+  return { open, close, back, isOpen: () => !!root, sync: HL.sync, attente: HL.attente };
 }

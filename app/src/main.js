@@ -1060,7 +1060,7 @@ function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();if(document.vi
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur==='social'&&chatWith)markSeen()});
 function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith);
  {const l=(chats[chatWith]||[]).slice(-1)[0],k=chatWith;if(l&&fxLast[k]!==undefined&&fxLast[k]!==l.id&&l.from!==me&&Date.now()-l.t<20000&&!l.del){const x=cosI(l.from,'s');if(x)playSendFx(x.id);const o=cosI(l.from,'o');if(o&&!mute&&st.get('msgsnd')!==2)playO(o.id)}if(l)fxLast[k]=l.id;else fxLast[k]=null}if(m._h!==html){const stick=m._stick!==false;m.innerHTML=html;m._h=html;const l=(chats[chatWith]||[]).slice(-1)[0];if(stick||(l&&l.from===me)){m.scrollTop=m.scrollHeight;m._stick=true}}markSeen()}
-function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML=_T_('<img alt="Photo" src="')+src+_T_('"><button aria-label="Fermer">×</button>');d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
+window.__showImg=showImg;function showImg(src,haut){const d=document.createElement('div');d.className='imgv';if(haut)d.style.zIndex=10000;d.innerHTML=_T_('<img alt="Photo" src="')+src+_T_('"><button aria-label="Fermer">×</button>');d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
 window.__myName=()=>myP&&myP.pseudo;window.__myCode=()=>myP&&myP.code||'';window.__myUid=()=>me;window.__socName=id=>name(id);window.__socOnline=()=>me&&on&&myP?on:null;window.__socFriends=()=>friends().map(id=>({id,name:name(id)}));
 function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  // écran Roue déjà affiché : on ne met à jour que la barre du bas (badges), la roue reste en place (pas de saut pendant qu'elle tourne)
@@ -1170,20 +1170,12 @@ function voicePlay(b){const m=(chats[chatWith]||[])[+b.dataset.v];if(!m||!m.au)r
 // Menu photo : appareil photo directement ou galerie
 function camMenu(){chooser(_T_('<h3>📷 Photo ou vidéo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir des photos<input type="file" accept="image/*" multiple hidden></label><label class="sbig">🎬 Filmer une vidéo<input type="file" accept="video/*" capture="environment" hidden></label><label class="sbig">🎞️ Choisir une vidéo<input type="file" accept="video/*" hidden></label><p class="mut tiny center">Jusqu’à 10 photos d’un coup · vidéos de 2 min max</p></div>'),()=>{},(e,d)=>{const fs=e.target.files;d.remove();const v=[...(fs||[])].find(f=>/^video\//.test(f.type||''));if(v)sendVideo(v);else sendPhotos(fs)})}
 // Vidéos : le serveur signe l'envoi, la vidéo part directement chez Cloudinary (réduite en 720p), le message garde son adresse
-const vEsc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-// aperçu = image tirée de la vidéo ; lecture = version 720p si elle est prête, sinon l'original
-const vPoster=u=>String(u).replace(/\.[a-z0-9]+$/i,'.jpg');
-const v720=u=>String(u).replace('/video/upload/','/video/upload/c_limit,w_720,h_720/q_auto:good,vc_h264/').replace(/\.[a-z0-9]+$/i,'.mp4');
-function vidDur(file){return new Promise(r=>{try{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);r(isFinite(d)?d:0)};v.onerror=()=>r(0);v.src=URL.createObjectURL(file)}catch(_){r(0)}})}
 async function sendVideo(file){if(!file||!chatWith)return;if(modBlock())return;const to=chatWith;
  if(file.size>95e6){notify(_T_('Vidéo trop lourde'),_T_('100 Mo maximum. Filme une vidéo plus courte.'));return}
  const dur=await vidDur(file);if(dur>125){notify(_T_('Vidéo trop longue'),_T_('2 minutes maximum.'));return}
  const s=await on.api('vsign');if(!s||!s.ok){notify(_T_('Vidéo non envoyée'),(s&&s.error)||_T_('Réessaie dans un instant.'));return}
  const bar=document.createElement('div');bar.className='vup';bar.innerHTML=_T_('<b>🎬 Envoi de la vidéo…</b><i><u style="width:0%"></u></i><small>0 %</small>');document.body.appendChild(bar);
- const fd=new FormData();fd.append('file',file);fd.append('api_key',s.key);fd.append('timestamp',String(s.ts));fd.append('signature',s.sig);fd.append('folder',s.folder);fd.append('eager',s.tr);fd.append('eager_async','true');
- try{const r=await new Promise((ok,ko)=>{const x=new XMLHttpRequest();x.open('POST','https://api.cloudinary.com/v1_1/'+s.cloud+'/video/upload');
-   x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':_T_('Préparation…')}};
-   x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(_){}if(x.status<300&&j&&j.secure_url)ok(j);else ko(new Error((j&&j.error&&j.error.message)||_T_('envoi refusé')))};x.onerror=()=>ko(new Error(_T_('pas de connexion')));x.send(fd)});
+ try{const r=await cldSend(s.cloud,'video',{api_key:s.key,timestamp:s.ts,signature:s.sig,folder:s.folder,eager:s.tr,eager_async:'true'},file,p=>{bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':_T_('Préparation…')});
   await on.sendVideo(me,to,r.secure_url,r.duration||dur);sentFx();notifyConv(to,_T_('🎬 Vidéo'))}
  catch(x){notify(_T_('Vidéo non envoyée'),x&&x.message?x.message:_T_('Réessaie.'))}
  finally{bar.remove()}}
@@ -1312,8 +1304,10 @@ function wofSpin(){if(!wofUse()||!(wal.left>0))return null;const n=Date.now(),x=
  wof.w=Object.assign({},wal,{e:wal.e+win,tot:wal.tot+win,left:wal.left-1,ns:(wal.ns||0)+1});wof.p[x[0]]=u+1;wofSave();return{ok:true,idx:i,win,mode:'free',off:true,w:Object.assign({},wof.w)}}
 function wofSync(){if(wofB)return wofB;if(!wofN()||!navigator.onLine)return Promise.resolve();const o=Object.entries(wof.p),u=me;
  return wofB=on.api('spinoff',{o}).then(r=>{if(!r||!r.ok||!wof||wof.u!==u)return;for(const[h,k]of o)if(wof.p[h]===k)delete wof.p[h];wofSave();if(r.n)toast('🎡 +'+nfr(r.win)+_T_(' Éclats ajoutés'));wRare(r)}).catch(()=>{}).finally(()=>{wofB=null})}
-addEventListener('online',()=>{if(wofN())setTimeout(()=>walletGet(true),1200)});
-function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();const late=setTimeout(()=>{if(!wal&&wofUse()){wheelBadge();wUpd()}},5000);walP=(async()=>{try{await wofSync();const r=await on.api('wheel');if(!(r&&r.w)&&wofUse()){wheelBadge();wUpd()}if(r&&r.w){wal=r.w;ssSync();if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{clearTimeout(late);walP=null}return wal})();return walP}
+// au retour du réseau : tours de roue et partie TwikapMaster joués sans réseau
+const tmSync=async()=>{try{await TMX.sync()}catch(_){}};
+addEventListener('online',()=>{if(wofN()||TMX.attente())setTimeout(()=>walletGet(true),1200)});
+function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();const late=setTimeout(()=>{if(!wal&&wofUse()){wheelBadge();wUpd()}},5000);walP=(async()=>{try{await wofSync();await tmSync();const r=await on.api('wheel');if(!(r&&r.w)&&wofUse()){wheelBadge();wUpd()}if(r&&r.w){wal=r.w;ssSync();if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{clearTimeout(late);walP=null}return wal})();return walP}
 // au retour dans l'appli : nouveaux tours (midi / minuit) et nouveau cadeau du jour
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wal&&Date.now()>wal.next)walletGet(true)});
 const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0'):m+_T_(' min')};
@@ -1560,13 +1554,13 @@ const TM_ALL=true; // TwikapMaster ouvert à tous les joueurs connectés (mettre
 window.__tmRole=()=>isAdm()||(TM_ALL&&!!me)||(!STORE&&!!(wal&&(wal.tma||wal.own&&COFOI.some(id=>wal.own.includes(id)))));
 const tmKey=()=>{try{return localStorage.getItem('twk_admin')||''}catch(_){return ''}},tmApi=(op,x)=>on.api('tm',Object.assign({op},tmKey()?{admin:tmKey()}:{},x||{}));
 // TwikapMaster v2 (machine, 200 villages, cartes, coffres, événements) : écrans dans tm.js, règles et argent côté serveur
-const TMX=tmMake({onClose:()=>walletGet(),api:tmApi,wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}});
+const TMX=tmMake({onClose:()=>walletGet(),api:tmApi,uid:()=>me,plus:n=>{if(!wal)return null;wal=Object.assign({},wal,{e:wal.e+n,tot:wal.tot+n});if(wofLoad()){wof.w=Object.assign({},wof.w,{e:wof.w.e+n,tot:wof.w.tot+n});wofSave()}return wal.e},wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}});
 window.__tmBack=()=>TMX.back();
 function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : sur invitation seulement.'));return}TMX.open()}
 window.__tmOpen=tmOpen;
 window.__bubMore=()=>st.get('tm')!==0&&window.__tmRole()?_T_('<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>'):'';
 window.__bubAct=(a,close)=>{if(a!=='tm')return false;close();tmOpen();return true};
-window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{if(shOv){window.__shopClose&&window.__shopClose();return true}if(bubOv&&window.__bubClose){window.__bubClose();return true}return false};
+window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{const im=document.querySelector('.imgv');if(im){im.remove();return true}if(shOv){window.__shopClose&&window.__shopClose();return true}if(bubOv&&window.__bubClose){window.__bubClose();return true}return false};
 G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
 
@@ -1613,6 +1607,15 @@ async function openBugReport(){if(document.querySelector('.bugv'))return;const d
   try{if(window.Capacitor&&Capacitor.isNativePlatform()){const {App}=await import('@capacitor/app');const i=await App.getInfo();info.appli=i.version+' ('+i.build+')'}}catch(_){}
   const on=await import('./online.js');const r=await on.reportBug(text,info,img);
   if(r&&r.ok){d.remove();notify(_T_('Merci !'),_T_('Ton signalement a bien été envoyé. On s’en occupe.'))}else{b.disabled=false;b.textContent=_T_('Envoyer');notify(_T_('Envoi impossible'),(r&&r.error)||_T_('Réessaie plus tard.'))}});}
+const vEsc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// aperçu = image tirée de la vidéo ; lecture = version 720p si elle est prête, sinon l'original
+const vPoster=u=>String(u).replace(/\.[a-z0-9]+$/i,'.jpg');
+const v720=u=>String(u).replace('/video/upload/','/video/upload/c_limit,w_720,h_720/q_auto:good,vc_h264/').replace(/\.[a-z0-9]+$/i,'.mp4');
+function vidDur(file){return new Promise(r=>{try{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);r(isFinite(d)?d:0)};v.onerror=()=>r(0);v.src=URL.createObjectURL(file)}catch(_){r(0)}})}
+// envoi direct vers Cloudinary avec l'autorisation signée par le serveur ; pc(0…100) suit la progression
+function cldSend(cloud,kind,champs,file,pc){return new Promise((ok,ko)=>{const fd=new FormData(),x=new XMLHttpRequest();fd.append('file',file);for(const k in champs)fd.append(k,champs[k]);x.open('POST','https://api.cloudinary.com/v1_1/'+cloud+'/'+kind+'/upload');
+ x.upload.onprogress=e=>{if(e.lengthComputable&&pc)pc(Math.round(e.loaded/e.total*100))};
+ x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(_){}if(x.status<300&&j&&j.secure_url)ok(j);else ko(new Error((j&&j.error&&j.error.message)||_T_('envoi refusé')))};x.onerror=()=>ko(new Error(_T_('pas de connexion')));x.send(fd)})}
 function shrinkImg(file,max,lim){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);let s=Math.min(1,max/Math.max(im.width,im.height)),q=.75,o='';for(let t=0;t<6;t++){const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',q);if(o.length<lim)break;s*=.8;q=Math.max(.5,q-.07)}o.length<lim?res(o):rej()};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
 
 /* ---------- PARAMÈTRES ---------- */
@@ -1705,10 +1708,12 @@ function admCofoModal(){const d=admBox(_T_('<h3>👑 Co-fondateur</h3><p>Le joue
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 // Vote des futures mises à jour : chaque publication = une question à 2 choix (A/B) ou une réaction 👍, choisie par l'admin
 const VST={open:'',planned:_T_('🛠 Prévu'),done:_T_('✅ Fait')},vpct=(x,k)=>{const t=x.na+x.nb;return t?Math.round((k==='a'?x.na:x.nb)*100/t):0};
+// photo ou vidéo d'un choix (adresse contrôlée par le serveur)
+const vMed=u=>!u?'':/\/video\/upload\//.test(u)?'<video class="vmd" controls playsinline preload="none" poster="'+vEsc(vPoster(u))+'"><source src="'+vEsc(v720(u))+'" type="video/mp4"><source src="'+vEsc(u)+'"></video>':'<img class="vmd" alt="" src="'+vEsc(u)+'">';
 const voteRows=(list,adm)=>list.length?list.map(x=>{const tags=(x.isNew&&!adm?'<span class="vnew">'+_T_('NOUVEAU')+'</span>':'')+(VST[x.st]?' '+escA(VST[x.st]):'')+(adm&&x.st==='closed'?' '+_T_('Fermé'):'');
  let body='';
  if(adm)body='<div class="vrow"><small>'+(x.mode==='q'?escA(x.a)+' : '+x.na+' · '+escA(x.b)+' : '+x.nb:'👍 '+x.n)+'</small><select data-st="'+x.id+'">'+['open','planned','done','closed'].map(s=>'<option value="'+s+'"'+(s===x.st?' selected':'')+'>'+({open:_T_('Ouvert'),planned:_T_('Prévu'),done:_T_('Fait'),closed:_T_('Fermé')})[s]+'</option>').join('')+'</select><button class="warn" data-del="'+x.id+'">🗑</button></div>';
- else if(x.mode==='q')body=['a','b'].map(k=>'<button class="vch'+(x.me===k?' on':'')+'"'+(x.st==='open'?' data-v="'+x.id+'" data-c="'+k+'"':' disabled')+'><span>'+k.toUpperCase()+' · '+escA(x[k])+'</span><b>'+vpct(x,k)+' %</b><i style="width:'+vpct(x,k)+'%"></i></button>').join('');
+ else if(x.mode==='q'){const med=x.ma||x.mb;body=['a','b'].map(k=>(med?'<div>'+vMed(x['m'+k]):'')+'<button class="vch'+(x.me===k?' on':'')+'"'+(x.st==='open'?' data-v="'+x.id+'" data-c="'+k+'"':' disabled')+'><span>'+k.toUpperCase()+' · '+escA(x[k])+'</span><b>'+vpct(x,k)+' %</b><i style="width:'+vpct(x,k)+'%"></i></button>'+(med?'</div>':'')).join('');if(med)body='<div class="vq2'+(x.ma&&x.mb?'':' one')+'">'+body+'</div>'}
  else body='<button class="vch vrx'+(x.me?' on':'')+'"'+(x.st==='open'?' data-v="'+x.id+'" data-c="r"':' disabled')+'><span>👍 '+_T_('J’aime')+'</span><b>'+x.n+'</b></button>';
  return '<div class="vcard"><small>'+(x.mode==='q'?_T_('❓ QUESTION'):_T_('✨ IDÉE'))+' '+tags+'</small><div class="vq">'+escA(x.title)+'</div>'+(x.desc?'<small class="vd">'+escA(x.desc)+'</small>':'')+body+'</div>'}).join(''):'<p>'+_T_('Aucun vote pour l’instant.')+'</p>';
 const voteOnline=()=>G.social.online&&G.social.online();
@@ -1719,16 +1724,27 @@ function voteModal(){const d=admBox(_T_('<h3>🗳️ Vote des mises à jour</h3>
  const m=$('adm-m'),L=$('adm-l'),o=voteOnline();const show=r=>{if(!L.isConnected)return;if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));if(!L.querySelector('.vcard'))L.textContent='';return}L.innerHTML=voteRows(r.list,false)};
  if(!o){L.textContent=_T_('Connecte-toi dans Social d’abord.');return}
  o.api('vote',{op:'list'}).then(r=>{show(r);if(r&&r.ok)o.api('vote',{op:'seen'}).then(()=>voteBadge(0))});
- L.addEventListener('click',async e=>{const b=e.target.closest('[data-v]');if(!b)return;b.disabled=true;m.textContent='';const on=b.classList.contains('on'),r=await o.api('vote',{op:on?'unvote':'vote',id:b.dataset.v,c:b.dataset.c});if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));b.disabled=false;return}show(r)})}
+ L.addEventListener('click',async e=>{if(e.target.matches('img.vmd')){window.__showImg(vEsc(e.target.src),1);return}const b=e.target.closest('[data-v]');if(!b)return;b.disabled=true;m.textContent='';const on=b.classList.contains('on'),r=await o.api('vote',{op:on?'unvote':'vote',id:b.dataset.v,c:b.dataset.c});if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));b.disabled=false;return}show(r)})}
 window.__voteOpen=()=>voteModal();
-function admVoteModal(){const d=admBox(_T_('<h3>🗳️ Nouvelle publication</h3><label>Titre<input id="adm-t" maxlength="80" placeholder="Quel jeu veux-tu en premier ?"></label><label>Détail (facultatif)<input id="adm-d" maxlength="200"></label><label>Mode du vote<select id="adm-k"><option value="q">❓ Question (2 choix)</option><option value="r">👍 1 réaction</option></select></label><div id="adm-ab"><label>Choix A<input id="adm-a" maxlength="40" placeholder="Jeu de cartes"></label><label>Choix B<input id="adm-b" maxlength="40" placeholder="Jeu de course"></label></div><label>Notifier les joueurs<select id="adm-n"><option value="1">🔔 Oui</option><option value="0">Non</option></select></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Publier</button></div><h4 style="margin:14px 0 2px">Publications</h4><div class="aitl" id="adm-l">…</div>'));if(!d)return;
+// envoie la photo (réduite) ou la vidéo d'un choix, et renvoie son adresse ; un fichier déjà envoyé n'est pas renvoyé
+async function voteUp(f,pc){if(f.twkU)return f.twkU;const v=/^video\//.test(f.type||''),non=t=>{throw new Error(t)};
+ if(v){if(f.size>95e6)non(_T_('Vidéo trop lourde')+' : '+_T_('100 Mo maximum. Filme une vidéo plus courte.'));if(await vidDur(f)>125)non(_T_('Vidéo trop longue')+' : '+_T_('2 minutes maximum.'))}
+ const d=v?f:await shrinkImg(f,1080,420000).catch(()=>non(_T_('Image illisible'))),s=await admApi('admvote',{op:'sign',k:v?'v':'i'});if(!s||!s.ok)non((s&&s.error)||_T_('Erreur'));
+ return f.twkU=(await cldSend(s.cloud,s.kind,Object.assign({},s.p,{api_key:s.key,signature:s.sig}),d,pc)).secure_url}
+function admVoteModal(){const d=admBox(_T_('<h3>🗳️ Nouvelle publication</h3><label>Titre<input id="adm-t" maxlength="80" placeholder="Quel jeu veux-tu en premier ?"></label><label>Détail (facultatif)<input id="adm-d" maxlength="200"></label><label>Mode du vote<select id="adm-k"><option value="q">❓ Question (2 choix)</option><option value="r">👍 1 réaction</option></select></label><div id="adm-ab"><label>Choix A<input id="adm-a" maxlength="40" placeholder="Jeu de cartes"></label><div id="adm-ma"></div><label>Choix B<input id="adm-b" maxlength="40" placeholder="Jeu de course"></label><div id="adm-mb"></div></div><label>Notifier les joueurs<select id="adm-n"><option value="1">🔔 Oui</option><option value="0">Non</option></select></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Publier</button></div><h4 style="margin:14px 0 2px">Publications</h4><div class="aitl" id="adm-l">…</div>'));if(!d)return;
  const m=$('adm-m'),L=$('adm-l'),show=r=>{if(!L.isConnected)return;if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));return}L.innerHTML=voteRows(r.list,true)};
  const sync=()=>{$('adm-ab').style.display=$('adm-k').value==='q'?'':'none'};$('adm-k').onchange=sync;sync();
+ // une photo ou une vidéo par choix, facultative : elle reste sur le téléphone jusqu'à « Publier »
+ const med={a:null,b:null},mShow=k=>{const f=med[k],box=$('adm-m'+k);
+  if(!f){box.innerHTML='<label class="vmb">'+_T_('📷 Photo ou vidéo')+'<input type="file" accept="image/*,video/*" hidden></label>';box.querySelector('input').onchange=e=>{if(e.target.files[0]){med[k]=e.target.files[0];mShow(k)}};return}
+  const v=/^video\//.test(f.type||''),u=URL.createObjectURL(f);box.innerHTML='<div class="vmp">'+(v?'<video muted playsinline preload="metadata" src="'+u+'#t=0.1"></video>':'<img alt="" src="'+u+'">')+'<button aria-label="'+_T_('Retirer')+'">×</button></div>';box.querySelector('button').onclick=()=>{URL.revokeObjectURL(u);med[k]=null;mShow(k)}};mShow('a');mShow('b');
  admApi('admvote',{op:'list'}).then(show);
  $('adm-go').onclick=async()=>{const t=$('adm-t').value.trim(),mode=$('adm-k').value,a=$('adm-a').value.trim(),b=$('adm-b').value.trim(),notif=$('adm-n').value==='1';if(t.length<3){m.textContent=_T_('⚠️ Écris un titre.');return}if(mode==='q'&&(!a||!b)){m.textContent=_T_('⚠️ Écris les deux choix A et B.');return}
-  const go=$('adm-go');go.disabled=true;m.textContent=_T_('Envoi…');const r=await admApi('admvote',{op:'add',title:t,desc:$('adm-d').value.trim(),mode,a,b,notif});
+  const go=$('adm-go'),q={op:'add',title:t,desc:$('adm-d').value.trim(),mode,a,b,notif};go.disabled=true;m.textContent=_T_('Envoi…');
+  try{if(mode==='q')for(const k of ['a','b'])if(med[k])q['m'+k]=await voteUp(med[k],p=>{m.textContent=_T_('Envoi…')+' '+k.toUpperCase()+' · '+p+' %'})}catch(x){m.textContent='❌ '+x.message;go.disabled=false;return}
+  const r=await admApi('admvote',q);
   if(r&&r.ok){let sent=0;if(notif){let page='';for(let i=0;i<60;i++){const p=await admApi('admvote',{op:'notify',id:r.id,page});if(!p||!p.ok)break;sent+=p.sent||0;page=p.next;if(!page)break}}
-   ['adm-t','adm-d','adm-a','adm-b'].forEach(i=>$(i).value='');m.textContent='✅ '+(notif?_T_('Publié · notif envoyée à ')+sent+_T_(' appareils'):_T_('Publié'));chord([523,659,784,1047],70,.12)}else m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));go.disabled=false;show(r)};
+   ['adm-t','adm-d','adm-a','adm-b'].forEach(i=>$(i).value='');med.a=med.b=null;mShow('a');mShow('b');m.textContent='✅ '+(notif?_T_('Publié · notif envoyée à ')+sent+_T_(' appareils'):_T_('Publié'));chord([523,659,784,1047],70,.12)}else m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));go.disabled=false;show(r)};
  L.addEventListener('change',async e=>{const s=e.target.closest('[data-st]');if(s)show(await admApi('admvote',{op:'status',id:s.dataset.st,st:s.value}))});
  L.addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=_T_('Sûr ?');return}b.disabled=true;show(await admApi('admvote',{op:'del',id:b.dataset.del}))})}
 function admTmModal(){const d=admBox(_T_('<h3>🎰 Accès TwikapMaster</h3><p>Seuls les joueurs de cette liste (plus toi et les Co-fondateurs) peuvent jouer à TwikapMaster. Ajoute quelqu’un avec son code ami.</p><label>Code ami ou pseudo<input id="adm-c" maxlength="30" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div><h4 style="margin:14px 0 2px">Joueurs invités</h4><div class="aitl" id="adm-l">…</div>'));if(!d)return;
