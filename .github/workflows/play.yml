@@ -71,7 +71,7 @@ jobs:
       - name: Projet Android (version Play)
         run: |
           npx cap add android
-          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b0b14' --splashBackgroundColor '#0b0b14' || true
+          npx --yes @capacitor/assets@4.0.0 generate --android --iconBackgroundColor '#0b0b14' --splashBackgroundColor '#0b0b14' || true
           npx cap sync android
           node scripts/patch-android.mjs
       - name: Clé de signature (secret KEYSTORE_B64)

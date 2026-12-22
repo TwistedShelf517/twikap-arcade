@@ -7,3 +7,9 @@ ai-art/
 
 # Clé de signature : uniquement dans le secret GitHub KEYSTORE_B64
 keystore/
+
+# Serveur regroupé pour les tests
+tests/serveur/worker.mjs
+
+# Ancien dossier de construction
+/app/dist/

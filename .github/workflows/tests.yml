@@ -1,0 +1,57 @@
+name: Tests (avant de publier)
+
+# Chaque envoi sur une branche de travail : tests du serveur et des règles, construction web et Android, sans rien publier.
+# Sur main, build.yml relance les mêmes tests avant de publier.
+on:
+  push:
+    branches-ignore: [main]
+    paths-ignore: ['ai-art/**', '**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - run: npm ci
+      - name: Serveur et règles de la base
+        run: node tests/lance.mjs
+      - name: Connexion Google native
+        if: hashFiles('google-services.json') != ''
+        run: npm i @capacitor-firebase/authentication@8.6.0
+      - name: Construction web
+        run: npm run build
+      - name: Construction Android (sans signature)
+        run: |
+          npx cap add android
+          npx --yes @capacitor/assets@4.0.0 generate --android --iconBackgroundColor '#0b0b14' --splashBackgroundColor '#0b0b14' || echo "Icônes : génération ignorée"
+          npx cap sync android
+          node scripts/patch-android.mjs
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon || { echo "Nouvel essai dans 60 s (serveur Maven saturé ?)"; sleep 60; ./gradlew assembleDebug --no-daemon; }
