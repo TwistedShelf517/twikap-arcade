@@ -175,7 +175,7 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid in resource.data.p;
     }
 
-    // --- Course du jour de Carnage : chacun n'écrit que son propre chrono ---
+    // --- Course du jour de Carnage : chacun n'écrit que son propre chrono (« AAAAMMJJj » = classement de la partie du jour, tenu par le serveur) ---
     match /daily/{day} {
       // le nom affiché doit être son propre pseudo (ou « Moi » sans profil) : pas de texte libre
       function okT(v) { return v is map && v.keys().hasOnly(['t','n']) && v.t is int && v.t > 15000 && v.t < 3600000 && v.n is string && v.n.size() <= 16
@@ -183,7 +183,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && notBanned() && !recLocked() && day.size() == 8 && request.resource.data.keys().hasOnly(['t'])
         && request.resource.data.t.keys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
-      allow update: if signedIn() && notBanned() && !recLocked() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t'])
+      allow update: if signedIn() && notBanned() && !recLocked() && day.size() == 8 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t'])
         && request.resource.data.t.diff(resource.data.t).affectedKeys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
     }
 

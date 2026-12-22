@@ -7,6 +7,7 @@ import { perksOn, catalog } from './perks.js';
 import { nt } from './notif-i18n.js';
 import { plusMake } from './plus.js';
 import { TM, TM_JEU, paris, clockNow, tmNC, tmList, tmLog, tmView, tmDraw, tmSeries, tmAdd, tmPlay, tmStep, TM_LOT } from '../app/src/tm-regles.js';
+import { ideesMake } from './idees.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -841,7 +842,7 @@ async function admRec(env, uid, b) {
     { update: { name: DOCS + '/stats/' + tg.to, fields: { p4: iv(0) } }, updateMask: { fieldPaths: ['p4'] } },
     { update: { name: DOCS + '/mod/' + tg.to, fields: { sr: bv(true) } }, updateMask: { fieldPaths: ['sr'] } },
     admLog(tg.to, tg.code, tg.pseudo, 'records effacés (triche)', uid)]);
-  await lbPut(env, tg.to, ['all', ...LBG], null); await lbXSet(env, tg.to, '', 0);
+  await lbPut(env, tg.to, ['all', ...LBG], null); await lbXSet(env, tg.to, '', 0); await IDEES.jourOte(env, tg.to);
   const att = (await listQ(env, 'flags', eqF('to', tg.to), 80)).filter(x => x.id.startsWith('score_')); if (att.length) await commit(env, att.map(x => ({ delete: DOCS + '/flags/' + x.id })));
   return { ok: true, pseudo: tg.pseudo, code: tg.code };
 }
@@ -1175,7 +1176,7 @@ async function delAcct(env, uid, t) {
   const pt = await getDoc(env, 'pt/' + uid); if (pt && str(pt, 'gid')) ws.push({ update: { name: DOCS + '/ligue/' + str(pt, 'gid'), fields: {} }, updateMask: { fieldPaths: ['m.`' + uid + '`'] } });
   for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'users']) ws.push(D(c + '/' + uid));
   for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
-  await lbPut(env, uid, ['all', ...LBG], null);
+  await lbPut(env, uid, ['all', ...LBG], null); await IDEES.jourOte(env, uid);
   if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
   // l'identité de connexion en dernier : si une étape rate, le joueur garde son compte et peut recommencer
   let auth = 'erreur';
@@ -1603,6 +1604,9 @@ async function unityCallback(env, url) {
   return new Response('1');
 }
 
+// Défis entre amis, partie du jour : voir idees.js
+const IDEES = ideesMake({ DOCS, sv, iv, str, ival, bval, arr, tval, lbVal, getRaw, getDoc, commitRaw, sanctioned, clockNow, prevDay, deliver, sha256hex, LBV, LBN, ID_RE, MAIL_CUT, MAIL_NON });
+
 export default {
   // chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
@@ -1664,6 +1668,7 @@ export default {
       if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid, true))) return tooMany();
       if (type === 'modme') ctx.waitUntil(visite(env, uid).catch(() => {})); // envoyé à chaque ouverture de l'appli
       if (type === 'replykey') { if (!ev && ival(await getDoc(env, 'users/' + uid), 'created') >= MAIL_CUT) return json(MAIL_NON, 403); return json({ ok: true, key: await makeReplyKey(env, uid) }); }
+      if (/^(defi|jour)$/.test(type)) { const r = await IDEES.act(env, uid, b, ev); return json(r, r.status || 200); }
       // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
       if (type === 'vsign') {
         if (!env.CLOUDINARY_SECRET) return json({ error: 'Les vidéos ne sont pas encore activées.' }, 503);

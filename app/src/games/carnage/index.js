@@ -408,6 +408,7 @@ export function launch(ctx = {}) {
     ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 ' + _T_('VICTOIRE !') : _T_('{0} place', rang(place))) + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
       dayHtml + '<div class="c3gain">+ ' + fmt(gain) + ' $<small>' + fmt(REWARD[place - 1]) + ' place · ' + meC.kills + ' destructions · ' + zKills + _T_(' zombies · ×') + map.mult + '</small></div>' +
       '<div class="c3row2">' + (net ? _T_('<button class="c3big" data-a="lobby">↩ Retour au salon</button>') : dailyRun ? _T_('<button class="c3big" data-a="daily">📅 Classement</button>') : _T_('<button class="c3big" data-a="again">↻ Rejouer</button>')) + _T_('<button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>'));
+    if (place === 1 && ctx.fin) ctx.fin(ui.querySelector('.c3res .c3row2'), save.wins);
   }
   function pauseUI() {
     if (race && !net) audio.pause();

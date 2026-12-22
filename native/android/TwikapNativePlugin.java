@@ -101,6 +101,28 @@ public class TwikapNativePlugin extends Plugin {
         call.resolve();
     }
 
+    // Partage d'une image fabriquée par l'appli (record à partager) : fichier dans le cache, puis menu de partage d'Android
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        String data = call.getString("data", "");
+        if (data == null || data.isEmpty() || getActivity() == null) { call.reject("image"); return; }
+        try {
+            java.io.File dir = new java.io.File(getContext().getCacheDir(), "partage");
+            dir.mkdirs();
+            java.io.File f = new java.io.File(dir, "twikap.jpg");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(android.util.Base64.decode(data, android.util.Base64.DEFAULT)); }
+            Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("image/jpeg");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+            i.setClipData(android.content.ClipData.newRawUri("", uri));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(Intent.createChooser(i, call.getString("title", "TWIKAP Arcade")));
+            call.resolve();
+        } catch (Exception e) { call.reject("partage"); }
+    }
+
     @PluginMethod
     public void canFullScreen(PluginCall call) {
         boolean ok = true;

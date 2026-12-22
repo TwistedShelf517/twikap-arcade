@@ -504,6 +504,7 @@ export function launch(ctx = {}) {
     save.money += earned; save.best = Math.max(save.best, score); store(save);
     ctx.onScore && ctx.onScore(score);
     ui.innerHTML = '<div class="tkover"><h2>' + (inf ? _T_('♾ MODE INFINI') : _T_('PARTIE TERMINÉE')) + _T_('</h2><p>Score <b>') + fmt(score) + _T_('</b> · niveau ') + lvl + (newInf ? _T_(' · <b>nouveau record !</b>') : inf ? ' · record ' + fmt(save.bestInf) : '') + '</p><div class="tkgain">+ ' + fmt(earned) + ' $<small>' + coinsRun + _T_(' pièces · bonus de score</small></div><div class="tkrow2"><button class="tkbig" data-a="') + (inf ? 'inf' : 'play') + _T_('">↻ Rejouer</button><button class="tkbig" data-a="shop">🛍 Boutique</button><button class="tkbig dim" data-a="menu">Menu</button></div></div>');
+    ctx.fin && ctx.fin(ui.querySelector('.tkover'), score);
   }
   function pause() {
     if (mode !== 'play') return; mode = 'paused'; try { ac && ac.suspend(); } catch (e) {}

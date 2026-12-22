@@ -114,7 +114,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     fx.burst(p.x + 7 - cam, p.y + 10 + OY, '#ef4444', 18, 3); fant = { x: p.x, y: p.y, d: p.dir, v: -7 }; // image de Kap touché, sans effet sur le jeu
     if (lives <= 0) {
       state = 'over'; hud();
-      show('plat', _T_('Game over'), _T_('Score : ') + g.score + '<span class="mb">' + btn('retry', _T_('Réessayer le niveau')) + '</span>');
+      window.__fin && window.__fin(); show('plat', _T_('Game over'), _T_('Score : ') + g.score + '<span class="mb">' + btn('retry', _T_('Réessayer le niveau')) + '</span>');
       return;
     }
     spawn();
