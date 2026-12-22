@@ -397,7 +397,7 @@ html.th-light .warn{background:#ffedd5;color:#7c2d12}
 .wbal{font:800 18px Rubik,sans-serif;color:#a5f3fc;margin-bottom:4px}
 .wgift{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 4px;padding:9px 10px 9px 12px;border-radius:14px;background:#ffffff10;text-align:left;font:800 14px Rubik,sans-serif}.wgift[hidden]{display:none}
 .wgift small{display:block;font:500 12px Rubik,sans-serif;color:#cbd5e1;margin-top:1px}
-.wgift.on{background:linear-gradient(90deg,#f59e0b33,#ff2e8833);box-shadow:inset 0 0 0 1px #facc1588;animation:wgl 1.6s ease-in-out infinite}
+.wgift.on{background:linear-gradient(90deg,#f59e0b33,#ff2e8833);box-shadow:inset 0 0 0 1px #facc1588}.wgift.on.go{animation:wgl 1.6s ease-in-out 2}
 @keyframes wgl{50%{box-shadow:inset 0 0 0 1px #facc15,0 0 16px #facc1555}}
 .wgift button{flex:none;border:0;border-radius:12px;padding:9px 12px;background:linear-gradient(90deg,#facc15,#fb923c);color:#1a1205;font:900 14px Rubik,sans-serif;cursor:pointer;box-shadow:0 3px 10px #f59e0b55}.wgift button:disabled{opacity:.5}
 .cfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;border-radius:inherit}
@@ -406,7 +406,7 @@ html.th-light .warn{background:#ffedd5;color:#7c2d12}
 .wptr{position:absolute;left:50%;top:-8px;transform:translateX(-50%);border-left:14px solid transparent;border-right:14px solid transparent;border-top:28px solid var(--wptr,#fff);filter:drop-shadow(0 2px 4px #000);z-index:2}
 .wlogo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 22px Rubik,sans-serif;color:var(--wlogo,#ff2e88);text-shadow:0 0 8px var(--wlogo,#ff2e88);pointer-events:none}
 .wt{font:900 22px Rubik,sans-serif;fill:#fff;paint-order:stroke;stroke:#0009;stroke-width:3px}.wd{font-size:13px}
-.wled{fill:var(--wl1,#fff8);animation:wled 1s steps(1) infinite}.wled.b{animation-delay:.5s}@keyframes wled{50%{fill:var(--wl2,#facc15)}}
+.wled,.wlt .wled.b{fill:var(--wl1,#fff8)}.wled.b,.wlt .wled{fill:var(--wl2,#facc15)}
 .wleft{margin:0 0 8px;font:600 14px Rubik,sans-serif;color:#e2e8f0}
 .wsup{display:flex;align-items:center;gap:8px;background:#ffffff10;border-radius:14px;padding:8px 10px;margin-bottom:10px;font:700 13px Rubik,sans-serif;text-align:left}
 .wsup small{color:#cbd5e1;white-space:nowrap}
@@ -536,19 +536,21 @@ html .bub.bs.m_founder small,html .bub.bs.m_cofounder small{color:#f5c451cc}
 .sgrid .sit:not(.sel) .spv,.sgrid .sit:not(.sel) .spv *,.sgrid .sit:not(.sel) .spv *::before,.sgrid .sit:not(.sel) .spv *::after,.sdeal .spv,.sdeal .spv *,.sdeal .spv *::before,.sdeal .spv *::after{animation:none!important;filter:none!important}
 @supports (-webkit-touch-callout:none){.sav.fx,.sav.fx::before,.sav.fx::after{filter:none!important}}
 .cpyc{justify-content:center;margin:0 0 8px}
-/* bouton 🎡 en haut : Roue + Boutique, il « respire » toutes les 3 s pour attirer l'œil */
-.awh{position:relative;flex:none;width:40px;height:40px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:linear-gradient(135deg,#ff2e88,#a855f7);font-size:21px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #ff2e8855;-webkit-tap-highlight-color:transparent;animation:awh 3s ease-in-out infinite}
-.awh[hidden]{display:none}.awh::after{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,#0000 35%,#ffffffb0 50%,#0000 65%) -120% 0/60% 100% no-repeat;animation:awhs 3s ease-in-out infinite;pointer-events:none}
+/* bouton 🎡 en haut : Roue + Boutique, il « respire » toutes les 9 s pour attirer l'œil */
+.awh{position:relative;flex:none;width:40px;height:40px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:linear-gradient(135deg,#ff2e88,#a855f7);font-size:21px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #ff2e8855;-webkit-tap-highlight-color:transparent}
+/* petite animation de temps en temps (classe « go » posée par main.js), pas sans arrêt : la batterie du téléphone dure plus longtemps */
+.awh.go{animation:awh .7s ease-in-out 1}.awh.go::after{animation:awhs .7s ease-in-out 1}
+.awh[hidden]{display:none}.awh::after{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,#0000 35%,#ffffffb0 50%,#0000 65%) -120% 0/60% 100% no-repeat;pointer-events:none}
 .awh i{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;border-radius:9px;padding:0 4px;background:#facc15;color:#1a0b00;font:800 11px/17px Rubik,sans-serif;font-style:normal;place-items:center;box-shadow:0 0 0 2px #fff}
 .awh.inhome{width:24px;height:24px;font-size:13px;box-shadow:0 2px 6px #ff2e8866}.awh.inhome i{min-width:14px;height:14px;font-size:9px;line-height:14px;top:-5px;right:-7px;box-shadow:none}
 .sttw{display:flex;align-items:center;gap:8px}
-@keyframes awh{0%,78%,100%{transform:scale(1);box-shadow:0 3px 10px #ff2e8855}86%{transform:scale(1.16) rotate(-8deg);box-shadow:0 0 0 4px #ff2e8833,0 4px 18px #ff2e88aa}93%{transform:scale(.96) rotate(4deg)}}
-@keyframes awhs{0%,78%{background-position:-120% 0}96%,100%{background-position:220% 0}}
+@keyframes awh{0%,100%{transform:scale(1);box-shadow:0 3px 10px #ff2e8855}36%{transform:scale(1.16) rotate(-8deg);box-shadow:0 0 0 4px #ff2e8833,0 4px 18px #ff2e88aa}68%{transform:scale(.96) rotate(4deg)}}
+@keyframes awhs{0%{background-position:-120% 0}100%{background-position:220% 0}}
 .awm{position:fixed;z-index:95;display:flex;flex-direction:column;gap:8px;align-items:flex-end;animation:fabin .16s ease-out}.awm[hidden]{display:none}
 .awm button{min-height:46px;border:1px solid #ffffff26;border-radius:99px;padding:0 18px;background:#151528;color:#fff;font:800 15px Rubik,sans-serif;box-shadow:0 8px 20px #0009;cursor:pointer}
 .awm b{display:inline-block;min-width:18px;margin-left:4px;padding:0 5px;border-radius:9px;background:#facc15;color:#1a0b00;font-size:12px}.awm b:empty{display:none}
 @keyframes fabin{from{opacity:0;transform:translateY(-6px)}}
-@media (prefers-reduced-motion:reduce){.awh,.awh::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.awh,.awh::after,.wgift{animation:none!important}}
 /* boutons fermer : croix bien centrée partout */
 button[aria-label="Fermer"],.wx,.pc .x,.lvx{display:inline-grid;place-items:center;padding:0;line-height:1;font-family:system-ui,-apple-system,sans-serif;font-weight:400;text-align:center}
 /* thème clair : textes pâles devenus lisibles, fond un peu moins blanc */

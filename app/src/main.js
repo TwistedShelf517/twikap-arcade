@@ -1305,7 +1305,9 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
  return '<div class="pc-ov" data-act="closecard"><div class="pc'+(banOf(id)?' hasban':'')+_T_('" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>')+(banOf(id)?'<div class="pban '+banOf(id)+'"></div>':'')+av(id,96)+(isAdm()||isMe?'<h3 class="cpyt" data-act="cpya" data-v="ps|'+id+'">':'<h3>')+nmc(id)+' '+lvlChip(id)+'</h3>'+(ttlOf(id)?'<p class="pttl">'+ttlOf(id)+'</p>':'')+(isAdm()||isMe?'<p class="mut cpyt" data-act="cpya" data-v="code|'+id+'">#'+esc(p.code||'')+'</p><div class="cpyr cpyc"><button data-act="cpya" data-v="ps|'+id+_T_('">📋 Pseudo</button><button data-act="cpya" data-v="code|')+id+_T_('">📋 Code</button></div>'):'<p class="mut">#'+esc(p.code||'')+'</p>')+(bdg.length?'<div class="bdgs">'+bdg.map(bd=>'<i title="'+esc(bd[1]+' : '+bd[2])+'">'+bd[0]+'</i>').join('')+'</div>':'')+'<p class="bio">'+(p.bio?esc(p.bio):_T_('<span class="mut">Pas encore de bio.</span>'))+'</p>'+(recs?_T_('<h4>Records</h4><div class="stats">')+recs+'</div>':_T_('<p class="mut">Pas encore de record.</p>'))+'<div class="acts">'+acts+'</div></div></div>'}
 /* ---------- ROUE DE LA FORTUNE + BOUTIQUE DE COSMÉTIQUES ---------- */
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
-let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
+// boutons du haut (TWIKAP+, Profil, Vote) et cadeau de la roue : une courte animation toutes les 9 secondes, rien entre-temps
+setInterval(()=>{if(document.hidden)return;const l=[...document.querySelectorAll('.awh,.wgift.on')].filter(e=>e.offsetParent);l.forEach(e=>e.classList.add('go'));setTimeout(()=>l.forEach(e=>e.classList.remove('go')),3300)},9000);
+let wLed=null;let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
 const ads=async()=>adsMod||(adsMod=await import('./ads.js'));
 window.__adsMod=()=>adsMod; // lu par Paramètres › Admin (diagnostic du bandeau)
 // TWIKAP+ s'affiche entre le haut de l'écran et la barre du bas de Social. La place libre (--navy) est mesurée sur la vraie barre
@@ -1325,7 +1327,7 @@ function navSync(){const bc=document.body.classList;wFit();if(!bubOv){bc.remove(
  if(bubOv)bubOv.classList.toggle('intab',ok);bc.remove('wheelon');bc.toggle('navov',ok&&!!bubOv);return ok}
 function navWatch(){const any=!!bubOv;if(any&&!navT)navT=setInterval(navSync,400);else if(!any&&navT){clearInterval(navT);navT=null;document.documentElement.style.removeProperty('--navy')}}
 addEventListener('resize',navSync);addEventListener('orientationchange',navSync);if(window.visualViewport)visualViewport.addEventListener('resize',navSync);
-function wheelClose(){if(!wOv||wBusy)return false;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null;return true}
+function wheelClose(){if(!wOv||wBusy)return false;clearInterval(wTimer);clearInterval(wLed);clearTimeout(wRetry);wOv.remove();wOv=null;return true}
 window.__wheelClose=wheelClose;
 function navAfterRender(inChat){if(bubOv)navSync()}
 // écran Roue : la roue (créée une seule fois) est posée dans la page de Social ; elle s'arrête dès qu'on change d'écran
@@ -1399,7 +1401,7 @@ function wBuild(){if(wOv)return;trkScreen('wheel');
 // une fois la roue posée dans la page : boutons, Éclats, pubs
 function wInit(){
  $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-rch').onclick=wRecharge;$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());$('w-gift').onclick=e=>{if(e.target.closest('#w-gb'))giftClaim()};
- wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);
+ wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);wLed=setInterval(()=>{if(wOv&&!document.hidden)wOv.classList.toggle('wlt')},500);
  wReady=null;ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();wLoad()}).catch(()=>{});
  snd(660,.06,'triangle',.04,200)}
 let wRetry=null;
