@@ -1173,9 +1173,9 @@ function camMenu(){chooser(_T_('<h3>📷 Photo ou vidéo</h3><div class="pickc">
 async function sendVideo(file){if(!file||!chatWith)return;if(modBlock())return;const to=chatWith;
  if(file.size>95e6){notify(_T_('Vidéo trop lourde'),_T_('100 Mo maximum. Filme une vidéo plus courte.'));return}
  const dur=await vidDur(file);if(dur>125){notify(_T_('Vidéo trop longue'),_T_('2 minutes maximum.'));return}
- const s=await on.api('vsign');if(!s||!s.ok){notify(_T_('Vidéo non envoyée'),(s&&s.error)||_T_('Réessaie dans un instant.'));return}
+ const s=await on.api('vsign',{v:2});if(!s||!s.ok){notify(_T_('Vidéo non envoyée'),(s&&s.error)||_T_('Réessaie dans un instant.'));return}
  const bar=document.createElement('div');bar.className='vup';bar.innerHTML=_T_('<b>🎬 Envoi de la vidéo…</b><i><u style="width:0%"></u></i><small>0 %</small>');document.body.appendChild(bar);
- try{const r=await cldSend(s.cloud,'video',{api_key:s.key,timestamp:s.ts,signature:s.sig,folder:s.folder,eager:s.tr,eager_async:'true'},file,p=>{bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':_T_('Préparation…')});
+ try{const r=await cldSend(s.cloud,'video',Object.assign({},s.p,{api_key:s.key,signature:s.sig}),file,p=>{bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':_T_('Préparation…')});
   await on.sendVideo(me,to,r.secure_url,r.duration||dur);sentFx();notifyConv(to,_T_('🎬 Vidéo'))}
  catch(x){notify(_T_('Vidéo non envoyée'),x&&x.message?x.message:_T_('Réessaie.'))}
  finally{bar.remove()}}

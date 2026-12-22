@@ -69,11 +69,15 @@ async function hmacKey(env) {
   hkey = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   return hkey;
 }
-async function makeReplyKey(env, uid) { return uid + '.' + b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(uid))); }
+// clé de réponse des notifications : « joueur~jour de fin.signature », valable 60 jours et renouvelée à chaque ouverture de l'appli
+const RK_OLD = Date.UTC(2027, 1, 1); // les clés sans date (anciennes versions de l'appli) sont acceptées jusque-là
+async function makeReplyKey(env, uid) { const p = uid + '~' + Math.floor(Date.now() / 864e5 + 60); return p + '.' + b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(p))); }
 async function checkReplyKey(env, key) {
   const i = String(key || '').lastIndexOf('.'); if (i < 1) throw new Error('clé de réponse');
-  const uid = key.slice(0, i), ok = await crypto.subtle.verify('HMAC', await hmacKey(env), ub64u(key.slice(i + 1)), enc.encode(uid));
+  const p = key.slice(0, i), ok = await crypto.subtle.verify('HMAC', await hmacKey(env), ub64u(key.slice(i + 1)), enc.encode(p));
   if (!ok) throw new Error('clé de réponse invalide');
+  const [uid, fin] = p.split('~');
+  if (fin ? Date.now() / 864e5 > +fin + 1 : Date.now() > RK_OLD) throw new Error('clé de réponse expirée');
   return uid;
 }
 async function googleToken(env) {
@@ -114,9 +118,17 @@ const str = (f, k) => (f && f[k] && f[k].stringValue) || '';
 const arr = (f, k) => ((f && f[k] && f[k].arrayValue && f[k].arrayValue.values) || []).map(v => v.stringValue);
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[b % 62]).join('');
 
+const sanctioned = m => !!m && (bval(m, 'b') || ival(m, 'm') > Date.now()); // m : doc mod/{joueur}
+// demandes d'ami : une seule notification par personne et par jour, 30 personnes par jour au plus
+async function friendOnce(env, uid, to) {
+  const day = clockNow(Date.now()).day, q = await getRaw(env, 'fq/' + uid), l = str(q.fields, 'd') === day ? str(q.fields, 'l').split(',') : [];
+  if (l.includes(to) || l.length >= 30) return false;
+  return (await commitRaw(env, [{ update: { name: DOCS + '/fq/' + uid, fields: { d: sv(day), l: sv([...l, to].join(',')) } }, currentDocument: q.updateTime ? { updateTime: q.updateTime } : { exists: false } }])).ok;
+}
 // Construit et envoie la notif. Android : messages et appels en « data » (l'appli affiche sa notif native avec boutons).
 async function deliver(env, ctx, uid, to, type, b) {
-  const [me, them, tok, mc, pv] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null), getDoc(env, 'priv/' + to).catch(() => null)]);
+  const [me, them, tok, mc, pv, md] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null), getDoc(env, 'priv/' + to).catch(() => null), getDoc(env, 'mod/' + uid)]);
+  if (type !== 'test' && type !== 'callend' && sanctioned(md)) return { error: 'Action impossible pendant une sanction', status: 403 };
   if (!me || !them) return { error: 'profil introuvable', status: 404 };
   const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
   if ((arr(them, 'dec').includes(uid) || arr(pv, 'dec').includes(uid)) && type !== 'test') return { ok: true, blocked: 1 };
@@ -153,7 +165,7 @@ async function deliver(env, ctx, uid, to, type, b) {
     title = nt(lg, k === 'new' ? 'duelNew' : k === 'end' ? 'duelEnd' : 'duelTurn', { n: name });
     body = k === 'new' ? nt(lg, 'duelNewB') : k === 'end' ? (lg && lg !== 'fr' ? nt(lg, 'duelEndB') : String(b.text || nt(lg, 'duelEndB')).slice(0, 80)) : nt(lg, 'duelTurnB', { n: name });
     channel = soc; data.id = String(b.id || '').slice(0, 40);
-  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = nt(lg, 'req'); body = nt(lg, 'reqB', { n: name }); channel = soc; }
+  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; if (!(await friendOnce(env, uid, to))) return { ok: true, skipped: 1 }; title = nt(lg, 'req'); body = nt(lg, 'reqB', { n: name }); channel = soc; }
   const dataOnly = v2 && (type === 'msg' || type === 'call' || type === 'callend');
   const ttl = type === 'call' || type === 'callend' ? 45 : 86400;
   const message = { token, data, android: { priority: 'HIGH', ttl: ttl + 's' }, webpush: { headers: { Urgency: 'high', TTL: String(ttl) } } };
@@ -993,6 +1005,8 @@ async function votePush(env, id, page) {
 }
 // Photo ou vidéo d'un choix (ma, mb) : le serveur signe l'envoi, le fichier part directement du téléphone vers Cloudinary (dossier twikap/votes), la publication garde son adresse
 const CLD = 'ddskcgdng', CLD_KEY = '726119275891456', VOTE_M = /^https:\/\/res\.cloudinary\.com\/ddskcgdng\/(image|video)\/upload\/v\d{1,12}\/(twikap\/votes\/[A-Za-z0-9]{20})\.(jpg|jpeg|png|webp|mp4|mov|webm|m4v|3gp|mkv)$/;
+// vidéo : version 720p (h264, lisible partout) préparée en arrière-plan : le plan gratuit ne transforme en direct que les vidéos de moins de 40 Mo
+const CLD_V = { allowed_formats: 'mp4,mov,webm,m4v,3gp,mkv', eager: 'c_limit,w_720,h_720/q_auto:good,vc_h264', eager_async: 'true' };
 async function cldSign(env, p) {
   const q = { ...p, timestamp: Math.floor(Date.now() / 1000) }, s = Object.keys(q).sort().map(k => k + '=' + q[k]).join('&');
   return { p: q, sig: [...new Uint8Array(await crypto.subtle.digest('SHA-1', enc.encode(s + env.CLOUDINARY_SECRET)))].map(x => x.toString(16).padStart(2, '0')).join('') };
@@ -1007,9 +1021,8 @@ async function admVote(env, uid, b) {
   if (op === 'list') return Object.assign({ ok: true }, await voteList(env, '', true));
   if (op === 'sign') {
     if (!env.CLOUDINARY_SECRET) return { error: 'Les photos et vidéos ne sont pas encore activées.', status: 503 };
-    const v = b.k === 'v', p = { public_id: 'twikap/votes/' + rid(), allowed_formats: v ? 'mp4,mov,webm,m4v,3gp,mkv' : 'jpg,png,webp' };
-    // vidéo : version 720p lisible partout préparée en arrière-plan, comme dans les discussions
-    return { ok: true, cloud: CLD, key: CLD_KEY, kind: v ? 'video' : 'image', ...(await cldSign(env, v ? { ...p, eager: 'c_limit,w_720,h_720/q_auto:good,vc_h264', eager_async: 'true' } : p)) };
+    const v = b.k === 'v';
+    return { ok: true, cloud: CLD, key: CLD_KEY, kind: v ? 'video' : 'image', ...(await cldSign(env, { public_id: 'twikap/votes/' + rid(), ...(v ? CLD_V : { allowed_formats: 'jpg,png,webp' }) })) };
   }
   if (op === 'add') {
     const title = String(b.title || '').trim().slice(0, 80), desc = String(b.desc || '').trim().slice(0, 200), mode = b.mode === 'q' ? 'q' : 'r';
@@ -1181,10 +1194,10 @@ async function wheel(env, uid, b) {
     return { error: 'Réessaie', status: 503 };
   }
   if (act === 'delwallet') {
-    // supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge) :
+    // supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge, échanges, défis de la semaine) :
     // sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
     const w = await getRaw(env, 'wallet/' + uid), keep = {};
-    for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
+    for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra', 'rau', 'xk', 'xn', 'wk', 'wc', 'wb']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
     const ws = Object.keys(keep).length ? [{ update: { name: DOCS + '/wallet/' + uid, fields: keep }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }] : [{ delete: DOCS + '/wallet/' + uid }];
     await commit(env, [...ws, { delete: DOCS + '/cos/' + uid }]); return { ok: true };
   }
@@ -1197,9 +1210,10 @@ async function wheel(env, uid, b) {
       if (hn < W.perHalf) return { error: 'Il te reste encore des tours', status: 400 };
       let cr = ival(f, 'cr');
       const verify = b.p === 'u' ? !!env.UNITY_S2S : env.SSV === '1';
-      if (verify && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; } else if (verify) cr--;
+      const same = str(f, 'rak') === c.half; let rau = same ? ival(f, 'rau') : 0; // pubs comptées sans confirmation pendant cette période
+      if (verify && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; if (++rau > 1) return { error: 'Ta pub n’est pas encore confirmée : réessaie dans quelques minutes', status: 400 }; } else if (verify) cr--;
       const ra = (str(f, 'rak') === c.half ? ival(f, 'ra') : 0) + 1, done = ra >= RCH;
-      const up = { rak: sv(c.half), ra: iv(done ? 0 : ra), cr: iv(cr) };
+      const up = { rak: sv(c.half), ra: iv(done ? 0 : ra), rau: iv(rau), cr: iv(cr) };
       if (done) { up.rk = sv(c.half); up.hk = sv(c.half); up.hn = iv(0); up.rt = iv(ival(f, 'rt') + 1); }
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, ra: done ? RCH : ra, done, w: walletView(env, { ...f, ...up }, cos, t) }; }
@@ -1369,7 +1383,8 @@ export default {
         }
         const to = String(b.to || ''), text = String(b.text || '').trim().slice(0, 300);
         if (!to || !text || to === uid) return json({ error: 'requête' }, 400);
-        const [me, them] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to)]);
+        const [me, them, md] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'mod/' + uid)]);
+        if (sanctioned(md)) return json({ error: 'Action impossible pendant une sanction' }, 403);
         if (!me || !them || !arr(me, 'out').includes(to) || !arr(them, 'out').includes(uid)) return json({ error: 'amis' }, 403);
         const cid = [uid, to].sort().join('_');
         await commit(env, [{ update: { name: DOCS + '/chats/' + cid + '/messages/' + rid(), fields: { from: { stringValue: uid }, x: { stringValue: text } } }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
@@ -1383,15 +1398,12 @@ export default {
       // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
       if (type === 'vsign') {
         if (!env.CLOUDINARY_SECRET) return json({ error: 'Les vidéos ne sont pas encore activées.' }, 503);
+        if (b.v !== 2) return json({ error: 'Mets l’appli à jour pour envoyer des vidéos.' }, 426);
         const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
         const q = await getDoc(env, 'vq/' + uid), n = q && str(q, 'd') === day ? ival(q, 'n') : 0;
         if (n >= 20) return json({ error: 'Tu as atteint la limite de 20 vidéos aujourd’hui.' }, 429);
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } } }]);
-        // version 720p (h264, lisible partout) préparée en arrière-plan : le plan gratuit ne transforme en direct que les vidéos de moins de 40 Mo
-        const ts = Math.floor(Date.now() / 1000), folder = 'twikap/chats', tr = 'c_limit,w_720,h_720/q_auto:good,vc_h264';
-        const dg = await crypto.subtle.digest('SHA-1', enc.encode('eager=' + tr + '&eager_async=true&folder=' + folder + '&timestamp=' + ts + env.CLOUDINARY_SECRET));
-        const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
-        return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
+        return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
       if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
