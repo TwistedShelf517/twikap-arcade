@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { glb } from '../glb3d.js';
 import { buildCar, carFromGLB, PROC_CARS } from './cars3d.js';
 import { natureModel } from '../nature3d.js';
+import { decorVille } from './ville.js';
 import { rng, asphaltSet, kerbTex, groundTex, concreteTex, facadeTex, metalTex, checkerTex, bannerTex, EMI } from './fx.js';
 
 const cache = {};
@@ -112,7 +113,7 @@ export function buildWorld(scene, map, models, seed = 1) {
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
   }
   const as = asphaltSet(seed + 7, night);
-  ribbon(W / 2, -W / 2, .02, new THREE.MeshStandardMaterial({ map: as.map, roughnessMap: as.rough, normalMap: as.normal, normalScale: new THREE.Vector2(.9, .9), roughness: 1, metalness: 0, envMapIntensity: night ? 1.4 : 1, color: night ? 0x9aa0aa : 0xffffff }), 28);
+  ribbon(W / 2, -W / 2, .02, new THREE.MeshStandardMaterial({ map: as.map, roughnessMap: as.rough, normalMap: as.normal, normalScale: new THREE.Vector2(.9, .9).multiplyScalar(map.neuf ? .3 : 1), roughness: 1, metalness: 0, envMapIntensity: night ? 1.4 : 1, color: night ? 0x9aa0aa : 0xffffff }), 28);
   // vibreurs dans les virages
   {
     const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : 0xffffff });
@@ -187,6 +188,9 @@ export function buildWorld(scene, map, models, seed = 1) {
     }
     return null;
   };
+  // map refaite : décor Blender complet ; l'ancien décor sert encore aux autres maps, et de secours si les fichiers manquent
+  const props = { fumees: [] }, anime = map.neuf ? decorVille({ scene, map, T, W, r, spot, take, free, fires, lamps, props }) : null, vieux = !anime;
+  for (const f of props.fumees) fires.push([...f, 1.3, true]);
   const towers = [], houses = Object.keys(models).filter(k => k.startsWith('building-type'));
 
   // ---------- front de rue : bâtiments serrés le long du tracé ----------
@@ -194,7 +198,7 @@ export function buildWorld(scene, map, models, seed = 1) {
   const facClone = (mat, rx, ry) => { const m = mat.clone(); m.map = mat.map.clone(); m.map.repeat.set(rx, ry); m.map.needsUpdate = true; if (mat.emissiveMap) { m.emissiveMap = mat.emissiveMap.clone(); m.emissiveMap.repeat.set(rx, ry); m.emissiveMap.needsUpdate = true; } return m; };
   const facadesF = [0, 1, 2, 3, 4, 5].map(k => facMat(seed * 31 + k, night ? .22 : .05));
   const roofF = new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 1 }), trimM = new THREE.MeshStandardMaterial({ color: 0x5c554f, roughness: .9 });
-  if (map.style === 'city' || map.style === 'industry') {
+  if (vieux && (map.style === 'city' || map.style === 'industry')) {
     for (let i = 0; i < n; i += 9) for (const s of [-1, 1]) {
       if (r() < .18) continue;
       const fw = 12 + r() * 10, fd = 12 + r() * 8, h = map.style === 'industry' ? 9 + r() * 8 : 12 + r() * 30;
@@ -214,7 +218,7 @@ export function buildWorld(scene, map, models, seed = 1) {
   // gravats (instanciés)
   {
     const rg = new THREE.DodecahedronGeometry(1, 0), rm = new THREE.MeshStandardMaterial({ color: night ? 0x4a4a50 : 0x8a8178, roughness: 1, flatShading: true });
-    const cnt = map.style === 'town' ? 120 : 420, ir = new THREE.InstancedMesh(rg, rm, cnt), o = new THREE.Object3D(); let k = 0;
+    const cnt = !vieux ? 150 : map.style === 'town' ? 120 : 420, ir = new THREE.InstancedMesh(rg, rm, cnt), o = new THREE.Object3D(); let k = 0;
     while (k < cnt) {
       const i = r() * n | 0, s = r() < .5 ? -1 : 1, off = s * (W / 2 + 3.5 + r() * 9), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;
       for (let j = 0; j < 4 && k < cnt; j++) { const sc = .25 + r() * .9; o.position.set(x + (r() - .5) * 3, sc * .3, z + (r() - .5) * 3); o.rotation.set(r() * 3, r() * 3, r() * 3); o.scale.set(sc * (1 + r()), sc * (.5 + r() * .6), sc * (1 + r())); o.updateMatrix(); ir.setMatrixAt(k++, o.matrix); }
@@ -243,7 +247,7 @@ export function buildWorld(scene, map, models, seed = 1) {
   // tours procédurales (villes)
   const facades = [0, 1, 2, 3].map(k => facMat(seed * 13 + k, night ? .2 : .04));
   const roofM = new THREE.MeshStandardMaterial({ color: 0x2b2725, roughness: 1 });
-  for (let t = 0; t < map.towers; t++) {
+  for (let t = 0; vieux && t < map.towers; t++) {
     const fw = 14 + r() * 12, fd = 14 + r() * 12, h = 22 + r() * 55, p = spot(9, 70, Math.max(fw, fd) * .6 + 2); if (!p) continue;
     const fm = facClone(facades[t % 4], Math.max(1, Math.round(fw / 13)), Math.max(1, Math.round(h / 26)));
     const g = new THREE.Group();
@@ -257,7 +261,7 @@ export function buildWorld(scene, map, models, seed = 1) {
   }
   // maisons Kenney (abîmées)
   const nHouses = map.style === 'suburb' ? 70 : map.style === 'town' ? 55 : map.style === 'city' ? 22 : 8;
-  for (let t = 0; t < nHouses && houses.length; t++) {
+  for (let t = 0; vieux && t < nHouses && houses.length; t++) {
     const name = houses[r() * houses.length | 0], sc = 10 + r() * 3, p = spot(6, map.style === 'suburb' ? 34 : 50, sc * .75 + 1); if (!p) continue;
     const burnt = r() < map.ruin * .6, h = dimmed(models[name], burnt ? .35 + r() * .2 : .62 + r() * .25, map.style === 'town' ? '#c8a070' : burnt ? '#2a1a10' : null);
     h.scale.setScalar(sc); h.position.set(p.x, 0, p.z); h.rotation.y = p.face + Math.PI + (r() < .3 ? (r() - .5) * .5 : 0);
@@ -354,5 +358,5 @@ export function buildWorld(scene, map, models, seed = 1) {
     grid7.push({ x: px[i] + tz[i] * off, z: pz[i] - tx[i] * off, h: Math.atan2(tx[i], tz[i]), i });
   }
 
-  return { T, sun, sunDir, hemi, fires, lamps, zSpots, grid7, tumble, night, map };
+  return { T, sun, sunDir, hemi, fires, lamps, zSpots, grid7, tumble, night, map, anime };
 }

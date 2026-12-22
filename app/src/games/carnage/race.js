@@ -381,6 +381,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (!f[4] && R() < .9 * rate) fx.flame(f[0], f[1], f[2], f[3]); if (R() < .22 * rate) fx.smokeP(f[0], f[1] + f[3], f[2], f[3] * .9, f[4] ? .3 : .1); }
     for (const l of world.lamps) if (R() < .03) fx.add.add(l[0], l[1], l[2], 0, 0, 0, .6, 5, 5, 1, .75, .4, .35);
     for (const tb of world.tumble) { tb.i = (tb.i + 1) % n; const i = tb.i; tb.m.position.set(T.px[i] + T.tz[i] * tb.off, .8 + Math.abs(Math.sin(t * 3 + i)) * .6, T.pz[i] - T.tx[i] * tb.off); tb.m.rotation.x += dt * 4; }
+    if (world.anime) world.anime(dt, t, cx, cz, fx);
     const m = world.map;
     if (c && (m.ash || m.embers || m.dust || m.mist)) for (let k = 0; k < (m.mist ? 1 : 3); k++) {
       const x = cx + (R() - .5) * 90, z = cz + (R() - .5) * 90;

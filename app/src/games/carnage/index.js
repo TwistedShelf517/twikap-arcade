@@ -3,6 +3,7 @@ import { t as _T_, LANG } from '../../i18n.js';
 import * as THREE from 'three';
 import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
 import { buildWorld, loadModels, loadModel } from './world.js';
+import { chargeVille } from './ville.js';
 import { createRace } from './race.js';
 import { makeFX } from './fx.js';
 import { makeAudio } from './audio.js';
@@ -193,7 +194,7 @@ export function launch(ctx = {}) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + _T_('</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>');
     const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', ...AI_MODELS, ...CARS.map(c => c.model)]);
-    for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
+    if (!(map.neuf && await chargeVille())) for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
     models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
     if (!alive) return;
     await new Promise(r => setTimeout(r, 30));
