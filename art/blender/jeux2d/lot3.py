@@ -1,0 +1,13 @@
+import json
+J=[]; A=lambda key,f,args=[],**k: J.append(dict(mod='jeux_3.py',fn='pj',libre=True,key=key,f=f,args=args,**k))
+H=dict(ev=90,sol=[.50,-.62,-1.0],trait=1.7,res=320)
+for i in range(3): A('nav%d'%i,'vaisseau',[i],cadre=[0,0,2.5],**{**H,'res':384})
+for i in range(3): A('fo%d'%i,'feu_r',[i,0],cadre=[0,-.62,1.7],**{**H,'res':200}); A('fc%d'%i,'feu_r',[i,1],cadre=[0,-.62,1.7],**{**H,'res':200})
+for t in ('drone','fighter','diver','shooter','cruiser'): A('e_'+t,'ennemi',[t],cadre=[0,0,2.5],**{**H,'trait':2.2 if t in('fighter','drone','diver','shooter') else 1.5})
+for i in range(5): A('roc%d'%i,'rocher',[i],cadre=[0,0,2.6],**H)
+for i in range(3): A('boss%d'%i,'boss_',[i],cadre=[0,0,3.4],**{**H,'res':512,'trait':1.4})
+for i in range(6): A('bon%d'%i,'bonus',[i],cadre=[0,0,2.2],**{**H,'res':240,'trait':2.4})
+A('missile','missile',cadre=[0,0,2.2],**{**H,'res':200,'trait':3.})
+for i in range(7): A('boum%d'%i,'boum',[i],cadre=[0,0,2.7],**{**H,'trait':1.2})
+for i in range(3): A('pla%d'%i,'planete',[i],ev=8,cadre=[0,0,3.8 if i==0 else 2.1],res=512 if i==0 else 400)
+json.dump(J,open('/home/claude/work/jeux/bl/lot3.json','w')); print(len(J))

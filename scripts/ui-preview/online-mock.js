@@ -3,7 +3,7 @@ const noop = () => () => {};
 const now = Date.now();
 const TMV = { c: 1040, s: 50, st: now, next: 0, max: 50, sh: 0, lv: 1+ +(localStorage.getItem('mock_vi')||0), b: (()=>{try{return JSON.parse(localStorage.getItem('mock_b'))||[1,1,0,0,0]}catch(e){return [1,1,0,0,0]}})(), dm: (()=>{try{return JSON.parse(localStorage.getItem('mock_dm'))||[0,0,0,0,0]}catch(e){return [0,0,0,0,0]}})(), stars: 5, soon: false, vi: +(localStorage.getItem('mock_vi')||0), vr: 1, vname: 'Village des Tongs',
   costs: [120, 150, 90, 110, 120], rep: [130, 90, 100, 50, 130], xleft: 200, rate: 10, cpp: 100, bets: [1, 2, 3, 5, 10], spins: 3,
-  ev: { id: 'gold', end: now + 3.7e6, next: 'build' }, cd: Array.from({length:180},(_,i)=>i<9?[2,1,1,1,0,1,1,0,1][i]:i<18?[1,1,0,1,1,0,1,0,0][i-9]:0), unl: 2, ser: 20, nmax: 10, vbox: 65, sr: 0, cs: [1, 1, 2, 2, 3, 3, 4, 4, 5], cfull: 100,
+  ev: { id: 'gold', end: now + 3.7e6, next: 'build' }, cd: Array.from({length:180},(_,i)=>i<9?[2,1,1,1,0,1,1,0,1][i]:i<18?[1,1,0,1,1,0,1,0,0][i-9]:localStorage.getItem('mock_unl')?[3,1,1,1,0,1,1,2,1][i%9]:0), unl: +(localStorage.getItem('mock_unl')||2), ser: 20, nmax: 10, vbox: 65, sr: 0, cs: [1, 1, 2, 2, 3, 3, 4, 4, 5], cfull: 100,
   chests: { bois: { e: 20, n: 2, min: 0 }, or: { e: 60, n: 3, min: 3 }, magie: { e: 150, n: 4, min: 4 } }, packs: [[25, 30], [80, 80], [250, 200]],
   daily: true, dnext: now + 3e6, dgift: 15, log: [] };
 const W = { e: 608650, tot: 9000, left: 4, per: 5, next: now + 5e6, ads: 1, need: 3, superReady: false, superUsed: false, rc: false, ra: 0, rn: 3, own: ['f_neon', 'b_gold'],

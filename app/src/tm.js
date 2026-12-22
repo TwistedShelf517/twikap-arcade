@@ -82,17 +82,18 @@ const ROM = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', 
 const BU = location.hostname === 'twistedshelf517.github.io' ? '../tm/b/' : 'https://twistedshelf517.github.io/twikap-arcade/tm/b/', BC = 'tmb1', BP = {};
 const BV = {}; // village -> numéro à augmenter quand ses images changent (sinon le téléphone garde les anciennes)
 const burl = v => BU + String(v).padStart(2, '0') + '.bin' + (BV[v] ? '?' + BV[v] : '');
-async function bget(v) {
-  const u = burl(v); let c = null, r = null;
+async function pget(u, m) { // paquet de m images : m tailles (4 octets chacune), puis les images
+  let c = null, r = null;
   try { c = await caches.open(BC); r = await c.match(u); } catch (_) {}
   const neuf = !r; if (neuf) { r = await fetch(u); if (!r.ok) throw new Error('tmb ' + r.status); }
-  const b = await r.arrayBuffer(), d = new DataView(b), L = []; let t = 120;
-  for (let j = 0; j < 30; j++) { const n = d.getUint32(j * 4, true); L.push([t, n]); t += n; }
+  const b = await r.arrayBuffer(), d = new DataView(b), L = []; let t = m * 4;
+  for (let j = 0; j < m; j++) { const n = d.getUint32(j * 4, true); L.push([t, n]); t += n; }
   if (t !== b.byteLength) { if (c) c.delete(u).catch(() => {}); throw new Error('tmb incomplet'); }
   if (neuf && c) await c.put(u, new Response(b.slice(0))).catch(() => {});
-  return [b, L];
+  return L.map(([o, n]) => new Blob([new Uint8Array(b, o, n)], { type: 'image/webp' }));
 }
-const bpack = v => BP[v] || (BP[v] = bget(v).then(([b, L]) => (BP[v].u = L.map(([o, n]) => URL.createObjectURL(new Blob([new Uint8Array(b, o, n)], { type: 'image/webp' })))), e => { delete BP[v]; throw e; }));
+const pack = (P, k, u, m) => P[k] || (P[k] = pget(u, m).then(L => (P[k].u = L.map(x => URL.createObjectURL(x))), e => { delete P[k]; throw e; }));
+const bpack = v => pack(BP, v, burl(v), 30);
 const bsrc = (v, j) => v ? BP[v] && BP[v].u ? BP[v].u[j] : '' : 'tm/b/00-' + (j / 6 | 0) + '-' + ((j % 6 >> 1) + 1) + (j & 1 ? 'x' : '') + '.webp';
 const bat = (v, i, k, dm) => { const j = i * 6 + (k < 3 ? 0 : k < 5 ? 2 : 4) + (dm ? 1 : 0), s = bsrc(v, j); return '<img class="t2im" alt="" decoding="sync" data-v="' + v + '" data-j="' + j + '"' + (s ? ' src="' + s + '"' : '') + '>'; };
 function bemo(im) { // paquet introuvable (jamais téléchargé et pas de réseau) : l'emoji reprend sa place
@@ -107,7 +108,8 @@ function bwarm(v) { // garde les villages suivants sur le téléphone, un par un
     const cx = navigator.connection, n = cx && (cx.type === 'wifi' || cx.type === 'ethernet') && !cx.saveData ? TH.length - 1 : 2;
     try {
       const c = await caches.open(BC);
-      for (let q = 1; q <= n; q++) { const w = (v + q) % TH.length; if (w && !(await c.match(burl(w)))) { await bget(w); await new Promise(r => setTimeout(r, 400)); } }
+      for (let q = 1; q <= n; q++) { const w = (v + q) % TH.length; if (w && !(await c.match(burl(w)))) { await pget(burl(w), 30); await new Promise(r => setTimeout(r, 400)); } }
+      if (n > 2) for (let k = 1; k < SER.length; k++) if (!(await c.match(curl(k)))) { await pget(curl(k), 9); await new Promise(r => setTimeout(r, 400)); }
     } catch (_) {}
     bwT = 0;
   }, 4000);
@@ -115,7 +117,7 @@ function bwarm(v) { // garde les villages suivants sur le téléphone, un par un
 const SPOT = [[24, 52], [50, 40], [76, 52], [34, 74], [66, 74]]; // emplacements des 5 bâtiments (% de la scène)
 // îles dessinées par Gemini pour les 10 premiers décors (app/public/tm/isl-XX.webp) : emplacements des 5 terrains en % de l'image
 const ISL = [[[50,37],[25,49],[50,49],[75,49],[50,61]],[[50,37],[23,50],[50,50],[77,50],[50,62]],[[31,41],[68,41],[50,48],[31,57],[68,57]],[[34,43],[66,43],[50,50],[34,58],[66,58]],[[33,41],[67,41],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[32,42],[68,42],[50,50],[32,58],[68,58]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[35,43],[65,43],[50,50],[35,57],[65,57]],[[35,43],[67,43],[50,50],[35,57],[67,57]],[[28,45],[50,38],[72,45],[35,57],[65,57]],[[27,43],[50,36],[73,43],[34,57],[66,57]],[[25,50],[39,40],[63,40],[40,60],[75,50]],[[32,40],[68,40],[50,49],[32,58],[68,58]],[[31,38],[69,38],[50,47],[31,56],[69,56]],[[32,40],[68,40],[50,49],[32,59],[68,59]],[[32,41],[68,41],[50,49],[31,58],[69,58]],[[31,41],[69,41],[50,50],[31,58],[69,58]],[[32,41],[67,41],[50,50],[32,59],[67,59]],[[31,39],[68,39],[50,48],[31,56],[68,56]],[[32,41],[67,41],[50,49],[32,59],[68,59]],[[31,37],[69,37],[50,46],[31,55],[69,55]],[[31,40],[69,40],[50,49],[31,59],[69,59]],[[32,40],[68,40],[50,48],[31,57],[69,57]],[[33,42],[67,42],[50,50],[33,58],[67,58]],[[31,41],[68,41],[50,49],[31,58],[68,58]],[[32,40],[67,40],[50,48],[32,56],[67,56]],[[33,43],[68,43],[50,50],[33,58],[68,58]],[[31,41],[69,41],[50,49],[31,59],[69,59]],[[31,41],[69,41],[50,49],[31,58],[69,58]],[[31,40],[69,40],[50,50],[31,60],[69,60]],[[31,41],[69,41],[49,49],[31,58],[69,58]],[[31,41],[69,41],[50,50],[31,59],[69,59]],[[32,43],[68,43],[50,50],[32,58],[68,58]],[[25,47],[50,34],[75,46],[50,59],[50,47]],[[34,43],[67,43],[50,51],[34,58],[67,58]],[[27,48],[36,35],[64,35],[50,57],[73,48]],[[28,45],[50,36],[72,45],[37,57],[64,57]],[[30,43],[50,37],[70,43],[34,56],[66,56]]];
-// 20 séries de 9 cartes (★ : 1,1,2,2,3,3,4,4,5) ; la série 1 a ses dessins (tm/card-X.webp), les autres des emojis en attendant leurs dessins
+// 20 séries de 9 cartes (★ : 1,1,2,2,3,3,4,4,5) ; la série 1 est dans l'appli (tm/card-X.webp), les 19 autres sont des paquets de 9 images (0,1 Mo, site/tm/c/NN.bin)
 const SER = [
   ['Trésors TWIKAP', '🦀 Crabe farceur|🍉 Pastèque|🦜 Perroquet|🛹 Skate|🐪 Chameau|🐧 Pingouin|🦖 Dino|🦄 Licorne|👑 Couronne TWIKAP'],
   ['Fruits fous', '🍌 Banane|🍓 Fraise|🍍 Ananas|🥥 Noix de coco|🍒 Cerises|🥭 Mangue|🍇 Raisin royal|🍑 Pêche dorée|🍋 Citron d’or'],
@@ -139,6 +141,13 @@ const SER = [
   ['Labo secret', '🧪 Fiole|🔬 Microscope|🧲 Aimant|⚗️ Alambic|🤖 Robot|🧬 ADN|💡 Idée géniale|🦾 Bras bionique|🧠 Super cerveau'],
 ];
 const CARDS = SER.flatMap((s, si) => s[1].split('|').map((x, j) => { const k = x.indexOf(' '); return [si === 0 ? '<img class="t2ci" src="tm/card-' + j + '.webp" alt="" draggable="false">' : '<span class="t2ce">' + x.slice(0, k) + '</span>', x.slice(k + 1), si]; }));
+const curl = k => BU.replace(/b\/$/, 'c/') + String(k).padStart(2, '0') + '.bin', CP = {};
+const cimg = i => '<img class="t2ci" alt="" draggable="false" src="' + CP[i / 9 | 0].u[i % 9] + '">';
+function cim(i) { // image de la carte ; l'emoji s'affiche en attendant son paquet, et sans réseau
+  const k = i / 9 | 0; if (!k) return CARDS[i][0]; if (CP[k] && CP[k].u) return cimg(i);
+  if (!CP[k]) pack(CP, k, curl(k), 9).then(() => document.querySelectorAll('.t2ce[data-ci]').forEach(e => { if ((e.dataset.ci / 9 | 0) === k) e.outerHTML = cimg(+e.dataset.ci); }), () => {});
+  return CARDS[i][0].replace('>', ' data-ci="' + i + '">');
+}
 const serLv = s => s <= 1 ? 1 : 2 * s - 1; // village où la série se débloque (comme tmUnl côté serveur)
 const RAR = ['#60a5fa', '#34d399', '#a78bfa', '#f59e0b', '#f43f5e'];
 const CHEST = { bois: ['Coffre en bois', 'Surtout ★ et ★★'], or: ['Coffre en or', '★★★ ou mieux garanti'], magie: ['Coffre magique', '★★★★ ou mieux garanti · ★★★★★ ici seulement'] };
@@ -683,7 +692,7 @@ export function tmMake(ctx) {
   }
   function card(i, cls) {
     const n = D ? D.cd[i] : 0, s = D ? D.cs[i % 9] : 1, c = CARDS[i];
-    return '<button class="t2card' + (n ? '' : ' no') + (cls || '') + '" data-nw="' + _T_('NOUVELLE') + '" data-card="' + i + '" style="--r:' + RAR[s - 1] + '"><span class="st">' + '★'.repeat(s) + '</span><i>' + c[0] + '</i><span class="nm">' + (n ? _T_(c[1]) : '?') + '</span>' + (n > 1 ? '<span class="n">+' + (n - 1) + '</span>' : '') + '</button>';
+    return '<button class="t2card' + (n ? '' : ' no') + (cls || '') + '" data-nw="' + _T_('NOUVELLE') + '" data-card="' + i + '" style="--r:' + RAR[s - 1] + '"><span class="st">' + '★'.repeat(s) + '</span><i>' + cim(i) + '</i><span class="nm">' + (n ? _T_(c[1]) : '?') + '</span>' + (n > 1 ? '<span class="n">+' + (n - 1) + '</span>' : '') + '</button>';
   }
   function drawEnergy() {
     if (!D || tab !== 'slot') return; const i = q('#t2ni'); if (!i) return;
@@ -905,10 +914,10 @@ export function tmMake(ctx) {
   async function cardTap(i) {
     const n = D.cd[i]; if (!n) { toast(_T_('Tu n’as pas encore cette carte : ouvre des coffres !')); return; }
     const c = CARDS[i];
-    if (n < 2) { pop('<h3 class="o">' + _T_(c[1]) + '</h3><div class="big">' + c[0] + '</div><p style="color:#f59e0b;font-size:20px;font-family:inherit">' + '★'.repeat(D.cs[i % 9]) + '</p><p>' + _T_('Pas de double à envoyer pour l’instant.') + '</p>'); return; }
+    if (n < 2) { pop('<h3 class="o">' + _T_(c[1]) + '</h3><div class="big">' + cim(i) + '</div><p style="color:#f59e0b;font-size:20px;font-family:inherit">' + '★'.repeat(D.cs[i % 9]) + '</p><p>' + _T_('Pas de double à envoyer pour l’instant.') + '</p>'); return; }
     const fr = (ctx.friends() || []).slice(0, 30);
     if (!fr.length) { toast(_T_('Ajoute des amis dans Social pour leur envoyer des cartes.')); return; }
-    const to = await pop('<h3 class="o">' + _T_('Envoyer à un ami') + '</h3><div class="big">' + c[0] + '</div><p>' + _T_('Tu as ') + (n - 1) + _T_(' double(s) de ') + '<b>' + _T_(c[1]) + '</b>.</p>' + fr.map(f => '<button class="t2wbtn o" style="display:block;width:100%;margin:6px 0" data-p="' + esc(f.id) + '">' + esc(f.name) + '</button>').join(''));
+    const to = await pop('<h3 class="o">' + _T_('Envoyer à un ami') + '</h3><div class="big">' + cim(i) + '</div><p>' + _T_('Tu as ') + (n - 1) + _T_(' double(s) de ') + '<b>' + _T_(c[1]) + '</b>.</p>' + fr.map(f => '<button class="t2wbtn o" style="display:block;width:100%;margin:6px 0" data-p="' + esc(f.id) + '">' + esc(f.name) + '</button>').join(''));
     if (!to || to === 'ok') return;
     const r = await api('gift', { to, id: i }); if (!root) return;
     if (!r || !r.ok) { toast((r && r.error) || _T_('Erreur, réessaie.')); return; }
