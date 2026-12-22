@@ -1,7 +1,8 @@
 import { t as _T_ } from '../../i18n.js';
-// CARNAGE — voitures détaillées construites en code (carrosserie arrondie, vitres, phares, jantes…)
+// CARNAGE — voitures : modèles Blender légers (c3d/<nom>.glb), et en secours des voitures construites en code
 // Même repère que les anciens modèles : avant vers +z, haut +y, roues nommées « wheel-front-left »…, nœud « body ».
 import * as THREE from 'three';
+import { lis, forme, vc } from '../glb3d.js';
 
 const PI = Math.PI;
 const cache = {};
@@ -39,10 +40,13 @@ function decalTex(kind, col) {
     x.clearRect(0, 0, w, h);
     if (kind === 'police') { x.fillStyle = '#f8fafc'; x.beginPath(); x.moveTo(w * .22, 0); x.lineTo(w * .78, 0); x.lineTo(w * .74, h); x.lineTo(w * .26, h); x.fill(); x.fillStyle = '#0f172a'; x.font = '900 46px Arial'; x.textAlign = 'center'; x.fillText(_T_('POLICE'), w / 2, h * .62); x.fillStyle = '#1d4ed8'; x.fillRect(0, h * .78, w, 10); }
     if (kind === 'taxi') { for (let i = 0; i < 32; i++) { x.fillStyle = (i % 2) ? '#111' : '#fafafa'; x.fillRect(i * 16, h * .42, 16, 10); x.fillStyle = (i % 2) ? '#fafafa' : '#111'; x.fillRect(i * 16, h * .42 + 10, 16, 10); } }
-    if (kind === 'amb') { x.fillStyle = '#dc2626'; x.fillRect(0, h * .4, w, 20); x.fillStyle = '#1d4ed8'; x.fillRect(0, h * .4 + 22, w, 6); x.fillStyle = '#dc2626'; x.fillRect(w * .62, 10, 22, 70); x.fillRect(w * .62 - 24, 34, 70, 22); }
+    if (kind === 'amb') { // cœur et battement
+      const cx = w * .5, cy = h * .5; x.fillStyle = '#dc2626'; x.fillRect(0, cy - 11, w, 22); x.fillStyle = '#1d4ed8'; x.fillRect(0, cy + 16, w, 7); x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, 60, 0, 7); x.fill();
+      x.fillStyle = '#dc2626'; x.beginPath(); x.moveTo(cx, cy + 44); x.bezierCurveTo(cx - 76, cy - 6, cx - 40, cy - 56, cx, cy - 20); x.bezierCurveTo(cx + 40, cy - 56, cx + 76, cy - 6, cx, cy + 44); x.fill();
+      x.strokeStyle = '#fff'; x.lineWidth = 6; x.lineJoin = x.lineCap = 'round'; x.beginPath(); for (const [a, b] of [[-40, 0], [-18, 0], [-9, -17], [4, 18], [13, 0], [40, 0]]) x.lineTo(cx + a, cy + b); x.stroke(); }
     if (kind === 'stripe') { x.fillStyle = col || '#fafafa'; x.fillRect(0, h * .55, w, 14); x.fillRect(0, h * .55 + 20, w, 5); x.fillStyle = '#fafafa'; x.beginPath(); x.arc(w * .55, h * .38, 30, 0, 7); x.fill(); x.fillStyle = '#111'; x.font = '900 38px Arial'; x.textAlign = 'center'; x.fillText('17', w * .55, h * .38 + 13); }
     if (kind === 'neon') { x.strokeStyle = '#22d3ee'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, h * .7); x.lineTo(w * .7, h * .55); x.lineTo(w, h * .55); x.stroke(); }
-    if (kind === 'garbage') { x.fillStyle = '#16a34a'; x.fillRect(0, h * .55, w, 30); x.fillStyle = '#fafafa'; x.font = '900 34px Arial'; x.fillText(_T_('PROPRETÉ'), 30, h * .5); }
+    if (kind === 'garbage') { x.fillStyle = '#86efac'; x.fillRect(0, h * .62, w, 14); x.fillStyle = '#fafafa'; x.font = '900 34px Arial'; x.fillText(_T_('PROPRETÉ'), 30, h * .5); }
     if (kind === 'delivery') { x.fillStyle = '#f97316'; x.fillRect(0, h * .62, w, 18); x.fillStyle = '#1f2937'; x.font = '900 40px Arial'; x.fillText(_T_('TWIKAP EXPRESS'), 24, h * .5); }
   });
 }
@@ -238,4 +242,28 @@ export function buildCar(name) {
   root.userData.proc = true; root.userData.head = [W * .32, ny, fz + .02];
   cache[name] = root;
   return root;
+}
+
+// ---------- voitures modelées dans Blender ----------
+// Pièces du fichier : corps_d (moitié gauche, recopiée en miroir), corps (pièces d'un seul côté), decal (inscriptions), roue (roue gauche), et les repères axe_av, axe_ar, phare.
+const FAM = {
+  peint: S => { const m = paint(S.col, S.paintOpt); m.vertexColors = true; return m; }, stop: () => mats().tail,
+  verre: () => M.vitre || (M.vitre = vc('MeshPhysicalMaterial', { metalness: .1, roughness: .08, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.7 })),
+  laque: () => M.laque || (M.laque = vc('MeshPhysicalMaterial', { metalness: .05, roughness: .36, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.1 })),
+  metal: () => M.metal || (M.metal = vc('MeshStandardMaterial', { metalness: .95, roughness: .3, envMapIntensity: 1.3 })),
+  mat: () => M.mat || (M.mat = vc('MeshStandardMaterial', { roughness: .82 })), lum: () => M.lum || (M.lum = vc('MeshBasicMaterial', {})),
+  decal: S => { const m = new THREE.MeshStandardMaterial({ map: decalTex(S.decal, S.decalCol), transparent: true, roughness: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); m.userData.keep = true; return m; },
+};
+function pose(sac, S, dans) {
+  for (const k in sac) {
+    const m = new THREE.Mesh(forme(sac[k]), FAM[k](S)); m.castShadow = k !== 'decal'; m.receiveShadow = true; dans.add(m);
+  }
+  return dans;
+}
+export function carFromGLB(name, sc) {
+  const S = SPEC[name], n = k => sc.getObjectByName(k), root = new THREE.Group(), body = new THREE.Group(), sac = {}; body.name = 'body'; root.add(body);
+  lis(n('corps_d'), sac, { mir: 1 }); if (n('corps')) lis(n('corps'), sac); if (n('decal_d')) lis(n('decal_d'), sac, { mir: 1 }); pose(sac, S, body);
+  const G = pose(lis(n('roue'), {}), S, new THREE.Group()), D = pose(lis(n('roue'), {}, { mir: 2 }), S, new THREE.Group()), av = n('axe_av').position, ar = n('axe_ar').position;
+  for (const [k, p, s, q] of [['front-left', av, 1, G], ['front-right', av, -1, D], ['back-left', ar, 1, G], ['back-right', ar, -1, D]]) { const w = q.clone(); w.name = 'wheel-' + k; w.position.set(s * p.x, p.y, p.z); w.scale.setScalar(p.y / av.y); w.rotation.order = 'YXZ'; root.add(w); }
+  root.userData.proc = true; root.userData.head = n('phare').position.toArray(); return root;
 }

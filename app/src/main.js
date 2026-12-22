@@ -12,14 +12,19 @@ const IOSAPP=Capacitor.getPlatform()==='ios';let NOGOOGLE=FIRE||IOSAPP||STORE;
 if(STORE&&!FIRE&&!IOSAPP&&TN)TN.installer().then(r=>{if(r&&r.pkg==='com.android.vending'){NOGOOGLE=false;try{if(cur==='social'&&G.social)G.social.reset()}catch(_){}}}).catch(()=>{});
 import bblast from './games/bblast.js';
 import * as ART from './games/art2d.js';
+import { fondPage } from './games/fond.js';
 import lizard from './games/lizard.js';
+import { IM as SNK, snake2d } from './games/snake2d.js';
+import * as AST from './games/astro2d.js';
+import * as FIO from './games/fioles2d.js';
 import plat from './games/plat.js';
 import p4 from './games/p4.js';
 import { createCalls } from './call.js';
 import NEWS from './news.json';
 import SHOP from './shop.json';
 import { tr as _TR_, trObj, LANGS, LANGS_OK, LANG, LOC, setLang, langName } from './i18n.js';
-import { tmMake } from './tm.js';
+import { plusUi } from './plus-ui.js';
+import { ideesMake } from './idees.js';
 trObj(SHOP,['name']);
 import './stats.js';
 // ----- Images de la planche graphique TWIKAP (app/public/ui) : remplacent les emojis 💎 🎁 🏆… dans la roue, la boutique, TWIKAP+ et le profil -----
@@ -36,23 +41,32 @@ const KOFI='https://ko-fi.com/twikap';
 document.addEventListener('click',e=>{const a=e.target.closest('a[target=_blank]');if(a){e.preventDefault();openUrl(a.href)}});
 const WEB_VERSION = typeof __WEB_VERSION__ !== 'undefined' ? __WEB_VERSION__ : 'dev';
 // Conditions d'utilisation (à accepter avant de discuter) : monter CGU_V si le texte change beaucoup
-const CGU_V = 1, CGU_URL = 'https://twistedshelf517.github.io/twikap-arcade/conditions.html';
+const CGU_V = 2, CGU_URL = 'https://twistedshelf517.github.io/twikap-arcade/conditions.html';
 // vieux navigateurs (tablettes Fire, anciens Android) sans l'unité dvh : on la remplace par vh
 try{if(window.CSS&&CSS.supports&&!CSS.supports('height','1dvh'))document.querySelectorAll('style').forEach(e=>{e.textContent=e.textContent.replace(/(\d)dvh/g,'$1vh')})}catch(_){}
 {
 const $=s=>document.getElementById(s);
 const st={get(k){try{return +localStorage.getItem('arc_'+k)||0}catch(e){return 0}},set(k,v){try{localStorage.setItem('arc_'+k,v)}catch(e){}}};
-document.documentElement.classList.toggle('nobout',st.get('nobout')===1);
+document.documentElement.classList.toggle('nobout',st.get('nobout')===1);document.documentElement.classList.toggle('bigtxt',st.get('bigtxt')===1);
 const msgEl=$('msg'),M={},G={};let msgHome=msgEl.parentNode;
 let cur=null;
-function paint(){const m=cur&&M[cur],lw=document.querySelector('.view.land .pwrap'),tgt=m&&lw?lw:msgHome;if(msgEl.parentNode!==tgt)tgt.appendChild(msgEl);if(m){msgEl.innerHTML='<div>'+m[0]+(m[1]?'<small>'+m[1]+'</small>':'')+'</div>';msgEl.classList.add('on')}else msgEl.classList.remove('on')}
+function paint(){const m=cur&&M[cur],lw=document.querySelector('.view.land .pwrap'),tgt=m&&lw?lw:msgHome;if(msgEl.parentNode!==tgt)tgt.appendChild(msgEl);if(m){msgEl.innerHTML='<div>'+m[0]+(m[1]?'<small>'+m[1]+'</small>':'')+(m[2]||'')+'</div>';msgEl.classList.add('on')}else msgEl.classList.remove('on')}
 window.__paint=()=>paint();window.__open=id=>openApp(id);
-const show=(id,t,s)=>{M[id]=[t,s];if(id===cur)paint()};
+// hauteur d'un jeu qui remplit l'écran entre le titre et les boutons (largeur w, hauteur d'origine h0, maximum mx) : pas de vide en dessous sur les téléphones hauts
+const hJeu=(w,h0,mx)=>Math.max(h0,Math.min(mx,Math.round(w*(innerHeight-236)/Math.min(innerWidth-20,500))));window.__hautJeu=hJeu;
+const show=(id,t,s)=>{M[id]=[t,s,window.__finHtml?window.__finHtml(id):''];if(id===cur)paint()}; // 3e élément : boutons de fin de partie (idees.js)
 const SV={get(k){try{return JSON.parse(localStorage.getItem('arc_sv_'+k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem('arc_sv_'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('arc_sv_'+k)}catch(e){}}};
 const hide=id=>{M[id]=null;if(id===cur)paint()};
 // nombres lisibles partout : 52 680 · 1,2M · 3,4B …
 function nf(v){v=+v||0;if(!isFinite(v))return'∞';const a=Math.abs(v);if(a<1e6)return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];let i=Math.floor(Math.log10(a)/3)-1;if(i>=u.length)return v.toExponential(1).replace('.',',');const n=v/10**(3*(i+1));return(n<10?(Math.floor(n*10)/10):Math.floor(n)).toString().replace('.',',')+u[i]}
-function hud(){if(!cur)return;const g=G[cur],key=g.key||cur;let b=st.get(key);if(g.score<(g._ls|0))g._nr=0;g._ls=g.score;if(g.score>b){if(b>0&&!g._nr){g._nr=1;newRec()}b=g.score;st.set(key,b);if(syncHook)syncHook(key,b)}$('sc').textContent=nf(g.score);$('be').textContent=nf(b);$('asc').textContent=g.hudText?g.hudText():_T_('Record ')+nf(b)}
+// Durée de jeu de chaque record, envoyée au serveur : il écarte des classements les scores impossibles.
+// rt[jeu] = [secondes de la partie en cours, score de départ] ; arc_rr[jeu] = [score du record, secondes, départ] (secondes à -1 : record d'avant cette mesure)
+const RTL=new Set(['lizard','arrows','potions','carnage']); // niveaux et victoires : comptés depuis le dernier score envoyé, pas depuis le début d'une partie
+const jl=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(_){return{}}},js=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+const rt=jl('arc_rt');function rtRec(k,v,d,b){const o=jl('arc_rr');o[k]=[v,Math.ceil(d),b];js('arc_rr',o)}
+setInterval(()=>{if(!cur||document.hidden||!G[cur])return;const g=G[cur],k=g.key||cur;if(g.app&&g.dom&&!('score' in g))return;const r=rt[k]||(rt[k]=[0,RTL.has(k)?st.get(k):+g.score||0]);r[0]++;if(r[0]%10===0)js('arc_rt',rt)},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)js('arc_rt',rt)});
+function hud(){if(!cur)return;const g=G[cur],key=g.key||cur;let b=st.get(key);if(g.score<(g._ls|0)){g._nr=0;if(!RTL.has(key))rt[key]=[0,g.score]}g._ls=g.score;if(g.score>b){if(b>0&&!g._nr){g._nr=1;newRec()}const r=rt[key]||(rt[key]=[0,RTL.has(key)?b:0]);rtRec(key,g.score,r[0]+1,r[1]);b=g.score;st.set(key,b);if(syncHook)syncHook(key,b)}$('sc').textContent=nf(g.score);$('be').textContent=nf(b);$('asc').textContent=g.hudText?g.hudText():_T_('Record ')+nf(b)}
 const btn=(m,t)=>'<button data-mode="'+m+'">'+t+'</button>';
 // petit bandeau « Nouveau record ! » (une fois par partie)
 let nrT=0;function newRec(){if(performance.now()-nrT<4000)return;nrT=performance.now();chord([784,988,1175,1568],55,.1);buzz([20,30,20]);const e=document.createElement('div');e.className='nrec';e.textContent=_T_('🏆 Nouveau record !');document.body.appendChild(e);setTimeout(()=>e.remove(),2000)}
@@ -101,6 +115,7 @@ const g=G.snake={score:0,ctrl:'pad',bar:[],labels:[_T_('jouer'),_T_('pause')],
  leave(){if(run&&!over&&!paused){paused=true;show('snake',_T_('Pause'),_T_('B pour reprendre'))}},bg(){g.leave()},
  tick(dt){pulse+=dt;if(!run||over||paused)return;acc+=dt;while(acc>=step&&!over){acc-=step;move()}},
  draw(dt){
+  const k=c.width/400;if(SNK.fin(k)){snake2d(x,{k,s,ps,d,f,t:over?1:run?Math.min(1,acc/step):0,fini:over,joue:run&&!over,pas:step,temps:pulse,score:g.score,N,S});fx.draw(x,dt);return} // dessin d'avant : seulement si les images manquent
   // terrain : damier doux + vignette
   ART.grass(x,0,0,400,400,{dark:true,cell:S});
   // pomme qui palpite
@@ -129,7 +144,8 @@ const g=G.snake={score:0,ctrl:'pad',bar:[],labels:[_T_('jouer'),_T_('pause')],
   x.restore();
   fx.draw(x,dt)}};
 function turn(k){const n=D[k],l=q.length?q[q.length-1]:d;if((n.x===-l.x&&n.y===-l.y)||(n.x===l.x&&n.y===l.y))return;if(q.length<3)q.push(n)}
-function place(){let p;do p={x:Math.random()*N|0,y:Math.random()*N|0};while(s.some(e=>e.x===p.x&&e.y===p.y));return p}
+// g.hz : tirage de la partie du jour (idees.js) ; absent en partie normale
+function place(){const r=g.hz?g.hz(g.score):Math.random;let p;do p={x:r()*N|0,y:r()*N|0};while(s.some(e=>e.x===p.x&&e.y===p.y));return p}
 function move(){
  if(q.length)d=q.shift();
  const h={x:s[0].x+d.x,y:s[0].y+d.y},eat=h.x===f.x&&h.y===f.y,body=eat?s:s.slice(0,-1);
@@ -147,23 +163,23 @@ const col={2:'#f3ead7',4:'#efdfb9',8:'#f4b26b',16:'#f59157',32:'#f6704f',64:'#f2
 const colOf=v=>col[v]||ART.hslHex((Math.log2(v)*47)%360,70,52);
 const ink=v=>v>4?'#fff':'#3a2a1a';
 const fmt=v=>v<1e5?String(v):v<1e6?Math.floor(v/1e3)+'K':nf(v).replace(/,\d/,'');
-let grid,curV,nextV,cx,busy,fall,ghosts,focus,nid,snap,combo,mode='inf',state='menu',minV,nextMile,purgeQ,goalLvl=st.get('g2048lvl'),goal,undos=3;
-const save2048=()=>{if(state!=='play'||busy)return;SV.set('g2048'+mode,{v:2,g:grid.map(r=>r.map(t=>t?t.v:0)),s:g.score,c:curV,n:nextV,minV,nextMile,u:undos,gl:goalLvl})};
+let grid,curV,nextV,cx,busy,fall,ghosts,focus,nid,snap,combo,mode='inf',state='menu',minV,nextMile,purgeQ,goalLvl=st.get('g2048lvl'),goal,undos=3,nt=0; // nt : numéro du tirage (partie du jour)
+const save2048=()=>{if(state!=='play'||busy)return;SV.set('g2048'+mode,{v:2,g:grid.map(r=>r.map(t=>t?t.v:0)),s:g.score,c:curV,n:nextV,minV,nextMile,u:undos,gl:goalLvl,nt})};
 const updUndo=()=>{if(cur==='g2048')$('bl').textContent='annuler ('+undos+')'};
 const T=(v,r)=>({v,id:++nid,dy:r,pop:0});
 const btn=(m,t)=>'<button data-mode="'+m+'">'+t+'</button>';
 const sv2048=md=>{const s=SV.get('g2048'+md);if(s&&md==='inf'&&s.v!==2){SV.del('g2048inf');return null}return s};
 const key2048=md=>md==='inf'?'g2048i':'g2048goal';
-const g=G.g2048={score:0,ctrl:'pad',bar:[['new',_T_('Nouvelle partie')]],key:'g2048i',labels:[_T_('lâcher'),_T_('annuler')],
+const g=G.g2048={peutAnnuler:()=>undos>0&&!!snap,score:0,ctrl:'pad',bar:[['new',_T_('Nouvelle partie')]],key:'g2048i',labels:[_T_('lâcher'),_T_('annuler')],
  help:_T_('Vise une colonne en posant le doigt (ou avec la croix), relâche pour lâcher. La tuile fusionne avec les identiques à côté et en dessous, en combo. Mode Infini : à chaque palier (128, 256, 512…) les plus petites tuiles disparaissent. Mode Objectif : atteins la tuile demandée pour passer au niveau suivant. B annule le dernier coup.'),
- reset(){clear();state='menu';updSide();
+ reset(){clear();state='menu';updSide();if(g.hz){show('g2048','📅 '+_T_('Partie du jour'),_T_('Infini : des paliers qui effacent les petites tuiles')+'<span class="mb">'+btn('inf',_T_('Jouer'))+'</span>');return}
   const si=sv2048('inf'),sg=sv2048('goal');
   show('g2048',_T_('Choisis ton mode'),_T_('Infini : des paliers qui effacent les petites tuiles<br>Objectif : atteins la tuile demandée')+(si||sg?_T_('<br><b style="color:#ffe066">Partie sauvegardée : tu peux continuer !</b>'):'')+'<span class="mb">'+(si?btn('cont-inf',_T_('▶ Continuer Infini (')+nf(si.s)+' pts)'):'')+(sg?btn('cont-goal',_T_('▶ Continuer Objectif')):'')+btn('inf',si?_T_('Nouvelle Infini'):_T_('Infini'))+btn('goal',_T_('Objectif ')+GOALS[Math.min(goalLvl,GOALS.length-1)])+'</span>')},
  start(m){
   if(m==='menu'){g.reset();return}
   if(m==='next'){goalLvl++;st.set('g2048lvl',goalLvl);m='goal'}
-  if(m.startsWith('cont-')){const md=m.slice(5),sv=sv2048(md);if(sv){mode=md;g.key=key2048(md);clear();state='play';grid=sv.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=sv.s;curV=sv.c;nextV=sv.n;minV=sv.minV;nextMile=sv.nextMile;undos=sv.u;if(md==='goal')goalLvl=sv.gl;goal=GOALS[Math.min(goalLvl,GOALS.length-1)];updNext();updSide();updUndo();hide('g2048');hud();snd(520,.08,'square',.05,200);return}m=md}
-  mode=m;g.key=key2048(m);SV.del('g2048'+m);clear();state='play';goal=GOALS[Math.min(goalLvl,GOALS.length-1)];
+  if(m.startsWith('cont-')){const md=m.slice(5),sv=sv2048(md);if(sv){mode=md;g.key=g.hz?'jour':key2048(md);clear();nt=sv.nt|0;state='play';grid=sv.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=sv.s;curV=sv.c;nextV=sv.n;minV=sv.minV;nextMile=sv.nextMile;undos=sv.u;if(md==='goal')goalLvl=sv.gl;goal=GOALS[Math.min(goalLvl,GOALS.length-1)];updNext();updSide();updUndo();hide('g2048');hud();snd(520,.08,'square',.05,200);return}m=md}
+  mode=m;g.key=g.hz?'jour':key2048(m);SV.del('g2048'+m);clear();state='play';goal=GOALS[Math.min(goalLvl,GOALS.length-1)];
   curV=2;nextV=pickV();updNext();updSide();updUndo();hide('g2048');hud();snd(520,.08,'square',.05,200);save2048()},
  aim(e){if(busy||state!=='play')return;const r=c.getBoundingClientRect();const n=Math.min(CO-1,Math.max(0,(e.clientX-r.left)/r.width*CO|0));if(n!==cx){cx=n;snd(300,.03,'square',.02)}},
  input(k,e){
@@ -193,7 +209,7 @@ const g=G.g2048={score:0,ctrl:'pad',bar:[['new',_T_('Nouvelle partie')]],key:'g2
    tile(cx*S,6,curV,1,1);
    x.fillStyle='#ffe066';x.beginPath();x.moveTo(cx*S+S/2-6,TOP-2);x.lineTo(cx*S+S/2+6,TOP-2);x.lineTo(cx*S+S/2,TOP+5);x.fill()}
   fx.draw(x,dt)}};
-function clear(){undos=3;grid=Array.from({length:RO},()=>Array(CO).fill(null));nid=0;g.score=0;cx=2;busy=false;fall=null;ghosts=[];focus=[];snap=null;combo=0;minV=2;nextMile=128;purgeQ=[];curV=2;nextV=2;updNext()}
+function clear(){undos=3;nt=0;grid=Array.from({length:RO},()=>Array(CO).fill(null));nid=0;g.score=0;cx=2;busy=false;fall=null;ghosts=[];focus=[];snap=null;combo=0;minV=2;nextMile=128;purgeQ=[];curV=2;nextV=2;updNext()}
 function updSide(){
  $('md').textContent=state==='menu'?'—':mode==='inf'?_T_('INFINI'):_T_('NIV ')+(goalLvl+1);
  $('gl-t').textContent=mode==='goal'?_T_('OBJECTIF'):_T_('PALIER');
@@ -201,13 +217,13 @@ function updSide(){
 function tile(x0,y0,v,s,a){const sz=(S-6)*s,o=(S-sz)/2;x.globalAlpha=a;ART.gem(x,x0+o,y0+o,sz,colOf(v),{r:.18,flat:v<8});
  const t=fmt(v);x.fillStyle=ink(v);x.textAlign='center';x.textBaseline='middle';x.font='800 '+Math.round((t.length<3?26:t.length<4?22:t.length<5?18:15)*s)+'px Rubik,sans-serif';x.fillText(t,x0+S/2,y0+S/2+1);x.globalAlpha=1}
 function maxTile(){let m=2;for(const row of grid)for(const t of row)if(t&&t.v>m)m=t.v;return m}
-function pickV(){const hi=Math.min(minV*64,Math.max(minV*8,maxTile()/8)),pool=[];for(let v=minV;v<=hi&&pool.length<7;v*=2)pool.push(v);const w=pool.map((_,i)=>1+i*.35);let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[pool.length-1]}
+function pickV(){const hi=Math.min(minV*64,Math.max(minV*8,maxTile()/8)),pool=[];for(let v=minV;v<=hi&&pool.length<7;v*=2)pool.push(v);const w=pool.map((_,i)=>1+i*.35);let r=(g.hz?g.hz(nt++)():Math.random())*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[pool.length-1]}
 function updNext(){const e=$('nx2');e.textContent=fmt(nextV);e.style.background=colOf(nextV);e.style.color=ink(nextV)}
 function pos(id){for(let r=0;r<RO;r++)for(let cc=0;cc<CO;cc++)if(grid[r][cc]&&grid[r][cc].id===id)return[r,cc];return null}
 function drop(){
  const top=grid[0][cx];
  if(top&&top.v!==curV){shake();snd(110,.15,'sawtooth',.05);buzz(40);return}
- snap={g:grid.map(r=>r.map(t=>t?t.v:0)),s:g.score,c:curV,n:nextV,minV,nextMile};
+ snap={g:grid.map(r=>r.map(t=>t?t.v:0)),s:g.score,c:curV,n:nextV,minV,nextMile,nt};
  busy=true;combo=0;
  let r=-1;for(let i=RO-1;i>=0;i--)if(!grid[i][cx]){r=i;break}
  const v=curV;curV=nextV;nextV=pickV();updNext();
@@ -246,9 +262,9 @@ function step(){
  if(mode==='goal'&&maxTile()>=goal){state='win';hud();window.__adRound&&window.__adRound();chord([523,659,784,1047,1319],90,.16);shake();buzz(100);
   SV.del('g2048goal');show('g2048',_T_('Objectif ')+goal+_T_(' atteint !'),_T_('Score : ')+g.score+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+btn('menu',_T_('Menu'))+'</span>');return}
  if(grid[0].every(t=>t&&t.v!==curV)){state='over';hud();window.__adRound&&window.__adRound();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);
-  if(!undos)SV.del('g2048'+mode);show('g2048',_T_('Plus de place ! ')+g.score+_T_(' pts'),(undos&&snap?_T_('B pour annuler le dernier coup (')+undos+_T_(' restant')+(undos>1?'s':'')+')':_T_('Plus d’annulation possible'))+'<span class="mb">'+btn(mode,_T_('Rejouer'))+btn('menu',_T_('Menu'))+'</span>')}
+  if(!undos)SV.del('g2048'+mode);show('g2048',_T_('Plus de place ! ')+g.score+_T_(' pts'),(undos&&snap?_T_('B pour annuler le dernier coup (')+undos+_T_(undos>1?' restants':' restant')+')':_T_('Plus d’annulation possible'))+'<span class="mb">'+btn(mode,_T_('Rejouer'))+btn('menu',_T_('Menu'))+'</span>')}
  else save2048()}
-function undo(){if(!snap||busy||state==='menu'||state==='win')return;if(undos<=0){fx.text(150,TOP+150,_T_('Plus d’annulation !'),'#ff8fab',22);snd(110,.15,'sawtooth',.05);return}undos--;updUndo();grid=snap.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=snap.s;curV=snap.c;nextV=snap.n;minV=snap.minV;nextMile=snap.nextMile;snap=null;state='play';hide('g2048');updNext();updSide();hud();snd(400,.1,'triangle',.05,-200);save2048()}
+function undo(){if(!snap||busy||state==='menu'||state==='win')return;if(undos<=0){fx.text(150,TOP+150,_T_('Plus d’annulation !'),'#ff8fab',22);snd(110,.15,'sawtooth',.05);return}undos--;updUndo();grid=snap.g.map((row,r)=>row.map(v=>v?T(v,r):null));g.score=g._ls=snap.s;curV=snap.c;nextV=snap.n;minV=snap.minV;nextMile=snap.nextMile;nt=snap.nt;snap=null;state='play';hide('g2048');updNext();updSide();hud();snd(400,.1,'triangle',.05,-200);save2048()}
 msgEl.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&&cur==='g2048')g.start(b.dataset.mode)});
 }
 
@@ -257,11 +273,11 @@ msgEl.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&
 const c=$('blocC'),x=c.getContext('2d'),nx=$('nextC').getContext('2d'),fx=FX(),W=10,H=20,S=20;
 const P={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
 const C={I:'#4dd6e8',O:'#ffd84d',T:'#b57cf2',S:'#6be08a',Z:'#ff6b6b',J:'#5b8cff',L:'#ffa24d'};
-let bd,p,nxt,bag,run,over,acc,lines,lvl,flashes=[];
+let bd,p,nxt,bag,run,over,acc,lines,lvl,flashes=[],np=0; // np : numéro de la pièce (partie du jour)
 const g=G.blocs={score:0,ctrl:'pad',bar:[],labels:[_T_('tourner'),_T_('lâcher')],
  leave(){if(run&&!over){run=false;show('blocs',_T_('Pause'),_T_('Appuie sur A ou touche l’écran pour reprendre'))}},bg(){g.leave()},
  help:_T_('Croix : déplacer, ▼ descendre plus vite. A ou toucher l’écran : tourner. B ou glisser vers le bas : lâcher la pièce. Complète des lignes pour les effacer ; ça accélère doucement toutes les 10 lignes.'),
- reset(){bd=Array.from({length:H},()=>Array(W).fill(0));bag=[];nxt=pick();g.score=0;lines=0;lvl=1;run=false;over=false;acc=0;flashes=[];const sv=SV.get('blocs');if(sv&&sv.bd){bd=sv.bd;g.score=sv.s;lines=sv.l;lvl=sv.lv}spawn();upd();show('blocs',sv?_T_('Partie sauvegardée'):_T_('Blocs'),sv?_T_('Score ')+g.score+_T_(' · appuie sur A pour continuer'):_T_('Appuie sur A ou touche l’écran'));hud()},
+ reset(){bd=Array.from({length:H},()=>Array(W).fill(0));bag=[];np=0;nxt=pick();g.score=0;lines=0;lvl=1;run=false;over=false;acc=0;flashes=[];const sv=SV.get('blocs');if(sv&&sv.bd){bd=sv.bd;g.score=sv.s;lines=sv.l;lvl=sv.lv;if(g.hz){np=sv.np|0;nxt=pick()}}spawn();upd();show('blocs',sv?_T_('Partie sauvegardée'):_T_('Blocs'),sv?_T_('Score ')+g.score+_T_(' · appuie sur A pour continuer'):_T_('Appuie sur A ou touche l’écran'));hud()},
  input(k){
   if(over||!run){if(k==='a'||k==='tap'){if(over)g.reset();run=true;hide('blocs');snd(520,.08,'square',.05,200)}return}
   if(k==='left'){if(shift(-1,0))snd(220,.03,'square',.02)}
@@ -286,7 +302,7 @@ function cell(ctx,a,b,s,col){if(col[0]==='#'&&col.length===7){ART.gem(ctx,a,b,s,
  ctx.fillStyle='rgba(255,255,255,.42)';ctx.beginPath();ctx.moveTo(i,j);ctx.lineTo(i+w,j);ctx.lineTo(i+w-e,j+e);ctx.lineTo(i+e,j+e);ctx.lineTo(i+e,j+w-e);ctx.lineTo(i,j+w);ctx.fill();
  ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.moveTo(i+w,j);ctx.lineTo(i+w,j+w);ctx.lineTo(i,j+w);ctx.lineTo(i+e,j+w-e);ctx.lineTo(i+w-e,j+w-e);ctx.lineTo(i+w-e,j+e);ctx.fill();
  const g=ctx.createLinearGradient(0,j+e,0,j+w-e);g.addColorStop(0,'rgba(255,255,255,.25)');g.addColorStop(.55,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(i+e,j+e,w-2*e,w-2*e)}
-function pick(){if(!bag.length)bag='IOTSZJL'.split('').sort(()=>Math.random()-.5);return bag.pop()}
+function pick(){if(g.hz)return g.hz.sac(np++);if(!bag.length)bag='IOTSZJL'.split('').sort(()=>Math.random()-.5);return bag.pop()}
 function hit(m,px,py){for(let r=0;r<m.length;r++)for(let cc=0;cc<m.length;cc++){if(!m[r][cc])continue;const X=px+cc,Y=py+r;if(X<0||X>=W||Y>=H)return true;if(Y>=0&&bd[Y][X])return true}return false}
 function spawn(){const t=nxt;nxt=pick();const m=P[t].map(r=>r.slice());p={t,m,x:(W-m.length)/2|0,y:t==='I'?-1:0};if(hit(p.m,p.x,p.y))end();drawNext()}
 function end(){over=true;SV.del('blocs');hud();window.__adRound&&window.__adRound();snd(200,.5,'sawtooth',.06,-150);shake(true);buzz(150);show('blocs',_T_('Perdu ! ')+g.score+_T_(' pts'),_T_('Touche l’écran pour rejouer'))}
@@ -306,20 +322,22 @@ function lock(){
   const nl=1+(lines/10|0);if(nl>lvl){lvl=nl;fx.text(100,200,_T_('NIVEAU ')+lvl,'#4dd6e8',24);chord([523,659,784,1047],80)}
   else chord(n>3?[523,659,784,1047,1319]:[523,659,784].slice(0,n+1));
   if(n>3)shake(true);buzz(n>3?80:25);upd()}
- hud();SV.set('blocs',{bd,s:g.score,l:lines,lv:lvl});spawn()}
+ hud();SV.set('blocs',Object.assign({bd,s:g.score,l:lines,lv:lvl},g.hz?{np:np-1}:{}));spawn()}
 function upd(){$('lv').textContent=lvl;$('ln').textContent=lines}
 function drawNext(){nx.fillStyle='#0b0e12';nx.fillRect(0,0,64,64);const m=P[nxt],s=14,o=(64-m.length*s)/2;each(m,(r,cc)=>cell(nx,o+cc*s,o+r*s,s,C[nxt]))}
 }
 
 /* ---------- FLÈCHES ---------- */
 {
-const c=$('arrC'),x=c.getContext('2d'),fx=FX(),CW=360,CH=560,TOPM=44,COL='#aab4f8';
+const c=$('arrC'),x=c.getContext('2d'),fx=FX(),CW=360,CH=560,TOPM=44,TONS=['#a5b4fc','#5eead4','#fda4af','#fcd34d','#86efac','#7dd3fc','#d8b4fe'];
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
-let lvl=st.get('arrlvl')||1,W,H,S,ox,oy,arrows,occ,hearts,anim,state,hitT=0,tapId=-1;
+let lvl=st.get('arrlvl')||1,W,H,S,ox,oy,arrows,occ,hearts,anim,state,plan,hitT=0,tapId=-1;
 // Plus dur : on génère plusieurs grilles et on garde celle qui demande le plus d'étapes (peu de flèches libres au départ)
 function gen(){const tries=lvl<3?1:Math.min(10,3+(lvl>>2));let best=null;
  for(let k=0;k<tries;k++){gen1(lvl*7919+13+k*7907);const d=depth();const sc=d.rounds*10-d.free*3+arrows.length*.2;if(!best||sc>best.sc)best={sc,arrows,occ}}
- arrows=best.arrows;occ=best.occ}
+ arrows=best.arrows;occ=best.occ;const n=TONS.map(()=>0);plan=null;
+ arrows.forEach((a,i)=>{const pris=new Set();a.cells.forEach(([p,q])=>DIRS.forEach(([u,v])=>{const o=(occ[q+v]||[])[p+u];if(o>=0&&o!==i&&arrows[o].t!==undefined)pris.add(arrows[o].t)}));
+  let t=0,m=1e9;TONS.forEach((_,k)=>{const c=n[k]+(pris.has(k)?1e6:0);if(c<m){m=c;t=k}});a.t=t;n[t]++})}
 function depth(){const gone=new Uint8Array(arrows.length);let left=arrows.length,rounds=0,free0=-1;
  const isFree=i=>{const a=arrows[i],dx=DIRS[a.dir][0],dy=DIRS[a.dir][1],h=a.cells[a.cells.length-1];let px=h[0]+dx,py=h[1]+dy;while(px>=0&&py>=0&&px<W&&py<H){const o=occ[py][px];if(o>=0&&o!==i&&!gone[o])return false;px+=dx;py+=dy}return true};
  while(left){const fr=[];for(let i=0;i<arrows.length;i++)if(!gone[i]&&isFree(i))fr.push(i);if(!fr.length)break;if(free0<0)free0=fr.length;fr.forEach(i=>gone[i]=1);left-=fr.length;rounds++}
@@ -360,21 +378,27 @@ const g=G.arrows={score:0,key:'arrows',app:true,title:_T_('Flèches'),labels:[''
  onBtn(m){if(m==='next'){lvl++;if(lvl>(st.get('arrlvl')||1))st.set('arrlvl',lvl);g.reset();snd(520,.08)}else if(m==='retry')g.reset()},
  tick(dt){if(hitT>0)hitT-=dt;if(!anim)return;const sp=dt*.034;
   if(anim.block<0){anim.o+=sp*(1+anim.o*.06);if(anim.o>=anim.path.length-anim.L){const a=arrows[anim.id];a.gone=true;a.cells.forEach(([p,q])=>occ[q][p]=-1);
-    const e=cpt(anim.exit);fx.burst(e[0],e[1],COL,12,2.5);anim=null;
-    if(arrows.every(a=>a.gone)){state='win';hud();window.__adRound&&window.__adRound();chord([523,659,784,1047],80,.15);buzz(80);show('arrows',_T_('Niveau ')+lvl+_T_(' réussi !'),(hearts===(lvl<8?3:lvl<20?2:1)?_T_('Sans faute !'):_T_('Il te restait ')+hearts+_T_(' cœur')+(hearts>1?'s':''))+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}}}
+    const e=cpt(anim.exit);fx.burst(e[0],e[1],TONS[a.t],14,2.6);anim=null;
+    if(arrows.every(a=>a.gone)){state='win';hud();window.__adRound&&window.__adRound();chord([523,659,784,1047],80,.15);buzz(80);show('arrows',_T_('Niveau ')+lvl+_T_(' réussi !'),(hearts===(lvl<8?3:lvl<20?2:1)?_T_('Sans faute !'):_T_('Il te restait ')+hearts+_T_(hearts>1?' cœurs':' cœur'))+'<span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}}}
   else if(anim.phase==='go'){anim.o+=sp;if(anim.o>=anim.block+.3){anim.o=anim.block+.3;anim.phase='back';bump()}}
   else{anim.o-=sp*.7;if(anim.o<=0)anim=null}},
  draw(dt){
-  ART.slate(x,0,0,CW,CH,{tint:'#1b1f2c'});
-  x.save();x.beginPath();x.roundRect(ox-8,oy-8,W*S+16,H*S+16,14);x.fillStyle='rgba(0,0,0,.3)';x.fill();x.clip();ART.wood(x,ox-8,oy-8,W*S+16,H*S+16,{dark:true,plank:Math.max(18,S*2)});x.restore();
-  x.strokeStyle='rgba(255,220,180,.18)';x.lineWidth=1.5;x.beginPath();x.roundRect(ox-8,oy-8,W*S+16,H*S+16,14);x.stroke();
-  {const mx=lvl<8?3:lvl<20?2:1;for(let i=0;i<mx;i++)heart(CW/2-(mx-1)*16+i*32,18,11,i<hearts?'#f05d6c':'#323848')}
-  const done=arrows.filter(a=>a.gone).length/arrows.length;
-  x.fillStyle='#2a2f40';rr(x,16,36,CW-32,6,3);x.fillStyle='#8b95f0';rr(x,16,36,Math.max(6,(CW-32)*done),6,3);
-  for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)if(occ[yy][xx]<0){const hx=ox+xx*S+S/2,hy=oy+yy*S+S/2,hr=Math.max(1.5,S*.07);x.fillStyle='rgba(0,0,0,.55)';x.beginPath();x.arc(hx,hy,hr,0,7);x.fill();x.fillStyle='rgba(255,220,180,.18)';x.beginPath();x.arc(hx+hr*.3,hy+hr*.4,hr*.7,0,3.14);x.fill()}
-  arrows.forEach((a,i)=>{if(!a.gone&&!(anim&&anim.id===i))drawArrow(a.cells,0,a.cells.length,COL,a.dir)});
-  if(anim){const a=arrows[anim.id];drawArrow(anim.path,anim.o,anim.L,hitT>0?'#ff6b6b':'#ffffff',a.dir)}
+  x.clearRect(0,0,CW,CH);
+  {const mx=lvl<8?3:lvl<20?2:1;for(let i=0;i<mx;i++)heart(CW/2-(mx-1)*17+i*34,18,12,i<hearts)}
+  const done=arrows.filter(a=>a.gone).length/arrows.length,pw=Math.max(8,(CW-32)*done);
+  x.fillStyle='rgba(6,8,16,.6)';rr(x,16,35,CW-32,8,4);{const g=x.createLinearGradient(0,35,0,43);g.addColorStop(0,'#c7d2fe');g.addColorStop(1,'#6366f1');x.fillStyle=g;rr(x,16,35,pw,8,4);x.fillStyle='rgba(255,255,255,.5)';rr(x,19,36.4,pw-6,1.6,1)}
+  const k=c.width/CW,cle=k+'|'+(anim?anim.id:-1)+'|'+done;if(!plan||plan.cle!==cle){plan=plan||document.createElement('canvas');plan.width=c.width;plan.height=c.height;plan.cle=cle;const y=plan.getContext('2d');y.scale(k,k);plateau(y)}
+  x.drawImage(plan,0,0,CW,CH);
+  if(anim){const a=arrows[anim.id];drawArrow(x,anim.path,anim.o,anim.L,hitT>0?'#ff6b6b':'#ffffff',a.dir)}
   fx.draw(x,dt)}};
+function plateau(x){const X=ox-8,Y=oy-8,w=W*S+16,h=H*S+16,r=14;
+ x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=14;x.shadowOffsetY=5;x.fillStyle='#1d120b';x.beginPath();x.roundRect(X,Y,w,h,r);x.fill();x.restore();
+ x.save();x.beginPath();x.roundRect(X,Y,w,h,r);x.clip();ART.wood(x,X,Y,w,h,{dark:true,plank:Math.max(18,S*2)});
+ const v=x.createRadialGradient(X+w/2,Y+h*.4,w*.2,X+w/2,Y+h/2,h*.72);v.addColorStop(0,'rgba(255,214,160,.10)');v.addColorStop(1,'rgba(0,0,0,.34)');x.fillStyle=v;x.fillRect(X,Y,w,h);
+ x.lineWidth=5;x.strokeStyle='rgba(0,0,0,.35)';x.beginPath();x.roundRect(X+1,Y+1,w-2,h-2,r);x.stroke();x.restore();
+ {const g=x.createLinearGradient(X,Y,X+w*.4,Y+h);g.addColorStop(0,'rgba(255,226,186,.6)');g.addColorStop(.5,'rgba(255,220,180,.16)');g.addColorStop(1,'rgba(0,0,0,.5)');x.strokeStyle=g;x.lineWidth=2;x.beginPath();x.roundRect(X+1,Y+1,w-2,h-2,r-1);x.stroke()}
+ for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)if(occ[yy][xx]<0){const hx=ox+xx*S+S/2,hy=oy+yy*S+S/2,hr=Math.max(1.5,S*.07);x.fillStyle='rgba(0,0,0,.55)';x.beginPath();x.arc(hx,hy,hr,0,7);x.fill();x.fillStyle='rgba(255,220,180,.18)';x.beginPath();x.arc(hx+hr*.3,hy+hr*.4,hr*.7,0,3.14);x.fill()}
+ arrows.forEach((a,i)=>{if(!a.gone&&!(anim&&anim.id===i))drawArrow(x,a.cells,0,a.cells.length,TONS[a.t],a.dir)})}
 function launch(id){const a=arrows[id],dx=DIRS[a.dir][0],dy=DIRS[a.dir][1],h=a.cells[a.cells.length-1],L=a.cells.length;
  const path=a.cells.slice();let px=h[0]+dx,py=h[1]+dy,block=-1,n=0,exit=h;
  while(px>=-L-1&&py>=-L-1&&px<=W+L&&py<=H+L){const inb=px>=0&&py>=0&&px<W&&py<H;if(inb){exit=[px,py];if(block<0&&occ[py][px]>=0&&occ[py][px]!==id)block=n}path.push([px,py]);px+=dx;py+=dy;n++}
@@ -383,15 +407,24 @@ function bump(){hearts--;hitT=350;shake();buzz(60);snd(140,.2,'sawtooth',.06,-60
  if(hearts<=0){state='over';hud();shake(true);show('arrows',_T_('Plus de cœurs !'),_T_('Le niveau ')+lvl+_T_(' recommence<span class="mb">')+btn('retry',_T_('Réessayer'))+'</span>')}}
 function cpt(cl){return[ox+cl[0]*S+S/2,oy+cl[1]*S+S/2]}
 function ptAt(path,t){const i=Math.floor(t),f=t-i,a=cpt(path[Math.min(i,path.length-1)]),b=cpt(path[Math.min(i+1,path.length-1)]);return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}
-function drawArrow(path,o,L,col,dir){const e=o+L-1,pts=[ptAt(path,o)];for(let i=Math.floor(o)+1;i<e;i++)pts.push(cpt(path[i]));pts.push(ptAt(path,e));
- const lw=Math.max(2.5,S*.13),hd=pts[pts.length-1],dx=DIRS[dir][0],dy=DIRS[dir][1],tip=S*.46,back=S*.02,wd=S*.31;
+// flèche : tube verni (ombre, contour, corps, lumière) avec une pointe arrondie et une boule au départ ; x : où dessiner
+function drawArrow(x,path,o,L,col,dir){const e=o+L-1,pts=[ptAt(path,o)];for(let i=Math.floor(o)+1;i<e;i++)pts.push(cpt(path[i]));pts.push(ptAt(path,e));
+ const lw=Math.max(3.4,S*.17),hd=pts[pts.length-1],dx=DIRS[dir][0],dy=DIRS[dir][1],rd=lw*.55,tip=S*.44-rd,back=S*.04,wd=S*.29-rd*.4;
  const line=()=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]))},head=()=>{x.beginPath();x.moveTo(hd[0]+dx*tip,hd[1]+dy*tip);x.lineTo(hd[0]-dx*back-dy*wd,hd[1]-dy*back+dx*wd);x.lineTo(hd[0]-dx*back+dy*wd,hd[1]-dy*back-dx*wd);x.closePath()};
- x.lineCap='round';x.lineJoin='round';
- x.save();x.translate(S*.07,S*.11);x.strokeStyle='rgba(0,0,0,.4)';x.fillStyle='rgba(0,0,0,.4)';x.lineWidth=lw*1.1;line();x.stroke();head();x.fill();x.restore();
- x.strokeStyle=ART.hex(col.length===7?col:'#aab4f8',-.35);x.lineWidth=lw;line();x.stroke();x.fillStyle=x.strokeStyle;head();x.fill();
- x.strokeStyle=col;x.lineWidth=lw*.7;line();x.stroke();x.fillStyle=col;x.save();x.translate(-S*.015,-S*.02);x.scale(1,1);head();x.fill();x.restore();
- x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=lw*.22;x.save();x.translate(-lw*.18,-lw*.22);line();x.stroke();x.restore()}
-function heart(cx,cy,s,col){x.fillStyle=col;x.beginPath();x.moveTo(cx,cy+s*.75);x.bezierCurveTo(cx-s*1.3,cy-s*.1,cx-s*.6,cy-s*1.05,cx,cy-s*.4);x.bezierCurveTo(cx+s*.6,cy-s*1.05,cx+s*1.3,cy-s*.1,cx,cy+s*.75);x.fill()}
+ const tube=(c,k,u,v,plus)=>{x.save();x.translate(u,v);x.strokeStyle=x.fillStyle=c;x.lineWidth=lw*k;line();x.stroke();x.beginPath();x.arc(pts[0][0],pts[0][1],lw*.72*k+plus,0,7);x.fill();x.restore()};
+ const bout=(c,k,u,v,plus)=>{x.save();x.translate(u,v);x.strokeStyle=x.fillStyle=c;x.lineWidth=rd*2*k+plus;head();x.fill();x.stroke();x.restore()};
+ x.lineCap='round';x.lineJoin='round';const nuit=ART.hex(col,-.62),corps=ART.hex(col,-.2);
+ tube('rgba(0,0,0,.36)',1.12,S*.05,S*.1,lw*.1);bout('rgba(0,0,0,.36)',1.12,S*.05,S*.1,lw*.2);tube(nuit,1.34,0,0,lw*.17);bout(nuit,1.34,0,0,lw*.34);
+ tube(corps,1,0,0,0);tube(col,.7,-lw*.1,-lw*.13,-lw*.05);
+ x.save();x.translate(-lw*.2,-lw*.24);x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=lw*.15;line();x.stroke();x.restore();
+ bout(corps,1,0,0,0);bout(col,.7,-lw*.1,-lw*.13,-lw*.1);
+ x.save();x.translate(-lw*.2,-lw*.24);x.strokeStyle='rgba(255,255,255,.75)';
+ const g=(a,b)=>{x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()},P=[[hd[0]+dx*tip,hd[1]+dy*tip],[hd[0]-dx*back-dy*wd,hd[1]-dy*back+dx*wd],[hd[0]-dx*back+dy*wd,hd[1]-dy*back-dx*wd]];x.lineWidth=lw*.18; // arêtes de la pointe tournées vers la lumière (en haut à gauche)
+ for(const [a,b] of [[0,1],[1,2],[2,0]]){const mx=(P[a][0]+P[b][0])/2-(P[0][0]+P[1][0]+P[2][0])/3,my=(P[a][1]+P[b][1])/2-(P[0][1]+P[1][1]+P[2][1])/3;if(mx+my<-.5)g([P[a][0]*.9+P[b][0]*.1,P[a][1]*.9+P[b][1]*.1],[P[b][0]*.9+P[a][0]*.1,P[b][1]*.9+P[a][1]*.1])}x.restore()}
+function heart(cx,cy,s,on){const p=()=>{x.beginPath();x.moveTo(cx,cy+s*.75);x.bezierCurveTo(cx-s*1.3,cy-s*.1,cx-s*.6,cy-s*1.05,cx,cy-s*.4);x.bezierCurveTo(cx+s*.6,cy-s*1.05,cx+s*1.3,cy-s*.1,cx,cy+s*.75)};
+ if(!on){p();x.fillStyle='rgba(10,12,22,.55)';x.fill();x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=1;x.stroke();return}
+ x.save();x.translate(0,1.6);p();x.fillStyle='rgba(0,0,0,.4)';x.fill();x.restore();const g=x.createRadialGradient(cx-s*.35,cy-s*.4,s*.1,cx,cy,s*1.15);g.addColorStop(0,'#ff9aa8');g.addColorStop(.45,'#f43f5e');g.addColorStop(1,'#9f1239');p();x.fillStyle=g;x.fill();
+ x.fillStyle='rgba(255,255,255,.75)';x.beginPath();x.ellipse(cx-s*.42,cy-s*.36,s*.17,s*.1,-.7,0,7);x.fill()}
 }
 
 /* ---------- FIOLES ---------- */
@@ -442,13 +475,12 @@ const g=G.potions={score:0,key:'potions',app:true,title:_T_('Fioles'),hudText:()
     show('potions',_T_('Niveau ')+lvl+_T_(' réussi !'),'<span style="color:#ffe066;font-size:30px;letter-spacing:4px">'+'★'.repeat(stars)+'<span style="opacity:.3">'+'★'.repeat(3-stars)+'</span></span><span class="mb">'+btn('next',_T_('Niveau suivant'))+'</span>')}
    while(tq.length&&!pour&&state==='play')tap(tq.shift())}},
  draw(dt){
-  x.clearRect(0,0,CW,CH);
-  {const bg=x.createRadialGradient(CW/2,CH*.35,20,CW/2,CH*.45,CH*.8);bg.addColorStop(0,'rgba(90,60,140,.55)');bg.addColorStop(1,'rgba(20,12,40,0)');x.fillStyle=bg;x.fillRect(0,0,CW,CH);
-   for(let k=0;k<7;k++){const bx=(k*97+30)%CW,by=40+(k*61)%(CH*.5),br=14+k%3*10,bk=x.createRadialGradient(bx,by,0,bx,by,br);bk.addColorStop(0,'rgba(255,214,150,.12)');bk.addColorStop(1,'rgba(255,214,150,0)');x.fillStyle=bk;x.fillRect(bx-br,by-br,br*2,br*2)}
-   const rows=[...new Set(pos.map(q=>Math.round(q.y+q.h)))];for(const ry of rows){x.fillStyle='rgba(0,0,0,.35)';x.fillRect(10,ry+6,CW-20,6);ART.wood(x,6,ry-2,CW-12,10,{plank:10});x.fillStyle='rgba(255,230,190,.25)';x.fillRect(6,ry-2,CW-12,1)}}
+  x.clearRect(0,0,CW,CH);const im=FIO.pret(c.width/CW); // images de l'atlas ; le dessin d'avant sert seulement si elles manquent
+  {const rows=[...new Set(pos.map(q=>Math.round(q.y+q.h)))];for(const ry of rows){if(im){FIO.etagere(x,ry,CW);continue}x.fillStyle='rgba(0,0,0,.35)';x.fillRect(10,ry+6,CW-20,6);ART.wood(x,6,ry-2,CW-12,10,{plank:10});x.fillStyle='rgba(255,230,190,.25)';x.fillRect(6,ry-2,CW-12,1)}}
   b.forEach((t,i)=>drawBottle(i));
   tq.forEach((i,k)=>{const q=pos[i];if(!q)return;x.fillStyle='rgba(255,224,102,.9)';x.beginPath();x.arc(q.x+q.w/2,q.y-30-k*2,4,0,7);x.fill()});
-  if(pour){const a=pos[pour.from],q=pos[pour.to];x.strokeStyle=COLS[pour.col];x.lineWidth=5;x.lineCap='round';x.beginPath();
+  if(pour&&im){const a=pos[pour.from],q=pos[pour.to];FIO.filet(x,a.x+a.w/2,a.y-20,q.x+q.w/2,q.y+6,COLS[pour.col])}
+  else if(pour){const a=pos[pour.from],q=pos[pour.to];x.strokeStyle=COLS[pour.col];x.lineWidth=5;x.lineCap='round';x.beginPath();
    const sx=a.x+a.w/2,sy=a.y-20,ex=q.x+q.w/2,ey=q.y+10;x.moveTo(sx,sy);x.quadraticCurveTo((sx+ex)/2,Math.min(sy,ey)-40,ex,ey);x.stroke()}
   fx.draw(x,dt)}};
 function tap(i){
@@ -462,6 +494,8 @@ function tap(i){
   const amt=Math.min(run,CAP-B.length);pour={from:sel,to:i,col:top,amt,t:0,dur:110+amt*45};sel=-1;snd(300,.16,'sine',.05,250)}
 function drawBottle(i){const q=pos[i];let X=q.x,Y=q.y;const W=q.w,Hh=q.h;
  if(i===sel)Y-=18;if(pour&&i===pour.from)Y-=20;if(shk[0]===i&&shk[1]>0)X+=Math.sin(shk[1]/25)*4;
+ if(FIO.IM.ok){const L=b[i].map((v,k)=>({c:COLS[v],h:1,cache:hid[i][k]}));if(pour&&i===pour.from){let rem=pour.amt*pour.t;for(let k=L.length-1;k>=0&&rem>0;k--){const d=Math.min(L[k].h,rem);L[k].h-=d;rem-=d}}
+  if(pour&&i===pour.to)L.push({c:COLS[pour.col],h:pour.amt*pour.t});FIO.fiole(x,X,Y,W,Hh,segH,L,i,i===sel,complete(i),pour&&i===pour.to?COLS[pour.col]:'');return}
  const nw=W*.56,nx=X+(W-nw)/2;
  const body=()=>{x.beginPath();if(x.roundRect){x.roundRect(nx,Y,nw,16,4);x.roundRect(X,Y+12,W,Hh-12,[10,10,W/2.2,W/2.2])}else{x.rect(nx,Y,nw,16);x.rect(X,Y+12,W,Hh-12)}};
  x.save();body();x.fillStyle='rgba(120,130,200,.08)';x.fill();x.clip();
@@ -513,7 +547,7 @@ const g=G.race={score:0,key:'race0',app:true,title:_T_('Bolide'),labels:['',''],
  reset(){state='menu';pg=pb=false;touches={};gas=brake=false;
   show('race',_T_('Bolide'),_T_('Choisis ta zone')+'<span class="mb">'+STAGES.map((s,i)=>btn('st'+i,_T_(s.n)+'<br><small style="margin:0;font-size:12px">'+s.d+' · '+st.get('race'+i)+' m</small>')).join('')+'</span>');hud()},
  start(){if(!B3load){B3load=true;import('./games/bolide3d.js').then(m=>{try{B3=m.create(c)}catch(e){console.error('bolide3d',e);B3=null}}).catch(e=>console.error('bolide3d',e))}SG=STAGES[stg];g.key='race'+stg;const y=ground(100)-R;w1=P(100-DIST/2,y);w2=P(100+DIST/2,y);bd=P(100,y-BH);
-  camX=0;camY=0;pg=pb=false;touches={};gas=brake=false;fuel=1;coins=0;dist=0;state='ready';crashT=0;items=[];nextCoin=420;nextFuel=1400;fuelGap=1500;acc=0;still=0;ang=0;lastAng=0;airRot=0;spin=0;dustT=0;bestM=st.get('race'+stg);
+  camX=0;camY=Math.min(0,y-CH*.58);pg=pb=false;touches={};gas=brake=false;fuel=1;coins=0;dist=0;state='ready';crashT=0;items=[];nextCoin=420;nextFuel=1400;fuelGap=1500;acc=0;still=0;ang=0;lastAng=0;airRot=0;spin=0;dustT=0;bestM=st.get('race'+stg);
   g.score=0;show('race',_T_(SG.n),_T_('Appuie sur GAZ pour démarrer'));hud()},
  input(k){if(k==='rot'){TS.set(!TS.land);return}if(k==='gas+'||k==='right')pg=true;else if(k==='gas-'||k==='right-')pg=false;else if(k==='brake+'||k==='left')pb=true;else if(k==='brake-'||k==='left-')pb=false;upd()},
  pd(p,e){if(state!=='ready'&&state!=='play')return;touches[e.pointerId]=p.x>CW/2?'gas':'brake';upd()},
@@ -523,7 +557,7 @@ const g=G.race={score:0,key:'race0',app:true,title:_T_('Bolide'),labels:['',''],
  tick(dt){if(state!=='play'&&state!=='crash')return;acc+=dt;while(acc>=16.67){acc-=16.67;phys()}},
  draw(dt){if(!w1){x.fillStyle=SG.sky[0];x.fillRect(0,0,CW,CH);return}if(B3&&st.get('bolide2d')!==1){x.clearRect(0,0,CW,CH);try{B3.render({SG,ground,camX,camY,CW,CH,w1,w2,ang,spin,items})}catch(e){console.error('bolide3d',e);B3=null}}else drawScene();fx.draw(x,dt);drawHud()}};
 let B3=null,B3load=false;
-const TS=touchStage('v-race',c,[['brake',_T_('FREIN'),'tl tw'],['gas',_T_('GAZ'),'tj tw']],k=>g.input(k),(land,w,h)=>land?[Math.max(480,Math.min(820,Math.round(360*w/Math.max(1,h)))),360]:[400,440]);TS.onfit=()=>{CW=TS.W;CH=TS.H};
+const TS=touchStage('v-race',c,[['brake',_T_('FREIN'),'tl tw'],['gas',_T_('GAZ'),'tj tw']],k=>g.input(k),(land,w,h)=>land?[Math.max(480,Math.min(820,Math.round(360*w/Math.max(1,h)))),360]:[400,hJeu(400,440,640)]);TS.onfit=()=>{CW=TS.W;CH=TS.H};
 function upd(){const v=Object.values(touches);gas=pg||v.includes('gas');brake=pb||v.includes('brake');if(gas&&state==='ready'){state='play';hide('race');snd(200,.3,'sawtooth',.05,200)}}
 function con(a,b,L){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d/2;a.x+=dx*k;a.y+=dy*k;b.x-=dx*k;b.y-=dy*k}
 function phys(){
@@ -564,7 +598,7 @@ function phys(){
 function gen(upTo){while(nextCoin<upTo){if(Math.abs(nextCoin-nextFuel)>200)for(let k=0;k<5;k++)items.push({t:'c',x:nextCoin+k*24});nextCoin+=360+Math.random()*320}
  while(nextFuel<upTo){items.push({t:'f',x:nextFuel});fuelGap*=1.13;nextFuel+=fuelGap}}
 function crash(w){state='crash';crashT=0;why=w;snd(180,.5,'sawtooth',.07,-140);shake(true);buzz(150);fx.burst(bd.x-camX,bd.y-camY,'#e63946',22,3)}
-function end(){state='over';st.set('racecoins',st.get('racecoins')+coins);hud();
+function end(){state='over';st.set('racecoins',st.get('racecoins')+coins);hud();window.__fin&&window.__fin();
  show('race',why,dist+' m · '+coins+_T_(' pièces<br>Record ')+_T_(SG.n)+' : '+Math.max(bestM,dist)+' m<span class="mb">'+btn('retry',_T_('Rejouer'))+btn('menu',_T_('Zones'))+'</span>')}
 function drawScene(){
  const sky=x.createLinearGradient(0,0,0,CH);sky.addColorStop(0,SG.sky[0]);sky.addColorStop(1,SG.sky[1]);x.fillStyle=sky;x.fillRect(0,0,CW,CH);
@@ -613,7 +647,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const g=G.space={score:0,key:'space',title:_T_('Astro'),labels:['',''],ctrl:'bar',bar:[['bomb',_T_('Bombe')]],cv:c,
  help:_T_('Choisis ton vaisseau, puis fais glisser ton doigt pour piloter : il tire tout seul. Bonus d’armes : S = tir en éventail, L = laser, M = missiles à tête chercheuse (reprendre la même arme la renforce, niveau 3 max). B = bouclier, X = bombe, + = vie. Les ennemis ont des tailles différentes, et un boss arrive toutes les 5 vagues.'),
  reset(){state='menu';paused=false;ens=[];ebul=[];bul=[];mis=[];pows=[];boss=null;g.score=0;
-  show('space',_T_('Choisis ton vaisseau'),'<span class="mb">'+Object.keys(SHIPS).map(k=>btn(k,SHIPS[k].n+'<br><small style="margin:0;font-size:12px">'+SHIPS[k].d+'</small>')).join('')+'</span>');hud()},
+  show('space',_T_('Choisis ton vaisseau'),'<span class="mb">'+Object.keys(SHIPS).map(k=>btn(k,AST.vignette(k)+SHIPS[k].n+'<br><small style="margin:0;font-size:12px">'+SHIPS[k].d+'</small>')).join('')+'</span>');hud()},
  start(){ship={x:150,y:390};bul=[];ebul=[];mis=[];ens=[];pows=[];wave=0;waveT=0;spawnQ=[];lives=SH.lives;weapon='blaster';wl=1;shield=0;bombs=2;inv=0;fireT=0;missT=0;boss=null;flash=0;nextT=0;drag=null;paused=false;beam=null;
   state='play';g.score=0;hide('space');hud();nextWave();snd(300,.4,'sawtooth',.05,500)},
  pd(p){if(state!=='play')return;if(paused){paused=false;hide('space')}drag={px:p.x,py:p.y,sx:ship.x,sy:ship.y}},
@@ -649,23 +683,23 @@ const g=G.space={score:0,key:'space',title:_T_('Astro'),labels:['',''],ctrl:'bar
   bul=bul.filter(b=>!b.dead&&b.y>-12&&b.x>-12&&b.x<CW+12);ebul=ebul.filter(b=>!b.dead&&b.y<CH+12&&b.y>-20&&b.x>-12&&b.x<CW+12);mis=mis.filter(m=>!m.dead&&m.life>0&&m.y>-20&&m.y<CH+20);
   ens=ens.filter(e=>!e.dead&&e.y<CH+50&&e.x>-70&&e.x<CW+70);pows=pows.filter(p=>!p.dead&&p.y<CH+20);
   if(state==='play'&&!spawnQ.length&&!ens.length&&!boss){nextT+=dt;if(nextT>1300){nextT=0;nextWave()}}},
- draw(dt){
+ draw(dt){const im=AST.pret(c.width/CW); // images de l'atlas ; le dessin d'avant sert seulement si elles manquent
   ART.space(x,0,0,CW,CH);
-  planet(230,planetY,42);
+  if(im)AST.planetes(x,planetY);else planet(230,planetY,42);
   for(const s of stars){x.globalAlpha=.3+s.z*.7;x.fillStyle='#fff';x.fillRect(s.x,s.y,s.z>.8?2:1,s.z>.8?2:1)}x.globalAlpha=1;
   if(state==='menu')return;
-  for(const p of pows){const col={S:'#f72585',L:'#ff4d6d',M:'#ff9e00',B:'#4cc9f0',X:'#ffd60a','+':'#57cc99'}[p.t];x.shadowColor=col;x.shadowBlur=12;x.fillStyle=col;rr(x,p.x-11,p.y-11,22,22,6);x.shadowBlur=0;x.fillStyle='#fff';x.font='800 13px Rubik,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(p.t,p.x,p.y+1)}
+  for(const p of pows){if(im){AST.bonus(x,p);continue}const col={S:'#f72585',L:'#ff4d6d',M:'#ff9e00',B:'#4cc9f0',X:'#ffd60a','+':'#57cc99'}[p.t];x.shadowColor=col;x.shadowBlur=12;x.fillStyle=col;rr(x,p.x-11,p.y-11,22,22,6);x.shadowBlur=0;x.fillStyle='#fff';x.font='800 13px Rubik,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(p.t,p.x,p.y+1)}
   for(const e of ens)drawEnemy(e);
   if(boss)drawBoss();
-  if(beam){const w=3+wl*3,gr=x.createLinearGradient(ship.x-w,0,ship.x+w,0);gr.addColorStop(0,'rgba(255,77,109,0)');gr.addColorStop(.5,'#ffe5ec');gr.addColorStop(1,'rgba(255,77,109,0)');
+  if(im&&beam!==null)AST.laser(x,ship.x,beam,ship.y-14*SH.s,3+wl*3);else if(beam){const w=3+wl*3,gr=x.createLinearGradient(ship.x-w,0,ship.x+w,0);gr.addColorStop(0,'rgba(255,77,109,0)');gr.addColorStop(.5,'#ffe5ec');gr.addColorStop(1,'rgba(255,77,109,0)');
    x.fillStyle='rgba(255,77,109,.45)';x.fillRect(ship.x-w*1.6,beam,w*3.2,ship.y-14-beam);x.fillStyle=gr;x.fillRect(ship.x-w,beam,w*2,ship.y-14-beam);
    if(Math.random()<.5)fx.burst(ship.x,beam,'#ff8fab',1,1.5)}
-  x.fillStyle='#ff5d8f';for(const b of ebul){x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fill()}
-  x.shadowColor='#7df9ff';x.shadowBlur=8;x.fillStyle='#bdf8ff';for(const b of bul)x.fillRect(b.x-1.5,b.y-6,3,10);x.shadowBlur=0;
-  for(const m of mis){x.save();x.translate(m.x,m.y);x.rotate(Math.atan2(m.vy,m.vx)+Math.PI/2);x.fillStyle='#ffb703';x.beginPath();x.moveTo(0,-6);x.lineTo(3,4);x.lineTo(-3,4);x.fill();x.fillStyle='#ff5400';x.fillRect(-1.5,4,3,3+Math.random()*4);x.restore()}
+  x.fillStyle='#ff5d8f';for(const b of ebul){if(im){AST.tirEnnemi(x,b);continue}x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fill()}
+  if(im)for(const b of bul)AST.tir(x,b);else{x.shadowColor='#7df9ff';x.shadowBlur=8;x.fillStyle='#bdf8ff';for(const b of bul)x.fillRect(b.x-1.5,b.y-6,3,10);x.shadowBlur=0}
+  for(const m of mis){if(im){AST.missile(x,m);continue}x.save();x.translate(m.x,m.y);x.rotate(Math.atan2(m.vy,m.vx)+Math.PI/2);x.fillStyle='#ffb703';x.beginPath();x.moveTo(0,-6);x.lineTo(3,4);x.lineTo(-3,4);x.fill();x.fillStyle='#ff5400';x.fillRect(-1.5,4,3,3+Math.random()*4);x.restore()}
   if(state!=='over'&&!(inv>0&&Math.floor(inv/90)%2))drawShip(ship.x,ship.y,SH.s,SH);
-  if(shield>0){x.strokeStyle='rgba(76,201,240,'+(shield<1500&&Math.floor(shield/120)%2?.2:.7)+')';x.lineWidth=2.5;x.beginPath();x.arc(ship.x,ship.y,16+SH.hit*1.4,0,7);x.stroke()}
-  fx.draw(x,dt);
+  if(shield>0&&im)AST.bulle(x,ship.x,ship.y,19+SH.hit*1.8,shield<1500&&Math.floor(shield/120)%2);else if(shield>0){x.strokeStyle='rgba(76,201,240,'+(shield<1500&&Math.floor(shield/120)%2?.2:.7)+')';x.lineWidth=2.5;x.beginPath();x.arc(ship.x,ship.y,16+SH.hit*1.4,0,7);x.stroke()}
+  if(im)AST.explosions(x);fx.draw(x,dt);
   for(let i=0;i<lives;i++)drawShip(14+i*16,18,.42,SH);
   x.fillStyle='#ffd60a';x.font='800 12px Rubik,sans-serif';x.textAlign='right';x.textBaseline='middle';x.fillText(_T_('BOMBES ')+bombs,CW-10,18);
   x.fillStyle='#8892b0';x.textAlign='center';x.fillText(wave?_T_('VAGUE ')+wave:'',CW/2,18);
@@ -686,7 +720,7 @@ function planet(px,py,r){
  const rg=x.createLinearGradient(-r*1.65,0,r*1.65,0);rg.addColorStop(0,'rgba(255,220,180,.15)');rg.addColorStop(.5,'rgba(255,230,200,.75)');rg.addColorStop(1,'rgba(255,220,180,.15)');
  x.strokeStyle=rg;x.lineWidth=6;x.beginPath();x.ellipse(0,0,r*1.65,r*.32,0,0,Math.PI);x.stroke();x.strokeStyle='rgba(255,210,170,.35)';x.lineWidth=2;x.beginPath();x.ellipse(0,0,r*1.9,r*.38,0,0,Math.PI);x.stroke();
  x.restore()}
-function drawShip(sx,sy,s,T){x.save();x.translate(sx,sy);x.scale(s,s);
+function drawShip(sx,sy,s,T){if(AST.IM.ok){AST.navire(x,sx,sy,s,Object.keys(SHIPS).find(k=>SHIPS[k]===T),s<.5);return}x.save();x.translate(sx,sy);x.scale(s,s);
  const fl=6+Math.random()*6;{const eg=x.createRadialGradient(0,12,0,0,12,10+fl);eg.addColorStop(0,'rgba(255,240,200,.9)');eg.addColorStop(.35,'rgba(255,158,0,.55)');eg.addColorStop(1,'rgba(255,80,0,0)');x.fillStyle=eg;x.beginPath();x.arc(0,12,10+fl,0,7);x.fill()}x.fillStyle='#ffd166';x.beginPath();x.moveTo(-4,10);x.lineTo(0,10+fl);x.lineTo(4,10);x.fill();
  if(T===SHIPS.titan){x.fillStyle='#ff9e00';x.beginPath();x.moveTo(-13,10);x.lineTo(-10,10+fl*.7);x.lineTo(-7,10);x.moveTo(7,10);x.lineTo(10,10+fl*.7);x.lineTo(13,10);x.fill()}
  x.fillStyle=SHD(T.col,16);x.beginPath();x.moveTo(0,-16);x.lineTo(14,10);x.lineTo(5,7);x.lineTo(-5,7);x.lineTo(-14,10);x.closePath();x.fill();
@@ -695,7 +729,7 @@ function drawShip(sx,sy,s,T){x.save();x.translate(sx,sy);x.scale(s,s);
  x.fillStyle=SHD(T.col2,10);x.beginPath();x.moveTo(0,-16);x.lineTo(6,4);x.lineTo(-6,4);x.closePath();x.fill();
  {const cg=x.createLinearGradient(-3,-9,3,3);cg.addColorStop(0,'#e0fbff');cg.addColorStop(.4,'#4cc9f0');cg.addColorStop(1,'#0b3b5c');x.fillStyle=cg;x.beginPath();x.ellipse(0,-3,3,6,0,0,7);x.fill();x.fillStyle='rgba(255,255,255,.8)';x.beginPath();x.ellipse(-1,-6,.9,2,0,0,7);x.fill()}
  x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=.6;x.beginPath();x.moveTo(0,-12);x.lineTo(0,7);x.moveTo(-9,6);x.lineTo(-4,-4);x.moveTo(9,6);x.lineTo(4,-4);x.stroke();x.restore()}
-function drawEnemy(e){x.save();x.translate(e.x,e.y);const hit=e.hit>0;e.hit-=16;const W_='#fff';
+function drawEnemy(e){if(AST.IM.ok){AST.ennemi(x,e);return}x.save();x.translate(e.x,e.y);const hit=e.hit>0;e.hit-=16;const W_='#fff';
  if(e.type==='drone'){x.fillStyle=hit?W_:SHD('#f72585',e.r);x.beginPath();x.ellipse(0,2,e.r,e.r*.45,0,0,7);x.fill();x.fillStyle=hit?W_:SHD('#ffc8dd',e.r);x.beginPath();x.arc(0,-1,e.r*.5,Math.PI,0);x.fill()}
  else if(e.type==='fighter'){x.fillStyle=hit?W_:SHD('#e63946',e.r);x.beginPath();x.moveTo(0,e.r);x.lineTo(e.r,-e.r*.6);x.lineTo(0,-e.r*.2);x.lineTo(-e.r,-e.r*.6);x.closePath();x.fill()}
  else if(e.type==='diver'){x.rotate(Math.atan2(e.vy||1,e.vx||0)-Math.PI/2);x.fillStyle=hit?W_:SHD('#ffb703',e.r);x.beginPath();x.moveTo(0,e.r+2);x.lineTo(e.r,-e.r);x.lineTo(0,-e.r*.4);x.lineTo(-e.r,-e.r);x.closePath();x.fill()}
@@ -705,9 +739,9 @@ function drawEnemy(e){x.save();x.translate(e.x,e.y);const hit=e.hit>0;e.hit-=16;
   x.restore();x.fillStyle='#2c3240';x.fillRect(e.x-20,e.y-e.r-8,40,4);x.fillStyle='#ff4d6d';x.fillRect(e.x-20,e.y-e.r-8,40*Math.max(0,e.hp/e.mhp),4);return}
  else{x.rotate(e.rot);x.fillStyle=hit?W_:SHD('#8d99ae',e.r);x.beginPath();e.shape.forEach((v,i)=>{const a=i/e.shape.length*6.283;x.lineTo(Math.cos(a)*e.r*v,Math.sin(a)*e.r*v)});x.fill();x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.arc(e.r*.25,-e.r*.2,e.r*.25,0,7);x.fill()}
  x.restore()}
-function drawBoss(){const b=boss,hit=b.hit>0;b.hit-=16;x.save();x.translate(b.x,b.y);
+function drawBoss(){const b=boss;if(AST.IM.ok)AST.boss(x,b,Math.round((b.max-70)/80)-1);else{const hit=b.hit>0;b.hit-=16;x.save();x.translate(b.x,b.y);
  x.fillStyle=hit?'#fff':SHD('#3a0ca3',48);x.beginPath();x.moveTo(-48,-6);x.lineTo(-30,-26);x.lineTo(30,-26);x.lineTo(48,-6);x.lineTo(30,24);x.lineTo(-30,24);x.closePath();x.fill();
- x.fillStyle=hit?'#fff':SHD('#f72585',30);x.fillRect(-42,8,10,20);x.fillRect(32,8,10,20);x.fillStyle=hit?'#fff':'#4cc9f0';x.beginPath();x.arc(0,0,12,0,7);x.fill();x.fillStyle='#070a14';x.beginPath();x.arc(0,0,5,0,7);x.fill();x.restore();
+ x.fillStyle=hit?'#fff':SHD('#f72585',30);x.fillRect(-42,8,10,20);x.fillRect(32,8,10,20);x.fillStyle=hit?'#fff':'#4cc9f0';x.beginPath();x.arc(0,0,12,0,7);x.fill();x.fillStyle='#070a14';x.beginPath();x.arc(0,0,5,0,7);x.fill();x.restore()}
  x.fillStyle='#232a36';rr(x,40,34,CW-80,7,3);x.fillStyle='#f72585';rr(x,40,34,Math.max(4,(CW-80)*b.hp/b.max),7,3)}
 function shoot(){let P;
  if(weapon==='spread'){P=[];const n=1+2*wl;for(let i=0;i<n;i++)P.push([0,(i-(n-1)/2)*.14])}
@@ -753,21 +787,21 @@ function bossAI(dt,k){const b=boss;b.t+=dt;if(b.y<80)b.y+=1.2*k;else b.x=CW/2+Ma
  if(b.y>=80&&b.ft2<=0){b.ft2=rage?1500:2600;aim(b.x-35,b.y+20,3.6,2);aim(b.x+35,b.y+20,3.6,2)}}
 function drop(e){const r=Math.random();pows.push({x:e.x,y:e.y,t:r<.2?'S':r<.38?'L':r<.56?'M':r<.72?'B':r<.88?'X':'+'})}
 function damage(e,d,quiet){e.hp-=d;e.hit=quiet?30:70;if(e.hp>0){if(!quiet)snd(500,.03,'square',.015);return}
- e.dead=1;g.score+=e.pts;hud();const col={drone:'#f72585',fighter:'#e63946',diver:'#ffb703',shooter:'#b5179e',cruiser:'#adb5bd',rock:'#adb5bd'}[e.type];
+ e.dead=1;AST.boum(e.x,e.y,e.r);g.score+=e.pts;hud();const col={drone:'#f72585',fighter:'#e63946',diver:'#ffb703',shooter:'#b5179e',cruiser:'#adb5bd',rock:'#adb5bd'}[e.type];
  fx.burst(e.x,e.y,col,e.type==='cruiser'?40:14,e.type==='cruiser'?4:2.8);fx.text(e.x,e.y-8,'+'+e.pts,'#ffe066',e.type==='cruiser'?18:12);snd(e.type==='cruiser'?90:160,e.type==='cruiser'?.4:.15,'sawtooth',.05,-80);
  if(e.type==='cruiser'){shake();buzz(60);drop(e);pows[pows.length-1].t=['S','L','M'][Math.random()*3|0]}
  if(e.type==='rock'&&e.r>14)for(const s of[-1,1])spawn({type:'rock',r:e.r*.58,x:e.x+s*6,y:e.y,vx:s*1.4,vy:1.6});
  if(e.type!=='cruiser'&&Math.random()<.1)drop(e)}
-function hitBoss(d,quiet){const b=boss;if(!b)return;b.hp-=d;b.hit=quiet?30:60;if(b.hp>0)return;
+function hitBoss(d,quiet){const b=boss;if(!b)return;b.hp-=d;b.hit=quiet?30:60;if(b.hp>0)return;AST.boum(b.x,b.y,30,7);
  const pts=2500*wave/5;g.score+=pts;hud();for(let i=0;i<5;i++)fx.burst(b.x+(Math.random()-.5)*60,b.y+(Math.random()-.5)*30,['#f72585','#4cc9f0','#ffb703'][i%3],20,4);
  fx.text(b.x,b.y,'+'+pts,'#ffe066',24);flash=.7;shake(true);buzz(200);chord([523,659,784,1047,1319],90,.18);
  pows.push({x:b.x-24,y:b.y,t:['S','L','M'][Math.random()*3|0]},{x:b.x+24,y:b.y,t:'+'});boss=null;ebul=[]}
-function hurt(){if(inv>0||shield>0||state!=='play')return;lives--;inv=2000;wl=Math.max(1,wl-1);fx.burst(ship.x,ship.y,SH.col,20,3);shake(true);buzz(120);snd(120,.4,'sawtooth',.06,-80);
+function hurt(){if(inv>0||shield>0||state!=='play')return;lives--;inv=2000;wl=Math.max(1,wl-1);AST.boum(ship.x,ship.y,lives>0?10:26,lives>0?1:3);fx.burst(ship.x,ship.y,SH.col,20,3);shake(true);buzz(120);snd(120,.4,'sawtooth',.06,-80);
  if(lives<=0){state='over';beam=null;window.__adRound&&window.__adRound();fx.burst(ship.x,ship.y,'#ff9e00',30,4);hud();show('space',_T_('Game over'),_T_('Vague ')+wave+' · '+g.score+_T_(' pts<span class="mb">')+btn('retry',_T_('Rejouer'))+btn('menu',_T_('Vaisseaux'))+'</span>')}}
 function getPow(t){const W2={S:'spread',L:'laser',M:'missile'}[t];
  if(W2){if(weapon===W2)wl=Math.min(3,wl+1);else weapon=W2;fx.text(ship.x,ship.y-26,WN[W2]+' '+wl,'#ff8fab',14)}
  else if(t==='B'){shield=7000;fx.text(ship.x,ship.y-26,_T_('BOUCLIER'),'#4cc9f0',14)}
- else if(t==='X'){bombs++;fx.text(ship.x,ship.y-26,'+1 BOMBE','#ffd60a',14)}
+ else if(t==='X'){bombs++;fx.text(ship.x,ship.y-26,_T_('+1 BOMBE'),'#ffd60a',14)}
  else{lives=Math.min(SH.lives+2,lives+1);fx.text(ship.x,ship.y-26,'+1 VIE','#57cc99',14)}chord([784,1047],60,.08);buzz(15)}
 function bomb(){if(state!=='play'||paused||bombs<=0){snd(140,.1,'sawtooth',.03);return}bombs--;ebul=[];flash=1;shake(true);buzz(100);snd(70,.7,'sawtooth',.08,-30);
  for(const e of ens.slice())damage(e,8);if(boss)hitBoss(18)}
@@ -779,6 +813,9 @@ const root=$('v-social');
 const GAMES=[['tong',_T_('Tongkitong'),'pts'],['carnage',_T_('Carnage'),'victoires'],['bblast',_T_('Block Blast'),'pts'],['lizard',_T_('Lézard'),'niv.'],['plat',_T_('Aventure'),'pts'],['snake',_T_('Snake'),'pts'],['g2048i','2048 infini','pts'],['g2048goal','2048 objectif','pts'],['blocs',_T_('Blocs'),'pts'],['space',_T_('Astro'),'pts'],['arrows',_T_('Flèches'),'niv.'],['potions',_T_('Fioles'),'niv.'],['race0',_T_('Bolide Campagne'),'m'],['race1',_T_('Bolide Lune'),'m'],['race2',_T_('Bolide Désert'),'m'],['race3',_T_('Bolide Arctique'),'m']];
 const CAPS={tong:20000000,carnage:100000,bblast:5000000,lizard:10000,plat:1000000,snake:4000,blocs:2000000,space:5000000,g2048i:1e7,g2048goal:1e7,arrows:10000,potions:10000,race0:200000,race1:200000,race2:200000,race3:200000};
 const STEP={arrows:3,potions:3,lizard:3};
+if(!localStorage.getItem('arc_rr'))js('arc_rr',Object.fromEntries(GAMES.map(([k])=>[k,[st.get(k),-1,0]])));
+// durée de jeu des records envoyés : [secondes, départ], rien pour un record d'avant la mesure, [0, 0] si le record ne correspond pas à la partie jouée
+function rtOf(ks){const o=jl('arc_rr'),d={};for(const k of ks){const r=o[k];if(r&&r[0]!==st.get(k))d[k]=[0,0];else if(r&&r[1]>=0)d[k]=[r[1],r[2]]}return d}
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null,myDec=[],privOk=false,unsubPriv=null,decMig=false;
@@ -796,7 +833,25 @@ function openP4(id){whenOnline(()=>{openApp('p4');setTimeout(()=>{window.__p4Ope
 function openFromNotif(d){if(!d)return;if(d.sender&&!d.from)d=Object.assign({},d,{from:d.sender});if(d.type==='msg'&&d.from){openApp('social');tab='chat';chatWith=d.from;cardId=null;render()}else if(d.type==='friend'){openApp('social');tab='friends';chatWith=null;render()}else if(d.type==='call'){openApp('social')}else if(d.type==='update'){setTimeout(()=>newsOnce(true),400)}else if(d.type==='vote'){setTimeout(()=>{if(window.__voteOpen)window.__voteOpen()},500)}else if(d.type==='eclats'){setTimeout(()=>{if(window.__wheelOpen)window.__wheelOpen()},500)}else if(d.type==='beat'&&d.key){const id=/^g2048/.test(d.key)?'g2048':/^race/.test(d.key)?'race':d.key;setTimeout(()=>openApp(id),300)}else if(d.type==='gmsg'&&d.gid){openApp('social');tab='chat';chatWith='g:'+d.gid;cardId=null;render()}else if(d.type==='duel'){setTimeout(()=>openP4(d.id||''),300)}else if(d.type==='race'&&d.code){openRace(d.code)}}
 let pendingOpen=null;try{const qp=new URLSearchParams(location.search);if(qp.get('open'))pendingOpen={type:qp.get('open'),from:qp.get('from')||'',code:qp.get('code')||''}}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.twkOpen)openFromNotif(e.data.twkOpen)});try{seen=JSON.parse(localStorage.getItem('arc_seen')||'{}')}catch(e){}
-const P=id=>profs[id]||{};
+// Profils : « ins » = les joueurs qui m'ont ajouté (amis et demandes), suivis en direct ; un inconnu est demandé au serveur la première fois
+// qu'on l'affiche, puis gardé un jour sur le téléphone. « vus » : joueur → heure de lecture
+let ins={},insS={},insX={},insOk=false,insP=null,insT=null,nqT=null;const vus=new Map(),nq=new Set(),cosL=new Set();
+let pubs={};try{pubs=JSON.parse(localStorage.getItem('twk_pr')||'{}')}catch(_){}
+function pubsUse(){for(const id in pubs){const x=pubs[id];if(Date.now()-x.t>864e5||id===me)continue;vus.set(id,x.t);if(!profs[id])profs[id]=x.p;if(x.c&&!cos[id])cos[id]=x.c}}
+function need(id,frais){if(!on||!me||!id||id===me||Date.now()-(vus.get(id)||0)<(frais?60e3:864e5)||!/^[A-Za-z0-9]{2,128}$/.test(id))return;vus.set(id,Date.now());nq.add(id);if(!nqT)nqT=setTimeout(needGo,30)}
+async function needGo(){nqT=null;const l=[...nq],moi=me;nq.clear();
+ for(let i=0;i<l.length;i+=30){const lot=l.slice(i,i+30),r=await on.api('prof',{u:lot});if(me!==moi)return;if(!r||!r.ok){lot.forEach(id=>vus.delete(id));continue}
+  let ami=false;for(const id in r.l){const {p,c,am}=r.l[id];if(!ins[id])profs[id]=p;if(!cosL.has(id))cos[id]=c||{};pubs[id]={t:Date.now(),p,c};if(am&&!ins[id]){insX[id]=ins[id]=p;ami=true}}
+  try{const k=Object.keys(pubs).sort((a,b)=>pubs[b].t-pubs[a].t);k.slice(150).forEach(id=>delete pubs[id]);localStorage.setItem('twk_pr',JSON.stringify(pubs))}catch(_){}
+  if(ami){subFriends();subPhotos()}render();badge()}}
+function gotProf(k,o,fc){
+ if(k==='in'){for(const id in insS)if(!o[id]){delete insX[id];delete profs[id];vus.delete(id)}insS=o;ins=Object.assign({},insX,o);Object.assign(profs,o);
+  if(!insOk){insOk=true;if(insP){const p=insP;insP=null;clearTimeout(insT);return gotProf('me',...p)}}if(!myP)return}
+ else{if(!o&&fc){if(!navigator.onLine){status='off';render()}return}
+  if(o&&!insOk){if(!insP)insT=setTimeout(()=>{insOk=true;const p=insP;insP=null;if(p)gotProf('me',...p)},1500);insP=[o,fc];return}
+  myP=o?Object.assign({},o):null;if(myP)profs[me]=o;else delete profs[me];const wasOk=status==='ok';status=myP?'ok':'setup';if(myP&&!wasOk){dlyMerge();modCheck()}}
+ decMigrate();subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){tab='rank';render();notify(_T_('C’est parti, ')+myP.pseudo+' !',_T_('Ton compte est prêt. Touche « Jouer » en bas pour lancer un jeu.'))}}}
+const P=id=>profs[id]||(need(id),{});
 const name=id=>P(id).pseudo||_T_('Joueur');
 // ---------- Modération : conditions d'utilisation, signaler un joueur, mode muet / suspension ----------
 let modSt={m:0,b:false,r:'',cgu:0,ready:false},cguChk=false;
@@ -812,6 +867,12 @@ function modBan(){return modSt.b?_T_('🚫 Compte suspendu pour non-respect des 
 function modBlock(){if(modSt.b){notify(_T_('Compte suspendu'),_T_('Ton compte a été suspendu pour non-respect des conditions d’utilisation.'));return true}
  if(modSt.m>Date.now()){notify(_T_('Mode muet'),_T_('Suite à des signalements, tu pourras de nouveau écrire le ')+fmtDT(modSt.m)+'.');return true}
  if(!cguOk()){cguAsk();return true}return false}
+// nouveaux comptes : e-mail à confirmer avant d'écrire ou d'appeler
+let meMail='',mailT=0;const mailTodo=()=>!!(on&&myP&&on.mailToDo(myP.created));
+function mailBlock(){if(!mailTodo())return false;notify(_T_('📧 Confirme ton e-mail'),_T_('Ouvre le lien reçu par e-mail, puis reviens ici. Regarde aussi dans les spams.'));return true}
+const mailBar=()=>mailTodo()?'<div class="offb mailb"><span>'+_T_('📧 Confirme ton e-mail pour écrire et appeler : ouvre le lien envoyé à ')+'<b>'+esc(meMail)+'</b></span><button data-act="mailok">'+_T_('C’est fait')+'</button><button data-act="mailre">'+_T_('Renvoyer')+'</button></div>':'';
+async function mailVerif(dire){if(!mailTodo()||Date.now()-mailT<3000)return;mailT=Date.now();let ok=false;try{ok=await on.mailCheck()}catch(_){}if(ok){notify(_T_('✅ E-mail confirmé'),_T_('Tu peux écrire et appeler tes amis.'));root.dataset.cw='';render()}else if(dire)notify(_T_('Pas encore confirmé'),_T_('Ouvre le lien reçu par e-mail, puis reviens ici. Regarde aussi dans les spams.'))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)mailVerif(false)});
 function flagAsk(to,mid,gid){chooser(_T_('<h3>🚩 Signaler ')+esc(name(to))+_T_('</h3><p class="mut">Pourquoi ? Ce joueur ne saura pas que c’est toi.</p><div class="pickc">')+FLAGR.map(([k,l])=>'<button class="sbig" data-c="'+k+'">'+l+'</button>').join('')+'</div>',async(c,d)=>{d.remove();
  const r=await on.api('flag',{to,why:c,mid:mid||'',gid:gid||''});if(r&&r.ok){buzz(12);notify(_T_('Merci, c’est envoyé'),_T_('On va regarder. Tu peux aussi bloquer ce joueur depuis sa carte.'))}else notify(_T_('Signalement non envoyé'),(r&&r.error)||_T_('Réessaie plus tard.'))})}
 const sc=(id,k)=>((P(id).sc||{})[k])|0;
@@ -832,6 +893,10 @@ const cosI=(id,k)=>{const v=cos[id]&&cos[id][k],it=v&&SHOPI[v];return it&&it.slo
 // badges : image dessinée (shop/<id>.webp) ; les autres objets gardent leur emblème SVG ou leur emoji
 const icH=it=>it.slot==='g'?'<img class="bdgimg" src="shop/'+it.id+'.webp" alt="" draggable="false">':it.ic?'<i class="sig '+it.ic+'"></i>':it.x;
 const bdgH=id=>{const it=cosI(id,'g');return it?' <i class="bdg1">'+icH(it)+'</i>':''};
+// saison, ligues, clubs, parrainage (plus-ui.js) ; dem = redessine l'écran qui montre ces données
+const PLU=plusUi({api:(t,b)=>on.api(t,b),uid:()=>me,on:()=>!!(on&&me&&status==='ok'),esc,nfr:v=>nfr(v),uiImg,av:(id,s)=>av(id,s),nmc:(id,p)=>profs[id]?nmc(id):esc(p||'?'),toast:t=>toast(t),chord,buzz,adm:()=>isAdm(),walletGet:f=>walletGet(f),need:id=>need(id),
+ dem:k=>{if(k==='sz'){if(bubOv)bubRender();bubBadge()}else if(cur==='social'&&!chatWith&&(k==='lg'&&tab==='rank'&&rankG==='ligue'||k==='cl'&&tab==='rank'&&rankG==='clubs'||k==='pa'&&tab==='friends'&&fAdd))render()}});
+window.__ptsFin=()=>PLU.partie();
 const nmc=id=>{const n=ncOf(id);return (n?'<span class="nc '+n+'">'+esc(name(id))+'</span>':esc(name(id)))+bdgH(id)};
 /* effets d'envoi de message et sons perso */
 const SFX={s_hearts:{e:['💖','💕','💗','💘'],m:'rise',n:16},s_confetti:{e:['🎉','🎊','✨'],m:'burst',n:26},s_stars:{e:['⭐','🌟','✨'],m:'burst',n:20},s_fire:{e:['🔥'],m:'rise',n:18},
@@ -858,15 +923,15 @@ const fxLast={};window.__sndFrom=f=>{const o=cosI(f,'o');return !!(o&&playO(o.id
 const rar=p=>p>=20000?[_T_('Mythique'),'#fde047']:p>=4000?[_T_('Légendaire'),'#f97316']:p>=1500?[_T_('Épique'),'#a855f7']:p>=600?[_T_('Rare'),'#22d3ee']:[_T_('Commun'),'#94a3b8'];
 const ttlChip=t=>t&&SHOPI[t]?'<span class="ttl '+t+'" style="--rc:'+rar(SHOPI[t].price)[1]+'">'+esc(SHOPI[t].name)+(SHOPI[t].ic?' <i class="sig '+SHOPI[t].ic+'"></i>':'')+'</span>':'';
 const ttlOf=id=>ttlChip(cos[id]&&cos[id].t);
-const outs=id=>P(id).out||[];
-const friends=()=>myP?(myP.out||[]).filter(f=>profs[f]&&outs(f).includes(me)):[];
-const incoming=()=>myP?Object.keys(profs).filter(id=>id!==me&&outs(id).includes(me)&&!(myP.out||[]).includes(id)&&!myDec.includes(id)):[];
-const outgoing=()=>myP?(myP.out||[]).filter(f=>!outs(f).includes(me)):[];
+const friends=()=>myP?(myP.out||[]).filter(f=>ins[f]):[];
+const incoming=()=>myP?Object.keys(ins).filter(id=>id!==me&&!(myP.out||[]).includes(id)&&!myDec.includes(id)):[];
+const outgoing=()=>myP?(myP.out||[]).filter(f=>!ins[f]):[];
 const isG=f=>String(f).startsWith('g:');
 let groups={},gUnsub=null;const gsubs={};
 const unread=f=>(chats[f]||[]).filter(m=>(isG(f)?m.from!==me&&!m.del:m.from===f)&&m.t>(seen[f]||0)).length;
+const n9=n=>n>9?'9+':n; // pastilles : « 9+ » au-delà de 9 (seuls les 12 derniers messages d'une conversation fermée sont chargés)
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const ERR={'auth/invalid-credential':_T_('E-mail ou mot de passe incorrect.'),'auth/wrong-password':_T_('Mot de passe incorrect.'),'auth/user-not-found':_T_('Aucun compte avec cet e-mail.'),'auth/email-already-in-use':_T_('Un compte existe déjà avec cet e-mail : connecte-toi.'),'auth/weak-password':_T_('Mot de passe trop court (6 caractères minimum).'),'auth/invalid-email':_T_('Adresse e-mail invalide.'),'auth/operation-not-allowed':_T_('Ce mode de connexion n’est pas encore activé dans Firebase.'),'auth/unauthorized-domain':_T_('Ce site n’est pas encore autorisé dans Firebase (domaines autorisés).'),'auth/popup-closed-by-user':_T_('Connexion annulée.'),'auth/network-request-failed':_T_('Pas de connexion internet.'),'UNIMPLEMENTED':_T_('La connexion Google n’est pas encore activée dans l’appli : utilise l’e-mail pour l’instant.'),'permission-denied':_T_('Action refusée par le serveur (règles de sécurité).'),'auth/user-disabled':_T_('Ce compte a été suspendu pour non-respect des conditions d’utilisation.')};
+const ERR={'auth/invalid-credential':_T_('E-mail ou mot de passe incorrect.'),'auth/wrong-password':_T_('Mot de passe incorrect.'),'auth/user-not-found':_T_('Aucun compte avec cet e-mail.'),'auth/email-already-in-use':_T_('Un compte existe déjà avec cet e-mail : connecte-toi.'),'auth/weak-password':_T_('Mot de passe trop court (6 caractères minimum).'),'auth/invalid-email':_T_('Adresse e-mail invalide.'),'auth/operation-not-allowed':_T_('Ce mode de connexion n’est pas encore activé dans Firebase.'),'auth/unauthorized-domain':_T_('Ce site n’est pas encore autorisé dans Firebase (domaines autorisés).'),'auth/popup-closed-by-user':_T_('Connexion annulée.'),'auth/network-request-failed':_T_('Pas de connexion internet.'),'auth/too-many-requests':_T_('Trop d’essais : attends quelques minutes.'),'UNIMPLEMENTED':_T_('La connexion Google n’est pas encore activée dans l’appli : utilise l’e-mail pour l’instant.'),'permission-denied':_T_('Action refusée par le serveur (règles de sécurité).'),'auth/user-disabled':_T_('Ce compte a été suspendu pour non-respect des conditions d’utilisation.')};
 const errMsg=e=>ERR[e&&e.code]||(e&&e.message&&/not implemented/i.test(e.message)?ERR.UNIMPLEMENTED:_T_('Erreur : ')+esc((e&&(e.code||e.message))||e));
 function save(patch){if(!on||!me)return Promise.resolve();
  myP=Object.assign({},myP||{},patch);profs[me]=myP;render();badge();
@@ -878,20 +943,30 @@ function beatCheck(before){try{if(!on||!me)return;const fr=friends(),now=Date.no
   for(const f of fr){const fs=sc(f,k);if(fs>0&&fs>=old&&fs<nw){const kk=f+'|'+k;if(sent[kk]&&now-sent[kk]<6*3600e3)continue;sent[kk]=now;(per[f]=per[f]||[]).push([k,nm,nw])}}}
  const fs=Object.keys(per);if(!fs.length)return;for(const kk in sent)if(now-sent[kk]>864e5)delete sent[kk];localStorage.setItem('arc_beat',JSON.stringify(sent));
  for(const f of fs.slice(0,6)){const [k,nm,v]=per[f][0];on.push('beat',f,{key:k,game:nm,score:nfr(v),more:per[f].length-1})}
- const f0=fs[0],[,nm0]=per[f0][0];setTimeout(()=>notify(_T_('🏆 Record battu !'),_T_('Tu as dépassé ')+name(f0)+(fs.length>1?' et '+(fs.length-1)+_T_(' autre')+(fs.length>2?'s':''):'')+_T_(' à ')+nm0+_T_('. Ils sont prévenus 😈')),600)}catch(_){}}
-async function pushBests(){if(syncing||!myP)return;syncing=true;beatCheck(Object.assign({},myP.sc||{}));
+ const f0=fs[0],[,nm0]=per[f0][0];setTimeout(()=>notify(_T_('🏆 Record battu !'),_T_('Tu as dépassé ')+name(f0)+(fs.length>1?_T_(' et ')+(fs.length-1)+_T_(fs.length>2?' autres':' autre'):'')+_T_(' à ')+nm0+_T_('. Ils sont prévenus 😈')),600)}catch(_){}}
+async function pushBests(){if(syncing||!myP)return;syncing=true;beatCheck(Object.assign({},myP.sc||{}));const nk=new Set();
  try{for(let i=0;i<300;i++){const s=Object.assign({},myP.sc||{});let ch=false;
-  for(const [k] of GAMES){const tgt=Math.min(st.get(k),CAPS[k]),c=s[k]||0;if(tgt>c){s[k]=STEP[k]?Math.min(tgt,c+STEP[k]):tgt;ch=true}}
-  if(!ch)break;await save({sc:s})}}finally{syncing=false;lvlUp()}}
+  for(const [k] of GAMES){const tgt=Math.min(st.get(k),CAPS[k]),c=s[k]||0;if(tgt>c){s[k]=STEP[k]?Math.min(tgt,c+STEP[k]):tgt;ch=true;nk.add(k)}}
+  if(!ch)break;await save({sc:s})}if(nk.size){on.api('lbme',{k:[...nk],d:rtOf(nk)});for(const k of nk)if(RTL.has(k))rt[k]=[0,st.get(k)]}}finally{syncing=false;lvlUp()}}
 syncHook=()=>{clearTimeout(syncT);syncT=setTimeout(pushBests,1500)};
+// Classements « tout le monde » : les 50 premiers sont préparés par le serveur ; les derniers reçus restent visibles hors ligne
+const lbs={},lbW=new Set();try{Object.assign(lbs,JSON.parse(localStorage.getItem('twk_lb')||'{}'));for(const g in lbs)lbs[g].at=0}catch(_){}
+// joueur reçu du serveur (classement, recherche) : pseudo, couleur et effets, en attendant son vrai profil
+const pSee=x=>{if(x.u!==me&&!profs[x.u])profs[x.u]={pseudo:x.p,av:x.a};if(x.c&&!cos[x.u])cos[x.u]=x.c;return x.u};
+function lbGet(g){const c=lbs[g];if(!on||!me||cur!=='social'||lbW.has(g)||(c&&Date.now()-c.at<60e3))return;lbW.add(g);
+ on.api('lb',g==='all'?{g}:{g,v:sc(me,g)}).then(r=>{lbW.delete(g);if(r&&r.ok){lbs[g]={at:r.more?0:Date.now(),l:r.l,n:r.n||(c&&c.n)||0,me:r.me||0,u:me};try{localStorage.setItem('twk_lb',JSON.stringify(lbs))}catch(_){}}else lbs[g]=Object.assign({l:[],ko:1},c,{at:Date.now()-50e3});if(tab==='rank')render()})}
+function lbRows(g){const l=((lbs[g]||{}).l||[]).map(x=>({id:pSee(x),v:x.v}));if(g==='all')return l;
+ const v=sc(me,g),r=l.filter(x=>x.id!==me);if(v>0&&(l.length<50||v>=r[r.length-1].v))r.push({id:me,v});r.sort((a,b)=>b.v-a.v);r.length=Math.min(50,r.length);
+ const p=lbs[g]||{};if(v>0&&p.me>50&&p.u===me&&!r.some(x=>x.id===me))r.push({id:me,v,p:p.me});return r}
 function rankPts(ids){const pts={};for(const id of ids)pts[id]=0;for(const [k] of GAMES){const l=ids.filter(id=>sc(id,k)>0).sort((a,b)=>sc(b,k)-sc(a,k));l.forEach((id,i)=>{pts[id]+=Math.max(10,100-10*i)})}return pts}
-function badge(){const n=incoming().length+friends().reduce((a,f)=>a+unread(f),0)+Object.keys(groups).reduce((a,g)=>a+unread('g:'+g),0);const b=$('sbadge');if(b){b.textContent=n;b.style.display=n?'grid':'none'}}
+function badge(){const n=incoming().length+friends().reduce((a,f)=>a+unread(f),0)+Object.keys(groups).reduce((a,g)=>a+unread('g:'+g),0);const b=$('sbadge');if(b){b.textContent=n9(n);b.style.display=n?'grid':'none'}}
 // ----- Groupes de discussion -----
 const gName=f=>(groups[String(f).slice(2)]||{}).n||_T_('Groupe');
 const gAv=(f,sz=40)=>{const g=groups[String(f).slice(2)]||{m:[]};const ids=(g.m||[]).filter(u=>u!==me).slice(0,2);return '<span class="gav" style="width:'+sz+'px;height:'+sz+'px">'+(ids.length?ids.map(u=>av(u,Math.round(sz*.66))).join(''):'👥')+'</span>'};
+function subGrp(k){const vieux=gsubs[k];gsubs[k]=on.watchChat(me,k,list=>{const prev=unread(k);chats[k]=list;if(chatWith!==k&&unread(k)>prev&&st.get('msgsnd')!==2)msgSound((list[list.length-1]||{}).from);if(chatWith===k)updMsgs();else render();badge()},()=>{},pleins.has(k)?60:CHN);if(vieux)vieux()}
 function subGroups(){if(gUnsub||!on||!me||!on.watchGroups)return;gUnsub=on.watchGroups(me,l=>{if(!l)return;const ids=new Set(l.map(g=>g.id));groups={};for(const g of l)groups[g.id]=g;
- for(const g of l){const k='g:'+g.id;if(!gsubs[k])gsubs[k]=on.watchChat(me,k,list=>{const prev=unread(k);chats[k]=list;if(chatWith!==k&&unread(k)>prev&&st.get('msgsnd')!==2)msgSound((list[list.length-1]||{}).from);if(chatWith===k)updMsgs();else render();badge()},()=>{})}
- for(const k in gsubs)if(!ids.has(k.slice(2))){try{gsubs[k]()}catch(_){}delete gsubs[k];delete chats[k];if(chatWith===k)chatWith=null}
+ for(const g of l)if(!gsubs['g:'+g.id])subGrp('g:'+g.id);
+ for(const k in gsubs)if(!ids.has(k.slice(2))){try{gsubs[k]()}catch(_){}delete gsubs[k];delete chats[k];pleins.delete(k);if(chatWith===k)chatWith=null}
  render();badge()})}
 // prévient le destinataire (ami) ou tous les membres (groupe)
 function notifyConv(to,text){if(isG(to)){const g=groups[to.slice(2)];if(!g)return;for(const u of g.m)if(u!==me)on.push('gmsg',u,{gid:g.id,text})}else on.push('msg',to,{text})}
@@ -900,12 +975,16 @@ function newGroupUI(){const fr=friends();if(fr.length<2){notify(_T_('Groupe'),_T
   const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value).slice(0,11),nm=(dd.querySelector('#g-name').value||'').trim()||sel.map(name).slice(0,3).join(', ');
   if(sel.length<2){notify(_T_('Groupe'),_T_('Coche au moins 2 amis.'));return}
   try{const ref=await on.newGroup(me,nm.slice(0,24),[me,...sel]);groups[ref.id]={id:ref.id,n:nm.slice(0,24),m:[me,...sel],o:me};dd.remove();tab='chat';chatWith='g:'+ref.id;render();for(const u of sel)on.push('gmsg',u,{gid:ref.id,text:_T_('t’a ajouté au groupe « ')+nm.slice(0,24)+' »'})}catch(x){notify(_T_('Groupe impossible'),errMsg(x))}})}
-function groupMenu(k){const g=groups[k.slice(2)];if(!g)return;const fr=friends().filter(f=>!g.m.includes(f));
- chooser('<h3>👥 '+esc(g.n)+'</h3><p class="mut tiny">'+g.m.length+_T_(' membres</p><div class="gmem">')+g.m.map(u=>'<div>'+av(u,30)+'<span>'+esc(u===me?_T_('Toi'):name(u))+(u===g.o?_T_(' · créateur'):'')+'</span></div>').join('')+'</div>'+
+// code du parrain : enregistré par le serveur, et une demande d'ami part en même temps
+const parC=()=>{try{const c=(localStorage.getItem('twk_ami')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);return c?'#'+c:''}catch(_){return ''}};
+async function parrain(code){const r=await PLU.parrainCode(code);if(!r)toast(_T_('Le code ami fait 6 caractères'));else if(!r.ok)toast(r.error||_T_('Erreur, réessaie.'));else{toast(_T_('🎁 Parrain enregistré : {0}',r.p));if(r.u&&myP&&!(myP.out||[]).includes(r.u)){await save({out:[...new Set([...(myP.out||[]),r.u])].slice(-200)});on.push('friend',r.u);setTimeout(subFriends,300)}}}
+function groupMenu(k){const g=groups[k.slice(2)];if(!g)return;const chef=(g.m.includes(g.o)?g.o:g.m[0])===me,fr=friends().filter(f=>!g.m.includes(f));
+ chooser('<h3>👥 '+esc(g.n)+'</h3><p class="mut tiny">'+g.m.length+_T_(' membres</p><div class="gmem">')+g.m.map(u=>'<div>'+av(u,30)+'<span>'+esc(u===me?_T_('Toi'):name(u))+(u===g.o?_T_(' · créateur'):'')+'</span>'+(chef&&u!==me?'<button class="gkick" data-c="k:'+u+'">'+_T_('Retirer')+'</button>':'')+'</div>').join('')+'</div>'+
   _T_('<label class="lab">Renommer<input id="g-ren" maxlength="24" value="')+esc(g.n)+_T_('"></label><button class="sbig" data-c="ren">Enregistrer le nom</button>')+
   (fr.length&&g.m.length<12?_T_('<p class="mut tiny">Ajouter :</p><div class="gpick">')+fr.slice(0,30).map(f=>'<label><input type="checkbox" value="'+f+'">'+av(f,30)+'<span>'+nmc(f)+'</span></label>').join('')+_T_('</div><button class="sbig" data-c="add">Ajouter au groupe</button>'):'')+
-  _T_('<button class="sbig danger" data-c="leave">🚪 Quitter le groupe</button>'),async(c,dd)=>{
-  try{if(c==='ren'){const n=(dd.querySelector('#g-ren').value||'').trim();if(n){await on.setGroup(g.id,{n:n.slice(0,24)});dd.remove()}}
+  '<div id="g-club"></div>'+_T_('<button class="sbig danger" data-c="leave">🚪 Quitter le groupe</button>'),async(c,dd,b)=>{
+  try{if(c.startsWith('k:')){if(!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');return}b.disabled=true;const r=await on.api('grp',{op:'kick',g:g.id,u:c.slice(2)});if(r&&r.ok){b.closest('div').remove()}else{b.disabled=false;notify(_T_('Groupe'),_TR_((r&&r.error)||'Erreur, réessaie'))}}
+   else if(c==='ren'){const n=(dd.querySelector('#g-ren').value||'').trim();if(n){await on.setGroup(g.id,{n:n.slice(0,24)});dd.remove()}}
    else if(c==='add'){const sel=[...dd.querySelectorAll('.gpick input:checked')].map(i=>i.value);if(!sel.length)return;await on.addGroup(g.id,sel);for(const u of sel)on.push('gmsg',u,{gid:g.id,text:_T_('t’a ajouté au groupe')});dd.remove()}
    else if(c==='leave'){await on.setGroup(g.id,{m:g.m.filter(u=>u!==me)});dd.remove();chatWith=null;render()}}catch(x){notify(_T_('Groupe'),errMsg(x))}})}
 // ----- Niveau de joueur, succès et récompense du jour -----
@@ -916,7 +995,7 @@ const lvlOf=x=>Math.floor(Math.sqrt(Math.max(0,x)/40))+1,lvlXp=l=>40*(l-1)*(l-1)
 function xpOf(id){const s=P(id).sc||{},t=stats[id]||{};let x=0;for(const k in XREF){const v=Math.max(0,+s[k]||0);if(v>0)x+=100+Math.round(900*Math.min(1,Math.log10(1+v)/Math.log10(1+XREF[k])))}return x+(t.b|0)+(t.p4|0)*40}
 const BADGES=[['🐍',_T_('Charmeur'),_T_('300 pts à Snake'),id=>sc(id,'snake')>=300],['🧱',_T_('Maçon'),_T_('10 000 pts à Blocs'),id=>sc(id,'blocs')>=1e4],['🚀',_T_('As de l’espace'),_T_('20 000 pts à Astro'),id=>sc(id,'space')>=2e4],['🔢',_T_('Fusionneur'),_T_('10 000 pts à 2048'),id=>sc(id,'g2048i')>=1e4],['💥',_T_('Démolisseur'),_T_('5 000 pts à Block Blast'),id=>sc(id,'bblast')>=5e3],['🏹',_T_('Archer'),_T_('Niveau 20 à Flèches'),id=>sc(id,'arrows')>=20],['🧪',_T_('Alchimiste'),_T_('Niveau 20 à Fioles'),id=>sc(id,'potions')>=20],['🦎',_T_('Gecko'),_T_('Niveau 20 à Lézard'),id=>sc(id,'lizard')>=20],['🍄',_T_('Aventurier'),_T_('5 000 pts à Aventure'),id=>sc(id,'plat')>=5e3],['🏔️',_T_('Grimpeur'),_T_('1 000 m à Bolide'),id=>['race0','race1','race2','race3'].some(k=>sc(id,k)>=1000)],['🩴',_T_('Tueur de tong'),_T_('20 000 pts à Tongkitong'),id=>sc(id,'tong')>=2e4],['🔥',_T_('Premier sang'),_T_('1 victoire à Carnage'),id=>sc(id,'carnage')>=1],['👑',_T_('Roi du bitume'),_T_('10 victoires à Carnage'),id=>sc(id,'carnage')>=10],['🔴',_T_('Stratège'),_T_('5 victoires à Puissance 4'),id=>((stats[id]||{}).p4|0)>=5],['📅',_T_('Fidèle'),_T_('7 jours d’affilée'),id=>((stats[id]||{}).sm|0)>=7],['🤝',_T_('Bande de potes'),'3 amis',id=>(P(id).out||[]).length>=3],['⭐',_T_('Vétéran'),'Niveau 10',id=>lvlOf(xpOf(id))>=10]];
 const lvlChip=id=>'<span class="lvl">⭐'+lvlOf(xpOf(id))+'</span>';
-function ensureStats(id){if(!on||stats[id]||statsReq[id])return;statsReq[id]=1;on.getStats(id).then(v=>{if(v)stats[id]=v;else stats[id]={};render()})}
+function ensureStats(ids){const l=[].concat(ids).filter(id=>!stats[id]&&!statsReq[id]);if(!on||!l.length)return;l.forEach(id=>{statsReq[id]=1});on.getMany('stats',l).then(o=>{l.forEach(id=>{stats[id]=o[id]||{}});render()}).catch(()=>l.forEach(id=>{delete statsReq[id]}))}
 function xpCard(id){const x=xpOf(id),l=lvlOf(x),a=lvlXp(l),b=lvlXp(l+1),pc=Math.round((x-a)/(b-a)*100),got=BADGES.filter(bd=>bd[3](id));
  return _T_('<div class="xpc"><div class="xph"><b>⭐ Niveau ')+l+'</b><span>'+nfr(x)+' XP</span></div><div class="xpb"><i style="width:'+pc+_T_('%"></i></div><small>Encore ')+nfr(b-x)+_T_(' XP pour le niveau ')+(l+1)+'</small>'+
   _T_('<h4>Succès · ')+got.length+'/'+BADGES.length+'</h4><div class="bdgg">'+BADGES.map(bd=>{const ok=bd[3](id);return '<div class="'+(ok?'on':'')+'" title="'+esc(bd[2])+'"><i>'+bd[0]+'</i><b>'+esc(bd[1])+'</b><small>'+esc(bd[2])+'</small></div>'}).join('')+'</div></div>'}
@@ -930,15 +1009,15 @@ const DREW=k=>({xp:40+10*Math.min(k,10)*(k%7===0?2:1),c3:(150+50*Math.min(k,7))*
 function addMoney(key,n,def){try{const s0=JSON.parse(localStorage.getItem(key)||'null')||{money:def|0};s0.money=(s0.money|0)+n;localStorage.setItem(key,JSON.stringify(s0))}catch(_){}}
 let dlyW=0;
 function dailyOnce(){const o=dly();let nw='';try{nw=localStorage.getItem('arc_news')||''}catch(_){}if(o.d===today()||document.querySelector('.news,.dly')||nw!==NEWS.id)return;if(on&&me&&!wal&&!dlyW){dlyW=1;walletGet(true).then(()=>dailyOnce());return}const k=o.d===yday()?o.s+1:1,r=DREW(k);
- const d=document.createElement('div');d.className='news dly';d.innerHTML=_T_('<div class="newsc"><h3>🎁 Récompense du jour</h3><p class="mut2">Série : <b>')+k+_T_(' jour')+(k>1?'s':'')+'</b>'+(k%7===0?_T_(' · <b>bonus x2 !</b>'):_T_(' · reviens demain pour plus'))+'</p><div class="dlyd">'+[1,2,3,4,5,6,7].map(i=>{const n=k-((k-1)%7)+i-1;return '<i class="'+(n<k?'ok':n===k?'now':'')+'">'+(i===7?'🎁':'J'+n)+'</i>'}).join('')+'</div><div class="dlyr"><span>⭐ +'+r.xp+' XP</span><span>🏎️ +'+r.c3+' $ Carnage</span><span>🩴 +'+r.tk+' $ Tongkitong</span>'+(on&&me?(wal&&wal.gd===false&&navigator.onLine?'<span class="dgem">💎 +'+wal.gn+_T_(' Éclats</span>'):''):_T_('<span class="dgem off">💎 Crée ton compte pour gagner aussi des Éclats</span>'))+_T_('</div><button>Récupérer</button></div>');
+ const d=document.createElement('div');d.className='news dly';d.innerHTML=_T_('<div class="newsc"><h3>🎁 Récompense du jour</h3><p class="mut2">Série : <b>')+k+_T_(k>1?' jours':' jour')+'</b>'+(k%7===0?_T_(' · <b>bonus x2 !</b>'):_T_(' · reviens demain pour plus'))+'</p><div class="dlyd">'+[1,2,3,4,5,6,7].map(i=>{const n=k-((k-1)%7)+i-1;return '<i class="'+(n<k?'ok':n===k?'now':'')+'">'+(i===7?'🎁':'J'+n)+'</i>'}).join('')+'</div><div class="dlyr"><span>⭐ +'+r.xp+' XP</span><span>🏎️ +'+r.c3+' $ Carnage</span><span>🩴 +'+r.tk+' $ Tongkitong</span>'+(on&&me?(wal&&wal.gd===false&&navigator.onLine?'<span class="dgem">💎 +'+wal.gn+_T_(' Éclats</span>'):''):_T_('<span class="dgem off">💎 Crée ton compte pour gagner aussi des Éclats</span>'))+_T_('</div><button>Récupérer</button></div>');
  d.querySelector('button').onclick=()=>{const o2=dly();if(o2.d===today()){d.remove();return}o2.s=k;o2.sm=Math.max(o2.sm,k);o2.d=today();o2.b+=r.xp;dlySave(o2);addMoney('arc_c3d',r.c3,600);addMoney('arc_tong',r.tk,0);if(on&&me)giftClaim(true);chord([523,659,784,1047],70,.12);buzz(40);d.classList.add('out');setTimeout(()=>d.remove(),250);render();lvlUp()};
  document.body.appendChild(d)}
 function lvlUp(){if(!myP)return;const l=lvlOf(xpOf(me)),o=+localStorage.getItem('arc_lvl')||0;if(o&&l>o)setTimeout(()=>{notify(_T_('⭐ Niveau ')+l+' !',_T_('Bravo, tu passes au niveau ')+l+_T_('. Regarde tes succès dans ton profil.'));chord([659,784,1047,1319],70,.12)},400);try{localStorage.setItem('arc_lvl',l)}catch(_){}}
 window.__daily=()=>dailyOnce();window.__p4Win=()=>{try{const n=(+localStorage.getItem('arc_p4w')||0)+1;localStorage.setItem('arc_p4w',n);if(on&&me){stats[me]=Object.assign({},stats[me]||{},{p4:n});on.saveStats(me,{p4:n}).catch(()=>{})}lvlUp()}catch(_){}};
 // ----- Présence des amis : en ligne, en jeu, vu pour la dernière fois -----
 let pres={},presWs=null,presT=0,presPing=0,presAct='',presKey='';
-function agoTxt(t){const d=Date.now()-t;if(d<60e3)return _T_('à l’instant');if(d<3600e3)return 'il y a '+Math.floor(d/60e3)+_T_(' min');const D=new Date(t),N=new Date(),hh=D.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});if(D.toDateString()===N.toDateString())return _T_('aujourd’hui à ')+hh;if(D.toDateString()===new Date(N-864e5).toDateString())return _T_('hier à ')+hh;return 'le '+D.toLocaleDateString(LOC,{day:'numeric',month:'short'})}
-const presTxt=id=>{const p=pres[id];if(!p)return '';if(p.on)return p.act?_T_('🎮 Joue à ')+p.act:_T_('En ligne');return p.seen?'Vu '+agoTxt(p.seen):''};
+function agoTxt(t){const d=Date.now()-t;if(d<60e3)return _T_('à l’instant');if(d<3600e3)return _T_('il y a {0} min',Math.floor(d/60e3));const D=new Date(t),N=new Date(),hh=D.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});if(D.toDateString()===N.toDateString())return _T_('aujourd’hui à ')+hh;if(D.toDateString()===new Date(N-864e5).toDateString())return _T_('hier à ')+hh;return _T_('le {0}',D.toLocaleDateString(LOC,{day:'numeric',month:'short'}))}
+const presTxt=id=>{const p=pres[id];if(!p)return '';if(p.on)return p.act?_T_('🎮 Joue à ')+p.act:_T_('En ligne');return p.seen?_T_('Vu {0}',agoTxt(p.seen)):''};
 const pdot=id=>'<i class="pdot'+(pres[id]&&pres[id].on?' on':'')+'" data-pdot="'+id+'"></i>';
 const ptx=(id,def)=>{const t=presTxt(id);return '<em class="ptx'+(pres[id]&&pres[id].on?' on':'')+'" data-ptx="'+id+'" data-def="'+esc(def||'')+'">'+esc(t||def||'')+'</em>'};
 function paintPres(){root.querySelectorAll('[data-pdot]').forEach(e=>{e.classList.toggle('on',!!(pres[e.dataset.pdot]&&pres[e.dataset.pdot].on))});root.querySelectorAll('[data-ptx]').forEach(e=>{const id=e.dataset.ptx;e.textContent=presTxt(id)||e.dataset.def||'';e.classList.toggle('on',!!(pres[id]&&pres[id].on))})}
@@ -954,10 +1033,16 @@ window.addEventListener('online',()=>presConnect());
 window.__presAct=g=>{presAct=g||'';if(presWs&&presWs.readyState===1)presWs.send(JSON.stringify({t:'act',g:presAct}))};
 window.__presReconnect=()=>{presClose();presConnect()};
 setInterval(()=>{if(!document.hidden)paintPres()},60000);
-function subFriends(){if(!on)return;subGroups();const fs=friends().slice(0,30);if(presWs)presSub();else presConnect();
- for(const f of fs)if(!rsubs[f]&&on.watchReads)rsubs[f]=on.watchReads(me,f,o=>{reads[f]=o;if(chatWith===f)updMsgs()});
- for(const f of fs)if(!subs[f])subs[f]=on.watchChat(me,f,list=>{const prev=unread(f);chats[f]=list;{let nt=0;for(const m of list)if(m.from===f&&m.t>nt)nt=m.t;if(nt>(lastD[f]||0)){lastD[f]=nt;on.markChat(me,f,'d')}}if(chatWith!==f&&unread(f)>prev&&st.get('msgsnd')!==2)msgSound(f);render();badge()},()=>{const u=subs[f];delete subs[f];try{u&&u()}catch(_){}setTimeout(subFriends,4000)});
- for(const f in subs)if(!fs.includes(f)){subs[f]();delete subs[f];delete chats[f]}}
+// effets équipés : suivis en direct pour moi et mes amis (les autres joueurs : voir need et les classements)
+let cosK='';function subCos(){const ids=[me,...friends()].slice(0,210),k=ids.slice().sort().join();if(k===cosK)return;cosK=k;if(unsubCos)unsubCos();cosL.clear();ids.forEach(id=>cosL.add(id));
+ unsubCos=on.watchCos(ids,o=>{for(const id in o){if(o[id])cos[id]=o[id];else delete cos[id]}if(o[me]){consSet(o[me].c||'');uiSet(o[me].u||'')}if(status==='ok')render()})}
+// discussions : 12 derniers messages pour l'aperçu et les non-lus ; 60 (et les « Vu ») seulement quand on ouvre la conversation
+const CHN=12,pleins=new Set();
+function convOpen(f){if(!f||pleins.has(f)||!(isG(f)?gsubs[f]:subs[f]))return;pleins.add(f);if(isG(f))subGrp(f);else{subChat(f);if(!rsubs[f])rsubs[f]=on.watchReads(me,f,o=>{reads[f]=o;if(chatWith===f)updMsgs()})}}
+function subFriends(){if(!on||!myP)return;subGroups();subCos();const fs=friends().slice(0,30);if(presWs)presSub();else presConnect();
+ for(const f of fs)if(!subs[f])subChat(f);
+ for(const f in subs)if(!fs.includes(f)){subs[f]();delete subs[f];delete chats[f];pleins.delete(f);if(rsubs[f]){rsubs[f]();delete rsubs[f]}}}
+function subChat(f){const vieux=subs[f];subs[f]=on.watchChat(me,f,list=>{const prev=unread(f);chats[f]=list;{let nt=0;for(const m of list)if(m.from===f&&m.t>nt)nt=m.t;if(nt>(lastD[f]||0)){lastD[f]=nt;on.markChat(me,f,'d')}}if(chatWith!==f&&unread(f)>prev&&st.get('msgsnd')!==2)msgSound(f);render();badge()},()=>{const u=subs[f];delete subs[f];try{u&&u()}catch(_){}setTimeout(subFriends,4000)},pleins.has(f)?60:CHN);if(vieux)vieux()}
 // Ma photo est toujours suivie (même si le profil n'a pas encore « ph », par ex. appli fermée juste après l'envoi sur iPhone)
 // et gardée sur le téléphone pour s'afficher tout de suite au lancement
 const phKey=()=>'twk_ph_'+me,phLoad=()=>{try{return localStorage.getItem(phKey())||''}catch(_){return ''}},phKeep=d=>{try{d?localStorage.setItem(phKey(),d):localStorage.removeItem(phKey())}catch(_){}};
@@ -965,26 +1050,26 @@ function subPhotos(){if(!on||!me)return;if(!photos[me]){const c=phLoad();if(c)ph
  const want=[me,...friends().filter(id=>P(id).ph)].slice(0,40);
  for(const id of want)if(!phSubs[id])phSubs[id]=on.watchPhoto(id,d=>{if(id===me){if(d){phKeep(d);if(myP&&!myP.ph)save({ph:true})}else if(!(myP&&myP.ph))phKeep('')}photos[id]=d||(id===me?phLoad():'');render()});
  for(const id in phSubs)if(!want.includes(id)){phSubs[id]();delete phSubs[id];delete photos[id]}}
-function clearSubs(){if(unsubCos){unsubCos();unsubCos=null}cos={};wal=null;wheelBadge();for(const id in phSubs){phSubs[id]();delete phSubs[id]}photos={};cardId=null;if(unsubUsers){unsubUsers();unsubUsers=null}if(unsubPriv){unsubPriv();unsubPriv=null}myDec=[];privOk=false;for(const f in subs){subs[f]();delete subs[f]}for(const f in chats)delete chats[f];profs={};myP=null}
+function clearSubs(){if(unsubCos){unsubCos();unsubCos=null}cos={};cosK='';cosL.clear();vus.clear();nq.clear();pleins.clear();ins={};insS={};insX={};insOk=false;insP=null;clearTimeout(insT);if(gUnsub){gUnsub();gUnsub=null}groups={};for(const k in gsubs){gsubs[k]();delete gsubs[k]}for(const f in rsubs){rsubs[f]();delete rsubs[f]}wal=null;wheelBadge();for(const id in phSubs){phSubs[id]();delete phSubs[id]}photos={};cardId=null;if(unsubUsers){unsubUsers();unsubUsers=null}if(unsubPriv){unsubPriv();unsubPriv=null}myDec=[];privOk=false;for(const f in subs){subs[f]();delete subs[f]}for(const f in chats)delete chats[f];profs={};myP=null}
 addEventListener('offline',()=>{if(cur==='social')render()});addEventListener('online',()=>{if(status==='off'&&!me)status='auth';if(cur==='social')render()});
 (async()=>{const tm=setTimeout(()=>{if(status==='load'){status='off';render()}},navigator.onLine?12000:2500);
  try{on=await import('./online.js')}catch(e){clearTimeout(tm);status='off';render();return}
 calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone()},nameOf:id=>name(id),avOf:(id,sz)=>av(id,sz),nat:TN?{cancel:id=>TN.cancelCall({callId:id}).catch(()=>{}),unlock:()=>TN.clearLock().catch(()=>{})}:null});
  if(TN){TN.addListener('action',natAction).catch(()=>{});TN.getPendingAction().then(natAction).catch(()=>{})}
- on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;
+ on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;meMail=u?u.email:'';
   calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
-  if(TN){if(u)on.push('replykey',u.uid).then(r=>{if(r&&r.key)TN.setReplyKey({key:r.key,url:on.getPushUrl()}).catch(()=>{})});else TN.setReplyKey({key:'',url:''}).catch(()=>{})}
+  if(TN){if(u)on.push('replykey',u.uid).then(r=>{if(r&&r.key)TN.setReplyKey({key:r.key,url:on.getPushUrl(),lang:LANG}).catch(()=>{})});else TN.setReplyKey({key:'',url:''}).catch(()=>{})}
   if(u&&natQ){const o=natQ;natQ=null;setTimeout(()=>{seenAct.clear();natAction(o)},400)}
   if(u){on.enablePush(u.uid,openFromNotif,n=>{const d=n.data||{},snd_=d.sender||d.from;if(d.type==='call'||d.type==='callend')return;if(d.type==='vote')setTimeout(()=>{if(window.__voteCount)window.__voteCount()},800);if(d.type==='msg'&&cur==='social'&&chatWith===snd_)return;notify(n.title||d.name||_T_('TWIKAP Arcade'),n.body||d.text||'')}).then(askFullScreen);on.enableWebPush(u.uid,false);if(pendingOpen){const d=pendingOpen;pendingOpen=null;setTimeout(()=>openFromNotif(d),1500)}}
   if(!u){status=navigator.onLine?'auth':'off';render();badge();return}
   status='load';render();setTimeout(()=>{if(status==='load'&&!navigator.onLine){status='off';render()}},3000);
-  if(!unsubCos)unsubCos=on.watchCos(o=>{cos=o;if(me&&o[me]){consSet(o[me].c||'');uiSet(o[me].u||'')}if(status==='ok')render()});walletGet(true);
+  pubsUse();walletGet(true);
   if(!unsubPriv)unsubPriv=on.watchPriv(me,d=>{if(d===null)return;myDec=d;privOk=true;decMigrate();if(status==='ok')render()});
-  unsubUsers=on.watchUsers((o,fc)=>{if(fc&&!o[me]){if(!navigator.onLine){status='off';render()}return}profs=o;myP=o[me]?Object.assign({},o[me]):null;const wasOk=status==='ok';status=myP?'ok':'setup';if(myP&&!wasOk){dlyMerge();modCheck()}decMigrate();subFriends();subPhotos();render();badge();if(myP)syncHook();if(myP&&G.social.onb){G.social.onb=false;try{localStorage.setItem('arc_onb','done')}catch(_){}if(cur==='social'){tab='rank';render();notify(_T_('C’est parti, ')+myP.pseudo+' !',_T_('Ton compte est prêt. Touche « Jouer » en bas pour lancer un jeu.'))}}},
+  unsubUsers=on.watchMine(me,gotProf,
    e=>{err=errMsg(e);status='off';render()})})})();
 const ICO={tm:'<path d="M4 3h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3v2h-2v-2H9v2H7v-2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm1 3v8h14V6H5zm2 2h2v4H7zm4 0h2v4h-2zm4 0h2v4h-2z"/>',wheel:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" stroke="currentColor" stroke-width="1.4" fill="none"/>',rank:'<path d="M5 20V10h4v10zM10 20V4h4v16zM15 20v-7h4v7z"/>',friends:'<circle cx="9" cy="8" r="4"/><path d="M1 20c0-4 4-6 8-6s8 2 8 6z"/><path d="M17 4a4 4 0 010 8M19 14c2 .6 4 2.4 4 6h-3"/>',chat:'<path d="M3 5h18v11H8l-5 4z"/>',me:'<circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-5 4-7 9-7s9 2 9 7z"/>',play:'<path d="M7 6h10a5 5 0 015 5v2a5 5 0 01-9 3h-2a5 5 0 01-9-3v-2a5 5 0 015-5z"/><rect x="6" y="10.2" width="5" height="1.6" rx=".8" fill="#0b1d1c"/><rect x="7.7" y="8.5" width="1.6" height="5" rx=".8" fill="#0b1d1c"/><circle cx="16" cy="9.8" r="1.2" fill="#0b1d1c"/><circle cx="18" cy="12.4" r="1.2" fill="#0b1d1c"/>'};
 function tabs(){const n1=incoming().length,n2=friends().reduce((a,f)=>a+unread(f),0);
- const six=window.__tmRole&&window.__tmRole();return '<nav class="stabs'+(six?' six':'')+'">'+[['rank',_T_('Classements'),0],['friends',_T_('Amis'),n1],['wheel',_T_('Roue'),0],...(window.__tmRole&&window.__tmRole()?[['tm','Master',0]]:[]),['play',_T_('Jouer'),0],['chat',_T_('Discussions'),n2]].map(([k,l,n])=>'<button data-act="tab" data-v="'+k+'" class="'+(k==='play'?'play':tab===k?'on':'')+'"><svg viewBox="0 0 24 24" fill="currentColor">'+ICO[k]+'</svg>'+l+(n?'<b>'+n+'</b>':'')+'</button>').join('')+'</nav>'}
+ const six=window.__tmRole&&window.__tmRole();return '<nav class="stabs'+(six?' six':'')+'">'+[['rank',_T_('Classements'),0],['friends',_T_('Amis'),n1],['wheel',_T_('Roue'),0],...(window.__tmRole&&window.__tmRole()?[['tm','Master',0]]:[]),['play',_T_('Jouer'),0],['chat',_T_('Discussions'),n2]].map(([k,l,n])=>'<button data-act="tab" data-v="'+k+'" class="'+(k==='play'?'play':tab===k?'on':'')+'"><svg viewBox="0 0 24 24" fill="currentColor">'+ICO[k]+'</svg>'+l+(n?'<b>'+n9(n)+'</b>':'')+'</button>').join('')+'</nav>'}
 const errBox=()=>err?'<p class="warn">'+err+'</p>':'';
 function pane(){
  if(status==='load')return _T_('<div class="sbox center">Connexion…</div>');
@@ -995,30 +1080,31 @@ function pane(){
   _T_('<form data-act="email"><label class="lab">E-mail<input id="s-em" type="email" autocomplete="email" required></label><label class="lab">Mot de passe<input id="s-pw" type="password" minlength="6" autocomplete="')+(mode==='up'?'new-password':'current-password')+'" required></label>'+errBox()+
   '<button class="sbig">'+(mode==='up'?_T_('Créer mon compte'):_T_('Se connecter'))+'</button></form>'+
   '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?_T_('J’ai déjà un compte'):_T_('Pas de compte ? En créer un'))+'</button>'+(mode==='in'?_T_(' · <button class="lnk" data-act="reset">Mot de passe oublié</button>'):'')+'</p>'+_T_('<button class="sbig onb-skip guestb" data-act="skip">🎮 Jouer sans compte</button><p class="mut tiny center">Tous les jeux marchent sans compte. Le compte sert seulement aux amis, à la discussion et aux classements.</p>')+'<p class="center tiny authl"><button class="lnk" data-act="lang">🌐 '+langName()+' · Language</button> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html'+(LANG==='fr'?'':'#en')+'" target="_blank" rel="noopener">'+_T_('Supprimer mon compte et mes données')+'</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/'+(LANG==='fr'?'confidentialite':'privacy')+'.html" target="_blank" rel="noopener">'+_T_('Confidentialité')+'</a></p></div>';
- if(status==='setup')return _T_('<div class="sbox"><h3>Crée ton profil</h3><p class="mut">Choisis un pseudo et une couleur. Tes amis te trouveront avec ton pseudo ou ton code ami.</p><label class="lab">Pseudo<input id="s-ps" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label><div class="avs">')+AVC.map((c,i)=>'<button data-act="pickav" data-v="'+i+'" class="'+(i===pickAv?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><label class="cgu"><input type="checkbox" id="s-cgu"'+(cguChk?' checked':'')+_T_('><span>J’accepte les <a href="#" data-act="cgu">conditions d’utilisation</a> (pas d’insultes, de harcèlement ni de contenu choquant)</span></label>')+errBox()+_T_('<button class="sbig" data-act="create">Créer mon profil</button><p class="center"><button class="lnk" data-act="logout">Changer de compte</button></p></div>');
+ if(status==='setup')return _T_('<div class="sbox"><h3>Crée ton profil</h3><p class="mut">Choisis un pseudo et une couleur. Tes amis te trouveront avec ton pseudo ou ton code ami.</p><label class="lab">Pseudo<input id="s-ps" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label><div class="avs">')+AVC.map((c,i)=>'<button data-act="pickav" data-v="'+i+'" class="'+(i===pickAv?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><label class="lab">'+_T_('Code ami de la personne qui t’a invité (facultatif)')+'<input id="s-par" maxlength="7" placeholder="'+_T_('Ex : #RJ7YNC')+'" autocomplete="off" value="'+esc(parC())+'"></label><label class="cgu"><input type="checkbox" id="s-cgu"'+(cguChk?' checked':'')+_T_('><span>J’accepte les <a href="#" data-act="cgu">conditions d’utilisation</a> (pas d’insultes, de harcèlement ni de contenu choquant)</span></label>')+errBox()+_T_('<button class="sbig" data-act="create">Créer mon profil</button><p class="center"><button class="lnk" data-act="logout">Changer de compte</button></p></div>');
  if(tab==='wheel')return '<div class="wscr" id="w-host"></div>';
- if(tab==='rank'){const f=friends();let base=Object.keys(profs);if(rankF==='fr')base=base.filter(id=>id===me||f.includes(id));
-  const gen=rankG==='all',g=GAMES.find(x=>x[0]===rankG),pts=gen?rankPts(base):null;
-  let ids=gen?base.filter(id=>pts[id]>0):base.filter(id=>sc(id,rankG)>0);
-  ids.sort(gen?(a,b)=>pts[b]-pts[a]:(a,b)=>sc(b,rankG)-sc(a,rankG));
-  const val=id=>gen?pts[id]+_T_(' pts'):nf(sc(id,rankG))+' '+g[2];
-  return '<div class="chips"><button data-act="rg" data-v="all" class="'+(gen?'on':'')+_T_('">🏆 Général</button>')+GAMES.map(([k,l])=>'<button data-act="rg" data-v="'+k+'" class="'+(k===rankG?'on':'')+'">'+l+'</button>').join('')+'</div>'+
+ if(tab==='rank'){const chipR='<div class="chips"><button data-act="rg" data-v="all" class="'+(rankG==='all'?'on':'')+_T_('">🏆 Général</button>')+'<button data-act="rg" data-v="ligue" class="'+(rankG==='ligue'?'on':'')+'">'+_T_('🥇 Ligue')+'</button><button data-act="rg" data-v="clubs" class="'+(rankG==='clubs'?'on':'')+'">'+_T_('🛡️ Clubs')+'</button>'+GAMES.map(([k,l])=>'<button data-act="rg" data-v="'+k+'" class="'+(k===rankG?'on':'')+'">'+l+'</button>').join('')+'</div>';
+  if(rankG==='ligue'||rankG==='clubs')return chipR+(rankG==='ligue'?PLU.ligueHtml():PLU.clubsHtml());
+  const gen=rankG==='all',g=GAMES.find(x=>x[0]===rankG),tous=rankF!=='fr';if(tous)lbGet(rankG);
+  let l;if(tous)l=lbRows(rankG);else{const base=[me,...friends()],pts=gen?rankPts(base):null;l=base.map(id=>({id,v:gen?pts[id]:sc(id,rankG)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,100)}
+  const vide=tous&&!lbs[rankG]?'Chargement…':tous&&lbs[rankG].ko?'Classement indisponible pour l’instant.':'Personne n’a encore de score ici. Joue une partie pour être le premier !';
+  const val=v=>gen?v+_T_(' pts'):nf(v)+' '+g[2];
+  return chipR+
   '<div class="seg"><button data-act="rf" data-v="all" class="'+(rankF==='all'?'on':'')+_T_('">Tout le monde</button><button data-act="rf" data-v="fr" class="')+(rankF==='fr'?'on':'')+_T_('">Mes amis</button></div>')+
   (gen?_T_('<p class="mut tiny center">Dans chaque classement, le 1er gagne 100 pts, le 2e 90 pts… (10 pts minimum). On additionne tout.</p>'):'')+
-  (ids.length?'<ol class="rlist">'+ids.slice(0,100).map((id,i)=>'<li data-act="card" data-v="'+id+'" class="'+(id===me?'me':'')+'"><span class="rk r'+i+'">'+(i+1)+'</span>'+av(id,34)+'<span class="nm">'+nmc(id)+(id===me?' (toi)':'')+(ttlOf(id)?'<br>'+ttlOf(id):'')+'</span><span class="pt">'+val(id)+'</span></li>').join('')+'</ol>':_T_('<p class="mut center">Personne n’a encore de score ici. Joue une partie pour être le premier !</p>'))}
+  (l.length?'<ol class="rlist">'+l.map(({id,v,p},i)=>'<li data-act="card" data-v="'+id+'" class="'+(id===me?'me':'')+'"><span class="rk r'+i+'">'+(p||i+1)+'</span>'+av(id,34)+'<span class="nm">'+nmc(id)+(id===me?' (toi)':'')+(ttlOf(id)?'<br>'+ttlOf(id):'')+'</span><span class="pt">'+val(v)+'</span></li>').join('')+'</ol>':'<p class="mut center">'+_T_(vide)+'</p>')}
  if(tab==='friends'){const qq=q.trim().toLowerCase(),inc=incoming(),og=outgoing(),fr=friends();
-  const res=qq?Object.keys(profs).filter(id=>id!==me&&(name(id).toLowerCase().includes(qq)||('#'+(P(id).code||'')).toLowerCase()===('#'+qq.replace('#','')))).slice(0,20):[];
+  const res=qq?fRes:[];
   const st_=id=>fr.includes(id)?_T_('<span class="tag">Ami</span>'):og.includes(id)?_T_('<span class="tag">Envoyée</span>'):inc.includes(id)?'<button class="sb ok" data-act="acc" data-v="'+id+_T_('">Accepter</button>'):'<button class="sb ok" data-act="add" data-v="'+id+_T_('">Ajouter</button>');
-  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return _T_('Appuie pour discuter');const who=m.from===me?_T_('Toi : '):'';return who+(m.del?_T_('🚫 Message supprimé'):m.au?_T_('🎤 Message vocal'):m.vd?_T_('🎬 Vidéo'):m.k==='call'?(m.cv?'🎥':'📞')+_T_(' Appel'):m.k==='p4'?_T_('🔴 Défi Puissance 4'):m.k==='c3'?_T_('🏁 Invitation Carnage'):m.img&&!m.x?_T_('📷 Photo'):esc(m.x.slice(0,38)))};
+  const pv=f=>{const l=chats[f]||[],m=l[l.length-1];if(!m)return _T_('Appuie pour discuter');const who=m.from===me?_T_('Toi : '):'';return who+(m.del?_T_('🚫 Message supprimé'):m.au?_T_('🎤 Message vocal'):m.vd?_T_('🎬 Vidéo'):m.k==='call'?(m.cv?'🎥':'📞')+_T_(' Appel'):m.k==='p4'?_T_('🔴 Défi Puissance 4'):m.k==='c3'?_T_('🏁 Invitation Carnage'):m.k==='df'||m.k==='dr'?IDEES.apercu(m):m.img&&!m.x?_T_('📷 Photo'):esc(m.x.slice(0,38)))};
   let h=_T_('<div class="fhead"><h3>Mes amis <span>')+fr.length+'</span></h3><button class="fplus'+(fAdd?' on':'')+'" data-act="faddt">'+(fAdd?_T_('✕ Fermer'):_T_('+ Ajouter'))+'</button></div>';
   if(fAdd)h+=_T_('<div class="fadd"><button class="sbig" data-act="invite">📨 Inviter par message</button>')+
    _T_('<label class="lab">Ajouter avec un code ami<input id="s-q" placeholder="Ex : #RJ7YNC ou pseudo" value="')+esc(q)+'" autocomplete="off"></label>'+
-   (qq?(res.length?res.map(id=>'<div class="row">'+av(id)+'<span class="nm">'+nmc(id)+'</span>'+st_(id)+'</div>').join(''):_T_('<p class="mut">Aucun joueur trouvé.</p>')):'')+
-   _T_('<p class="mut tiny">Ton code ami : <b class="code">#')+esc(myP&&myP.code||'')+'</b></p>'+
+   (qq?(res.length?res.map(id=>'<div class="row">'+av(id)+'<span class="nm">'+nmc(id)+'</span>'+st_(id)+'</div>').join(''):'<p class="mut">'+_T_(fEtat)+'</p>'):'')+
+   _T_('<p class="mut tiny">Ton code ami : <b class="code">#')+esc(myP&&myP.code||'')+'</b></p>'+PLU.parrainHtml()+
    (og.length?_T_('<h4>Demandes envoyées</h4>')+og.map(id=>'<div class="row">'+av(id,32)+'<span class="nm">'+nmc(id)+_T_('<small>en attente</small></span><button class="sb no" data-act="cancel" data-v="')+id+_T_('">Annuler</button></div>')).join(''):'')+'</div>';
   if(inc.length)h+='<div class="freq"><b>'+(inc.length>1?inc.length+_T_(' demandes d’ami'):_T_('1 demande d’ami'))+'</b>'+inc.map(id=>'<div class="row">'+av(id,36)+'<span class="nm">'+nmc(id)+'</span><button class="sb ok" data-act="acc" data-v="'+id+'">✓</button><button class="sb no" data-act="dec" data-v="'+id+'">✕</button></div>').join('')+'</div>';
-  fr.forEach(ensureStats);const fro=fr.slice().sort((a,b)=>((pres[b]&&pres[b].on)|0)-((pres[a]&&pres[a].on)|0));
-  h+=fr.length?fro.map(id=>'<div class="row frow" data-act="open" data-v="'+id+'"><span class="avw">'+av(id)+pdot(id)+'</span><span class="nm"><span class="nml">'+nmc(id)+lvlChip(id)+ptx(id)+'</span><small>'+pv(id)+'</small></span>'+(unread(id)?'<b class="dot">'+unread(id)+'</b>':'')+'<button class="fdots" data-act="fmenu" data-v="'+id+_T_('" aria-label="Options">⋯</button></div>')).join(''):(fAdd?'':_T_('<div class="fempty"><p class="mut">Pas encore d’amis.</p><button class="sbig" data-act="faddt">+ Ajouter un ami</button></div>'));
+  ensureStats(fr);inc.forEach(need);const fro=fr.slice().sort((a,b)=>((pres[b]&&pres[b].on)|0)-((pres[a]&&pres[a].on)|0));
+  h+=fr.length?fro.map(id=>'<div class="row frow" data-act="open" data-v="'+id+'"><span class="avw">'+av(id)+pdot(id)+'</span><span class="nm"><span class="nml">'+nmc(id)+lvlChip(id)+ptx(id)+'</span><small>'+pv(id)+'</small></span>'+(unread(id)?'<b class="dot">'+n9(unread(id))+'</b>':'')+'<button class="fdots" data-act="fmenu" data-v="'+id+_T_('" aria-label="Options">⋯</button></div>')).join(''):(fAdd?'':_T_('<div class="fempty"><p class="mut">Pas encore d’amis.</p><button class="sbig" data-act="faddt">+ Ajouter un ami</button></div>'));
   if(fMenu&&fr.includes(fMenu)){const id=fMenu;h+='<div class="fsheet" data-act="fmclose"><div class="fsh" data-act="noop">'+av(id,56)+'<h3>'+nmc(id)+'</h3>'+
    '<button class="fsb" data-act="open" data-v="'+id+_T_('">💬 Envoyer un message</button><button class="fsb" data-act="card" data-v="')+id+_T_('">👤 Voir le profil</button>')+
    (fConf===id?'<button class="fsb red" data-act="rem" data-v="'+id+'">Confirmer : retirer '+nmc(id)+'</button>':'<button class="fsb red" data-act="fremask" data-v="'+id+_T_('">🗑 Retirer de mes amis</button>'))+
@@ -1030,12 +1116,13 @@ function pane(){
    return _T_('<div class="chead2"><button class="sb" data-act="closechat" aria-label="Retour">‹</button><span class="chwho" data-act="card" data-v="')+f+'"><span class="avw">'+av(f,38)+pdot(f)+'</span><span><b>'+nmc(f)+'</b><small>'+ptx(f,_T_('Discussion privée'))+_T_('</small></span></span><button class="cic" data-act="call" data-v="a" aria-label="Appel audio"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.5.56 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11 11 0 00.56 3.5 1 1 0 01-.25 1z"/></svg></button><button class="cic" data-act="call" data-v="v" aria-label="Appel vidéo"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/></svg></button></div><div class="msgs" id="s-msgs">')+msgsHtml(f)+'</div>'+
    sendForm()}
   const fr=[...friends(),...Object.keys(groups).map(g=>'g:'+g)].map(f=>{const l=chats[f]||[];return{f,last:l[l.length-1]}}).sort((a,b)=>((b.last&&b.last.t)||0)-((a.last&&a.last.t)||0));
-  return _T_('<div class="fhead"><h4>Discussions</h4><button class="fplus" data-act="newgrp">👥 Groupe</button></div>')+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'"><span class="avw">'+(isG(f)?gAv(f):av(f)+pdot(f))+'</span><span class="nm">'+esc(isG(f)?gName(f):name(f))+'<small>'+(last&&isG(f)&&!last.k?esc(last.from===me?_T_('Toi'):name(last.from))+' : ':'')+(last?(last.del?_T_('🚫 Message supprimé'):last.au?_T_('🎤 Message vocal'):last.k==='call'?(last.cv?'🎥':'📞')+_T_(' Appel'):last.img&&!last.x?_T_('📷 Photo'):esc(last.x.slice(0,40))):_T_('Aucun message'))+'</small></span>'+(unread(f)?'<b class="dot">'+unread(f)+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):_T_('<p class="mut">Ajoute des amis pour discuter avec eux.</p>'))}
+  return _T_('<div class="fhead"><h4>Discussions</h4><button class="fplus" data-act="newgrp">👥 Groupe</button></div>')+(fr.length?fr.map(({f,last})=>'<button class="row conv" data-act="open" data-v="'+f+'"><span class="avw">'+(isG(f)?gAv(f):av(f)+pdot(f))+'</span><span class="nm">'+esc(isG(f)?gName(f):name(f))+'<small>'+(last&&isG(f)&&!last.k?esc(last.from===me?_T_('Toi'):name(last.from))+' : ':'')+(last?(last.del?_T_('🚫 Message supprimé'):last.au?_T_('🎤 Message vocal'):last.k==='call'?(last.cv?'🎥':'📞')+_T_(' Appel'):last.k==='df'||last.k==='dr'?IDEES.apercu(last):last.img&&!last.x?_T_('📷 Photo'):esc(last.x.slice(0,40))):_T_('Aucun message'))+'</small></span>'+(unread(f)?'<b class="dot">'+n9(unread(f))+'</b>':(last?'<small class="mut">'+hm(last.t)+'</small>':''))+'</button>').join(''):_T_('<p class="mut">Ajoute des amis pour discuter avec eux.</p>'))}
  if(tab==='me'){const p=myP;if(Date.now()-walAt>60000)walletGet();return '<div class="pcard'+(banOf(me)?' bn':'')+'">'+(banOf(me)?'<i class="pbn '+banOf(me)+'"></i>':'')+av(me,72)+'<div><h3 data-act="cpy" data-v="ps" class="cpyt">'+nmc(me)+' '+lvlChip(me)+'</h3>'+ttlOf(me)+_T_('<p class="mut" data-act="cpy" data-v="code">Code ami : <b class="code">#')+esc(p.code)+_T_('</b></p><div class="cpyr"><button data-act="cpy" data-v="ps" aria-label="Copier mon pseudo">📋 Pseudo</button><button data-act="cpy" data-v="code" aria-label="Copier mon code ami">📋 Code</button></div></div></div>')+'<div class="wme"><span>💎 <b>'+(wal?nfr(wal.e):'…')+_T_('</b> Éclats</span><button data-act="wheel">🎡 Roue</button><button data-act="shop">🛍️ Boutique</button></div>')+xpCard(me)+
   _T_('<div class="phrow"><label>Changer la photo<input id="s-photo" type="file" accept="image/*" hidden></label>')+(p.ph?_T_('<button data-act="delph">Retirer la photo</button>'):'')+_T_('</div><p class="mut tiny">Ta photo n’est visible que par tes amis.</p>')+_T_('<label class="lab">Pseudo<input id="s-ps2" maxlength="16" value="')+esc(p.pseudo)+_T_('" autocomplete="off"></label><label class="lab">Bio (visible par tous)<textarea id="s-bio" class="bio-in" maxlength="150" placeholder="Parle un peu de toi, tes jeux préférés…">')+esc(p.bio||'')+'</textarea></label>'+'<div class="avs">'+AVC.map((c,i)=>'<button data-act="setav" data-v="'+i+'" class="'+(i===(p.av|0)?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+_T_('</div><button class="sbig" data-act="rename">Enregistrer</button>')+errBox()+'<button class="sbig" data-act="card" data-v="'+me+_T_('" style="background:#1f4d4a;color:#fff">Voir ma carte de profil</button>')+
-  _T_('<h4>Mes records en ligne</h4><div class="stats">')+GAMES.map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
-  (STORE?'':_T_('<div class="don"><b>Soutiens TWIKAP Arcade</b><span>Tes dons servent à sortir l’appli sur le Play Store et l’App Store : plus d’avertissements à l’installation, des mises à jour automatiques et une vraie version iPhone. Merci !</span><a href="https://ko-fi.com/twikap" target="_blank" rel="noopener">Faire un don sur Ko-fi</a><small>Si tu as moins de 18 ans, demande d’abord à tes parents.</small></div>'))+_T_('<button class="sbig" data-act="bug" style="background:#3b2f1d;color:#fde68a">🐞 Signaler un bug</button><p class="mut tiny">')+friends().length+' ami(s) · '+Object.keys(profs).length+' joueur(s) inscrit(s) · version '+WEB_VERSION+_T_('</p><button class="sbig out" data-act="logout">Se déconnecter</button><button class="sbig delacc" data-act="delacc">')+(confirmDel?_T_('⚠️ Appuie encore pour tout supprimer'):_T_('Supprimer mon compte'))+_T_('</button><p class="mut tiny"><a href="https://twistedshelf517.github.io/twikap-arcade/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html" target="_blank" rel="noopener">Suppression des données</a></p>')}
+  _T_('<h4>Mes records en ligne</h4><div class="stats">')+GAMES.map(([k,l,u])=>'<div'+recA(k)+'><span>'+l+'</span><b>'+nf(sc(me,k))+' '+u+'</b></div>').join('')+'</div>'+
+  (STORE?'':_T_('<div class="don"><b>Soutiens TWIKAP Arcade</b><span>Tes dons servent à sortir l’appli sur le Play Store et l’App Store : plus d’avertissements à l’installation, des mises à jour automatiques et une vraie version iPhone. Merci !</span><a href="https://ko-fi.com/twikap" target="_blank" rel="noopener">Faire un don sur Ko-fi</a><small>Si tu as moins de 18 ans, demande d’abord à tes parents.</small></div>'))+_T_('<button class="sbig" data-act="bug" style="background:#3b2f1d;color:#fde68a">🐞 Signaler un bug</button><p class="mut tiny">')+friends().length+_T_(' ami(s)')+(lbs.all&&lbs.all.n?' · '+nfr(lbs.all.n)+_T_(' joueur(s) inscrit(s)'):'')+' · version '+WEB_VERSION+_T_('</p><button class="sbig out" data-act="logout">Se déconnecter</button><button class="sbig delacc" data-act="delacc">')+(confirmDel?_T_('⚠️ Appuie encore pour tout supprimer'):_T_('Supprimer mon compte'))+_T_('</button><p class="mut tiny"><a href="https://twistedshelf517.github.io/twikap-arcade/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html" target="_blank" rel="noopener">Suppression des données</a></p>')}
  return ''}
+const recA=k=>sc(me,k)>0?' class="shr" role="button" data-act="recp" data-v="'+k+'"':''; // un de mes records : toucher pour le partager
 const IMGRE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 function dayLbl(t){const d=new Date(t),n=new Date(),k=x=>x.toDateString();if(k(d)===k(n))return _T_('Aujourd’hui');const y=new Date(n);y.setDate(n.getDate()-1);if(k(d)===k(y))return _T_('Hier');return d.toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})}
 function sendForm(){return _T_('<form class="send" data-act="send"><button type="button" class="cam" data-act="cammenu" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 4h6l1.5 2H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h3.5z"/><circle cx="12" cy="13" r="4" fill="#0b2120"/><circle cx="12" cy="13" r="2.4"/></svg></button><input id="s-msg" maxlength="300" placeholder="Message…" autocomplete="off" enterkeyhint="send"><button type="button" class="cam mic" data-act="mic" aria-label="Message vocal"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 14a3 3 0 003-3V5a3 3 0 10-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11z"/></svg></button><button class="sendb" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5V14l9-2-9-2V3.5L22 12z"/></svg></button></form>')}
@@ -1045,6 +1132,7 @@ function msgsHtml(f){const all=(chats[f]||[]).filter(m=>!hidMsgs.has(m.id));if(!
    const lbl=m.cs==='done'?(mine?_T_('Appel sortant'):_T_('Appel reçu'))+(dur?' · '+dur:''):m.cs==='declined'?(mine?_T_('Appel refusé'):_T_('Tu as refusé l’appel')):mine?(m.cs==='missed'?_T_('Appel sans réponse'):_T_('Appel annulé')):_T_('Appel manqué'),miss=!mine&&m.cs!=='done'&&m.cs!=='declined';
    o+='<div class="clog'+(miss?' miss':'')+'"><span>'+ic+' '+lbl+' · '+hm(m.t)+'</span><button data-act="call" data-v="'+(m.cv?'v':'a')+_T_('">Rappeler</button></div>');return}
   if(m.k==='c3'&&m.g){const mine=m.from===me,old=Date.now()-m.t>30*60e3;o+='<div class="clog p4i c3i"><span>🏁 '+(mine?_T_('Tu as invité ')+esc(name(f))+_T_(' sur Carnage'):esc(name(m.from))+_T_(' t’invite sur Carnage'))+' · '+hm(m.t)+(old?_T_(' · salon fermé'):'')+'</span>'+(old||mine?'':'<button data-act="c3join" data-v="'+esc(m.g)+_T_('">Rejoindre</button>'))+'</div>';return}
+  if(m.k==='df'||m.k==='dr'){o+=IDEES.message(m,f);return}
   if(m.k==='p4'&&m.g){const mine=m.from===me;o+='<div class="clog p4i"><span>🔴 '+(mine?_T_('Tu as défié ')+esc(name(f))+_T_(' à Puissance 4'):esc(name(m.from))+_T_(' te défie à Puissance 4'))+' · '+hm(m.t)+'</span><button data-act="p4join" data-v="'+esc(m.g)+'">'+(mine?_T_('Voir la partie'):_T_('Rejoindre'))+'</button></div>';return}
   if(hidMsgs.has(m.id))return;
   if(m.del){o+='<div class="bub del'+(m.from===me?' mine':'')+(grp?' grp':'')+'" data-mi="'+i+'"><span class="tx">🚫 '+(m.from===me?_T_('Tu as supprimé ce message'):_T_('Message supprimé'))+'</span>'+(grp?'':'<small>'+hm(m.t)+'</small>')+'</div>';return}
@@ -1060,9 +1148,9 @@ function markSeen(){if(!chatWith)return;seen[chatWith]=Date.now();if(document.vi
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur==='social'&&chatWith)markSeen()});
 function updMsgs(){const m=$('s-msgs');if(!m)return;const html=msgsHtml(chatWith);
  {const l=(chats[chatWith]||[]).slice(-1)[0],k=chatWith;if(l&&fxLast[k]!==undefined&&fxLast[k]!==l.id&&l.from!==me&&Date.now()-l.t<20000&&!l.del){const x=cosI(l.from,'s');if(x)playSendFx(x.id);const o=cosI(l.from,'o');if(o&&!mute&&st.get('msgsnd')!==2)playO(o.id)}if(l)fxLast[k]=l.id;else fxLast[k]=null}if(m._h!==html){const stick=m._stick!==false;m.innerHTML=html;m._h=html;const l=(chats[chatWith]||[]).slice(-1)[0];if(stick||(l&&l.from===me)){m.scrollTop=m.scrollHeight;m._stick=true}}markSeen()}
-function showImg(src){const d=document.createElement('div');d.className='imgv';d.innerHTML=_T_('<img alt="Photo" src="')+src+_T_('"><button aria-label="Fermer">×</button>');d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
+window.__showImg=showImg;function showImg(src,haut){const d=document.createElement('div');d.className='imgv';if(haut)d.style.zIndex=10000;d.innerHTML=_T_('<img alt="Photo" src="')+src+_T_('"><button aria-label="Fermer">×</button>');d.addEventListener('click',()=>d.remove());document.body.appendChild(d)}
 window.__myName=()=>myP&&myP.pseudo;window.__myCode=()=>myP&&myP.code||'';window.__myUid=()=>me;window.__socName=id=>name(id);window.__socOnline=()=>me&&on&&myP?on:null;window.__socFriends=()=>friends().map(id=>({id,name:name(id)}));
-function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
+function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;if(inChat)convOpen(chatWith);
  // écran Roue déjà affiché : on ne met à jour que la barre du bas (badges), la roue reste en place (pas de saut pendant qu'elle tourne)
  if(status==='ok'&&tab==='wheel'&&!cardId&&wOv&&root.contains(wOv)&&root.dataset.wk===wKey()){const nb=root.querySelector('.stabs'),h=tabs();if(nb&&nb.outerHTML!==h)nb.outerHTML=h;if(cur==='social')hud();return}
  if(inChat&&root.dataset.cw===chatWith&&$('s-msgs')){updMsgs();if(cur==='social')hud();return}
@@ -1070,22 +1158,28 @@ function render(){const inChat=status==='ok'&&tab==='chat'&&chatWith&&!cardId;
  const keepVals={};root.querySelectorAll('input[id]').forEach(i=>{keepVals[i.id]=i.value});
  const sp=root.querySelector('.spane'),top=sp?sp.scrollTop:0;
  const mb=status==='ok'?modBan():'';if(status==='ok'&&cur==='social'&&modSt.ready&&!cguOk())setTimeout(cguAsk,250);
- root.innerHTML='<div class="soc'+(inChat?' chat':'')+'">'+(status==='ok'&&!navigator.onLine?_T_('<div class="offb">Hors ligne · messages et appels en pause</div>'):'')+(mb?'<div class="offb modb">'+mb+'</div>':'')+'<div class="spane">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
+ root.innerHTML='<div class="soc'+(inChat?' chat':'')+'">'+(status==='ok'&&!navigator.onLine?_T_('<div class="offb">Hors ligne · messages et appels en pause</div>'):'')+(mb?'<div class="offb modb">'+mb+'</div>':'')+(status==='ok'&&!cardId?mailBar():'')+'<div class="spane'+(tab==='wheel'?' sw':'')+'">'+pane()+'</div>'+(status==='ok'&&!inChat?tabs():'')+'</div>'+(status==='ok'&&cardId&&profs[cardId]?cardHtml(cardId):'');
  root.querySelector('.spane').scrollTop=top;
  for(const id in keepVals){const e=$(id);if(e&&id!=='s-q'&&id!=='s-ps2')e.value=keepVals[id]}
  if(keep){const e=$(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}
  const m=$('s-msgs');if(m&&chatWith){m.style.background=chatBg();m._h=msgsHtml(chatWith);m.scrollTop=m.scrollHeight;m._stick=true;markSeen()}
  try{wMount();navAfterRender(inChat)}catch(_){}
  if(cur==='social')hud()}
+// pseudos réservés à TWIKAP (même règle que dans firestore.rules)
+const psRes=p=>/^[^a-z0-9]*(tw[i1l]st|twi[ck]ap([^a-z0-9]*(arcade|corp|admin|support|staff|team|officiel|official))?)[^a-z0-9]*$/.test(p.toLowerCase());
 const code=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');
-root.addEventListener('input',e=>{if(e.target.id==='s-q'){q=e.target.value;render()}});
+// recherche d'un joueur (code ami ou début de pseudo) : faite par le serveur, une demi-seconde après la dernière lettre
+let fRes=[],fEtat='',fT=null;
+function findGo(){clearTimeout(fT);const s=q.trim();fRes=[];if(s.replace('#','').length<2){fEtat='Écris au moins 2 caractères.';return}fEtat='Recherche…';
+ fT=setTimeout(()=>{if(on&&me)on.api('find',{q:s}).then(r=>{if(q.trim()!==s)return;fRes=r&&r.ok?r.l.map(pSee):[];fEtat=r&&r.ok?'Aucun joueur trouvé.':'Pas de connexion internet.';render()})},500)}
+root.addEventListener('input',e=>{if(e.target.id==='s-q'){q=e.target.value;findGo();render()}});
 root.addEventListener('change',e=>{if(e.target.id==='s-cgu')cguChk=e.target.checked});
 root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dataset.act;
  if(f==='email'){const em=$('s-em').value.trim(),pw=$('s-pw').value;err='';try{mode==='up'?await on.emailUp(em,pw):await on.emailIn(em,pw)}catch(x){err=errMsg(x);render()}}
- else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
+ else if(f==='send'){const i=$('s-msg');const t=(i&&i.value||'').trim();if(!t||!chatWith)return;if(modBlock()||mailBlock())return;i.value='';i.focus();sentFx();const to=chatWith;try{await on.sendMsg(me,to,t.slice(0,300));notifyConv(to,t.slice(0,120))}catch(x){notify(_T_('Message non envoyé'),errMsg(x))}}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;const a=b.dataset.act,v=b.dataset.v;
  if(a==='tab'){if(window.__bubClose&&bubOv)window.__bubClose();if(wBusy&&tab==='wheel'&&v!=='wheel')return;if(v==='wheel'){wheelOpen();return}if(v==='tm'){if(window.__tmOpen)window.__tmOpen();return}if(v==='play'){goHome();return}tab=v;chatWith=null;err='';render()}
- else if(a==='rg'){rankG=v;render()}else if(a==='rf'){rankF=v;render()}
+ else if(a==='rg'){rankG=v;render()}else if(a==='lgvu'){PLU.ligueVu()}else if(a==='clubx'){PLU.clubX(e.target.closest('[data-act]'))}else if(a==='rf'){rankF=v;render()}
  else if(a==='google'){err='';try{await on.google()}catch(x){const m=String(x&&(x.message||x.code)||x);err=Capacitor.isNativePlatform()&&!ERR[x&&x.code]?(/cancel/i.test(m)?_T_('Connexion annulée.'):_T_('La connexion Google n’a pas marché sur cet appareil. Utilise ton e-mail juste en dessous, ça prend 10 secondes.')):errMsg(x);render()}}
  else if(a==='mode'){mode=mode==='in'?'up':'in';err='';render()}
  else if(a==='reset'){const em=($('s-em').value||'').trim();if(!em){err=_T_('Écris ton e-mail au-dessus, puis appuie sur « Mot de passe oublié ».');render();return}try{await on.resetPwd(em);err=_T_('E-mail de réinitialisation envoyé à ')+esc(em)+'.'}catch(x){err=errMsg(x)}render()}
@@ -1094,8 +1188,8 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='delacc'){if(!confirmDel){confirmDel=true;render();setTimeout(()=>{confirmDel=false;render()},6000);return}confirmDel=false;try{presClose();await on.deleteAccount(me);consSet('');uiSet('');notify(_T_('Compte supprimé'),_T_('Ton profil, ta photo et tes stats ont été effacés.'))}catch(x){if(x&&x.code==='auth/requires-recent-login'){notify('Reconnecte-toi',_T_('Par sécurité, déconnecte-toi puis reconnecte-toi, et recommence la suppression.'))}else notify(_T_('Suppression impossible'),errMsg(x))}}
  else if(a==='logout'){err='';tab='rank';chatWith=null;presClose();pres={};consSet('');uiSet('');await on.logout()}
  else if(a==='pickav'){pickAv=+v;render()}
- else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(!cguChk){err=_T_('Coche « J’accepte les conditions d’utilisation » pour continuer.');render();return}err='';cguAccept();
-  await save({pseudo:ps.slice(0,16),av:pickAv,code:code(),out:[],sc:{},created:Date.now()});chord([523,659,784],60,.1);syncHook()}
+ else if(a==='create'){const ps=($('s-ps').value||'').trim();if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(psRes(ps)){err=_T_('Ce pseudo est réservé, choisis-en un autre.');render();return}if(!cguChk){err=_T_('Coche « J’accepte les conditions d’utilisation » pour continuer.');render();return}err='';cguAccept();const par=($('s-par')&&$('s-par').value||'').trim();
+  await save({pseudo:ps.slice(0,16),av:pickAv,code:code(),out:[],sc:{},created:await on.serverNow()});chord([523,659,784],60,.1);syncHook();if(par)parrain(par)}
  else if(a==='add'||a==='acc'){const pr=save({out:[...new Set([...(myP.out||[]),v])].slice(-200)});if(myDec.includes(v))setDec(myDec.filter(x=>x!==v));if(a==='add')pr.then(()=>on.push('friend',v));a==='acc'?chord([659,880],60,.08):snd(660,.06,'triangle',.04);setTimeout(subFriends,300)}
  else if(a==='dec'){setDec([...myDec,v])}
  else if(a==='cancel'){save({out:(myP.out||[]).filter(x=>x!==v)})}
@@ -1103,22 +1197,25 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='open'){fMenu=null;cardId=null;tab='chat';chatWith=v;render();const i=$('s-msg');if(i)i.focus()}
  else if(a==='closechat'){chatWith=null;render();badge()}
  else if(a==='bug'){openBugReport()}
+ else if(a==='mailok'){mailT=0;mailVerif(true)}
+ else if(a==='mailre'){b.disabled=true;try{await on.mailSend();notify(_T_('📧 E-mail envoyé'),_T_('Ouvre le lien reçu par e-mail, puis reviens ici. Regarde aussi dans les spams.'))}catch(x){notify(_T_('E-mail non envoyé'),errMsg(x))}setTimeout(()=>{b.disabled=false},20000)}
+ else if(/^(call|cammenu|mic|newgrp)$/.test(a)&&mailBlock())return;
  else if(a==='call'){if(calls&&chatWith)calls.start(chatWith,v==='v')}
  else if(a==='cammenu'){camMenu()}
  else if(a==='newgrp'){newGroupUI()}
- else if(a==='gmenu'){groupMenu(v)}
+ else if(a==='gmenu'){groupMenu(v);PLU.groupeClub(v.slice(2),document.getElementById('g-club'))}
  else if(a==='mic'){voiceStart()}
  else if(a==='vplay'){voicePlay(b)}
  else if(a==='viewimg'){const mm=(chats[chatWith]||[])[+v];if(mm&&IMGRE.test(mm.img))showImg(mm.img)}
  else if(a==='setav'){save({av:+v})}
- else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if((ps!==myP.pseudo||bio!==(myP.bio||''))&&modBlock())return;if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}err='';await save({pseudo:ps.slice(0,16),bio});notify(_T_('Profil enregistré'),_T_('Ta carte de profil est à jour.'))}
+ else if(a==='rename'){const ps=($('s-ps2').value||'').trim(),bio=(($('s-bio')||{}).value||'').trim().slice(0,150);if((ps!==myP.pseudo||bio!==(myP.bio||''))&&modBlock())return;if(ps.length<2){err=_T_('Ton pseudo doit faire au moins 2 caractères.');render();return}if(ps!==myP.pseudo&&psRes(ps)&&!isAdm()){err=_T_('Ce pseudo est réservé, choisis-en un autre.');render();return}err='';const chg=ps!==myP.pseudo;await save({pseudo:ps.slice(0,16),bio});if(chg)on.api('lbme',{k:Object.keys(myP.sc||{})});notify(_T_('Profil enregistré'),_T_('Ta carte de profil est à jour.'))}
  else if(a==='cpy'){const ps=v==='ps',txt=ps?(myP&&myP.pseudo||''):(myP&&myP.code||'');if(txt)copyTxt(txt,ps?_T_('Ton pseudo « ')+txt+' »':_T_('Ton code ami #')+txt)}
  else if(a==='cpya'&&(isAdm()||String(v).split('|')[1]===me)){const [k,id]=String(v).split('|'),pp=P(id),ps=k==='ps',txt=ps?(pp.pseudo||''):(pp.code||'');if(txt)copyTxt(txt,ps?'Pseudo « '+txt+' »':_T_('Code ami #')+txt)}
  else if(a==='invite'){const code=myP&&myP.code||'',url='https://twistedshelf517.github.io/twikap-arcade/?ami='+code;
   const text=_T_('Viens jouer avec moi sur TWIKAP Arcade ! Snake, 2048, Bolide, Astro… et on peut se défier dans les classements. Mon code ami : #')+code+_T_('. Télécharge l’appli ici :');
   try{const {Share}=await import('@capacitor/share');await Share.share({title:_T_('TWIKAP Arcade'),text,url,dialogTitle:_T_('Inviter un ami')})}
   catch(x){if(x&&/cancel|abort/i.test(String(x.message||x.name)))return;try{await navigator.clipboard.writeText(text+' '+url);notify(_T_('Invitation copiée'),_T_('Colle-la dans un message à ton ami.'))}catch(_){notify(_T_('Ton lien d’invitation'),url)}}}
- else if(a==='card'){fMenu=null;cardId=v;render()}
+ else if(a==='card'){fMenu=null;cardId=v;if(!ins[v])need(v,true);render()}
  else if(a==='faddt'){fAdd=!fAdd;q='';render();if(fAdd){const i=$('s-q');if(i)i.focus()}}
  else if(a==='fmenu'){fMenu=v;fConf=null;render()}
  else if(a==='fmclose'){fMenu=null;fConf=null;render()}
@@ -1127,6 +1224,8 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');i
  else if(a==='wheel'){wheelOpen()}
  else if(a==='shop'){shopOpen()}
  else if(a==='noop'){}
+ else if(a==='recp'){IDEES.record(v)}
+ else if(a==='dfjoue'){IDEES.jouer(v,chatWith)}
  else if(a==='flag'){flagAsk(v)}
  else if(a==='p4join'){openP4(v)}
  else if(a==='c3join'){openRace(v)}
@@ -1140,7 +1239,7 @@ async function sendPhoto(file,quiet){if(!file||!chatWith)return false;if(modBloc
 async function sendPhotos(files){const l=[...(files||[])].filter(f=>/^image\//.test(f.type||'image/')).slice(0,10);if(!l.length)return;if(l.length===1){sendPhoto(l[0]);return}
  const to=chatWith;let n=0;notify(_T_('📷 Envoi de ')+l.length+_T_(' photos…'),_T_('Garde la discussion ouverte quelques secondes.'));
  for(const f of l){if(chatWith!==to)break;if(await sendPhoto(f,true))n++}
- if(n)notifyConv(to,'📷 '+n+_T_(' photo')+(n>1?'s':''));if((files||[]).length>10)notify(_T_('10 photos maximum'),_T_('Les suivantes n’ont pas été envoyées.'))}
+ if(n)notifyConv(to,'📷 '+n+_T_(n>1?' photos':' photo'));if((files||[]).length>10)notify(_T_('10 photos maximum'),_T_('Les suivantes n’ont pas été envoyées.'))}
 // ----- Messages vocaux -----
 const fmtDur=s=>{s=s|0;return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 let vrec=null;
@@ -1170,20 +1269,12 @@ function voicePlay(b){const m=(chats[chatWith]||[])[+b.dataset.v];if(!m||!m.au)r
 // Menu photo : appareil photo directement ou galerie
 function camMenu(){chooser(_T_('<h3>📷 Photo ou vidéo</h3><div class="pickc"><label class="sbig">📸 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label><label class="sbig">🖼️ Choisir des photos<input type="file" accept="image/*" multiple hidden></label><label class="sbig">🎬 Filmer une vidéo<input type="file" accept="video/*" capture="environment" hidden></label><label class="sbig">🎞️ Choisir une vidéo<input type="file" accept="video/*" hidden></label><p class="mut tiny center">Jusqu’à 10 photos d’un coup · vidéos de 2 min max</p></div>'),()=>{},(e,d)=>{const fs=e.target.files;d.remove();const v=[...(fs||[])].find(f=>/^video\//.test(f.type||''));if(v)sendVideo(v);else sendPhotos(fs)})}
 // Vidéos : le serveur signe l'envoi, la vidéo part directement chez Cloudinary (réduite en 720p), le message garde son adresse
-const vEsc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-// aperçu = image tirée de la vidéo ; lecture = version 720p si elle est prête, sinon l'original
-const vPoster=u=>String(u).replace(/\.[a-z0-9]+$/i,'.jpg');
-const v720=u=>String(u).replace('/video/upload/','/video/upload/c_limit,w_720,h_720/q_auto:good,vc_h264/').replace(/\.[a-z0-9]+$/i,'.mp4');
-function vidDur(file){return new Promise(r=>{try{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);r(isFinite(d)?d:0)};v.onerror=()=>r(0);v.src=URL.createObjectURL(file)}catch(_){r(0)}})}
 async function sendVideo(file){if(!file||!chatWith)return;if(modBlock())return;const to=chatWith;
  if(file.size>95e6){notify(_T_('Vidéo trop lourde'),_T_('100 Mo maximum. Filme une vidéo plus courte.'));return}
  const dur=await vidDur(file);if(dur>125){notify(_T_('Vidéo trop longue'),_T_('2 minutes maximum.'));return}
- const s=await on.api('vsign');if(!s||!s.ok){notify(_T_('Vidéo non envoyée'),(s&&s.error)||_T_('Réessaie dans un instant.'));return}
+ const s=await on.api('vsign',{v:2});if(!s||!s.ok){notify(_T_('Vidéo non envoyée'),(s&&s.error)||_T_('Réessaie dans un instant.'));return}
  const bar=document.createElement('div');bar.className='vup';bar.innerHTML=_T_('<b>🎬 Envoi de la vidéo…</b><i><u style="width:0%"></u></i><small>0 %</small>');document.body.appendChild(bar);
- const fd=new FormData();fd.append('file',file);fd.append('api_key',s.key);fd.append('timestamp',String(s.ts));fd.append('signature',s.sig);fd.append('folder',s.folder);fd.append('eager',s.tr);fd.append('eager_async','true');
- try{const r=await new Promise((ok,ko)=>{const x=new XMLHttpRequest();x.open('POST','https://api.cloudinary.com/v1_1/'+s.cloud+'/video/upload');
-   x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':_T_('Préparation…')}};
-   x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(_){}if(x.status<300&&j&&j.secure_url)ok(j);else ko(new Error((j&&j.error&&j.error.message)||_T_('envoi refusé')))};x.onerror=()=>ko(new Error(_T_('pas de connexion')));x.send(fd)});
+ try{const r=await cldSend(s.cloud,'video',Object.assign({},s.p,{api_key:s.key,signature:s.sig}),file,p=>{bar.querySelector('u').style.width=p+'%';bar.querySelector('small').textContent=p<100?p+' %':_T_('Préparation…')});
   await on.sendVideo(me,to,r.secure_url,r.duration||dur);sentFx();notifyConv(to,_T_('🎬 Vidéo'))}
  catch(x){notify(_T_('Vidéo non envoyée'),x&&x.message?x.message:_T_('Réessaie.'))}
  finally{bar.remove()}}
@@ -1244,7 +1335,7 @@ async function copyTxt(txt,label){const done=()=>{notify(_T_('Copié 📋'),labe
 // admin (clé admin sur ce téléphone) : copier le pseudo ou le code de n'importe quel joueur depuis sa carte
 const isAdm=()=>{try{return !!localStorage.getItem('twk_admin')}catch(_){return false}};
 function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),isMe=id===me;ensureStats(id);const bdg=BADGES.filter(bd=>bd[3](id));
- const recs=GAMES.filter(([k])=>sc(id,k)>0).map(([k,l,u])=>'<div><span>'+l+'</span><b>'+nf(sc(id,k))+' '+u+'</b></div>').join('');
+ const recs=GAMES.filter(([k])=>sc(id,k)>0).map(([k,l,u])=>'<div'+(isMe?recA(k):'')+'><span>'+l+'</span><b>'+nf(sc(id,k))+' '+u+'</b></div>').join('');
  let acts='';
  if(isMe)acts=_T_('<span class="tag">C’est ta carte : c’est ce que voient les autres joueurs.</span>');
  else if(fr.includes(id))acts='<button class="sb ok" data-act="open" data-v="'+id+_T_('">Message</button><button class="sb no" data-act="rem" data-v="')+id+_T_('">Retirer</button>');
@@ -1255,7 +1346,9 @@ function cardHtml(id){const p=P(id),fr=friends(),inc=incoming(),og=outgoing(),is
  return '<div class="pc-ov" data-act="closecard"><div class="pc'+(banOf(id)?' hasban':'')+_T_('" data-act="noop"><button class="x" data-act="closecard" aria-label="Fermer">×</button>')+(banOf(id)?'<div class="pban '+banOf(id)+'"></div>':'')+av(id,96)+(isAdm()||isMe?'<h3 class="cpyt" data-act="cpya" data-v="ps|'+id+'">':'<h3>')+nmc(id)+' '+lvlChip(id)+'</h3>'+(ttlOf(id)?'<p class="pttl">'+ttlOf(id)+'</p>':'')+(isAdm()||isMe?'<p class="mut cpyt" data-act="cpya" data-v="code|'+id+'">#'+esc(p.code||'')+'</p><div class="cpyr cpyc"><button data-act="cpya" data-v="ps|'+id+_T_('">📋 Pseudo</button><button data-act="cpya" data-v="code|')+id+_T_('">📋 Code</button></div>'):'<p class="mut">#'+esc(p.code||'')+'</p>')+(bdg.length?'<div class="bdgs">'+bdg.map(bd=>'<i title="'+esc(bd[1]+' : '+bd[2])+'">'+bd[0]+'</i>').join('')+'</div>':'')+'<p class="bio">'+(p.bio?esc(p.bio):_T_('<span class="mut">Pas encore de bio.</span>'))+'</p>'+(recs?_T_('<h4>Records</h4><div class="stats">')+recs+'</div>':_T_('<p class="mut">Pas encore de record.</p>'))+'<div class="acts">'+acts+'</div></div></div>'}
 /* ---------- ROUE DE LA FORTUNE + BOUTIQUE DE COSMÉTIQUES ---------- */
 const WH=SHOP.wheel,WCOL=['#ff2e88','#06b6d4','#eab308','#9333ea','#16a34a'];
-let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
+// boutons du haut (TWIKAP+, Profil, Vote) et cadeau de la roue : une courte animation toutes les 9 secondes, rien entre-temps
+setInterval(()=>{if(document.hidden)return;const l=[...document.querySelectorAll('.awh,.wgift.on')].filter(e=>e.offsetParent);l.forEach(e=>e.classList.add('go'));setTimeout(()=>l.forEach(e=>e.classList.remove('go')),3300)},9000);
+let wLed=null;let wReady=null,adsMod=null,wAds=false,wOv=null,wRot=0,wBusy=false,wTimer=null,walPend=false,shOv=null,shTab='b',shConf='',shBusy=false;
 const ads=async()=>adsMod||(adsMod=await import('./ads.js'));
 window.__adsMod=()=>adsMod; // lu par Paramètres › Admin (diagnostic du bandeau)
 // TWIKAP+ s'affiche entre le haut de l'écran et la barre du bas de Social. La place libre (--navy) est mesurée sur la vraie barre
@@ -1275,7 +1368,7 @@ function navSync(){const bc=document.body.classList;wFit();if(!bubOv){bc.remove(
  if(bubOv)bubOv.classList.toggle('intab',ok);bc.remove('wheelon');bc.toggle('navov',ok&&!!bubOv);return ok}
 function navWatch(){const any=!!bubOv;if(any&&!navT)navT=setInterval(navSync,400);else if(!any&&navT){clearInterval(navT);navT=null;document.documentElement.style.removeProperty('--navy')}}
 addEventListener('resize',navSync);addEventListener('orientationchange',navSync);if(window.visualViewport)visualViewport.addEventListener('resize',navSync);
-function wheelClose(){if(!wOv||wBusy)return false;clearInterval(wTimer);clearTimeout(wRetry);wOv.remove();wOv=null;return true}
+function wheelClose(){if(!wOv||wBusy)return false;clearInterval(wTimer);clearInterval(wLed);clearTimeout(wRetry);wOv.remove();wOv=null;return true}
 window.__wheelClose=wheelClose;
 function navAfterRender(inChat){if(bubOv)navSync()}
 // écran Roue : la roue (créée une seule fois) est posée dans la page de Social ; elle s'arrête dès qu'on change d'écran
@@ -1312,8 +1405,10 @@ function wofSpin(){if(!wofUse()||!(wal.left>0))return null;const n=Date.now(),x=
  wof.w=Object.assign({},wal,{e:wal.e+win,tot:wal.tot+win,left:wal.left-1,ns:(wal.ns||0)+1});wof.p[x[0]]=u+1;wofSave();return{ok:true,idx:i,win,mode:'free',off:true,w:Object.assign({},wof.w)}}
 function wofSync(){if(wofB)return wofB;if(!wofN()||!navigator.onLine)return Promise.resolve();const o=Object.entries(wof.p),u=me;
  return wofB=on.api('spinoff',{o}).then(r=>{if(!r||!r.ok||!wof||wof.u!==u)return;for(const[h,k]of o)if(wof.p[h]===k)delete wof.p[h];wofSave();if(r.n)toast('🎡 +'+nfr(r.win)+_T_(' Éclats ajoutés'));wRare(r)}).catch(()=>{}).finally(()=>{wofB=null})}
-addEventListener('online',()=>{if(wofN())setTimeout(()=>walletGet(true),1200)});
-function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();const late=setTimeout(()=>{if(!wal&&wofUse()){wheelBadge();wUpd()}},5000);walP=(async()=>{try{await wofSync();const r=await on.api('wheel');if(!(r&&r.w)&&wofUse()){wheelBadge();wUpd()}if(r&&r.w){wal=r.w;ssSync();if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{clearTimeout(late);walP=null}return wal})();return walP}
+// au retour du réseau : tours de roue et partie TwikapMaster joués sans réseau
+const tmSync=async()=>{try{await TMX.sync()}catch(_){}};
+addEventListener('online',()=>{if(wofN()||TMX.attente())setTimeout(()=>walletGet(true),1200)});
+function walletGet(quiet){if(!on||!me)return Promise.resolve(wal);if(walP)return walP;walAt=Date.now();const late=setTimeout(()=>{if(!wal&&wofUse()){wheelBadge();wUpd()}},5000);walP=(async()=>{try{await wofSync();await tmSync();const r=await on.api('wheel');if(!(r&&r.w)&&wofUse()){wheelBadge();wUpd()}if(r&&r.w){wal=r.w;ssSync();if('c' in r.w)consSet(r.w.c||'');if('u' in r.w)uiSet(r.w.u||'');gmNotice();wheelBadge();wUpd();shDraw();if(!quiet&&status==='ok'&&cur==='social'&&tab==='me')render()}}catch(_){}finally{clearTimeout(late);walP=null}return wal})();return walP}
 // au retour dans l'appli : nouveaux tours (midi / minuit) et nouveau cadeau du jour
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wal&&Date.now()>wal.next)walletGet(true)});
 const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0'):m+_T_(' min')};
@@ -1326,7 +1421,7 @@ const wSvg=(nt,pv)=>'<svg viewBox="-104 -104 208 208"><circle class="wrim" r="10
 function wThApply(){const W_=wOv&&wOv.querySelector('.wwrap');if(W_)W_.className='wwrap'+(wTh()?' '+wTh():'')}
 function wLabels(mode){if(!wOv)return;const v=wVals(mode);wOv.querySelectorAll('.wt').forEach((t,i)=>{t.textContent=v[i]});wOv.querySelector('.whl').classList.toggle('super',mode==='super')}
 function wUpd(){if(!wOv)return;const w=wal,off=!navigator.onLine,A=wAds&&!off,E=$('w-e'),L=$('w-left'),S=$('w-sup'),GO=$('w-go'),SP=$('w-super'),O=$('w-odds'),PV=$('w-priv');if(E)E.textContent=w?nfr(w.e):'…';
- const GF=$('w-gift');if(GF){GF.hidden=!w||w.gd===undefined;if(w&&w.gd!==undefined)GF.innerHTML=w.gd?_T_('<span>✅ Cadeau du jour récupéré<small>Série de ')+w.gs+_T_(' jour')+(w.gs>1?'s':'')+' · demain : +'+w.gn+' 💎</small></span>':_T_('<span>🎁 Cadeau du jour<small>Série de ')+w.gs+_T_(' jour')+(w.gs>1?'s':'')+(w.gs%7===0?_T_(' · gros cadeau !'):'')+'</small></span><button id="w-gb"'+(giftBusy?' disabled':'')+'>+'+w.gn+' 💎</button>';GF.classList.toggle('on',!!(w&&w.gd===false))}
+ const GF=$('w-gift');if(GF){GF.hidden=!w||w.gd===undefined;if(w&&w.gd!==undefined)GF.innerHTML=w.gd?_T_('<span>✅ Cadeau du jour récupéré<small>Série de ')+w.gs+_T_(w.gs>1?' jours':' jour')+' · demain : +'+w.gn+' 💎</small></span>':_T_('<span>🎁 Cadeau du jour<small>Série de ')+w.gs+_T_(w.gs>1?' jours':' jour')+(w.gs%7===0?_T_(' · gros cadeau !'):'')+'</small></span><button id="w-gb"'+(giftBusy?' disabled':'')+'>+'+w.gn+' 💎</button>';GF.classList.toggle('on',!!(w&&w.gd===false))}
  if(w&&Date.now()>w.next&&Date.now()-walAt>15000)walletGet(true);
  if(!w){L.textContent=off?_T_('Connecte-toi une fois à internet : ensuite la roue marche aussi hors ligne.'):_T_('Chargement…');GO.disabled=true;GO.textContent=_T_('🎡 Tourner');return}
  L.innerHTML=_T_('<small>🎟️ Tours</small><b>')+w.left+'/'+w.per+'</b><small>'+(w.left<w.per?'+'+w.per+_T_(' dans ')+fmtLeft(w.next-Date.now()):_T_('Réserve pleine'))+'</small>';
@@ -1334,7 +1429,7 @@ function wUpd(){if(!wOv)return;const w=wal,off=!navigator.onLine,A=wAds&&!off,E=
  SP.hidden=!w.superReady||wBusy||off;const paid=isPaid()&&!off,need=A&&wReady!==true&&!paid;GO.disabled=wBusy||!w.left||need;GO.classList.toggle('paid',paid&&!!w.left&&!wBusy);const FR=$('w-free');if(FR)FR.hidden=!(A&&w.left&&!wBusy&&!paid);
  const RC=$('w-rch');if(RC){const can=A&&!w.left&&!w.rc&&!paid;RC.hidden=!can;RC.disabled=wBusy||wReady!==true;RC.innerHTML=wBusy?_T_('Recharge en cours…'):wReady===true?_T_('🔋 Recharger ')+w.per+' tours · pub '+((w.ra||0)+1)+'/'+(w.rn||3):_T_('Chargement de la pub…')}
  GO.textContent=!w.left?_T_('Plus de tours · reviens dans ')+fmtLeft(w.next-Date.now()):paid?(wBusy?_T_('La roue tourne…'):_T_('🎡 Lancer la roue !')):A?(wReady===true?_T_('🎬 Regarder une pub et tourner'):wReady===false?_T_('Aucune pub dispo · nouvel essai…'):_T_('Chargement de la pub…')):_T_('🎡 Tourner (sans pub : gains ÷3)');
- O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+'<p class="wlife">'+_T_('🚫 Stop pub à vie : {0} % de chance par tour',(100/139838160).toLocaleString(LOC,{maximumSignificantDigits:3}))+'<br>'+_T_('1 chance sur 139 838 160 : la même que pour gagner le jackpot de l’EuroMillions !')+'</p>'+(wAds?(!off&&wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
+ O.innerHTML=_T_('<span class="wol">Chances</span>')+wVals().map((v,i)=>'<span class="woc" style="--c:var(--w'+i+','+WCOL[i]+')"><b>'+v+' 💎</b><small>'+WH.odds[i]+' %</small></span>').join('')+'<p class="wlife">'+_T_('🚫 1 mois sans pub hors de la roue : 1 chance sur {0} par tour',nfr(1000))+'<br>'+_T_('🚫 Stop pub à vie : 1 chance sur {0} par tour',nfr(139838160))+'</p>'+(wAds?(!off&&wReady===false&&adsMod&&adsMod.adError()?'<p>'+_T_('Pub : ')+esc(adsMod.adError())+'</p>':''):_T_('<p>Avec l’appli Android à jour, une pub regardée = gains ×3.</p>'));
  const MD=$('w-mode');if(MD){const k=!w.left?'':paid?'paid':A?'ad':'free';MD.className='wmode '+k;MD.innerHTML=k==='paid'?_T_('✅ Pub regardée : gains ×3'):k==='ad'?_T_('🎬 Mode pub : gains ×3'):k==='free'?_T_('Mode sans pub : gains ÷3'):'';MD.hidden=!k}
  PV.hidden=!(adsMod&&adsMod.privacyNeeded());wSize()}
 function wheelOpen(){if(!me||!myP){notify(_T_('Roue TWIKAP'),_T_('Connecte-toi d’abord : tes Éclats sont gardés sur ton compte.'));openApp('social');return}
@@ -1347,7 +1442,7 @@ function wBuild(){if(wOv)return;trkScreen('wheel');
 // une fois la roue posée dans la page : boutons, Éclats, pubs
 function wInit(){
  $('w-go').onclick=()=>wSpin(false);$('w-super').onclick=()=>wSpin(true);$('w-free').onclick=()=>wSpin(false,true);$('w-rch').onclick=wRecharge;$('w-shop').onclick=()=>shopOpen();$('w-priv').onclick=()=>ads().then(m=>m.showPrivacy());$('w-gift').onclick=e=>{if(e.target.closest('#w-gb'))giftClaim()};
- wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);
+ wUpd();walletGet(true);wTimer=setInterval(wUpd,30000);wLed=setInterval(()=>{if(wOv&&!document.hidden)wOv.classList.toggle('wlt')},500);
  wReady=null;ads().then(m=>{wAds=m.adsSupported();wLabels();wUpd();wLoad()}).catch(()=>{});
  snd(660,.06,'triangle',.04,200)}
 let wRetry=null;
@@ -1397,7 +1492,7 @@ function confetti(host,n){if(!host||document.hidden)return;const c=document.crea
  let t0=performance.now();const f=t=>{const e=t-t0;x.clearRect(0,0,c.width,c.height);for(const p of P){p.vy+=.45*k;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.globalAlpha=Math.max(0,1-e/2200);x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.a*2)));x.restore()}if(e<2200&&c.isConnected)requestAnimationFrame(f);else c.remove()};requestAnimationFrame(f)}
 let giftBusy=false;
 async function giftClaim(quiet){if(giftBusy||!on||!me)return;giftBusy=true;wUpd();try{const r=await on.api('gift');if(r&&r.w){wal=r.w;walAt=Date.now();wheelBadge()}
- if(r&&r.ok&&r.win){if(!quiet){chord([523,659,784,1047,1319],70,.12);buzz([30,30,60])}toast('🎁 +'+r.win+_T_(' Éclats ajoutés')+(quiet?'':_T_(' · série de ')+r.streak+_T_(' jour')+(r.streak>1?'s':'')));if(wOv)confetti(wOv.querySelector('.whl'),r.streak%7===0?150:80)}
+ if(r&&r.ok&&r.win){if(!quiet){chord([523,659,784,1047,1319],70,.12);buzz([30,30,60])}toast('🎁 +'+r.win+_T_(' Éclats ajoutés')+(quiet?'':_T_(' · série de ')+r.streak+_T_(r.streak>1?' jours':' jour')));if(wOv)confetti(wOv.querySelector('.whl'),r.streak%7===0?150:80)}
  else if(r&&r.error&&!quiet)toast(r.error)}finally{giftBusy=false;wUpd();shDraw();if(status==='ok'&&cur==='social'&&tab==='me')render()}}
 /* boutique */
 const SH0=()=>({b:null,f:null,n:null,t:null,m:null,s:null,o:null,g:null,c:null,r:null,u:null});let shPv=SH0();
@@ -1409,7 +1504,7 @@ function shopOpen(){if(!me||!myP){notify(_T_('Boutique'),_T_('Connecte-toi d’a
  document.body.appendChild(shOv);const close=()=>{if(!shOv)return;shOv.remove();shOv=null;shConf=''};window.__shopClose=close;
  shOv.addEventListener('click',async e=>{if(e.target===shOv||e.target.classList.contains('wx')){close();return}const t=e.target.closest('[data-t]');if(t){shTab=t.dataset.t;shConf='';shDraw();return}
   const sl=e.target.closest('[data-sel]');if(sl){const it=SHOPI[sl.dataset.sel];if(!it)return;shTab=it.slot;shPv[shTab]=it.id;shConf='';if(it.slot==='o')playO(it.id);else snd(700,.04,'triangle',.03);if(it.slot==='s')playSendFx(it.id);shDraw();if(sl.classList.contains('sdeal'))$('sh-bar').scrollIntoView({block:'nearest',behavior:'smooth'});return}
-  if(e.target.closest('[data-roue]')){close();wheelOpen();return}
+  if(e.target.closest('[data-roue]')){close();wheelOpen();return}if(e.target.closest('[data-szn]')){close();bubOpen();return}
   const b=e.target.closest('[data-buy],[data-eq]');if(!b||shBusy)return;
   if(b.dataset.buy){const id=b.dataset.buy;if(shConf!==id){shConf=id;shDraw();return}shBusy=true;b.textContent='…';const r=await on.api('shop',{op:'buy',item:id});shBusy=false;shConf='';
    if(r&&r.ok){wal=r.w;shSync(r.w);shPv=SH0();chord([659,784,988,1319],60,.1);buzz(40);toast((SHOPI[id]||{}).name+_T_(' débloqué et équipé !'))}else toast((r&&r.error)||_T_('Erreur, réessaie.'))}
@@ -1421,19 +1516,21 @@ const cskH=(id,big)=>'<div class="csk'+(big?' big':'')+(id?' '+id:'')+'"><i clas
 function shTile(i,sm){if(i.slot==='u')return '<div class="spv uiw"><div class="uip ui-'+i.id+'"><i></i><i></i><i></i></div></div>';if(i.slot==='r')return '<div class="spv wtp"><svg class="wmini '+i.id+'" viewBox="-104 -104 208 208"><circle class="wrim" r="103" fill="#0b0b14"/>'+wSegs(1)+'<circle class="wcen" r="21" fill="#0b0b14" stroke="#fff" stroke-width="3"/></svg></div>';if(i.slot==='c')return '<div class="spv csp">'+cskH(i.id)+'</div>';if(i.slot==='m')return '<div class="spv mbp"><span class="bub bs mine '+i.id+_T_('">Salut ! 👋</span></div>');if(i.slot==='s'||i.slot==='o'||i.slot==='g')return '<div class="spv emp'+(i.slot==='o'?' snd':'')+'">'+icH(i)+'</div>';return i.slot==='b'?'<div class="spv ban '+i.id+'"></div>':i.slot==='f'?'<div class="spv fxp">'+avFx(me,sm,i.id)+'</div>':i.slot==='n'?'<div class="spv ncp"><span class="nc '+i.id+'">'+esc(name(me))+'</span></div>':'<div class="spv ttp">'+ttlChip(i.id)+'</div>'}
 // objets Fondateur : 10 000 tours de roue, ou droit gagné lors d'un événement (le serveur vérifie aussi)
 const exN=w=>(w&&w.exn)||SHOP.exSpins||10000,exLock=(i,w)=>!!(i&&i.ex)&&!(w&&(w.fx||(w.ns||0)>=exN(w)));
-function shDraw(){if(!shOv)return;const w=wal,e=$('sh-e');if(e)e.textContent=w?nfr(w.e):'…';{const nO=w?SHOP.items.filter(i=>w.own.includes(i.id)&&!i.adm).length:0,nT=SHOP.items.filter(i=>!i.adm).length,cl=$('sh-col');if(cl)cl.innerHTML=w?_T_('<span>Collection ')+nO+'/'+nT+'</span><i><b style="width:'+Math.round(nO/nT*100)+'%"></b></i>':''}shOv.querySelectorAll('[data-t]').forEach(b=>{const o=b.dataset.t===shTab;b.classList.toggle('on',o);if(o&&!b._sv){b.parentNode.querySelectorAll('[data-t]').forEach(x=>x._sv=0);b._sv=1;try{b.scrollIntoView({block:'nearest',inline:'center'})}catch(_){}}});shOv.querySelectorAll('[data-tc]').forEach(u=>{const l=SHOP.items.filter(i=>i.slot===u.dataset.tc),o=w?l.filter(i=>w.own.includes(i.id)).length:0;u.textContent=w?o+'/'+l.length:''});
+// objet de saison : visible s'il est gagné, ou pendant son mois
+const szVu=(i,own)=>!i.sz||own.includes(i.id)||i.sz===new Date().getMonth()+1;
+function shDraw(){if(!shOv)return;const w=wal,e=$('sh-e');if(e)e.textContent=w?nfr(w.e):'…';{const nO=w?SHOP.items.filter(i=>w.own.includes(i.id)&&!i.adm&&!i.sz).length:0,nT=SHOP.items.filter(i=>!i.adm&&!i.sz).length,cl=$('sh-col');if(cl)cl.innerHTML=w?_T_('<span>Collection ')+nO+'/'+nT+'</span><i><b style="width:'+Math.round(nO/nT*100)+'%"></b></i>':''}shOv.querySelectorAll('[data-t]').forEach(b=>{const o=b.dataset.t===shTab;b.classList.toggle('on',o);if(o&&!b._sv){b.parentNode.querySelectorAll('[data-t]').forEach(x=>x._sv=0);b._sv=1;try{b.scrollIntoView({block:'nearest',inline:'center'})}catch(_){}}});shOv.querySelectorAll('[data-tc]').forEach(u=>{const l=SHOP.items.filter(i=>i.slot===u.dataset.tc&&szVu(i,w?w.own:[])),o=w?l.filter(i=>w.own.includes(i.id)).length:0;u.textContent=w?o+'/'+l.length:''});
  const own=w?w.own:[],cur_=k=>shPv[k]===null?(w&&w[k])||'':shPv[k],pb=cur_('b'),pf=cur_('f'),pn=cur_('n'),pt=cur_('t'),pm=cur_('m'),pe=cur_('g');
  $('sh-pc').innerHTML=shTab==='r'?'<div class="spc csv"><div class="wwrap wpv'+(cur_('r')?' '+cur_('r'):'')+'"><i class="wptr"></i>'+wSvg(0,1).replace('id="w-g" ','')+_T_('<b class="wlogo">T</b></div><small>Aperçu de ta roue</small></div>'):shTab==='u'?'<div class="spc csv"><div class="uip big'+(cur_('u')?' ui-'+cur_('u'):' ui-none')+_T_('"><i></i><i></i><i></i></div><small>Aperçu · change les couleurs de Social et des fenêtres (en mode sombre)</small></div>'):shTab==='c'?'<div class="spc csv">'+cskH(cur_('c'),1)+_T_('<small>Aperçu de ta console · elle change les couleurs de l’accueil et des manettes</small></div>'):'<div class="spc"><div class="spb '+(pb||'none')+'"></div><div class="spa">'+avFx(me,68,pf)+'</div><b>'+(pn?'<span class="nc '+pn+'">'+esc(name(me))+'</span>':esc(name(me)))+(pe&&SHOPI[pe]?' '+icH(SHOPI[pe]):'')+'</b>'+(pt?'<div>'+ttlChip(pt)+'</div>':'')+(shTab==='m'||shTab==='s'||shTab==='o'?'<div class="spm"><span class="bub '+(pm?'bs '+pm+' ':'')+_T_('mine">Salut ! 👋</span></div>'):'')+'<small>'+(shTab==='s'?_T_('Touche un effet pour le voir'):shTab==='o'?_T_('Touche un son pour l’écouter · tes potes l’entendent quand tu leur écris'):shTab==='g'?_T_('Ton badge s’affiche après ton pseudo, même dans les notifs de tes potes'):_T_('Aperçu de ton profil'))+'</small></div>';
  const dl=w&&w.deal&&SHOPI[w.deal];
  $('sh-deal').innerHTML=dl&&!own.includes(dl.id)?'<button class="sdeal" data-sel="'+dl.id+_T_('"><span class="sdl">⭐ OFFRE DU JOUR<small>-')+(SHOP.deal||40)+' % · encore '+fmtLeft((()=>{const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);return m-n})())+'</small></span>'+shTile(dl,34)+'<span class="sdp"><s>'+nfr(dl.price)+'</s><b>💎 '+nfr(w.dp)+'</b></span></button>':'';
  const eq=w?w[shTab]:'',sel=shPv[shTab]===null?'':shPv[shTab];
- const items=SHOP.items.filter(i=>i.slot===shTab&&(!i.adm||own.includes(i.id))).sort((x,y)=>x.price-y.price);
+ const items=SHOP.items.filter(i=>i.slot===shTab&&(!i.adm||own.includes(i.id))&&szVu(i,own)).sort((x,y)=>x.price-y.price);
  $('sh-g').className='sgrid'+(shTab==='b'||shTab==='t'?' c2':'');$('sh-g').innerHTML=items.map(i=>{const has=own.includes(i.id),q=eq===i.id,pr=shPrice(i,w);
-  return '<button class="sit'+(i.slot==='t'?' tt':'')+(sel===i.id?' sel':'')+(q?' eq':'')+'" data-sel="'+i.id+'" style="--rc:'+rar(i.price)[1]+'">'+(pr<i.price&&!has?'<em class="sdb">-'+(SHOP.deal||40)+' %</em>':'')+'<span class="srar">'+uiImg(rarK(i.price))+rar(i.price)[0]+'</span>'+shTile(i,40)+'<b>'+esc(i.name)+'</b><small>'+(q?_T_('✓ Équipé'):has?_T_('Possédé'):i.adm?_T_('👑 Offert'):(exLock(i,w)?'🔒 ':'')+'💎 '+(pr>=1e6?(pr/1e6).toLocaleString(LOC)+' M':nfr(pr)))+'</small></button>'}).join('');
+  return '<button class="sit'+(i.slot==='t'?' tt':'')+(sel===i.id?' sel':'')+(q?' eq':'')+'" data-sel="'+i.id+'" style="--rc:'+rar(i.price)[1]+'">'+(pr<i.price&&!has?'<em class="sdb">-'+(SHOP.deal||40)+' %</em>':'')+'<span class="srar">'+uiImg(rarK(i.price))+rar(i.price)[0]+'</span>'+shTile(i,40)+'<b>'+esc(i.name)+'</b><small>'+(q?_T_('✓ Équipé'):has?_T_('Possédé'):i.adm?_T_('👑 Offert'):i.sz?_T_('🎖️ Saison'):(exLock(i,w)?'🔒 ':'')+'💎 '+(pr>=1e6?(pr/1e6).toLocaleString(LOC)+' M':nfr(pr)))+'</small></button>'}).join('');
  const it=sel&&SHOPI[sel],bar=$('sh-bar');
- if(!it){const no=items.filter(i=>!own.includes(i.id)).length;bar.classList.remove('on');bar.innerHTML=_T_('<p class="wodds">Touche un objet pour l’essayer sur ton profil. ')+(no?no+_T_(' objet')+(no>1?'s':'')+_T_(' à débloquer ici.'):_T_('Tu as tout débloqué ici 🔥'))+'</p>';return}
+ if(!it){const no=items.filter(i=>!own.includes(i.id)).length;bar.classList.remove('on');bar.innerHTML=_T_('<p class="wodds">Touche un objet pour l’essayer sur ton profil. ')+(no?no+_T_(no>1?' objets':' objet')+_T_(' à débloquer ici.'):_T_('Tu as tout débloqué ici 🔥'))+'</p>';return}
  const has=own.includes(it.id),q=eq===it.id,r=rar(it.price),pr=shPrice(it,w),can=w&&w.e>=pr;
- const lk=!has&&exLock(it,w),act=!has&&it.adm?_T_('<button class="wbig alt" disabled>👑 Réservé aux Co-fondateurs</button><p class="wodds">Cette collection ne s’achète pas : elle est offerte par TWIKAP à ses Co-fondateurs.</p>'):lk?'<button class="wbig alt" disabled>🔒 '+nfr(w?w.ns||0:0)+' / '+nfr(exN(w))+_T_(' tours de roue</button><p class="wodds">Objet Fondateur : achetable après ')+nfr(exN(w))+_T_(' tours de roue, ou si tu gagnes le droit lors d’un événement TWIKAP.</p>'):q?'<button class="wbig alt" data-eq="" data-sl="'+it.slot+_T_('">Retirer</button>'):has?'<button class="wbig" data-eq="'+it.id+'" data-sl="'+it.slot+_T_('">Équiper</button>'):can?'<button class="wbig '+(shConf===it.id?'cf':'')+'" data-buy="'+it.id+'">'+(shConf===it.id?_T_('Confirmer l’achat ?'):'Acheter · 💎 '+nfr(pr))+'</button>':_T_('<button class="wbig alt" data-roue="1">🎡 Il te manque ')+nfr(pr-(w?w.e:0))+_T_(' 💎 · va à la roue</button>');
+ const lk=!has&&exLock(it,w),act=!has&&it.sz?'<button class="wbig" data-szn="1">'+_T_('🎖️ Voir la saison')+'</button><p class="wodds">'+_T_('Cet objet se gagne en jouant, dans le parcours du mois.')+'</p>':!has&&it.adm?_T_('<button class="wbig alt" disabled>👑 Réservé aux Co-fondateurs</button><p class="wodds">Cette collection ne s’achète pas : elle est offerte par TWIKAP à ses Co-fondateurs.</p>'):lk?'<button class="wbig alt" disabled>🔒 '+nfr(w?w.ns||0:0)+' / '+nfr(exN(w))+_T_(' tours de roue</button><p class="wodds">Objet Fondateur : achetable après ')+nfr(exN(w))+_T_(' tours de roue, ou si tu gagnes le droit lors d’un événement TWIKAP.</p>'):q?'<button class="wbig alt" data-eq="" data-sl="'+it.slot+_T_('">Retirer</button>'):has?'<button class="wbig" data-eq="'+it.id+'" data-sl="'+it.slot+_T_('">Équiper</button>'):can?'<button class="wbig '+(shConf===it.id?'cf':'')+'" data-buy="'+it.id+'">'+(shConf===it.id?_T_('Confirmer l’achat ?'):'Acheter · 💎 '+nfr(pr))+'</button>':_T_('<button class="wbig alt" data-roue="1">🎡 Il te manque ')+nfr(pr-(w?w.e:0))+_T_(' 💎 · va à la roue</button>');
  bar.classList.add('on');bar.innerHTML='<div class="sinfo"><b>'+esc(it.name)+'</b><span style="color:'+r[1]+'">'+r[0]+'</span></div>'+act}
 // ----- Achat d'Éclats avec Google Play (appli installée depuis le Play Store) : le serveur vérifie chaque achat chez Google -----
 const IAPL=SHOP.iap||[];let iapSt=null,iapProds=[],iapMod=null,iapRec=false,iapBusy=false;
@@ -1495,7 +1592,7 @@ const noAds=()=>!!(wal&&wal.af>Date.now());
 // Pub plein écran (Unity, Android) : 1 tous les 4 niveaux réussis ou parties finies, dans les jeux de l'arcade sauf 3D et TwikapMaster.
 // Montrée 1 s après l'écran de fin, seulement s'il est encore affiché ; sinon (ou pas de pub prête) elle attend la fin suivante.
 const AD_EVERY=4;let adBusy=false;
-window.__adRound=()=>{if(noAds()||adBusy)return;const n=st.get('adn')+1;st.set('adn',n);const id=cur;
+window.__adRound=()=>{PLU.partie();if(noAds()||adBusy)return;const n=st.get('adn')+1;st.set('adn',n);const id=cur;
  ads().then(m=>{if(!m.interSupported())return;if(n<AD_EVERY-1)return;if(n<AD_EVERY){m.preloadInter();return}
   adBusy=true;setTimeout(async()=>{try{if(cur!==id||!msgEl.classList.contains('on')||noAds())return;if(await m.showInter())st.set('adn',0)}catch(_){}finally{adBusy=false}},1000)}).catch(()=>{})};
 function bnWant(){let why='';const splash=document.getElementById('splash');if(splash&&!splash.classList.contains('hide')&&splash.getClientRects().length>0)why='écran de chargement actif';else if(noAds())why='option sans publicité';else if(window.__tkBack)why='jeu Tongkitong actif';else if(window.__c3dBack)why='jeu Carnage actif';else {const ov=[...document.querySelectorAll('.whl-ov,.bubov,.news,.bugv,#upd,.cv-top')].find(el=>{const cs=getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden'&&el.getClientRects().length>0;});if(ov)why='surcouche visible : '+ov.className+' / '+ov.id;}
@@ -1530,7 +1627,7 @@ function xHave(g){try{const s=JSON.parse(localStorage.getItem(XG.g[g].key)||'nul
 function xTake(g,n){try{const k=XG.g[g].key,s=JSON.parse(localStorage.getItem(k)||'null');if(!s)return;s.money=Math.max(0,Math.floor(+s.money||0)-n);localStorage.setItem(k,JSON.stringify(s))}catch(_){}}
 function weekGet(force){if(!on||!me)return Promise.resolve(wkD);if(wkP)return wkP;if(!force&&wkD&&Date.now()-wkAt<60e3)return Promise.resolve(wkD);
  wkP=(async()=>{try{const r=await on.api('week');if(r&&r.ok&&r.week){wkD=r.week;wkD.e=r.e;wkAt=Date.now();bubBadge()}}catch(_){}finally{wkP=null}return wkD})();return wkP}
-function bubBadge(){if(!bubEl)return;const n=wkD?wkD.list.filter(c=>c.ok&&!c.got).length:0,i=bubEl.querySelector('i');i.textContent=n||'';i.style.display=n?'grid':'none';bubEl.classList.toggle('glow',!!n)}
+function bubBadge(){if(!bubEl)return;const n=(wkD?wkD.list.filter(c=>c.ok&&!c.got).length:0)+PLU.aPrendre(),i=bubEl.querySelector('i');i.textContent=n||'';i.style.display=n?'grid':'none';bubEl.classList.toggle('glow',!!n)}
 const dFr=d=>{try{return new Date(d+'T12:00:00Z').toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})}catch(_){return d}};
 function bubRender(){if(!bubOv)return;const w=wkD,P=bubOv.querySelector('.bubb');const e=wal?wal.e:w&&w.e;
  const ch=!w?_T_('<p class="mut center">Chargement…</p>'):w.list.map((c,i)=>'<div class="wch'+(c.got?' got':c.ok?' ok':'')+'"><div class="wcht"><b>'+esc(_TR_(c.label))+'</b><span class="wcr">+'+nfr(c.r)+' 💎</span></div><div class="wcbar"><u style="width:'+Math.round(c.v/c.n*100)+'%"></u></div><div class="wcft"><small>'+nfr(c.v)+' / '+nfr(c.n)+'</small>'+(c.got?_T_('<em>✅ Récupéré</em>'):c.ok?'<button class="wbig sm" data-b="claim" data-i="'+i+_T_('">Récupérer +')+nfr(c.r)+' 💎</button>':'')+'</div></div>').join('')+_T_('<p class="mut tiny center">Nouveaux défis ')+dFr(w.next)+_T_(' à minuit</p>');
@@ -1538,13 +1635,13 @@ function bubRender(){if(!bubOv)return;const w=wkD,P=bubOv.querySelector('.bubb')
  const xl=w?w.x.left:0,xs=Object.entries(XG.g).map(([g,X])=>{const h=xHave(g),can=w&&h>=X.r&&xl>=X.e,pk=w?Math.min(Math.floor(h/X.r),Math.floor(xl/X.e)):0;
   return '<div class="bxg"><span><b>'+esc(X.n)+_T_('</b><small>Tu as ')+nfr(h)+' '+X.u+' · '+nfr(X.r)+' '+X.u+' = '+X.e+' 💎</small></span><button class="wlink" data-b="xchg" data-g="'+g+'"'+(can?'':' disabled')+'>'+(can?'→ '+nfr(pk*X.e)+' 💎':w&&xl<X.e?_T_('Limite du jour'):_T_('Il faut ')+nfr(X.r)+' '+X.u)+'</button></div>'}).join('');
  P.innerHTML='<div class="bubh">'+uiImg('tplus','bubhi')+'<b>TWIKAP+</b><span>💎 '+(e!=null?nfr(e):'…')+'</span></div>'+
-  _T_('<h4>🏆 Défis de la semaine</h4>')+ch+ct+
+  PLU.saisonHtml()+_T_('<h4>🏆 Défis de la semaine</h4>')+ch+ct+
   _T_('<h4>💱 Échanger contre des Éclats</h4>')+xs+'<div class="bxcap"><div class="wcbar"><u style="width:'+(w&&XG.cap?Math.round((XG.cap-xl)/XG.cap*100):0)+'%"></u></div><p class="mut tiny">'+_T_('Échangés aujourd’hui : ')+(w?nfr(XG.cap-xl):'…')+' / '+nfr(XG.cap)+' 💎</p></div>'+
   iapHtml()+subHtml()+_T_('<div class="bubr"><h4>➕ Plus de TWIKAP</h4><button class="wlink" data-b="shop">🛍️ Boutique</button><button class="wlink" data-b="wheel">🎡 Roue</button>')+(window.__bubMore?window.__bubMore():'')+'</div>'}
 function bubOpen(){if(bubOv||!me)return;buzz(12);snd(700,.05,'triangle',.04,200);bubOv=document.createElement('div');bubOv.className='bubov';bubOv.innerHTML=_T_('<div class="bubp"><button class="x" aria-label="Fermer">×</button><div class="bubb"></div></div>');document.body.appendChild(bubOv);navSync();navWatch();
  const close=()=>{if(!bubOv)return;bubOv.remove();bubOv=null;navSync();navWatch()};window.__bubClose=close;
  bubOv.addEventListener('click',async e=>{if(e.target===bubOv||e.target.closest('.x')){close();return}const b=e.target.closest('[data-b]');if(!b||b.disabled)return;const a=b.dataset.b;
-  if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(a==='sub'){subBuy(b.dataset.p);return}if(window.__bubAct&&window.__bubAct(a,close))return;
+  if(a==='shop'){close();shopOpen();return}if(a==='wheel'){close();wheelOpen();return}if(a==='iap'){iapBuy(b.dataset.p);return}if(a==='sub'){subBuy(b.dataset.p);return}if(a==='szprend'){PLU.saisonPrend(b);return}if(window.__bubAct&&window.__bubAct(a,close))return;
   b.disabled=true;try{
    if(a==='claim'){const r=await on.api('wclaim',{i:+b.dataset.i});if(!r||!r.ok){toast((r&&r.error)||_T_('Erreur, réessaie.'));return}wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('🏆 +'+nfr(r.win)+_T_(' Éclats !'));chord([523,659,784,1047],70,.09);buzz([30,40,30])}
    if(a==='xchg'){const g=b.dataset.g,r=await on.api('xchg',{g,n:xHave(g)});if(!r||!r.ok){toast((r&&r.error)||_T_('Erreur, réessaie.'));return}xTake(g,r.used);wkD=Object.assign(r.week,{e:r.w&&r.w.e});if(r.w)wal=r.w;toast('💱 '+nfr(r.used)+' '+XG.g[g].u+' → +'+nfr(r.win)+_T_(' Éclats'));chord([660,880],60,.07)}
@@ -1559,14 +1656,21 @@ const COFOI=SHOP.items.filter(i=>i.adm).map(i=>i.id);
 const TM_ALL=true; // TwikapMaster ouvert à tous les joueurs connectés (mettre false pour revenir à « sur invitation »)
 window.__tmRole=()=>isAdm()||(TM_ALL&&!!me)||(!STORE&&!!(wal&&(wal.tma||wal.own&&COFOI.some(id=>wal.own.includes(id)))));
 const tmKey=()=>{try{return localStorage.getItem('twk_admin')||''}catch(_){return ''}},tmApi=(op,x)=>on.api('tm',Object.assign({op},tmKey()?{admin:tmKey()}:{},x||{}));
-// TwikapMaster v2 (machine, 200 villages, cartes, coffres, événements) : écrans dans tm.js, règles et argent côté serveur
-const TMX=tmMake({onClose:()=>walletGet(),api:tmApi,wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}});
+// TwikapMaster v2 (machine, 200 villages, cartes, coffres, événements) : écrans dans tm.js, règles et argent côté serveur.
+// tm.js est gros : il n'est chargé qu'à la première ouverture, ou s'il reste des actions jouées sans réseau à envoyer (tmReste).
+let tmx=null,tmP=null;const tmCtx={onClose:()=>walletGet(),api:tmApi,uid:()=>me,plus:n=>{if(!wal)return null;wal=Object.assign({},wal,{e:wal.e+n,tot:wal.tot+n});if(wofLoad()){wof.w=Object.assign({},wof.w,{e:wof.w.e+n,tot:wof.w.tot+n});wofSave()}return wal.e},wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}};
+const tmLoad=()=>tmP=tmP||import('./tm.js').then(m=>tmx=m.tmMake(tmCtx)).catch(e=>{tmP=null;throw e}),tmReste=()=>{try{const o=JSON.parse(localStorage.getItem('twk_tm_'+me)||'null');return !!(o&&o.l&&o.l.length)}catch(_){return false}};
+const TMX={isOpen:()=>!!tmx&&tmx.isOpen(),back:()=>!!tmx&&tmx.back(),attente:()=>tmx?tmx.attente():tmReste(),sync:async()=>{if(tmx||tmReste())await(await tmLoad()).sync()}};
+if(!(window.Capacitor&&Capacitor.isNativePlatform()))setTimeout(()=>tmLoad().catch(()=>{}),12e3); // web : gardé d'avance, pour y jouer aussi sans réseau
 window.__tmBack=()=>TMX.back();
-function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : sur invitation seulement.'));return}TMX.open()}
+function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : sur invitation seulement.'));return}tmLoad().then(m=>{if(!m.isOpen())m.open()},()=>toast(_T_('Erreur, réessaie.')))}
 window.__tmOpen=tmOpen;
 window.__bubMore=()=>st.get('tm')!==0&&window.__tmRole()?_T_('<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>'):'';
 window.__bubAct=(a,close)=>{if(a!=='tm')return false;close();tmOpen();return true};
-window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{if(shOv){window.__shopClose&&window.__shopClose();return true}if(bubOv&&window.__bubClose){window.__bubClose();return true}return false};
+window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{const im=document.querySelector('.imgv');if(im){im.remove();return true}if(shOv){window.__shopClose&&window.__shopClose();return true}if(bubOv&&window.__bubClose){window.__bubClose();return true}return false};
+// ----- Image de record à partager, défis « bats mon score », partie du jour : voir idees.js -----
+const IDEES=ideesMake({G,M,GAMES,st,rt,msgEl,esc,nfr,chooser,notify,toast,TN,openApp,paint,chord,buzz,cur:()=>cur,moi:()=>myP,sc:k=>me&&myP?sc(me,k):0,uid:()=>me,api:(t,b)=>on?on.api(t,b):Promise.resolve({net:true}),durees:ks=>rtOf(ks),
+ amis:()=>friends(),av:(id,s)=>av(id,s),nmc:id=>nmc(id),nom:id=>name(id),bloque:()=>modBlock()||mailBlock(),msgs:f=>chats[f]||[],discussion:f=>{openApp('social');tab='chat';chatWith=f;cardId=null;render()},hm,titre:t=>{$('ctitle').textContent=t},voir:x=>pSee(x)});
 G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
 
@@ -1613,6 +1717,15 @@ async function openBugReport(){if(document.querySelector('.bugv'))return;const d
   try{if(window.Capacitor&&Capacitor.isNativePlatform()){const {App}=await import('@capacitor/app');const i=await App.getInfo();info.appli=i.version+' ('+i.build+')'}}catch(_){}
   const on=await import('./online.js');const r=await on.reportBug(text,info,img);
   if(r&&r.ok){d.remove();notify(_T_('Merci !'),_T_('Ton signalement a bien été envoyé. On s’en occupe.'))}else{b.disabled=false;b.textContent=_T_('Envoyer');notify(_T_('Envoi impossible'),(r&&r.error)||_T_('Réessaie plus tard.'))}});}
+const vEsc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// aperçu = image tirée de la vidéo ; lecture = version 720p si elle est prête, sinon l'original
+const vPoster=u=>String(u).replace(/\.[a-z0-9]+$/i,'.jpg');
+const v720=u=>String(u).replace('/video/upload/','/video/upload/c_limit,w_720,h_720/q_auto:good,vc_h264/').replace(/\.[a-z0-9]+$/i,'.mp4');
+function vidDur(file){return new Promise(r=>{try{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);r(isFinite(d)?d:0)};v.onerror=()=>r(0);v.src=URL.createObjectURL(file)}catch(_){r(0)}})}
+// envoi direct vers Cloudinary avec l'autorisation signée par le serveur ; pc(0…100) suit la progression
+function cldSend(cloud,kind,champs,file,pc){return new Promise((ok,ko)=>{const fd=new FormData(),x=new XMLHttpRequest();fd.append('file',file);for(const k in champs)fd.append(k,champs[k]);x.open('POST','https://api.cloudinary.com/v1_1/'+cloud+'/'+kind+'/upload');
+ x.upload.onprogress=e=>{if(e.lengthComputable&&pc)pc(Math.round(e.loaded/e.total*100))};
+ x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(_){}if(x.status<300&&j&&j.secure_url)ok(j);else ko(new Error((j&&j.error&&j.error.message)||_T_('envoi refusé')))};x.onerror=()=>ko(new Error(_T_('pas de connexion')));x.send(fd)})}
 function shrinkImg(file,max,lim){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);let s=Math.min(1,max/Math.max(im.width,im.height)),q=.75,o='';for(let t=0;t<6;t++){const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',q);if(o.length<lim)break;s*=.8;q=Math.max(.5,q-.07)}o.length<lim?res(o):rej()};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
 
 /* ---------- PARAMÈTRES ---------- */
@@ -1632,7 +1745,7 @@ function admItem(){const d=admBox(_T_('<h3>🗑️ Retirer un objet</h3><p>Tape 
   go.disabled=true;m.textContent=_T_('Recherche du joueur…');L.innerHTML='';const r=await admApi('admitem',{code,dry:1});go.disabled=false;
   if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));return}
   const ids=[...new Set([...(r.own||[]),...Object.values(r.eq||{})])].filter(id=>ITM[id]).sort((x,y)=>(ITM[x].slot+ITM[x].name).localeCompare(ITM[y].slot+ITM[y].name));
-  m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') : '+ids.length+_T_(' objet')+(ids.length>1?'s':'');
+  m.innerHTML='<b>'+escA(r.pseudo)+'</b> (#'+code+') : '+ids.length+_T_(ids.length>1?' objets':' objet');
   L.innerHTML=ids.map(id=>{const it=ITM[id],on=(r.eq||{})[it.slot]===id;return '<div class="ait"><span><small>'+(SLOTN[it.slot]||it.slot)+'</small>'+escA(it.name)+(on?_T_(' <em>équipé</em>'):'')+'</span><button data-id="'+id+_T_('">Retirer</button></div>')}).join('')||_T_('<p>Aucun objet acheté.</p>')};
  L.addEventListener('click',async e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;
   if(!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');b.classList.add('warn');return}
@@ -1641,23 +1754,32 @@ function admItem(){const d=admBox(_T_('<h3>🗑️ Retirer un objet</h3><p>Tape 
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 function admStats(){const d=admBox(_T_('<h3>📊 Joueurs TWIKAP</h3><div id="adm-s" class="ast"><p>Chargement…</p></div><p class="mut2" style="font-size:12.5px">Seuls les joueurs avec un compte sont comptés ici. Les visiteurs sans compte sont dans Google Analytics.</p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>'));if(!d)return;
  const S=$('adm-s'),go=$('adm-go');
+ // par jour : comptes créés, part revenue le lendemain et le 7e jour, pubs confirmées par Unity, achats
+ const pc=(x,n,ok)=>ok&&n?Math.round(x/n*100)+' %':'–',jours=l=>l.length?'<table class="asj"><tr><th>'+_T_('Jour')+'</th><th>'+_T_('Nouveaux')+'</th><th>'+_T_('Revenus J+1')+'</th><th>'+_T_('Revenus J+7')+'</th><th>'+_T_('Pubs vues')+'</th><th>'+_T_('Ventes')+'</th></tr>'+l.map((x,i)=>'<tr><td>'+x.d.slice(8)+'/'+x.d.slice(5,7)+'</td><td>'+nf(x.n)+'</td><td>'+pc(x.r1,x.n,i>0&&l[i-1].a)+'</td><td>'+pc(x.r7,x.n,i>6&&l[i-7].a)+'</td><td>'+nf(x.p)+'</td><td>'+nf(x.v)+'</td></tr>').join('')+'</table>':'';
  const load=async()=>{go.disabled=true;S.innerHTML=_T_('<p>Chargement…</p>');const r=await admApi('admstats');go.disabled=false;
   if(!r||!r.ok){S.innerHTML='<p>❌ '+escA((r&&r.error)||_T_('Erreur'))+'</p>';return}
   const p=r.pres||{},acts=Object.entries(p.acts||{}).sort((x,y)=>y[1]-x[1]).map(([g,n])=>escA(g)+' '+n).join(', ');
   const row=(i,l,v,sub)=>'<div class="asr"><i>'+i+'</i><span>'+l+(sub?'<small>'+sub+'</small>':'')+'</span><b>'+v+'</b></div>';
-  S.innerHTML=row('👥',_T_('Comptes créés'),nf(r.users))+row('🆕',_T_('Nouveaux aujourd’hui'),nf(r.newDay),nf(r.newWeek)+' sur 7 jours')+row('🟢',_T_('En ligne maintenant'),nf(p.online),acts?_T_('En jeu : ')+acts:'')+row('📅',_T_('Venus aujourd’hui'),nf(p.today),nf(p.week)+' sur 7 jours')+row('🔔',_T_('Appareils avec notifs'),nf(r.tokens))};
+  S.innerHTML=row('👥',_T_('Comptes créés'),nf(r.users))+row('🆕',_T_('Nouveaux aujourd’hui'),nf(r.newDay),nf(r.newWeek)+' sur 7 jours')+row('🟢',_T_('En ligne maintenant'),nf(p.online),acts?_T_('En jeu : ')+acts:'')+row('📅',_T_('Venus aujourd’hui'),nf(p.today),nf(p.week)+' sur 7 jours')+row('🔔',_T_('Appareils avec notifs'),nf(r.tokens))+jours(r.days||[])};
  go.onclick=load;load()}
+// Plantages de l'appli chez les joueurs (erreurs techniques envoyées par boot-watch.js)
+function admCrash(){const d=admBox(_T_('<h3>💥 Plantages</h3><p class="mut2" style="font-size:12.5px">Erreurs techniques des 30 derniers jours, sans nom ni e-mail.</p><div id="adm-l" class="afl"><p>Chargement…</p></div><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Tout effacer</button></div>'));if(!d)return;
+ const L=$('adm-l'),m=$('adm-m'),go=$('adm-go');
+ const load=async()=>{const r=await admApi('admcrash');if(!r||!r.ok){L.innerHTML='<p>❌ '+escA((r&&r.error)||_T_('Erreur'))+'</p>';return}go.disabled=!r.items.length;
+  L.innerHTML=r.items.length?r.items.map(f=>'<div class="afi" data-id="'+escA(f.id)+'"><b>'+escA(f.m)+'</b><span class="afw">× '+nf(f.n)+' · '+escA(f.e)+' · v'+escA(f.v)+' · '+escA(f.p)+'</span><small>'+escA(f.o)+(f.at?' · '+fdt(f.at):'')+'</small><small style="white-space:pre-wrap;overflow-wrap:anywhere;opacity:.7">'+escA(f.s)+'</small><div class="afb"><button data-a="del" class="out">'+_T_('Classer')+'</button></div></div>').join(''):_T_('<p>Aucun plantage 👍</p>')};
+ L.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;b.disabled=true;const it=b.closest('.afi'),r=await admApi('admcrash',{id:it.dataset.id});if(r&&r.ok)it.remove();else{b.disabled=false;m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))}});
+ go.onclick=async()=>{if(!go.dataset.ok){go.dataset.ok='1';go.textContent=_T_('Sûr ?');return}go.disabled=true;await admApi('admcrash',{id:'*'});go.textContent=_T_('Tout effacer');delete go.dataset.ok;load()};load()}
 // Modération : signalements à traiter et sanctions (muet 24 h / 7 j, bannir, lever)
 const fdt=t=>new Date(t).toLocaleString(LOC,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 function admFlags(){const d=admBox(_T_('<h3>🚩 Signalements</h3><div id="adm-l" class="afl"><p>Chargement…</p></div><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>'));if(!d)return;
  const L=$('adm-l'),m=$('adm-m'),go=$('adm-go'),none=_T_('<p>Aucun signalement en attente 👍</p>');
- const card=f=>'<div class="afi" data-id="'+escA(f.id)+'"><b>'+escA(f.toPseudo)+' <small>#'+escA(f.toCode)+'</small></b><span class="afw">'+escA(f.why)+' · '+(f.ctx==='profil'?'profil':f.ctx==='groupe'?_T_('message de groupe'):'message')+'</span>'+(f.x?'<q>'+escA(f.x)+'</q>':'')+(f.ctx==='profil'&&f.bio?_T_('<q>Bio : ')+escA(f.bio)+'</q>':'')+(f.img||f.au?'<button class="afm" data-a="media">'+(f.img?_T_('📷 Voir la photo'):_T_('🎤 Écouter le vocal'))+'</button><div class="afmd"></div>':'')+_T_('<small>Signalé par ')+escA(f.byPseudo)+(f.at?' · '+fdt(f.at):'')+_T_('</small><div class="afb"><button data-a="ok" class="out">Classer</button><button data-a="m1">Muet 24 h</button><button data-a="m7">Muet 7 j</button><button data-a="ban" class="warn">Bannir</button></div></div>');
+ const card=f=>'<div class="afi" data-id="'+escA(f.id)+'" data-code="'+escA(f.toCode)+'"><b>'+escA(f.toPseudo)+' <small>#'+escA(f.toCode)+'</small></b><span class="afw">'+escA(f.why)+' · '+(f.ctx==='profil'?'profil':f.ctx==='record'?'record':f.ctx==='groupe'?_T_('message de groupe'):'message')+'</span>'+(f.x?'<q>'+escA(f.x)+'</q>':'')+(f.ctx==='profil'&&f.bio?_T_('<q>Bio : ')+escA(f.bio)+'</q>':'')+(f.img||f.au?'<button class="afm" data-a="media">'+(f.img?_T_('📷 Voir la photo'):_T_('🎤 Écouter le vocal'))+'</button><div class="afmd"></div>':'')+_T_('<small>Signalé par ')+escA(f.byPseudo)+(f.at?' · '+fdt(f.at):'')+'</small><div class="afb">'+(f.ctx==='record'?_T_('<button data-a="ok" class="out">Accepter le record</button><button data-a="rec" class="warn">Effacer ses records</button>'):_T_('<button data-a="ok" class="out">Classer</button><button data-a="m1">Muet 24 h</button><button data-a="m7">Muet 7 j</button><button data-a="ban" class="warn">Bannir</button>'))+'</div></div>';
  const load=async()=>{go.disabled=true;L.innerHTML=_T_('<p>Chargement…</p>');const r=await admApi('admflags');go.disabled=false;if(!r||!r.ok){L.innerHTML='<p>❌ '+escA((r&&r.error)||_T_('Erreur'))+'</p>';return}L.innerHTML=r.items.length?r.items.map(card).join(''):none};
  L.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;const it=b.closest('.afi'),id=it.dataset.id,a=b.dataset.a;
   if(a==='media'){b.disabled=true;const r=await admApi('admmedia',{id});if(r&&r.ok){it.querySelector('.afmd').innerHTML=(r.img?'<img src="'+escA(r.img)+'" alt="">':'')+(r.au?'<audio controls src="'+escA(r.au)+'"></audio>':'');b.remove()}else{b.disabled=false;m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))}return}
-  if(a==='ban'&&!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');return}
-  const bs=it.querySelectorAll('.afb button');bs.forEach(x=>x.disabled=true);const r=await admApi('admmod',{flag:id,do:a});
-  if(r&&r.ok){it.remove();m.innerHTML=a==='ok'?_T_('✅ Signalement classé.'):'✅ <b>'+escA(r.pseudo)+'</b> '+(a==='ban'?'banni'+(r.auth==='ok'?_T_(' (compte désactivé)'):''):_T_('en mode muet ')+(a==='m1'?'24 h':'7 jours'))+'.';if(!L.querySelector('.afi'))L.innerHTML=none}
+  if((a==='ban'||a==='rec')&&!b.dataset.ok){b.dataset.ok='1';b.textContent=_T_('Sûr ?');return}
+  const bs=it.querySelectorAll('.afb button');bs.forEach(x=>x.disabled=true);const r=await (a==='rec'?admApi('admrec',{code:it.dataset.code}):admApi('admmod',{flag:id,do:a}));
+  if(r&&r.ok){it.remove();m.innerHTML=a==='rec'?_T_('✅ Records effacés pour ')+'<b>'+escA(r.pseudo)+'</b>.':a==='ok'?_T_('✅ Signalement classé.'):'✅ <b>'+escA(r.pseudo)+'</b> '+(a==='ban'?'banni'+(r.auth==='ok'?_T_(' (compte désactivé)'):''):_T_('en mode muet ')+(a==='m1'?'24 h':'7 jours'))+'.';if(!L.querySelector('.afi'))L.innerHTML=none}
   else{bs.forEach(x=>x.disabled=false);m.textContent='❌ '+((r&&r.error)||_T_('Erreur'))}});
  go.onclick=load;load()}
 function admBans(){const d=admBox(_T_('<h3>🚫 Sanctions</h3><p>Tape le code ami du joueur.</p><label>Code ami<input id="adm-c" maxlength="8" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div id="adm-a" class="afb"></div><h4 class="afh">En cours</h4><div id="adm-l" class="aitl"><p>Chargement…</p></div><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div>'));if(!d)return;
@@ -1705,10 +1827,12 @@ function admCofoModal(){const d=admBox(_T_('<h3>👑 Co-fondateur</h3><p>Le joue
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 // Vote des futures mises à jour : chaque publication = une question à 2 choix (A/B) ou une réaction 👍, choisie par l'admin
 const VST={open:'',planned:_T_('🛠 Prévu'),done:_T_('✅ Fait')},vpct=(x,k)=>{const t=x.na+x.nb;return t?Math.round((k==='a'?x.na:x.nb)*100/t):0};
+// photo ou vidéo d'un choix (adresse contrôlée par le serveur)
+const vMed=u=>!u?'':/\/video\/upload\//.test(u)?'<video class="vmd" controls playsinline preload="none" poster="'+vEsc(vPoster(u))+'"><source src="'+vEsc(v720(u))+'" type="video/mp4"><source src="'+vEsc(u)+'"></video>':'<img class="vmd" alt="" src="'+vEsc(u)+'">';
 const voteRows=(list,adm)=>list.length?list.map(x=>{const tags=(x.isNew&&!adm?'<span class="vnew">'+_T_('NOUVEAU')+'</span>':'')+(VST[x.st]?' '+escA(VST[x.st]):'')+(adm&&x.st==='closed'?' '+_T_('Fermé'):'');
  let body='';
  if(adm)body='<div class="vrow"><small>'+(x.mode==='q'?escA(x.a)+' : '+x.na+' · '+escA(x.b)+' : '+x.nb:'👍 '+x.n)+'</small><select data-st="'+x.id+'">'+['open','planned','done','closed'].map(s=>'<option value="'+s+'"'+(s===x.st?' selected':'')+'>'+({open:_T_('Ouvert'),planned:_T_('Prévu'),done:_T_('Fait'),closed:_T_('Fermé')})[s]+'</option>').join('')+'</select><button class="warn" data-del="'+x.id+'">🗑</button></div>';
- else if(x.mode==='q')body=['a','b'].map(k=>'<button class="vch'+(x.me===k?' on':'')+'"'+(x.st==='open'?' data-v="'+x.id+'" data-c="'+k+'"':' disabled')+'><span>'+k.toUpperCase()+' · '+escA(x[k])+'</span><b>'+vpct(x,k)+' %</b><i style="width:'+vpct(x,k)+'%"></i></button>').join('');
+ else if(x.mode==='q'){const med=x.ma||x.mb;body=['a','b'].map(k=>(med?'<div>'+vMed(x['m'+k]):'')+'<button class="vch'+(x.me===k?' on':'')+'"'+(x.st==='open'?' data-v="'+x.id+'" data-c="'+k+'"':' disabled')+'><span>'+k.toUpperCase()+' · '+escA(x[k])+'</span><b>'+vpct(x,k)+' %</b><i style="width:'+vpct(x,k)+'%"></i></button>'+(med?'</div>':'')).join('');if(med)body='<div class="vq2'+(x.ma&&x.mb?'':' one')+'">'+body+'</div>'}
  else body='<button class="vch vrx'+(x.me?' on':'')+'"'+(x.st==='open'?' data-v="'+x.id+'" data-c="r"':' disabled')+'><span>👍 '+_T_('J’aime')+'</span><b>'+x.n+'</b></button>';
  return '<div class="vcard"><small>'+(x.mode==='q'?_T_('❓ QUESTION'):_T_('✨ IDÉE'))+' '+tags+'</small><div class="vq">'+escA(x.title)+'</div>'+(x.desc?'<small class="vd">'+escA(x.desc)+'</small>':'')+body+'</div>'}).join(''):'<p>'+_T_('Aucun vote pour l’instant.')+'</p>';
 const voteOnline=()=>G.social.online&&G.social.online();
@@ -1719,16 +1843,27 @@ function voteModal(){const d=admBox(_T_('<h3>🗳️ Vote des mises à jour</h3>
  const m=$('adm-m'),L=$('adm-l'),o=voteOnline();const show=r=>{if(!L.isConnected)return;if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));if(!L.querySelector('.vcard'))L.textContent='';return}L.innerHTML=voteRows(r.list,false)};
  if(!o){L.textContent=_T_('Connecte-toi dans Social d’abord.');return}
  o.api('vote',{op:'list'}).then(r=>{show(r);if(r&&r.ok)o.api('vote',{op:'seen'}).then(()=>voteBadge(0))});
- L.addEventListener('click',async e=>{const b=e.target.closest('[data-v]');if(!b)return;b.disabled=true;m.textContent='';const on=b.classList.contains('on'),r=await o.api('vote',{op:on?'unvote':'vote',id:b.dataset.v,c:b.dataset.c});if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));b.disabled=false;return}show(r)})}
+ L.addEventListener('click',async e=>{if(e.target.matches('img.vmd')){window.__showImg(vEsc(e.target.src),1);return}const b=e.target.closest('[data-v]');if(!b)return;b.disabled=true;m.textContent='';const on=b.classList.contains('on'),r=await o.api('vote',{op:on?'unvote':'vote',id:b.dataset.v,c:b.dataset.c});if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));b.disabled=false;return}show(r)})}
 window.__voteOpen=()=>voteModal();
-function admVoteModal(){const d=admBox(_T_('<h3>🗳️ Nouvelle publication</h3><label>Titre<input id="adm-t" maxlength="80" placeholder="Quel jeu veux-tu en premier ?"></label><label>Détail (facultatif)<input id="adm-d" maxlength="200"></label><label>Mode du vote<select id="adm-k"><option value="q">❓ Question (2 choix)</option><option value="r">👍 1 réaction</option></select></label><div id="adm-ab"><label>Choix A<input id="adm-a" maxlength="40" placeholder="Jeu de cartes"></label><label>Choix B<input id="adm-b" maxlength="40" placeholder="Jeu de course"></label></div><label>Notifier les joueurs<select id="adm-n"><option value="1">🔔 Oui</option><option value="0">Non</option></select></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Publier</button></div><h4 style="margin:14px 0 2px">Publications</h4><div class="aitl" id="adm-l">…</div>'));if(!d)return;
+// envoie la photo (réduite) ou la vidéo d'un choix, et renvoie son adresse ; un fichier déjà envoyé n'est pas renvoyé
+async function voteUp(f,pc){if(f.twkU)return f.twkU;const v=/^video\//.test(f.type||''),non=t=>{throw new Error(t)};
+ if(v){if(f.size>95e6)non(_T_('Vidéo trop lourde')+' : '+_T_('100 Mo maximum. Filme une vidéo plus courte.'));if(await vidDur(f)>125)non(_T_('Vidéo trop longue')+' : '+_T_('2 minutes maximum.'))}
+ const d=v?f:await shrinkImg(f,1080,420000).catch(()=>non(_T_('Image illisible'))),s=await admApi('admvote',{op:'sign',k:v?'v':'i'});if(!s||!s.ok)non((s&&s.error)||_T_('Erreur'));
+ return f.twkU=(await cldSend(s.cloud,s.kind,Object.assign({},s.p,{api_key:s.key,signature:s.sig}),d,pc)).secure_url}
+function admVoteModal(){const d=admBox(_T_('<h3>🗳️ Nouvelle publication</h3><label>Titre<input id="adm-t" maxlength="80" placeholder="Quel jeu veux-tu en premier ?"></label><label>Détail (facultatif)<input id="adm-d" maxlength="200"></label><label>Mode du vote<select id="adm-k"><option value="q">❓ Question (2 choix)</option><option value="r">👍 1 réaction</option></select></label><div id="adm-ab"><label>Choix A<input id="adm-a" maxlength="40" placeholder="Jeu de cartes"></label><div id="adm-ma"></div><label>Choix B<input id="adm-b" maxlength="40" placeholder="Jeu de course"></label><div id="adm-mb"></div></div><label>Notifier les joueurs<select id="adm-n"><option value="1">🔔 Oui</option><option value="0">Non</option></select></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Publier</button></div><h4 style="margin:14px 0 2px">Publications</h4><div class="aitl" id="adm-l">…</div>'));if(!d)return;
  const m=$('adm-m'),L=$('adm-l'),show=r=>{if(!L.isConnected)return;if(!r||!r.ok){m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));return}L.innerHTML=voteRows(r.list,true)};
  const sync=()=>{$('adm-ab').style.display=$('adm-k').value==='q'?'':'none'};$('adm-k').onchange=sync;sync();
+ // une photo ou une vidéo par choix, facultative : elle reste sur le téléphone jusqu'à « Publier »
+ const med={a:null,b:null},mShow=k=>{const f=med[k],box=$('adm-m'+k);
+  if(!f){box.innerHTML='<label class="vmb">'+_T_('📷 Photo ou vidéo')+'<input type="file" accept="image/*,video/*" hidden></label>';box.querySelector('input').onchange=e=>{if(e.target.files[0]){med[k]=e.target.files[0];mShow(k)}};return}
+  const v=/^video\//.test(f.type||''),u=URL.createObjectURL(f);box.innerHTML='<div class="vmp">'+(v?'<video muted playsinline preload="metadata" src="'+u+'#t=0.1"></video>':'<img alt="" src="'+u+'">')+'<button aria-label="'+_T_('Retirer')+'">×</button></div>';box.querySelector('button').onclick=()=>{URL.revokeObjectURL(u);med[k]=null;mShow(k)}};mShow('a');mShow('b');
  admApi('admvote',{op:'list'}).then(show);
  $('adm-go').onclick=async()=>{const t=$('adm-t').value.trim(),mode=$('adm-k').value,a=$('adm-a').value.trim(),b=$('adm-b').value.trim(),notif=$('adm-n').value==='1';if(t.length<3){m.textContent=_T_('⚠️ Écris un titre.');return}if(mode==='q'&&(!a||!b)){m.textContent=_T_('⚠️ Écris les deux choix A et B.');return}
-  const go=$('adm-go');go.disabled=true;m.textContent=_T_('Envoi…');const r=await admApi('admvote',{op:'add',title:t,desc:$('adm-d').value.trim(),mode,a,b,notif});
+  const go=$('adm-go'),q={op:'add',title:t,desc:$('adm-d').value.trim(),mode,a,b,notif};go.disabled=true;m.textContent=_T_('Envoi…');
+  try{if(mode==='q')for(const k of ['a','b'])if(med[k])q['m'+k]=await voteUp(med[k],p=>{m.textContent=_T_('Envoi…')+' '+k.toUpperCase()+' · '+p+' %'})}catch(x){m.textContent='❌ '+x.message;go.disabled=false;return}
+  const r=await admApi('admvote',q);
   if(r&&r.ok){let sent=0;if(notif){let page='';for(let i=0;i<60;i++){const p=await admApi('admvote',{op:'notify',id:r.id,page});if(!p||!p.ok)break;sent+=p.sent||0;page=p.next;if(!page)break}}
-   ['adm-t','adm-d','adm-a','adm-b'].forEach(i=>$(i).value='');m.textContent='✅ '+(notif?_T_('Publié · notif envoyée à ')+sent+_T_(' appareils'):_T_('Publié'));chord([523,659,784,1047],70,.12)}else m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));go.disabled=false;show(r)};
+   ['adm-t','adm-d','adm-a','adm-b'].forEach(i=>$(i).value='');med.a=med.b=null;mShow('a');mShow('b');m.textContent='✅ '+(notif?_T_('Publié · notif envoyée à ')+sent+_T_(' appareils'):_T_('Publié'));chord([523,659,784,1047],70,.12)}else m.textContent='❌ '+((r&&r.error)||_T_('Erreur'));go.disabled=false;show(r)};
  L.addEventListener('change',async e=>{const s=e.target.closest('[data-st]');if(s)show(await admApi('admvote',{op:'status',id:s.dataset.st,st:s.value}))});
  L.addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=_T_('Sûr ?');return}b.disabled=true;show(await admApi('admvote',{op:'del',id:b.dataset.del}))})}
 function admTmModal(){const d=admBox(_T_('<h3>🎰 Accès TwikapMaster</h3><p>Seuls les joueurs de cette liste (plus toi et les Co-fondateurs) peuvent jouer à TwikapMaster. Ajoute quelqu’un avec son code ami.</p><label>Code ami ou pseudo<input id="adm-c" maxlength="30" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Vérifier</button></div><h4 style="margin:14px 0 2px">Joueurs invités</h4><div class="aitl" id="adm-l">…</div>'));if(!d)return;
@@ -1768,10 +1903,10 @@ const row=(k,l,d,on)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><
 const link=(k,l,d)=>'<button class="srow" data-set="'+k+'"><span><b>'+l+'</b><small>'+d+'</small></span><em>›</em></button>';
 function render(){root.innerHTML='<div class="setp">'+
  _T_('<h4>Son et sensations</h4>')+row('mute',_T_('Son'),_T_('Bruitages des jeux et de l’accueil'),!mute)+row('msgsnd',_T_('Son des messages'),_T_('Petit bip quand un ami t’écrit'),st.get('msgsnd')!==2)+row('novib',_T_('Vibrations'),_T_('Le téléphone vibre aux moments forts'),st.get('novib')!==1)+row('noshake',_T_('Tremblements d’écran'),_T_('L’écran tremble lors des chocs et explosions'),st.get('noshake')!==1)+
- _T_('<h4>Personnalisation</h4>')+link('lang','🌐 Langue · Language',langName())+link('theme',_T_('🌗 Thème'),themeName())+link('start',_T_('🚪 Écran d’ouverture'),window.__startName?window.__startName():'')+row('nobout',_T_('Contours des boutons'),_T_('Un liseré autour de chaque bouton pour mieux les voir'),st.get('nobout')!==1)+link('chatbg',_T_('🖼 Fond des discussions'),(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['',_T_('Ma photo')])[1])+link('ringtone',_T_('🔔 Sonnerie d’appel'),localStorage.getItem('arc_ringname')||_T_('Son par défaut'))+link('msgtone',_T_('💬 Son des messages'),localStorage.getItem('arc_msgname')||_T_('Son TWIKAP par défaut'))+
+ _T_('<h4>Personnalisation</h4>')+link('lang','🌐 Langue · Language',langName())+link('theme',_T_('🌗 Thème'),themeName())+link('start',_T_('🚪 Écran d’ouverture'),window.__startName?window.__startName():'')+row('nobout',_T_('Contours des boutons'),_T_('Un liseré autour de chaque bouton pour mieux les voir'),st.get('nobout')!==1)+row('bigtxt',_T_('Texte plus grand'),_T_('Agrandit les textes de Social, des discussions et des Paramètres'),st.get('bigtxt')===1)+link('chatbg',_T_('🖼 Fond des discussions'),(BGS.find(x=>x[0]===(localStorage.getItem('arc_chatbg')||'none'))||['',_T_('Ma photo')])[1])+link('ringtone',_T_('🔔 Sonnerie d’appel'),localStorage.getItem('arc_ringname')||_T_('Son par défaut'))+link('msgtone',_T_('💬 Son des messages'),localStorage.getItem('arc_msgname')||_T_('Son TWIKAP par défaut'))+
  _T_('<h4>Compte et amis</h4>')+link('account',_T_('Mon compte'),_T_('Profil, photo, bio, déconnexion'))+row('hideon',_T_('Statut en ligne'),_T_('Tes amis voient quand tu es en ligne et à quoi tu joues'),st.get('hideon')!==1)+link('vote',_T_('🗳️ Vote des mises à jour'),_T_('Dis ce que tu veux voir arriver : contenu, jeux, fonctions'))+link('invite',_T_('Inviter un ami'),_T_('Partage le lien de l’appli'))+(TN?link('fullscreen',_T_('Appels en plein écran'),_T_('Autorise la sonnerie sur l’écran verrouillé, comme un vrai appel')):'')+link('testpush',(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())?_T_('Tester les notifications'):_T_('Activer et tester les notifications'),_T_('T’envoie une notif pour vérifier que tout marche'))+
  (window.__tmRole&&window.__tmRole()?_T_('<h4>🧪 TwikapMaster (test)</h4>')+row('tm',_T_('TwikapMaster (version test)'),_T_('Ajoute le jeu dans la bulle TWIKAP+ · tu fais partie des testeurs'),st.get('tm')!==0)+(st.get('tm')!==0?link('tmopen',_T_('🎰 Ouvrir TwikapMaster'),_T_('Machine à sous et village à construire')):''):'')+_T_('<h4>Appli</h4>')+link('update',_T_('Rechercher une mise à jour'),_T_('Version installée : ')+WEB_VERSION)+link('tips',_T_('Réafficher les astuces'),_T_('Les petites explications au lancement des jeux'))+link('bug',_T_('🐞 Signaler un bug'),_T_('Quelque chose ne marche pas ? Dis-le-nous'))+(STORE?'':link('site',_T_('Site de TWIKAP Arcade'),_T_('Télécharger, installer, questions fréquentes')))+row('stats',_T_('Statistiques anonymes'),_T_('Compte les visites et les jeux lancés (Google Analytics)'),!!(window.TWKStats&&window.TWKStats.choice()==='oui'))+link('cgu',_T_('Conditions d’utilisation'),_T_('Règles de conduite, signalements et sanctions'))+link('privacy',_T_('Confidentialité'),_T_('Données utilisées et suppression du compte'))+(STORE?'':link('kofi',_T_('Soutenir le projet'),_T_('Faire un don sur Ko-fi')))+
- (admKey()?_T_('<h4>Admin</h4>')+link('admflags',_T_('🚩 Signalements'),_T_('Messages et joueurs signalés : classer, rendre muet, bannir'))+link('admbans',_T_('🚫 Sanctions'),_T_('Rendre muet ou bannir avec un code ami, lever une sanction'))+link('admgift',_T_('🎁 Offrir des Éclats'),_T_('Concours : envoie des Éclats à un joueur avec son code ami'))+link('admcontest',_T_('📣 Annoncer un concours'),_T_('Affiché à tout le monde dans la bulle TWIKAP+'))+link('admfx',_T_('⚜️ Droit Fondateur'),_T_('Événement : autorise un joueur à acheter les objets Fondateur'))+link('admcofo','👑 Co-fondateur',_T_('Donne (ou retire) toute la collection Co-fondateur à un joueur'))+link('admvote',_T_('🗳️ Idées à voter'),_T_('Ajoute et gère les propositions du vote des joueurs'))+link('admtm',_T_('🎰 Accès TwikapMaster'),_T_('Choisis qui peut jouer à TwikapMaster avec son code ami'))+link('admunl',_T_('💳 Options payantes'),_T_('Offrir ou retirer une option payante (écran d’ouverture, sans pub…) avec un code ami, en choisissant la quantité'))+link('admstats',_T_('📊 Statistiques des joueurs'),_T_('Comptes créés, nouveaux, en ligne, venus aujourd’hui'))+link('admitem',_T_('🗑️ Retirer un objet'),_T_('Enlève un seul objet de la boutique à un joueur'))+link('admreset',_T_('🧹 Réinitialiser un joueur'),_T_('Remet à zéro ses Éclats et ses achats de la boutique'))+link('admrec',_T_('🏆 Effacer les records d’un tricheur'),_T_('Records et victoires à zéro, il ne peut plus en publier'))+link('admbn',_T_('📢 Bandeau pub'),bnTxt()+_T_(' · natif ')+(window.__nb||'?'))+row('unitytest',_T_('🧪 Pubs Unity en mode test'),_T_('Pubs de démonstration sur ce téléphone (elles ne rapportent rien), pour vérifier le bandeau. Ferme et rouvre l’appli après.'),uTest())+link('admoff',_T_('Retirer l’accès admin'),_T_('Sur ce téléphone seulement')):'')+_T_('<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>')+(confirmWipe?_T_('Appuie encore pour confirmer'):_T_('Effacer mes records sur ce téléphone'))+_T_('</b><small>Les scores en ligne restent dans les classements</small></span></button>')+
+ (admKey()?_T_('<h4>Admin</h4>')+link('admflags',_T_('🚩 Signalements'),_T_('Messages et joueurs signalés : classer, rendre muet, bannir'))+link('admbans',_T_('🚫 Sanctions'),_T_('Rendre muet ou bannir avec un code ami, lever une sanction'))+link('admgift',_T_('🎁 Offrir des Éclats'),_T_('Concours : envoie des Éclats à un joueur avec son code ami'))+link('admcontest',_T_('📣 Annoncer un concours'),_T_('Affiché à tout le monde dans la bulle TWIKAP+'))+link('admfx',_T_('⚜️ Droit Fondateur'),_T_('Événement : autorise un joueur à acheter les objets Fondateur'))+link('admcofo','👑 Co-fondateur',_T_('Donne (ou retire) toute la collection Co-fondateur à un joueur'))+link('admvote',_T_('🗳️ Idées à voter'),_T_('Ajoute et gère les propositions du vote des joueurs'))+link('admtm',_T_('🎰 Accès TwikapMaster'),_T_('Choisis qui peut jouer à TwikapMaster avec son code ami'))+link('admunl',_T_('💳 Options payantes'),_T_('Offrir ou retirer une option payante (écran d’ouverture, sans pub…) avec un code ami, en choisissant la quantité'))+link('admstats',_T_('📊 Statistiques des joueurs'),_T_('Comptes créés, nouveaux, en ligne, venus aujourd’hui'))+link('admcrash',_T_('💥 Plantages'),_T_('Erreurs de l’appli chez les joueurs'))+link('admitem',_T_('🗑️ Retirer un objet'),_T_('Enlève un seul objet de la boutique à un joueur'))+link('admreset',_T_('🧹 Réinitialiser un joueur'),_T_('Remet à zéro ses Éclats et ses achats de la boutique'))+link('admrec',_T_('🏆 Effacer les records d’un tricheur'),_T_('Records et victoires à zéro, il ne peut plus en publier'))+link('admbn',_T_('📢 Bandeau pub'),bnTxt()+_T_(' · natif ')+(window.__nb||'?'))+row('unitytest',_T_('🧪 Pubs Unity en mode test'),_T_('Pubs de démonstration sur ce téléphone (elles ne rapportent rien), pour vérifier le bandeau. Ferme et rouvre l’appli après.'),uTest())+link('admoff',_T_('Retirer l’accès admin'),_T_('Sur ce téléphone seulement')):'')+_T_('<h4>Zone sensible</h4><button class="srow danger" data-set="wipe"><span><b>')+(confirmWipe?_T_('Appuie encore pour confirmer'):_T_('Effacer mes records sur ce téléphone'))+_T_('</b><small>Les scores en ligne restent dans les classements</small></span></button>')+
  _T_('<p class="mut tiny center" data-set="ver">TWIKAP Arcade · version ')+WEB_VERSION+'</p></div>'}
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b)return;const k=b.dataset.set;snd(500,.03,'triangle',.03);
  if(k!=='wipe')confirmWipe=0;
@@ -1781,6 +1916,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='tmopen'){if(window.__tmOpen)window.__tmOpen();return}
   else if(k==='nobout'){st.set('nobout',st.get('nobout')===1?0:1);document.documentElement.classList.toggle('nobout',st.get('nobout')===1)}
  else if(k==='novib'){st.set('novib',st.get('novib')===1?0:1);buzz(40)}
+ else if(k==='bigtxt'){st.set('bigtxt',st.get('bigtxt')===1?0:1);document.documentElement.classList.toggle('bigtxt',st.get('bigtxt')===1)}
  else if(k==='noshake'){st.set('noshake',st.get('noshake')===1?0:1)}
  else if(k==='hideon'){st.set('hideon',st.get('hideon')===1?0:1);window.__presReconnect&&window.__presReconnect()}
  else if(k==='account'){openApp('social');G.social.goTab&&G.social.goTab('me');return}
@@ -1808,6 +1944,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  else if(k==='admrec'){admReset(1);return}
  else if(k==='admitem'){admItem();return}
  else if(k==='admstats'){admStats();return}
+ else if(k==='admcrash'){admCrash();return}
  else if(k==='admbn'){const am=amod(),L=am&&am.bannerLog?am.bannerLog():[];admBox(_T_('<h3>📢 Bandeau pub</h3>')+'<p><b>'+escA(bnTxt())+'</b><br><small>'+_T_('natif ')+escA(window.__nb||'?')+'</small></p>'+(L.length?'<p class="mut tiny">'+L.map(escA).join('<br>')+'</p>':'')+_T_('<p class="mut tiny">Le bandeau s’affiche sur l’accueil, les menus et TwikapMaster. « échec » avec « No fill » : Unity n’a pas de pub à montrer pour l’instant, l’appli réessaie toute seule.</p>')+'<button class="out" data-x>'+_T_('Fermer')+'</button>');return}
  else if(k==='unitytest'){const on=!uTest();try{if(on)localStorage.setItem('twk_unity_test','1');else localStorage.removeItem('twk_unity_test')}catch(_){}notify(_T_('🧪 Mode test Unity'),on?_T_('Activé. Ferme complètement l’appli puis rouvre-la : le bandeau montrera une pub de démonstration Unity.'):_T_('Désactivé. Ferme complètement l’appli puis rouvre-la pour revenir aux vraies pubs.'))}
  else if(k==='admflags'){admFlags();return}
@@ -1841,11 +1978,12 @@ const ICONS={
  tong:[_T_('Tongkitong'),'#0ea5e9','<rect y="40" width="58" height="18" fill="#f1d39a"/><path d="M29 8c9 0 12 9 10 18s4 14 2 20-20 6-24 0 3-12 2-20S20 8 29 8z" fill="#ff3d7f"/><path d="M29 16 L20 30 M29 16 L38 30" stroke="#00d1ff" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="34" r="3.4" fill="#fff"/><circle cx="34" cy="34" r="3.4" fill="#fff"/><circle cx="24.5" cy="34.5" r="1.6" fill="#111"/><circle cx="34.5" cy="34.5" r="1.6" fill="#111"/><path d="M23 41q6 4 12 0" stroke="#5a0020" stroke-width="2" fill="none"/>'],
  carnage:[_T_('Carnage'),'#1c0a0a','<defs><linearGradient id="cg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs><path d="M10 40 Q14 18 22 28 Q24 12 32 24 Q38 10 44 30 Q50 22 48 40Z" fill="url(#cg1)" opacity=".9"/><path d="M8 44 L14 36 H40 L50 42 V48 H8Z" fill="#111"/><path d="M18 37 L22 31 H34 L38 37Z" fill="#333"/><circle cx="17" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/><circle cx="42" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/>'],
  race:[_T_('Bolide'),'#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/><circle cx="28" cy="18" r="4" fill="#023e8a"/>']};
-const ORDER=[[_T_('Bonus'),['wheel']],[_T_('Arcade'),['snake','g2048','blocs','space']],[_T_('Jeux'),['bblast','arrows','potions','lizard','race','plat','p4']],['3D',['carnage','tong']]];
+const ORDER=[[_T_('Bonus'),['wheel','jour']],['3D',['carnage','tong']],[_T_('Arcade'),['snake','g2048','blocs','space']],[_T_('Jeux'),['bblast','arrows','potions','lizard','race','plat','p4']]];
 const FLAT=ORDER.flatMap(o=>o[1]);let hsel=0;
 const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[1].slice(i,i+4));return r});
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
-$('launcher').innerHTML='<div class="status"><span id="clk"></span><span>TWIKAP</span></div>'+ORDER.map(([t,ids,sep])=>'<div class="sect'+(sep?' sep':'')+'">'+t+'</div><div class="grid">'+ids.map(id=>{const [n]=ICONS[id];return '<button class="ico" data-open="'+id+'"><img src="ui/ic-'+id+'.webp" alt="" decoding="sync">'+(id==='social'?'<b id="sbadge" class="bdg"></b>':id==='wheel'?'<b id="wbadge" class="bdg"></b>':'')+n+'</button>'}).join('')+'</div>').join('');
+$('launcher').innerHTML='<div class="status"><span id="clk"></span><span>TWIKAP</span></div>'+ORDER.map(([t,ids,sep])=>'<div class="sect'+(sep?' sep':'')+'">'+t+'</div><div class="grid">'+ids.map(id=>{if(id==='jour')return '<button class="ico jrt" data-open="jour"></button>';const [n]=ICONS[id];return '<button class="ico" data-open="'+id+'"><img src="ui/ic-'+id+'.webp" alt="" decoding="sync">'+(id==='social'?'<b id="sbadge" class="bdg"></b>':id==='wheel'?'<b id="wbadge" class="bdg"></b>':'')+n+'</button>'}).join('')+'</div>').join('');
+window.__jourTuile&&window.__jourTuile(); // tuile « Partie du jour » (idees.js)
 function clock(){const d=new Date();$('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}clock();setInterval(clock,20000);
 function markSel(){document.querySelectorAll('.ico').forEach(b=>{const on=b.dataset.open===FLAT[hsel];b.classList.toggle('sel',on);if(on)try{b.scrollIntoView({block:'nearest'})}catch(_){}})}
 
@@ -1873,10 +2011,10 @@ area.addEventListener('pointerup',e=>{if(!cur)return;const gg=G[cur];if(gg.pd){i
  send(k)})}
 document.querySelectorAll('.pad [data-k]').forEach(btn=>{
  const k=btn.dataset.k;let t1,t2;const stop=()=>{clearTimeout(t1);clearInterval(t2)};
- btn.addEventListener('pointerdown',e=>{e.preventDefault();stop();send(k);
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();stop();btn._a=!cur&&k==='a';if(btn._a)return;send(k); // accueil : A agit au relâchement, sinon le même appui touche la fenêtre qui s'ouvre
   if(cur==='blocs'&&(k==='left'||k==='right'||k==='down'))t1=setTimeout(()=>{t2=setInterval(()=>send(k),55)},170)});
  for(const v of['pointerup','pointerleave','pointercancel'])btn.addEventListener(v,stop);
- btn.addEventListener('click',e=>{if(e.detail===0)send(k)})});
+ btn.addEventListener('click',e=>{if(e.detail===0||btn._a){btn._a=false;send(k)}})});
 for(const bar of [$('xb'),$('xb2')]){
  bar.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');if(!b||!cur)return;e.preventDefault();const k=b.dataset.k;
   if('hold' in b.dataset){send(k+'+');try{b.setPointerCapture(e.pointerId)}catch(_){}const up=()=>{send(k+'-');b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',up)};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}else send(k)});
@@ -1887,19 +2025,22 @@ if(STORE)$('a-don').style.display='none';$('a-don').addEventListener('click',()=
 function webFS(on,land){try{if(on){const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(()=>{if(land&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}).catch(()=>{})}else{try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}catch(e){}}
 window.__gameMode=(on,land)=>gameMode(on,land);
 function gameMode(on,land){if(TN){TN.gameMode({on,landscape:!!land}).catch(()=>webFS(on,land))}else webFS(on,land)}
-function openC3d(join){if(window.__c3dBack&&!join)return;snd(520,.06,'triangle',.04,200);gameMode(true,true);window.__presAct&&window.__presAct(_T_('Carnage'));const so=window.__socOnline&&window.__socOnline();import('./games/carnage/index.js').then(m=>{if(window.__c3dBack&&join){/* déjà ouvert */}m.launch({name:(window.__myName&&window.__myName())||_T_('Moi'),sound:!mute,join,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:w=>{if(w>(st.get('carnage')||0)){st.set('carnage',w);if(syncHook)syncHook('carnage',w)}},net:so?{token:()=>so.idToken(),url:()=>so.pushBase()}:null,friends:()=>window.__socFriends?window.__socFriends():[],invite:(id,code)=>{if(!so)return;so.push('race',id,{code});if(so.sendInvite&&window.__myUid)so.sendInvite(window.__myUid(),id,'c3',code,_T_('🏁 Je t’invite sur Carnage ! Salon ')+code).catch(()=>{})},daily:so?{me:()=>window.__myUid&&window.__myUid(),get:day=>so.getDaily(day),put:(day,t)=>so.putDaily(day,window.__myUid(),(window.__myName&&window.__myName())||_T_('Moi'),t)}:null})}).catch(e=>{gameMode(false);notify(_T_('Carnage'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
-function openTong(){if(window.__tkBack)return;snd(520,.06,'triangle',.04,200);gameMode(true,false);window.__presAct&&window.__presAct(_T_('Tongkitong'));import('./games/tong/index.js').then(m=>m.launch({sound:!mute,onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:v=>{if(v>(st.get('tong')||0)){st.set('tong',v);if(syncHook)syncHook('tong',v)}}})).catch(e=>{gameMode(false);notify(_T_('Tongkitong'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
-const SCN={wheel:_T_('Roue'),shop:_T_('Boutique'),carnage:_T_('Carnage'),tong:_T_('Tongkitong'),social:_T_('Social'),settings:_T_('Paramètres')};
-function trkScreen(id){try{window.TWKStats.screen(SCN[id]||(G[id]&&G[id].title)||id,id)}catch(_){}}
-function openApp(id){if(id==='social'&&cur!=='social'&&window.__wheelAuto)window.__wheelAuto();if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
+let c3T=0;
+function openC3d(join){if(window.__c3dBack&&!join)return;c3T=c3T||Date.now();snd(520,.06,'triangle',.04,200);gameMode(true,true);window.__presAct&&window.__presAct(_T_('Carnage'));const so=window.__socOnline&&window.__socOnline();import('./games/carnage/index.js').then(m=>{if(window.__c3dBack&&join){/* déjà ouvert */}m.launch({name:(window.__myName&&window.__myName())||_T_('Moi'),sound:!mute,join,fin:(el,v)=>window.__fin3d&&window.__fin3d(el,'carnage',v),onExit:()=>{gameMode(false);window.__presAct&&window.__presAct('')},onScore:w=>{const r=rt.carnage||(rt.carnage=[0,st.get('carnage')]);r[0]+=(Date.now()-c3T)/1000;c3T=Date.now();js('arc_rt',rt);if(w>(st.get('carnage')||0)){rtRec('carnage',w,r[0],r[1]);st.set('carnage',w);if(syncHook)syncHook('carnage',w)}},net:so?{token:()=>so.idToken(),url:()=>so.pushBase()}:null,friends:()=>window.__socFriends?window.__socFriends():[],invite:(id,code)=>{if(!so)return;so.push('race',id,{code});if(so.sendInvite&&window.__myUid)so.sendInvite(window.__myUid(),id,'c3',code,_T_('🏁 Je t’invite sur Carnage ! Salon ')+code).catch(()=>{})},daily:so?{me:()=>window.__myUid&&window.__myUid(),get:day=>so.getDaily(day),put:(day,t)=>so.putDaily(day,window.__myUid(),(window.__myName&&window.__myName())||_T_('Moi'),t)}:null})}).catch(e=>{gameMode(false);notify(_T_('Carnage'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
+function openTong(){if(window.__tkBack)return;const t0=Date.now();snd(520,.06,'triangle',.04,200);gameMode(true,false);window.__presAct&&window.__presAct(_T_('Tongkitong'));import('./games/tong/index.js').then(m=>m.launch({sound:!mute,fin:(el,v)=>window.__fin3d&&window.__fin3d(el,'tong',v),onExit:()=>{gameMode(false);window.__quitte&&window.__quitte('tong');window.__presAct&&window.__presAct('')},onScore:v=>{if(v>(st.get('tong')||0)){rtRec('tong',v,(Date.now()-t0)/1000,0);st.set('tong',v);if(syncHook)syncHook('tong',v)}}})).catch(e=>{gameMode(false);notify(_T_('Tongkitong'),_T_('Chargement impossible : ')+(e&&e.message||e))})}
+const SCN={jour:_T_('Partie du jour'),wheel:_T_('Roue'),shop:_T_('Boutique'),carnage:_T_('Carnage'),tong:_T_('Tongkitong'),social:_T_('Social'),settings:_T_('Paramètres')};
+window.__twkV=WEB_VERSION;
+addEventListener('resize',()=>{if(cur&&G[cur]&&G[cur].app)fondPage(cur,$('appv'))});
+function trkScreen(id){window.__twkEcran=id;try{window.TWKStats.screen(SCN[id]||(G[id]&&G[id].title)||id,id)}catch(_){}}
+function openApp(id){if(id==='social'&&cur!=='social'&&window.__wheelAuto)window.__wheelAuto();if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='jour'){if(window.__jourOuvre)window.__jourOuvre();return}if(window.__ouvre)window.__ouvre(id);if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();if(cur&&window.__quitte)window.__quitte(cur);cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':/^\W{1,3}$/u.test(l)?' class="ico"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
- if(g.app){$('appv').hidden=false;$('appv').dataset.app=id;$('atitle').textContent=g.title;msgHome=$('astage');msgHome.appendChild(msgEl);$('xb2').innerHTML=bars;$('xb').innerHTML='';document.body.style.overflow='hidden'}
+ if(g.app){$('appv').hidden=false;$('appv').dataset.app=id;$('atitle').textContent=g.title;msgHome=$('astage');msgHome.appendChild(msgEl);$('xb2').innerHTML=bars;$('xb').innerHTML='';document.body.style.overflow='hidden';fondPage(id,$('appv'))}
  else{$('appv').hidden=true;$('app').classList.remove('homeM');msgHome=scr;scr.appendChild(msgEl);$('xb').innerHTML=bars;$('xb2').innerHTML='';$('ctitle').textContent=g.title;document.body.style.overflow=''}
  $('app').classList.toggle('nopad',g.ctrl!=='pad');$('al').textContent=g.labels[0];$('bl').textContent=g.labels[1];
  paint();hud();helpOnce(id,g.title,g.help)}
-function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('accueil');if(cur&&G[cur].leave)G[cur].leave();cur=null;$('appv').hidden=true;document.body.style.overflow='';
+function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('accueil');if(cur&&G[cur].leave)G[cur].leave();if(cur&&window.__quitte)window.__quitte(cur);cur=null;fondPage('',$('appv'));$('appv').hidden=true;document.body.style.overflow='';
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));msgHome=scr;scr.appendChild(msgEl);paint();
  $('app').classList.add('homeM');$('app').classList.remove('nopad');$('ctitle').textContent=_T_('Jeux');$('back1').textContent=_T_('◀ Social');$('xb').innerHTML='';$('al').textContent=_T_('jouer');$('bl').textContent=_T_('social');
  markSel();snd(330,.06,'triangle',.04);if(started)helpOnce('home',_T_('Choisis un jeu'),HOME_HELP)}
@@ -1954,7 +2095,10 @@ document.querySelectorAll('canvas:not([data-own])').forEach(hiDPI);
 for(const id in G){cur=id;G[id].reset()}cur=null;
 G.snake.title=_T_('Snake');G.g2048.title='2048';G.blocs.title=_T_('Blocs');
 goHome();
-let updBusy=false;function endSplash(){if(updBusy&&performance.now()<20000){setTimeout(endSplash,300);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,3000);
+// écran de lancement : il s'ouvre dès que tout est prêt (0,9 s au moins). On attend la réponse du contrôle de mise à jour (Android) et du compte, 3 s au plus ;
+// pendant une mise à jour, il reste affiché.
+let updBusy=false,updVu=!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+function endSplash(){const t=performance.now();if((updBusy&&t<20000)||(t<3000&&(t<900||!updVu||(t<2200&&G.social.state()==='load')))){setTimeout(endSplash,100);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,100);
 let bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e});
 function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
@@ -2028,11 +2172,11 @@ function updateBanner(force,nm,go){let b=$('upd');if(!b){b=document.createElemen
  addEventListener('resize',mark);document.addEventListener('focusout',e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName))later(160)},true);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)later(500)});later(1500)})();
 if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-initNative({webVersion:WEB_VERSION,toast,updateBanner,notify:(t,x)=>setTimeout(()=>notify(t,x),Math.max(0,3600-performance.now())),canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(window.__ovBack&&window.__ovBack())return true;if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
+initNative({webVersion:WEB_VERSION,checked(){updVu=true},toast,updateBanner,notify:(t,x)=>{const z=()=>$('splash')?setTimeout(z,300):notify(t,x);z()},canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(window.__ovBack&&window.__ovBack())return true;if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&G[cur]&&G[cur].bg)try{G[cur].bg()}catch(_){}});
 // bandeau « statistiques anonymes » : une seule fois, hors des jeux, quand aucune fenêtre n'est ouverte
 setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);
 let last=performance.now();
-function loop(t){const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}requestAnimationFrame(loop)}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}}
 requestAnimationFrame(loop);
 }

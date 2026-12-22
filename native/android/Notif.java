@@ -36,8 +36,7 @@ public class Notif {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CH_RING) == null) {
-            NotificationChannel ch = new NotificationChannel(CH_RING, "Appels (sonnerie)", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Sonnerie quand un ami t'appelle");
+            NotificationChannel ch = new NotificationChannel(CH_RING, Textes.t(c, Textes.CANAL_APPELS), NotificationManager.IMPORTANCE_HIGH);
             Uri ring = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
             ch.setSound(ring, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
@@ -49,15 +48,13 @@ public class Notif {
         Uri chime = Uri.parse("android.resource://" + c.getPackageName() + "/raw/twikap");
         AudioAttributes na = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         if (nm.getNotificationChannel(CH_MSG) == null) {
-            NotificationChannel ch = new NotificationChannel(CH_MSG, "Messages", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Messages de tes amis");
+            NotificationChannel ch = new NotificationChannel(CH_MSG, Textes.t(c, Textes.CANAL_MESSAGES), NotificationManager.IMPORTANCE_HIGH);
             ch.setSound(chime, na);
             ch.enableVibration(true);
             nm.createNotificationChannel(ch);
         }
         if (nm.getNotificationChannel(CH_SOCIAL) == null) {
-            NotificationChannel ch = new NotificationChannel(CH_SOCIAL, "TWIKAP (amis, infos)", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Demandes d'ami et infos de l'appli");
+            NotificationChannel ch = new NotificationChannel(CH_SOCIAL, Textes.t(c, Textes.CANAL_AMIS), NotificationManager.IMPORTANCE_HIGH);
             ch.setSound(chime, na);
             nm.createNotificationChannel(ch);
         }
@@ -83,7 +80,7 @@ public class Notif {
         if (callId == null) return;
         channels(c);
         int id = idFor("call" + callId);
-        if (name == null || name.isEmpty()) name = "Un ami";
+        if (name == null || name.isEmpty()) name = Textes.t(c, Textes.AMI);
         PendingIntent answer = PendingIntent.getActivity(c, id + 1, openApp(c, "answer", from, callId), flags(false));
         PendingIntent full = PendingIntent.getActivity(c, id + 2, openApp(c, "incoming", from, callId), flags(false));
         Intent d = new Intent(c, NotifActionReceiver.class).setAction("twk.decline")
@@ -93,7 +90,7 @@ public class Notif {
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_RING)
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle(name)
-            .setContentText(video ? "Appel vidéo TWIKAP" : "Appel TWIKAP")
+            .setContentText(Textes.t(c, video ? Textes.APPEL_VIDEO : Textes.APPEL))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -114,21 +111,21 @@ public class Notif {
     static void showMsg(Context c, String from, String name, String text, boolean mine) {
         if (from == null) return;
         channels(c);
-        if (name == null || name.isEmpty()) name = "Un ami";
+        if (name == null || name.isEmpty()) name = Textes.t(c, Textes.AMI);
         List<String[]> h = history.get(from);
         if (h == null) { h = new ArrayList<>(); history.put(from, h); }
         h.add(new String[]{mine ? "" : name, text == null ? "" : text});
         while (h.size() > 8) h.remove(0);
         int id = idFor("msg" + from);
-        Person me = new Person.Builder().setName("Moi").build();
+        Person me = new Person.Builder().setName(Textes.t(c, Textes.MOI)).build();
         NotificationCompat.MessagingStyle st = new NotificationCompat.MessagingStyle(me);
         long now = System.currentTimeMillis();
         for (String[] m : h) st.addMessage(m[1], now, m[0].isEmpty() ? null : new Person.Builder().setName(m[0]).build());
-        RemoteInput ri = new RemoteInput.Builder("twk_reply").setLabel("Répondre à " + name).build();
+        RemoteInput ri = new RemoteInput.Builder("twk_reply").setLabel(Textes.t(c, Textes.REPONDRE_A).replace("%s", name)).build();
         Intent r = new Intent(c, NotifActionReceiver.class).setAction("twk.reply")
             .putExtra("twk_from", from).putExtra("twk_name", name);
         PendingIntent rp = PendingIntent.getBroadcast(c, id + 1, r, flags(true));
-        NotificationCompat.Action reply = new NotificationCompat.Action.Builder(android.R.drawable.ic_menu_send, "Répondre", rp)
+        NotificationCompat.Action reply = new NotificationCompat.Action.Builder(android.R.drawable.ic_menu_send, Textes.t(c, Textes.REPONDRE), rp)
             .addRemoteInput(ri).setAllowGeneratedReplies(true)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).build();
         PendingIntent open = PendingIntent.getActivity(c, id + 2, openApp(c, "chat", from, null), flags(false));

@@ -1,4 +1,4 @@
-import { t as _T_ } from '../../i18n.js';
+import { t as _T_, LANG } from '../../i18n.js';
 // CARNAGE — course de combat 3D (plein écran paysage)
 import * as THREE from 'three';
 import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
@@ -17,6 +17,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Lensflare, LensflareElement } from 'three/examples/jsm/objects/Lensflare.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
+// images Blender (c3d/) : photo de la voiture, icône d'arme ou d'amélioration ; si l'image manque, le texte de secours s'affiche
+const IMG = (import.meta.env && import.meta.env.BASE_URL || './') + 'c3d/';
+const photo = (id, k = 'c3ph') => '<img class="' + k + '" src="' + IMG + 'v-' + id + '.webp" alt="" draggable="false">';
+const icone = (id, sec = '') => '<img class="c3ic" src="' + IMG + 'i-' + id + '.webp" alt="' + sec + '" draggable="false">';
 const fmt = n => Math.round(n).toLocaleString((window.__loc||'fr-FR'));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -26,6 +30,8 @@ const GRADE = {
   fragmentShader: 'uniform sampler2D tDiffuse;uniform float t,sp,hit;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec2 d0=vUv-vec2(.5,.55);float rr=length(d0);vec4 c=texture2D(tDiffuse,vUv);if(sp>.01){float k=sp*smoothstep(.12,.7,rr)*.045;vec3 acc=c.rgb;for(int i=1;i<6;i++){acc+=texture2D(tDiffuse,vUv-d0*k*float(i)/5.).rgb;}c.rgb=acc/6.;float ca=sp*rr*.006;c.r=mix(c.r,texture2D(tDiffuse,vUv+d0*ca).r,.7);c.b=mix(c.b,texture2D(tDiffuse,vUv-d0*ca).b,.7);}vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,1.12);col=(col-.5)*1.06+.5;col*=vec3(1.03,1.,.96);vec2 d=vUv-.5;col*=1.-dot(d,d)*.9;col=mix(col,vec3(.9,.05,.02),hit*smoothstep(.25,.75,rr)*.6);col+=(h(vUv*vec2(1920.,1080.)+t)-.5)*.025;gl_FragColor=vec4(col,c.a);}',
 };
 function flareTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.2, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+// place dans la course : « 3e » en français, « #3 » ailleurs
+const rang = n => (LANG === 'fr' ? n + (n === 1 ? 'er' : 'e') : '#' + n);
 export function launch(ctx = {}) {
   const save = loadSave();
   const sound = ctx.sound !== false;
@@ -41,6 +47,7 @@ export function launch(ctx = {}) {
   // iPhone : marge minimale côté encoche et barre d'accueil, même si le téléphone ne donne pas ses marges
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) rot.classList.add('ios');
   const $ = s => ui.querySelector(s);
+  ui.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.replaceWith(e.target.alt); }, true);
   let alive = true;
 
   // ---------- rendu ----------
@@ -111,7 +118,7 @@ export function launch(ctx = {}) {
     ui.innerHTML = _T_('<div class="c3menu"><div class="c3head"><div class="c3logo">CARNAGE<small>combat · course · apocalypse</small></div>') + money() + '</div>' +
       _T_('<div class="c3grid"><button class="c3big c3hero" data-a="solo">🏁 Course solo</button><button class="c3big" data-a="online">🌐 En ligne</button><button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3day" data-a="daily">📅 Course du jour</button></div>') +
       '<div class="c3chips2">' + chip('musq', '🎵 ' + (save.music === false ? _T_('Off') : 'On')) + chip('steer', '🎮 ' + STEER[save.steer || 'slide']) + (save.steer === 'tilt' ? chip('tiltinv', _T_('⇄ Inverser') + (save.tiltInv ? ' ✓' : '')) : '') + chip('gfx', '⚙ ' + (save.gfx === 'fluide' ? _T_('Fluide') : _T_('Beau'))) + chip('quit', _T_('✕ Quitter')) + '</div>' +
-      '<div class="c3foot">' + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + ' courses · ' + save.wins + _T_(' victoires</div></div>');
+      '<div class="c3foot">' + photo(save.car, 'c3phm') + esc(CARS.find(c => c.id === save.car).name) + ' · ' + save.races + _T_(' courses · ') + save.wins + _T_(' victoires</div></div>');
   }
   const MAP_PRICE = [0, 1500, 3500, 6500, 10000];
   // ----- Course du jour : même carte pour tout le monde, classement au chrono -----
@@ -154,13 +161,13 @@ export function launch(ctx = {}) {
     if (gTab === 'cars') {
       body = '<div class="c3cars">' + CARS.map(c => {
         const own = !!save.cars[c.id], st = carStats(c.id, save.cars[c.id]);
-        return '<div class="c3card' + (c.id === cur ? ' on' : '') + '" data-a="peek" data-v="' + c.id + '"><b>' + c.name + '</b>' + bars(st) +
+        return '<div class="c3card' + (c.id === cur ? ' on' : '') + '" data-a="peek" data-v="' + c.id + '">' + photo(c.id) + '<b>' + c.name + '</b>' + bars(st) +
           (c.id === cur ? _T_('<span class="c3tag">Équipée</span>') : own ? '<button class="c3b" data-a="pick" data-v="' + c.id + _T_('">Choisir</button>') : '<button class="c3b c3buy" data-a="buycar" data-v="' + c.id + '"' + (save.money < c.price ? ' disabled' : '') + '>' + fmt(c.price) + ' $</button>') + '</div>';
       }).join('') + '</div>';
     } else if (gTab === 'up') {
       body = '<div class="c3ups"><p class="c3sub">' + esc(CARS.find(c => c.id === cur).name) + _T_(' : les améliorations restent sur cette voiture.</p>') + UPG.map(u => {
         const l = up[u.id] || 0, cost = u.cost[l];
-        return '<div class="c3row"><div><b>' + u.name + '</b><small>' + u.desc + '</small></div><div class="c3pips">' + [0, 1, 2, 3, 4].map(k => '<i class="' + (k < l ? 'on' : '') + '"></i>').join('') + '</div>' +
+        return '<div class="c3row"><div class="c3wi">' + icone(u.id) + '</div><div><b>' + u.name + '</b><small>' + u.desc + '</small></div><div class="c3pips">' + [0, 1, 2, 3, 4].map(k => '<i class="' + (k < l ? 'on' : '') + '"></i>').join('') + '</div>' +
           (l >= 5 ? _T_('<span class="c3tag">MAX</span>') : '<button class="c3b c3buy" data-a="up" data-v="' + u.id + '"' + (save.money < cost ? ' disabled' : '') + '>' + fmt(cost) + ' $</button>') + '</div>';
       }).join('') + '</div>';
     } else {
@@ -170,7 +177,7 @@ export function launch(ctx = {}) {
         if (!l) act = '<button class="c3b c3buy" data-a="buyw" data-v="' + w.id + '"' + (save.money < w.price ? ' disabled' : '') + '>' + fmt(w.price) + ' $</button>';
         else act = (l < 3 ? '<button class="c3b c3buy" data-a="upw" data-v="' + w.id + '"' + (save.money < wUpCost(w, l) ? ' disabled' : '') + _T_('>Niv ') + (l + 1) + ' · ' + fmt(wUpCost(w, l)) + ' $</button>' : _T_('<span class="c3tag">MAX</span>')) +
           '<button class="c3b' + (eq ? ' c3eq' : '') + '" data-a="eq" data-v="' + w.id + '">' + (eq ? _T_('✓ Équipée') : _T_('Équiper')) + '</button>';
-        return '<div class="c3row"><div class="c3wi">' + w.icon + '</div><div><b>' + w.name + (l ? _T_(' <em>niv ') + l + '</em>' : '') + '</b><small>' + w.desc + '</small></div><div class="c3acts">' + act + '</div></div>';
+        return '<div class="c3row"><div class="c3wi">' + icone(w.id, w.icon) + '</div><div><b>' + w.name + (l ? _T_(' <em>niv ') + l + '</em>' : '') + '</b><small>' + w.desc + '</small></div><div class="c3acts">' + act + '</div></div>';
       }).join('') + '</div>';
     }
     ui.innerHTML = top(_T_('Garage'), 'menu') + '<div class="c3tabs">' + [['cars', _T_('Voitures')], ['up', _T_('Améliorations')], ['w', _T_('Armes')]].map(([k, l]) => '<button class="' + (gTab === k ? 'on' : '') + '" data-a="gtab" data-v="' + k + '">' + l + '</button>').join('') + '</div><div class="c3pane">' + body + '</div>';
@@ -263,7 +270,7 @@ export function launch(ctx = {}) {
       _T_('<button class="c3c c3gas" data-k="gas">GAZ</button>') +
       _T_('<button class="c3c c3brk" data-k="brake">FREIN</button>') +
       _T_('<button class="c3c c3hb" data-k="hand">FREIN<br>À MAIN</button>') +
-      _T_('<button class="c3c c3fire" data-k="fire"><b class="c3wic">⁘</b>TIR</button>') +
+      _T_('<button class="c3c c3fire" data-k="fire"><b class="c3wic"></b>TIR</button>') +
       _T_('<button class="c3c c3boost" data-k="boost">🔥<br>BOOST</button>') +
       '<button class="c3c c3sw" data-a="sw">⇄</button>' +
       '<button class="c3lever" data-a="gear"><i></i><b>D</b><b>R</b></button>' +
@@ -278,7 +285,7 @@ export function launch(ctx = {}) {
     if (m === 'tilt') return _T_('<div class="c3tilt"><div class="c3tbar"><i></i></div><span>PENCHE LE TÉLÉPHONE</span></div>');
     return _T_('<div class="c3steer"><div class="c3knob"></div><span>◀ DIRECTION ▶</span></div>');
   }
-  function setWIcon() { const c = race && race.me(); if (!c) return; const w = c.weapons[c.wi]; const e = $('.c3wic'); if (e && w) e.textContent = WP[w.id].icon; }
+  function setWIcon() { const c = race && race.me(); if (!c) return; const w = c.weapons[c.wi]; const e = $('.c3wic'); if (e && w) e.innerHTML = icone(w.id, WP[w.id].icon); }
 
   // ---------- contrôles tactiles ----------
   function bindControls() {
@@ -354,7 +361,7 @@ export function launch(ctx = {}) {
   function hud() {
     const c = race.me(); if (!c) return;
     const p = $('.c3pos b'); if (!p) return;
-    p.textContent = c.place + (c.place === 1 ? 'er' : 'e');
+    p.textContent = rang(c.place);
     $('.c3lap').textContent = _T_('TOUR ') + Math.max(1, Math.min(LAPS, c.lap)) + '/' + LAPS;
     const t = race.state === 'count' ? 0 : race.time - 3.2; $('.c3time').textContent = Math.floor(Math.max(0, t) / 60) + ':' + (Math.max(0, t) % 60).toFixed(1).padStart(4, '0');
     $('.hp s').style.width = Math.max(0, c.hp / c.stats.hp * 100) + '%'; $('.hp').classList.toggle('low', c.hp < c.stats.hp * .3);
@@ -380,7 +387,7 @@ export function launch(ctx = {}) {
 
   // ---------- résultats ----------
   function showResults() {
-    resultsShown = true;
+    resultsShown = true; window.__ptsFin && window.__ptsFin();
     const res = race.results(), map = MAPS[curMap], meC = race.me(), place = res.indexOf(meC) + 1;
     if (place <= 3) audio.win(); else audio.lose();
     const gain = Math.round((REWARD[place - 1] + meC.kills * 80 + zKills * 25) * map.mult);
@@ -398,9 +405,10 @@ export function launch(ctx = {}) {
       writeSave(save);
       dayHtml = '<div class="c3gain c3dayr">📅 ' + fmtT(ms) + (better ? _T_(' · nouveau record du jour !') : ' · record : ' + fmtT(save.daily.t)) + (first ? _T_('<small>+400 $ première course du jour</small>') : '') + '</div>';
     }
-    ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 VICTOIRE !' : place + 'e place') + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
+    ui.insertAdjacentHTML('beforeend', '<div class="c3res"><h2>' + (place === 1 ? '🏆 ' + _T_('VICTOIRE !') : _T_('{0} place', rang(place))) + '</h2><table>' + res.map((c, k) => '<tr class="' + (c.local ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + esc(c.name) + '</td><td>💥 ' + c.kills + '</td></tr>').join('') + '</table>' +
       dayHtml + '<div class="c3gain">+ ' + fmt(gain) + ' $<small>' + fmt(REWARD[place - 1]) + ' place · ' + meC.kills + ' destructions · ' + zKills + _T_(' zombies · ×') + map.mult + '</small></div>' +
       '<div class="c3row2">' + (net ? _T_('<button class="c3big" data-a="lobby">↩ Retour au salon</button>') : dailyRun ? _T_('<button class="c3big" data-a="daily">📅 Classement</button>') : _T_('<button class="c3big" data-a="again">↻ Rejouer</button>')) + _T_('<button class="c3big" data-a="garage">🔧 Garage</button><button class="c3big c3dim" data-a="menu">Menu</button></div></div>'));
+    if (place === 1 && ctx.fin) ctx.fin(ui.querySelector('.c3res .c3row2'), save.wins);
   }
   function pauseUI() {
     if (race && !net) audio.pause();
@@ -546,7 +554,7 @@ export function launch(ctx = {}) {
   function close() {
     clearTimeout(goT); document.removeEventListener('visibilitychange', onVis); alive = false; stopTilt(); cancelAnimationFrame(raf); disposeScene(); if (net) { net.close(); net = null; }
     removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
-    audio.stop(); renderer.dispose(); root.remove(); document.documentElement.style.background = bg0[0]; document.body.style.background = bg0[1]; window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
+    audio.stop(); renderer.dispose(); renderer.forceContextLoss(); root.remove(); document.documentElement.style.background = bg0[0]; document.body.style.background = bg0[1]; window.__c3dBack = null; window.__c3d = null; ctx.onExit && ctx.onExit();
   }
   window.__c3dBack = back; window.__c3d = { race: () => race, save, close };
   const onVis = () => { if (document.hidden) { if (race && mode === 'race' && !paused && !resultsShown) pauseUI(); audio.pause(); } else if (!race || !paused || net) audio.resume(); };

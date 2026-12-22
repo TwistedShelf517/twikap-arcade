@@ -3,7 +3,7 @@ name: Construire l'appli et le site
 on:
   push:
     branches: [main]
-    # l'appli iPhone a sa propre construction (ios.yml)
+    # l'appli iPhone a sa propre construction, lancée à la main (ios.yml)
     paths-ignore: ['ios/**', 'scripts/patch-ios.mjs', '.github/workflows/ios.yml', 'scripts/ai-art.mjs', '.github/workflows/ai-art.yml']
   workflow_dispatch:
 
@@ -22,12 +22,18 @@ jobs:
     outputs:
       announce: ${{ steps.news.outputs.send }}
       push_url: ${{ steps.worker.outputs.url }}
-    env:
-      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
-      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+
+      # chaque clé n'est donnée qu'à l'étape qui s'en sert ; ici on regarde seulement si elle existe
+      - name: Clés présentes
+        id: cles
+        env:
+          APK: ${{ secrets.KEYSTORE_PASSWORD != '' }}
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          echo "apk=$APK" >> $GITHUB_OUTPUT
+          echo "cf=$CF" >> $GITHUB_OUTPUT
 
       - uses: actions/setup-node@v4
         with:
@@ -50,6 +56,9 @@ jobs:
 
       - name: Installer les dépendances
         run: npm ci
+
+      - name: Tests du serveur et des règles (si l'un rate, rien n'est publié)
+        run: node tests/lance.mjs
 
       - name: Numéros de version
         run: |
@@ -74,28 +83,33 @@ jobs:
       - name: Préparer le projet Android
         run: |
           npx cap add android
-          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b0b14' --splashBackgroundColor '#0b0b14' || echo "Icônes : génération ignorée"
+          npx --yes @capacitor/assets@4.0.0 generate --android --iconBackgroundColor '#0b0b14' --splashBackgroundColor '#0b0b14' || echo "Icônes : génération ignorée"
           npx cap sync android
           node scripts/patch-android.mjs
 
       - name: Clé de signature (secret KEYSTORE_B64)
-        if: env.KEYSTORE_PASSWORD != ''
+        if: steps.cles.outputs.apk == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: bash scripts/keystore.sh
 
       - name: Construire l'APK
-        if: env.KEYSTORE_PASSWORD != ''
+        if: steps.cles.outputs.apk == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace || { echo "Nouvel essai dans 60 s (serveur Maven saturé ?)"; sleep 60; ./gradlew assembleRelease --no-daemon --stacktrace; }
 
       - name: Pas de mot de passe de signature
-        if: env.KEYSTORE_PASSWORD == ''
+        if: steps.cles.outputs.apk != 'true'
         run: echo "::warning::Ajoute le secret KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions) pour fabriquer l'APK. Le site est publié sans APK en attendant."
 
       - name: Assembler le site
+        env:
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
         run: |
           node scripts/make-site.mjs
           {
@@ -106,9 +120,17 @@ jobs:
             if [ -f fingerprints.txt ]; then echo "Empreintes de la clé (à coller dans Firebase) :"; echo '```'; cat fingerprints.txt; echo '```'; fi
           } >> $GITHUB_STEP_SUMMARY
 
+      # avant le serveur : si les règles ne passent pas, tout s'arrête et l'ancienne version reste en ligne (« shell: bash » fait échouer l'étape même derrière « | tee »)
+      - name: Règles de sécurité Firestore
+        shell: bash
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: node scripts/deploy-rules.mjs 2>&1 | tee -a $GITHUB_STEP_SUMMARY
+
       - name: Serveur de notifications (Cloudflare)
         id: worker
-        if: ${{ env.CF_TOKEN != '' }}
+        if: steps.cles.outputs.cf == 'true'
+        shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -117,29 +139,27 @@ jobs:
           UNITY_S2S: ${{ secrets.UNITY_S2S }}
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           CLOUDINARY_SECRET: ${{ secrets.CLOUDINARY_SECRET }}
+          TURN_USER: ${{ secrets.TURN_USER }}
+          TURN_PASS: ${{ secrets.TURN_PASS }}
         working-directory: worker
         run: |
-          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
-          printf '%s' "$FIREBASE_SA" | npx --yes wrangler@4 secret put FIREBASE_SA
-          if [ -n "$BREVO_KEY" ]; then printf '%s' "$BREVO_KEY" | npx --yes wrangler@4 secret put BREVO_KEY; fi
+          npx --yes wrangler@4.176.0 deploy 2>&1 | tee deploy.log
+          printf '%s' "$FIREBASE_SA" | npx --yes wrangler@4.176.0 secret put FIREBASE_SA
+          if [ -n "$BREVO_KEY" ]; then printf '%s' "$BREVO_KEY" | npx --yes wrangler@4.176.0 secret put BREVO_KEY; fi
           # clé secrète des rappels Unity Ads (donnée par le support Unity) : vérifie que la pub a vraiment été regardée
-          if [ -n "$UNITY_S2S" ]; then printf '%s' "$UNITY_S2S" | npx --yes wrangler@4 secret put UNITY_S2S; fi
-          # clé admin longue (remplace l'ancienne dont l'empreinte est publique)
-          if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx --yes wrangler@4 secret put ADMIN_KEY; fi
+          if [ -n "$UNITY_S2S" ]; then printf '%s' "$UNITY_S2S" | npx --yes wrangler@4.176.0 secret put UNITY_S2S; fi
+          # clé admin longue
+          if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx --yes wrangler@4.176.0 secret put ADMIN_KEY; fi
           # clé secrète Cloudinary : signe les envois de vidéos des discussions (le secret ne quitte jamais le serveur)
-          if [ -n "$CLOUDINARY_SECRET" ]; then printf '%s' "$CLOUDINARY_SECRET" | npx --yes wrangler@4 secret put CLOUDINARY_SECRET; fi
-          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -n "$CLOUDINARY_SECRET" ]; then printf '%s' "$CLOUDINARY_SECRET" | npx --yes wrangler@4.176.0 secret put CLOUDINARY_SECRET; fi
+          # relais des appels (facultatif) : compte gratuit chez un hébergeur de relais
+          if [ -n "$TURN_USER" ] && [ -n "$TURN_PASS" ]; then printf '%s' "$TURN_USER" | npx --yes wrangler@4.176.0 secret put TURN_USER; printf '%s' "$TURN_PASS" | npx --yes wrangler@4.176.0 secret put TURN_PASS; fi
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
           echo "Serveur de notifs : $URL"
           if [ -n "$URL" ]; then echo "{\"url\":\"$URL\"}" > ../public/push.json; echo "Notifications : $URL" >> $GITHUB_STEP_SUMMARY; echo "url=$URL" >> $GITHUB_OUTPUT; fi
 
-      - name: Règles de sécurité Firestore
-        continue-on-error: true
-        env:
-          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-        run: node scripts/deploy-rules.mjs 2>&1 | tee -a $GITHUB_STEP_SUMMARY
-
       - name: Fichiers à télécharger (release « fichiers »)
-        if: env.KEYSTORE_PASSWORD != ''
+        if: steps.cles.outputs.apk == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

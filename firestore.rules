@@ -35,18 +35,34 @@ service cloud.firestore {
     }
 
     // --- Profil ---
+    // liste d'identifiants de joueurs (28 caractères chacun) : nombre et taille limités
+    function okIds(l, n) { return l is list && l.size() <= n && (l.size() == 0 || l.join(',').size() <= n * 40); }
+    // pseudos réservés à TWIKAP : seul le compte admin peut les prendre (celui qui en a déjà un le garde)
+    function reserved(p) { return p.lower().matches('[^a-z0-9]*(tw[i1l]st|twi[ck]ap([^a-z0-9]*(arcade|corp|admin|support|staff|team|officiel|official))?)[^a-z0-9]*'); }
+    function isAdminAccount() {
+      let p = /databases/$(database)/documents/cfg/admin;
+      return exists(p) && get(p).data.get('u', '') == request.auth.uid;
+    }
     function okProfile(d) {
       return d.keys().hasOnly(['pseudo','av','code','out','dec','sc','created','upd','bio','ph'])
         && d.pseudo is string && d.pseudo.size() >= 2 && d.pseudo.size() <= 16
         && d.code is string && d.code.size() == 6
         && d.av is int && d.av >= 0 && d.av <= 7
-        && d.out is list && d.out.size() <= 200
-        && (!('dec' in d) || (d.dec is list && d.dec.size() <= 500))
+        && okIds(d.out, 200) && (!('dec' in d) || okIds(d.dec, 500))
+        && (!('created' in d) || d.created is number || d.created is timestamp)
         && d.sc is map
         && (!('bio' in d) || (d.bio is string && d.bio.size() <= 150))
         && (!('ph' in d) || d.ph is bool)
         && d.upd == request.time;
     }
+
+    // écrire ou appeler : e-mail confirmé (compte Google : toujours bon ; comptes créés avant le 23/12/2026 : dispensés)
+    function mailOk() {
+      let c = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('created', 0);
+      return request.auth.token.get('email_verified', false) == true || !(c is number) || c < 1798329600000;
+    }
+    // date de création : celle d'aujourd'hui (à 2 jours près, pour les téléphones mal réglés), puis elle ne change plus
+    function newCreated(d) { return d.created is number && d.created > request.time.toMillis() - 172800000 && d.created < request.time.toMillis() + 172800000; }
 
     function areFriends(a, b) {
       let A = get(/databases/$(database)/documents/users/$(a)).data;
@@ -56,10 +72,12 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if signedIn();
-      allow create: if isMe(uid) && okProfile(request.resource.data) && request.resource.data.sc.size() == 0 && notBanned();
+      allow create: if isMe(uid) && okProfile(request.resource.data) && request.resource.data.sc.size() == 0 && notBanned()
+        && (!reserved(request.resource.data.pseudo) || isAdminAccount()) && newCreated(request.resource.data);
       allow update: if isMe(uid) && okProfile(request.resource.data) && notBanned()
         && ((request.resource.data.pseudo == resource.data.pseudo && request.resource.data.get('bio', '') == resource.data.get('bio', '')) || canTalk())
-        && request.resource.data.code == resource.data.code
+        && (request.resource.data.pseudo == resource.data.pseudo || !reserved(request.resource.data.pseudo) || isAdminAccount())
+        && request.resource.data.code == resource.data.code && request.resource.data.get('created', 0) == resource.data.get('created', 0)
         && okScores(request.resource.data.sc, resource.data.sc)
         && (request.resource.data.sc == resource.data.sc || !recLocked())
         && request.time > resource.data.upd + duration.value(2, 's');
@@ -70,7 +88,7 @@ service cloud.firestore {
     match /priv/{uid} {
       allow read, delete: if isMe(uid);
       allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['dec'])
-        && request.resource.data.dec is list && request.resource.data.dec.size() <= 500;
+        && okIds(request.resource.data.dec, 500);
     }
 
     // --- Photo de profil : visible par le propriétaire et ses amis ---
@@ -101,7 +119,7 @@ service cloud.firestore {
       }
       allow read: if member();
       // écrire : seulement entre deux amis (un inconnu ou un joueur bloqué ne peut plus écrire)
-      allow create: if member() && chatId.split('_').size() == 2 && okMsg(request.resource.data) && canTalk()
+      allow create: if member() && chatId.split('_').size() == 2 && okMsg(request.resource.data) && canTalk() && mailOk()
         && areFriends(chatId.split('_')[0], chatId.split('_')[1]);
       // « Supprimer pour tout le monde » : seul l'auteur peut vider son message (texte et photo effacés, la date reste)
       allow update: if member() && resource.data.from == request.auth.uid && !('k' in resource.data)
@@ -127,8 +145,14 @@ service cloud.firestore {
 
     // --- Statistiques publiques : niveau (bonus d'XP), série de jours, victoires Puissance 4 ---
     match /stats/{uid} {
+      // XP : au-delà de 20 000, seulement la récompense du jour (300 au plus, une fois par jour) ; victoires : 3 à la fois au-delà de 500
+      function had(k) { return resource == null ? 0 : resource.data.get(k, 0); }
+      function newDay(d) { return d > (resource == null ? '' : resource.data.get('d', '')) && timestamp.date(int(d[0:4]), int(d[5:7]), int(d[8:10])) <= request.time + duration.value(1, 'd'); }
+      function okXp(x) { return x.get('b', 0) <= 20000 || x.b <= had('b') || (x.b <= had('b') + 300 && newDay(x.d)); }
+      function okWins(x) { return x.get('p4', 0) <= 500 || x.p4 <= had('p4') + 3; }
       allow read: if signedIn();
       allow write: if isMe(uid) && notBanned() && (request.resource.data.get('p4', 0) == 0 || !recLocked()) && request.resource.data.keys().hasOnly(['b','s','d','sm','p4'])
+        && okXp(request.resource.data) && okWins(request.resource.data)
         && (!('b' in request.resource.data) || (request.resource.data.b is int && request.resource.data.b >= 0 && request.resource.data.b <= 10000000))
         && (!('s' in request.resource.data) || (request.resource.data.s is int && request.resource.data.s >= 0 && request.resource.data.s <= 100000))
         && (!('sm' in request.resource.data) || (request.resource.data.sm is int && request.resource.data.sm >= 0 && request.resource.data.sm <= 100000))
@@ -151,7 +175,7 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid in resource.data.p;
     }
 
-    // --- Course du jour de Carnage : chacun n'écrit que son propre chrono ---
+    // --- Course du jour de Carnage : chacun n'écrit que son propre chrono (« AAAAMMJJj » = classement de la partie du jour, tenu par le serveur) ---
     match /daily/{day} {
       // le nom affiché doit être son propre pseudo (ou « Moi » sans profil) : pas de texte libre
       function okT(v) { return v is map && v.keys().hasOnly(['t','n']) && v.t is int && v.t > 15000 && v.t < 3600000 && v.n is string && v.n.size() <= 16
@@ -159,7 +183,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && notBanned() && !recLocked() && day.size() == 8 && request.resource.data.keys().hasOnly(['t'])
         && request.resource.data.t.keys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
-      allow update: if signedIn() && notBanned() && !recLocked() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t'])
+      allow update: if signedIn() && notBanned() && !recLocked() && day.size() == 8 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t'])
         && request.resource.data.t.diff(resource.data.t).affectedKeys().hasOnly([request.auth.uid]) && okT(request.resource.data.t[request.auth.uid]);
     }
 
@@ -184,7 +208,7 @@ service cloud.firestore {
             && (!('au' in m) || (m.au is string && m.au.size() < 300000 && m.au.matches('^data:audio/[a-z0-9]+(;codecs=[a-z0-9.]+)?;base64,.*') && m.ad is int && m.ad >= 1 && m.ad <= 120));
         }
         allow read: if gm();
-        allow create: if gm() && okGMsg(request.resource.data) && canTalk();
+        allow create: if gm() && okGMsg(request.resource.data) && canTalk() && mailOk();
         allow update: if gm() && resource.data.from == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'img', 'del', 'au', 'vd', 'vdur'])
           && request.resource.data.del == true && request.resource.data.x == '' && !('img' in request.resource.data) && !('au' in request.resource.data) && !('vd' in request.resource.data);
@@ -236,7 +260,7 @@ service cloud.firestore {
         && request.resource.data.to is string && request.resource.data.to != request.auth.uid
         && request.resource.data.keys().hasOnly(['from','to','video','offer','state','ct','t'])
         && request.resource.data.state == 'ringing'
-        && canTalk() && areFriends(request.auth.uid, request.resource.data.to);
+        && canTalk() && mailOk() && areFriends(request.auth.uid, request.resource.data.to);
       // raccrocher / refuser / manqué : toujours possible pour les deux
       allow update: if inCall() && same()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])

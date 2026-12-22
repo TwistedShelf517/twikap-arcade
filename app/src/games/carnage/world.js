@@ -1,20 +1,15 @@
 import { t as _T_ } from '../../i18n.js';
 // CARNAGE — construction d'une carte : ciel, sol, route, barrières, bâtiments, feux, décor
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { buildCar, PROC_CARS } from './cars3d.js';
+import { glb } from '../glb3d.js';
+import { buildCar, carFromGLB, PROC_CARS } from './cars3d.js';
 import { natureModel } from '../nature3d.js';
 import { rng, asphaltSet, kerbTex, groundTex, concreteTex, facadeTex, metalTex, checkerTex, bannerTex, EMI } from './fx.js';
 
-const BASE = (import.meta.env && import.meta.env.BASE_URL || './') + 'c3d/';
 const cache = {};
-const loader = new GLTFLoader();
 export function loadModel(name) {
-  if (!cache[name] && PROC_CARS.includes(name)) cache[name] = Promise.resolve(buildCar(name)); // voitures détaillées faites en code
-  if (!cache[name]) cache[name] = new Promise((ok, ko) => loader.load(BASE + name + '.glb', g => {
-    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    ok(g.scene);
-  }, undefined, ko));
+  if (!cache[name] && PROC_CARS.includes(name)) cache[name] = glb(name).then(s => carFromGLB(name, s)).catch(() => buildCar(name)); // fichier absent ou illisible : voiture faite en code
+  if (!cache[name]) cache[name] = glb(name).then(s => { s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return s; });
   return cache[name];
 }
 export async function loadModels(names, onProg) {

@@ -5,6 +5,9 @@ import SHOP from '../app/src/shop.json';
 import ADMOB from '../app/src/admob.json';
 import { perksOn, catalog } from './perks.js';
 import { nt } from './notif-i18n.js';
+import { plusMake } from './plus.js';
+import { TM, TM_JEU, paris, clockNow, tmNC, tmList, tmLog, tmView, tmDraw, tmSeries, tmAdd, tmPlay, tmStep, TM_LOT } from '../app/src/tm-regles.js';
+import { ideesMake } from './idees.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -50,7 +53,23 @@ async function bugReport(env, req, b) {
   return json({ ok: true });
 }
 
-async function verifyIdToken(tok) {
+// Plantages de l'appli : l'erreur technique seulement (ni joueur, ni e-mail, ni adresse), regroupée par erreur, 300 erreurs différentes au plus, gardées 30 jours
+async function crashReport(env, b) {
+  const net = (x, n) => (typeof x === 'string' ? x : '').slice(0, 4000).replace(/\S+@\S+\.\w+/g, '…').replace(/https?:\/\/[^\s)]*\//g, '').replace(/[A-Za-z0-9_-]{20,}/g, '…').slice(0, n);
+  const m = net(b.m, 200).trim(); if (m.length < 3) return json({ error: 'requête' }, 400);
+  const s = net(b.s, 700), id = (await sha256hex(m + '|' + s.split('\n')[0].replace(/[-.\w]*\.js/g, ''))).slice(0, 20), F = { m: sv(m), s: sv(s), v: sv(net(b.v, 16)), p: sv(net(b.p, 12)), e: sv(net(b.e, 24)), o: sv(net(b.o, 60)) };
+  if (!(await getDoc(env, 'crash/' + id)) && (await countQ(env, 'crash')) >= 300) return json({ ok: true, skipped: 1 });
+  await commit(env, [{ update: { name: DOCS + '/crash/' + id, fields: F }, updateMask: { fieldPaths: Object.keys(F) }, updateTransforms: [{ fieldPath: 'n', increment: iv(1) }, { fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]);
+  return json({ ok: true });
+}
+async function admCrash(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const L = await listQ(env, 'crash', null, 300);
+  if (b.id) { const l = L.filter(x => b.id === '*' || x.id === b.id); if (l.length) await commit(env, l.map(x => ({ delete: DOCS + '/crash/' + x.id }))); return { ok: true }; }
+  return { ok: true, items: L.map(({ id, f }) => ({ id, ...Object.fromEntries(['m', 's', 'v', 'p', 'e', 'o'].map(k => [k, str(f, k)])), n: ival(f, 'n'), at: tval(f, 'at') })).sort((x, y) => (y.at > x.at ? 1 : -1)).slice(0, 80) };
+}
+
+async function verifyIdToken(tok, tout) {
   const [h, p, s] = tok.split('.'); if (!s) throw new Error('jeton');
   const head = JSON.parse(new TextDecoder().decode(ub64u(h))), pay = JSON.parse(new TextDecoder().decode(ub64u(p)));
   if (!jwks || Date.now() - jwksAt > 3600e3) { jwks = (await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')).json()).keys; jwksAt = Date.now(); }
@@ -59,8 +78,10 @@ async function verifyIdToken(tok) {
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, ub64u(s), enc.encode(h + '.' + p));
   const now = Date.now() / 1000;
   if (!ok || pay.aud !== PROJECT || pay.iss !== 'https://securetoken.google.com/' + PROJECT || pay.exp < now || !pay.sub) throw new Error('jeton invalide');
-  return pay.sub;
+  return tout ? pay : pay.sub;
 }
+// Nouveaux comptes : e-mail confirmé avant d'écrire à quelqu'un (compte Google : toujours bon ; comptes créés avant cette date : dispensés). Même date dans firestore.rules.
+const MAIL_CUT = Date.UTC(2026, 11, 27), MAIL_NON = { error: 'Confirme ton e-mail pour écrire aux autres joueurs.', status: 403 };
 // Clé de réponse : permet au téléphone de répondre / refuser depuis la notif sans être dans l'appli
 async function hmacKey(env) {
   if (hkey) return hkey;
@@ -68,11 +89,15 @@ async function hmacKey(env) {
   hkey = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   return hkey;
 }
-async function makeReplyKey(env, uid) { return uid + '.' + b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(uid))); }
+// clé de réponse des notifications : « joueur~jour de fin.signature », valable 60 jours et renouvelée à chaque ouverture de l'appli
+const RK_OLD = Date.UTC(2027, 1, 1); // les clés sans date (anciennes versions de l'appli) sont acceptées jusque-là
+async function makeReplyKey(env, uid) { const p = uid + '~' + Math.floor(Date.now() / 864e5 + 60); return p + '.' + b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(p))); }
 async function checkReplyKey(env, key) {
   const i = String(key || '').lastIndexOf('.'); if (i < 1) throw new Error('clé de réponse');
-  const uid = key.slice(0, i), ok = await crypto.subtle.verify('HMAC', await hmacKey(env), ub64u(key.slice(i + 1)), enc.encode(uid));
+  const p = key.slice(0, i), ok = await crypto.subtle.verify('HMAC', await hmacKey(env), ub64u(key.slice(i + 1)), enc.encode(p));
   if (!ok) throw new Error('clé de réponse invalide');
+  const [uid, fin] = p.split('~');
+  if (fin ? Date.now() / 864e5 > +fin + 1 : Date.now() > RK_OLD) throw new Error('clé de réponse expirée');
   return uid;
 }
 async function googleToken(env) {
@@ -113,10 +138,19 @@ const str = (f, k) => (f && f[k] && f[k].stringValue) || '';
 const arr = (f, k) => ((f && f[k] && f[k].arrayValue && f[k].arrayValue.values) || []).map(v => v.stringValue);
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[b % 62]).join('');
 
+const sanctioned = m => !!m && (bval(m, 'b') || ival(m, 'm') > Date.now()); // m : doc mod/{joueur}
+// demandes d'ami : une seule notification par personne et par jour, 30 personnes par jour au plus
+async function friendOnce(env, uid, to) {
+  const day = clockNow(Date.now()).day, q = await getRaw(env, 'fq/' + uid), l = str(q.fields, 'd') === day ? str(q.fields, 'l').split(',') : [];
+  if (l.includes(to) || l.length >= 30) return false;
+  return (await commitRaw(env, [{ update: { name: DOCS + '/fq/' + uid, fields: { d: sv(day), l: sv([...l, to].join(',')) } }, currentDocument: q.updateTime ? { updateTime: q.updateTime } : { exists: false } }])).ok;
+}
 // Construit et envoie la notif. Android : messages et appels en « data » (l'appli affiche sa notif native avec boutons).
-async function deliver(env, ctx, uid, to, type, b) {
-  const [me, them, tok, mc, pv] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null), getDoc(env, 'priv/' + to).catch(() => null)]);
+async function deliver(env, ctx, uid, to, type, b, ev) {
+  const [me, them, tok, mc, pv, md] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'tokens/' + to), getDoc(env, 'cos/' + uid).catch(() => null), getDoc(env, 'priv/' + to).catch(() => null), getDoc(env, 'mod/' + uid)]);
+  if (type !== 'test' && type !== 'callend' && sanctioned(md)) return { error: 'Action impossible pendant une sanction', status: 403 };
   if (!me || !them) return { error: 'profil introuvable', status: 404 };
+  if (!ev && type !== 'test' && type !== 'callend' && ival(me, 'created') >= MAIL_CUT) return MAIL_NON;
   const friends = arr(me, 'out').includes(to) && arr(them, 'out').includes(uid);
   if ((arr(them, 'dec').includes(uid) || arr(pv, 'dec').includes(uid)) && type !== 'test') return { ok: true, blocked: 1 };
   const bdg = ITEMS[str(mc, 'g')], name = (str(me, 'pseudo') || 'Un joueur') + (bdg && bdg.slot === 'g' && bdg.x ? ' ' + bdg.x : ''), token = str(tok, 't'), plat = str(tok, 'p') || 'legacy', lg = str(tok, 'l');
@@ -152,7 +186,7 @@ async function deliver(env, ctx, uid, to, type, b) {
     title = nt(lg, k === 'new' ? 'duelNew' : k === 'end' ? 'duelEnd' : 'duelTurn', { n: name });
     body = k === 'new' ? nt(lg, 'duelNewB') : k === 'end' ? (lg && lg !== 'fr' ? nt(lg, 'duelEndB') : String(b.text || nt(lg, 'duelEndB')).slice(0, 80)) : nt(lg, 'duelTurnB', { n: name });
     channel = soc; data.id = String(b.id || '').slice(0, 40);
-  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; title = nt(lg, 'req'); body = nt(lg, 'reqB', { n: name }); channel = soc; }
+  } else { if (!arr(me, 'out').includes(to)) return { error: 'demande', status: 400 }; if (!(await friendOnce(env, uid, to))) return { ok: true, skipped: 1 }; title = nt(lg, 'req'); body = nt(lg, 'reqB', { n: name }); channel = soc; }
   const dataOnly = v2 && (type === 'msg' || type === 'call' || type === 'callend');
   const ttl = type === 'call' || type === 'callend' ? 45 : 86400;
   const message = { token, data, android: { priority: 'HIGH', ttl: ttl + 's' }, webpush: { headers: { Urgency: 'high', TTL: String(ttl) } } };
@@ -205,17 +239,9 @@ const W = SHOP.wheel, ITEMS = Object.fromEntries(SHOP.items.map(i => [i.id, i]))
 // objets Fondateur (ex) : achetables seulement après EXN tours de roue, ou avec le droit gagné lors d'un événement (fx)
 const EXN = SHOP.exSpins || 10000, exOk = f => bval(f, 'fx') || ival(f, 'ns') >= EXN;
 const FS = 'https://firestore.googleapis.com/v1/' + DOCS;
-const iv = n => ({ integerValue: String(n | 0) }), sv = s => ({ stringValue: String(s) }), bv = b => ({ booleanValue: !!b });
+const iv = n => ({ integerValue: String(n | 0) }), ivL = n => ({ integerValue: String(Math.floor(n)) }), sv = s => ({ stringValue: String(s) }), bv = b => ({ booleanValue: !!b });
 const ival = (f, k) => (f && f[k] && +f[k].integerValue) || 0;
 const bval = (f, k) => !!(f && f[k] && f[k].booleanValue);
-function paris(t) {
-  try {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
-    return { d: p.year + '-' + p.month + '-' + p.day, h: +p.hour, m: +p.minute, s: +p.second };
-  } catch (e) { const d = new Date(t + 3600e3); return { d: d.toISOString().slice(0, 10), h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds() }; }
-}
-// 5 tours de 0 h à 12 h, 5 tours de 12 h à minuit (heure de Paris) ; le compteur du Super Twist repart à zéro à minuit
-function clockNow(t) { const p = paris(t); return { day: p.d, half: p.d + (p.h < 12 ? 'a' : 'b'), next: t + ((p.h < 12 ? 12 : 24) - p.h) * 3600e3 - p.m * 60e3 - p.s * 1e3 }; }
 async function getRaw(env, path) {
   const r = await fetch(FS + '/' + path, { headers: { Authorization: 'Bearer ' + await googleToken(env) } });
   if (r.status === 404) return { fields: null, updateTime: null };
@@ -226,7 +252,7 @@ async function commitRaw(env, writes) {
   return fetch(FS + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ writes }) });
 }
 // Offre du jour : un objet à -40 % qui change chaque jour à minuit (heure de Paris)
-function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0; const pool = SHOP.items.filter(i => !i.ex && !i.adm), it = pool[h % pool.length]; return { id: it.id, p: Math.max(10, Math.round(it.price * (100 - (SHOP.deal || 40)) / 1000) * 10) }; }
+function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0; const pool = SHOP.items.filter(i => !i.ex && !i.adm && !i.sz), it = pool[h % pool.length]; return { id: it.id, p: Math.max(10, Math.round(it.price * (100 - (SHOP.deal || 40)) / 1000) * 10) }; }
 // Cadeau du jour : des Éclats une fois par jour (heure de Paris), de plus en plus si on revient chaque jour (gros cadeau tous les 7 jours)
 const GIFT = [30, 40, 50, 60, 75, 90, 200];
 const giftOf = s => GIFT[(Math.max(1, s) - 1) % 7] + 10 * Math.min(5, Math.floor((Math.max(1, s) - 1) / 7));
@@ -379,13 +405,24 @@ function wsForward(req, uid, proto) {
 }
 const wsResp = (req, client) => new Response(null, { status: 101, webSocket: client, headers: req.headers.get('X-Proto') === 'twk' ? { 'Sec-WebSocket-Protocol': 'twk' } : {} });
 // Si le secret ADMIN_KEY (longue clé) est installé sur le serveur, il remplace l'ancienne clé dont l'empreinte est publique dans le code
-let ADMIN_SECRET = '';
+let ADMIN_SECRET = '', ADMIN_ENV = null, admLien = null;
 async function isAdmin(uid, key) {
   const n = admFail.get(uid) || 0; if (n >= 8) return false;
-  const norm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const ok = ADMIN_SECRET.length >= 16 ? (await sha256hex(norm(key))) === (await sha256hex(norm(ADMIN_SECRET))) : (await sha256hex(norm(key))) === ADMIN_H;
+  const norm = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), h = await sha256hex(norm(key)), longue = norm(ADMIN_SECRET).length >= 16;
+  const ok = longue ? h === (await sha256hex(norm(ADMIN_SECRET))) && (await adminCompte(uid, h)) : h === ADMIN_H;
   if (!ok) admFail.set(uid, n + 1);
   return ok;
+}
+// la longue clé se lie au premier compte qui la tape (cfg/admin) ; en changer permet de relier un autre compte
+async function adminCompte(uid, h) {
+  const e = await sha256hex('compte ' + h);
+  if (admLien && admLien.e === e && Date.now() - admLien.at < 60e3) return admLien.u === uid;
+  for (let i = 0; i < 2; i++) {
+    const d = await getRaw(ADMIN_ENV, 'cfg/admin');
+    if (str(d.fields, 'e') === e && str(d.fields, 'u')) { admLien = { e, u: str(d.fields, 'u'), at: Date.now() }; return admLien.u === uid; }
+    if ((await commitRaw(ADMIN_ENV, [{ update: { name: DOCS + '/cfg/admin', fields: { u: sv(uid), e: sv(e) } }, currentDocument: d.updateTime ? { updateTime: d.updateTime } : { exists: false } }])).ok) return true;
+  }
+  return false;
 }
 async function usersByCode(env, code) {
   const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
@@ -413,88 +450,14 @@ async function usersByPseudo(env, pseudo) {
   if (!r.ok) throw new Error('recherche ' + r.status);
   return (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
 }
-// ===== TwikapMaster (version test) : machine à sous + village à construire, tout est calculé ici (rien ne vient du téléphone)
+// ===== TwikapMaster : machine à sous + village à construire. Les règles sont dans app/src/tm-regles.js ; tout est calculé ici (rien ne vient du téléphone)
 // réservé au Fondateur (clé admin) et aux Co-fondateurs (collection Co-fondateur offerte par l'admin)
-const TM = {
-  max: 50, reg: 12 * 60e3, bets: [1, 2, 3, 5, 10], xcap: 200, rate: 10, // (100 × échelle) pièces = 10 Éclats, 200 Éclats max par jour
-  sym: ['coin', 'bag', 'chest', 'hammer', 'mask', 'shield', 'bolt'], w: [30, 16, 6, 14, 10, 12, 12],
-  small: { coin: 25, bag: 60, chest: 150 }, three: { coin: 300, bag: 1200, chest: 4000 }, // × échelle du village
-  // 40 décors ; chacun revient 5 fois → 200 villages
-  vil: ['Village des Tongs', 'Port Pixel', 'Cité Néon', 'Désert d’Ambre', 'Pic Glacé', 'Jungle Turquoise', 'Île Volcan', 'Station Lunaire',
-    'Ferme Joyeuse', 'Château Royal', 'Fête Foraine', 'Récif Corail', 'Far West', 'Village Viking', 'Empire du Soleil', 'Pyramides',
-    'Forêt Enchantée', 'Ville Fantôme', 'Studio Ciné', 'Cité Pirate', 'Pôle Nord', 'Safari', 'Labo Secret', 'Rome Antique',
-    'Village Gourmand', 'Stade Champion', 'Cité Steampunk', 'Monde Sous-Marin', 'Montagne Zen', 'Planète Dino', 'Cirque Magique', 'Village Halloween',
-    'Carnaval', 'Rallye Turbo', 'Royaume des Glaces', 'Archipel Tropical', 'Cité du Futur', 'Temple Perdu', 'Nuage Céleste', 'Palais d’Or'],
-  foes: ['Capitaine Mouette', 'Baronne Cactus', 'Roi Crabe', 'Mamie Tornade', 'Docteur Patate', 'Lady Comète', 'Sergent Noix', 'Pirate Biscotte'],
-  open: 40,                 // villages jouables pour l'instant ; au-delà : « À venir » (difficulté à venir)
-  stars: 5,                 // étoiles par bâtiment (5 bâtiments → 25 étapes par village)
-  slot: 6 * 3600e3,         // un événement toutes les 6 h
-  ev: ['gold', 'raid', 'attack', 'build', 'cards'],
-  bot: 3 * 3600e3,          // les voisins peuvent t'attaquer toutes les 3 h (1 chance sur 2)
-  cs: [1, 1, 2, 2, 3, 3, 4, 4, 5], cfull: 100, // étoiles des 9 cartes d'une série ; série complète → +100 tours (+20 par série suivante)
-  ser: 20,                  // 20 séries de 9 cartes, débloquées au fil des villages (voir tmUnl)
-  // coffres payés en Éclats : nombre de cartes, étoiles minimum pour la 1re carte, chances par étoile (1 à 5)
-  // les ★★★★★ ne sortent que du coffre magique (gagné tous les 10 villages ou acheté)
-  chests: { bois: { e: 20, n: 2, min: 0, w: [60, 28, 10, 2, 0] }, or: { e: 60, n: 3, min: 3, w: [22, 33, 30, 15, 0] }, magie: { e: 150, n: 4, min: 4, w: [8, 17, 30, 28, 17] } },
-  vbox: 65,                 // fin de village : % de chances d'avoir un coffre en bois (sinon en or) ; tous les 10 villages : coffre magique
-  nmax: 10,                 // coffres achetables d'un coup
-  packs: [[25, 30], [80, 80], [250, 200]], // tours, Éclats
-  daily: 15,                // tours offerts chaque jour
-  cap: 1000,                // tours max (achats et récompenses)
-};
-const tmUnl = lv => Math.min(TM.ser, 1 + Math.ceil(lv / 2)); // séries débloquées : 2 au village 1, puis 1 de plus tous les 2 villages
-const tmNC = () => TM.ser * 9;
-const tmVBox = done => done % 10 === 0 ? 'magie' : rnd(100) < TM.vbox ? 'bois' : 'or';
-const tmSc = lv => Math.max(1, Math.round(Math.pow(lv, 1.3))); // échelle des gains et des prix en pièces
-const tmCost = (lv, i, k) => Math.round(60 * Math.pow(lv, 1.35) * (1 + i * 0.25) * (k + 1) / 10) * 10;
-const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
-const tmPick = () => TM.sym[pick(TM.w)];
-const ivL = n => ({ integerValue: String(Math.floor(n)) });
-const tmHash = n => { let h = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
-// ordre mélangé des 5 événements, renouvelé tous les 5 créneaux, sans jamais deux fois le même d'affilée
-const tmPerm = q => { const o = [0, 1, 2, 3, 4]; for (let i = 4; i > 0; i--) { const j = tmHash(q * 7 + i) % (i + 1); [o[i], o[j]] = [o[j], o[i]]; } return o; };
-const tmOrd = q => { const o = tmPerm(q); if (o[0] === tmPerm(q - 1)[4]) [o[0], o[1]] = [o[1], o[0]]; return o; };
-function tmEvent(t) {
-  const sl = Math.floor(t / TM.slot), at = k => TM.ev[tmOrd(Math.floor(k / 5))[((k % 5) + 5) % 5]];
-  return { id: at(sl), end: (sl + 1) * TM.slot, next: at(sl + 1) };
-}
-const tmList = (f, k, n) => { const a = (str(f, k) || '').split(',').map(x => +x || 0); while (a.length < n) a.push(0); return a.slice(0, n); };
-function tmLog(f) { try { const l = JSON.parse(str(f, 'lg') || '[]'); return Array.isArray(l) ? l.slice(-8) : []; } catch (_) { return []; } }
+const u32 = () => crypto.getRandomValues(new Uint32Array(1))[0], rnd = n => u32() % n; // hasard du serveur
 const TM_PUBLIC = true; // TwikapMaster ouvert à tous les joueurs connectés (false = sur invitation)
 async function tmRole(env, uid, b) {
   if (b.admin && (await isAdmin(uid, b.admin))) return 'fondateur';
   const w = await getDoc(env, 'wallet/' + uid), own = arr(w, 'own');
   return COFO.some(id => own.includes(id)) ? 'co-fondateur' : bval(w, 'tma') ? 'invité' : TM_PUBLIC ? 'joueur' : '';
-}
-function tmView(f, t, c) {
-  let s = f.s ? ival(f, 's') : TM.max, st = +((f.st && f.st.integerValue) || t);
-  if (s < TM.max) { const n = Math.floor((t - st) / TM.reg); if (n > 0) { s = Math.min(TM.max, s + n); st = s >= TM.max ? t : st + n * TM.reg; } } else st = t;
-  const lv = ival(f, 'vl') || 1, bl = tmList(f, 'b', 5), dm = tmList(f, 'dm', 5), ev = tmEvent(t), disc = ev.id === 'build' ? 0.75 : 1;
-  const xd = str(f, 'xk') === c.day ? ival(f, 'xn') : 0, k10 = x => Math.round(x / 10) * 10, sc = tmSc(lv);
-  return { c: ival(f, 'c'), s, st, next: s >= TM.max ? 0 : st + TM.reg, max: TM.max, sh: ival(f, 'sh'), lv, b: bl, dm, stars: TM.stars,
-    soon: lv > TM.open, vi: (lv - 1) % TM.vil.length, vr: Math.floor((lv - 1) / TM.vil.length) + 1, vname: TM.vil[(lv - 1) % TM.vil.length],
-    costs: bl.map((k, i) => k >= TM.stars || dm[i] ? 0 : k10(tmCost(lv, i, k) * disc)),
-    rep: bl.map((k, i) => dm[i] && k > 0 ? k10(tmCost(lv, i, k - 1) * 0.4 * disc) : 0),
-    xleft: Math.max(0, TM.xcap - xd), rate: TM.rate, cpp: 100 * sc, bets: TM.bets, spins: ival(f, 'ts'),
-    ev, cd: tmList(f, 'cd', tmNC()), sr: ival(f, 'sr'), cs: TM.cs, cfull: TM.cfull, ser: TM.ser, unl: tmUnl(lv), nmax: TM.nmax, vbox: TM.vbox, chests: Object.fromEntries(Object.entries(TM.chests).map(([k, x]) => [k, { e: x.e, n: x.n, min: x.min, w: x.w }])), packs: TM.packs,
-    daily: str(f, 'dk') !== c.day, dnext: c.half.endsWith('a') ? c.next + 12 * 3600e3 : c.next, dgift: TM.daily, log: tmLog(f) };
-}
-// tire n cartes d'un coffre ; la première a au moins « min » étoiles
-// (série au hasard parmi les « unl » séries débloquées ; une ★★★★★ seulement si le coffre en donne)
-function tmDraw(n, ch, unl) {
-  const out = [], top = ch.w[4] ? TM.stars : 4;
-  for (let i = 0; i < n; i++) {
-    let star = pick(ch.w) + 1; if (i === 0 && ch.min && star < ch.min) star = ch.min + rnd(top - ch.min + 1);
-    const js = TM.cs.map((x, j) => x === star ? j : -1).filter(j => j >= 0);
-    out.push(rnd(Math.max(1, unl | 0)) * 9 + js[rnd(js.length)]);
-  }
-  return out;
-}
-// collection complète pas encore récompensée → tours en plus
-function tmSeries(cd, sr) {
-  const got = [];
-  for (let s = 0; s < TM.ser; s++) if (!(sr & (1 << s)) && cd.slice(s * 9, s * 9 + 9).every(x => x > 0)) { sr |= 1 << s; got.push({ s, spins: TM.cfull + 20 * s }); }
-  return { sr, got };
 }
 const tmSpinLast = new Map();
 // classement des villages (les testeurs de TwikapMaster), gardé 2 minutes en mémoire
@@ -512,18 +475,44 @@ async function tmTop(env, uid) {
   const rows = tmTopC.rows.slice().sort((a, b) => b.lv - a.lv || b.st - a.st);
   return { ok: true, top: rows.map(x => ({ p: x.p, lv: x.lv, st: x.st, me: x.uid === uid })) };
 }
+// Parties sans réseau : le téléphone reçoit de quoi continuer (tmOff), note ses actions, puis les envoie (tmSync). Le serveur les rejoue sur ses propres
+// données avec les règles de tm-regles.js. oa = actions déjà comptées (un envoi reçu deux fois ne compte qu'une fois), os = tours joués sans réseau par mise, lt = dernière heure connue.
+const tmOff = async (env, uid, f) => ({ a: ival(f, 'oa'), s: tmList(f, 'os', TM.bets.length), k: [...new Uint32Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('tm|' + uid)), 0, 4)] });
+async function tmSync(env, uid, b, t, role) {
+  const l = (Array.isArray(b.l) ? b.l : []).slice(0, TM_LOT), p = Math.max(0, b.p | 0);
+  for (let tries = 0; tries < 4; tries++) {
+    const d = await getRaw(env, 'tm/' + uid), f = d.fields || {}, o = await tmOff(env, uid, f), todo = l.slice(Math.max(0, o.a - p)), g = { f, os: o.s.slice(), k: o.k }, up = {};
+    let h = Math.max(ival(f, 'lt') || t, t - 7 * 864e5), c = null, n = 0, vil = 0, eOut = null; // 7 jours au plus, comme la roue
+    for (const a of todo) {
+      h = Math.min(t, Math.max(h, (Array.isArray(a) && +a[2]) || 0)); if (!c || h >= c.next) c = clockNow(h); // jamais avant la dernière action connue, jamais dans le futur
+      const r = tmStep(g, a, h, c); if (r.error) continue;
+      Object.assign(up, r.up); n++; if (r.res.village) vil++;
+    }
+    if (todo.length) {
+      Object.assign(up, { oa: iv(o.a + todo.length), os: sv(g.os.join(',')), lt: ivL(h) }); // h et pas t : la suite de la partie arrive peut-être dans un autre paquet
+      const writes = [{ update: { name: DOCS + '/tm/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: d.updateTime ? { updateTime: d.updateTime } : { exists: false } }];
+      if (vil) { const w = await getRaw(env, 'wallet/' + uid), wf = w.fields || {}; eOut = ival(wf, 'e') + 100 * vil; writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(eOut), tot: iv(ival(wf, 'tot') + 100 * vil) } }, updateMask: { fieldPaths: ['e', 'tot'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }); }
+      const r = await commitRaw(env, writes);
+      if (!r.ok) { if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status); continue; }
+    }
+    const nf = { ...f, ...up };
+    return Object.assign({ ok: true, role, t, n, tm: tmView(nf, t, clockNow(t)), of: { a: ival(nf, 'oa'), s: g.os, k: o.k } }, eOut === null ? {} : { e: eOut });
+  }
+  return { error: 'Réessaie', status: 503 };
+}
 async function tmAct(env, uid, b, t) {
   const role = await tmRole(env, uid, b);
   if (!role) return { error: 'TwikapMaster est en test : sur invitation seulement', status: 403 };
   const op = String(b.op || 'state');
   if (op === 'top') return await tmTop(env, uid);
+  if (op === 'sync') return await tmSync(env, uid, b, t, role);
   if (op === 'spin') { if (tmSpinLast.has(uid) && t - tmSpinLast.get(uid) < 700) return { error: 'Doucement !', status: 429 }; tmSpinLast.set(uid, t); }
   for (let tries = 0; tries < 4; tries++) {
     const needW = op === 'conv' || op === 'buyc' || op === 'chest' || op === 'pack';
     const [d, wl] = await Promise.all([getRaw(env, 'tm/' + uid), needW ? getRaw(env, 'wallet/' + uid) : Promise.resolve(null)]);
     const f = d.fields || {}, c = clockNow(t), v = tmView(f, t, c);
-    let up = { s: iv(v.s), st: ivL(v.st) }, res = {}, wup = null, eOut = null, other = null;
-    const cd = v.cd.slice(), addCards = ids => { ids.forEach(id => { cd[id]++; }); up.cd = sv(cd.join(',')); const r = tmSeries(cd, v.sr); if (r.got.length) { up.sr = iv(r.sr); res.series = r.got; } return r.got.reduce((a, x) => a + x.spins, 0); };
+    let up = { s: iv(v.s), st: ivL(v.st), lt: ivL(t) }, res = {}, wup = null, eOut = null, other = null;
+    const cd = v.cd.slice(), addCards = ids => tmAdd(cd, v.sr, ids, up, res);
     if (op === 'state') {
       // attaques des voisins pendant ton absence (seulement une fois que tu as commencé à jouer)
       const la = ival(f, 'la');
@@ -543,40 +532,9 @@ async function tmAct(env, uid, b, t) {
       }
       // séries complétées grâce à une carte reçue
       const r = tmSeries(cd, v.sr); if (r.got.length) { up.sr = iv(r.sr); up.s = iv(Math.min(TM.cap, v.s + r.got.reduce((a, x) => a + x.spins, 0))); res.series = r.got; }
-    } else if (op === 'spin') {
-      const bet = TM.bets.includes(b.bet | 0) ? b.bet | 0 : 1, ev = v.ev.id;
-      if (v.s < bet) return { error: v.s ? 'Pas assez de tours pour miser ×' + bet : 'Plus de tours : 1 tour revient toutes les 12 minutes', status: 400, tm: v };
-      const r = [tmPick(), tmPick(), tmPick()], three = r[0] === r[1] && r[1] === r[2], sc = tmSc(v.lv), gm = (ev === 'gold' ? 2 : 1) * sc;
-      let gain = 0, spins = 0, sh = v.sh, kind = '';
-      if (three && r[0] === 'chest') { gain = TM.three.chest * bet * gm; kind = 'coffre'; const ids = tmDraw(1 + (ev === 'cards' ? 1 : 0), TM.chests.bois, v.unl); res.cards = ids; spins += addCards(ids); }
-      else if (three && TM.three[r[0]]) { gain = TM.three[r[0]] * bet * gm; kind = 'jackpot'; }
-      else if (three && r[0] === 'hammer') { gain = (500 + rnd(501)) * sc * bet * (ev === 'attack' ? 2 : 1); kind = 'attaque'; res.foe = TM.foes[rnd(TM.foes.length)]; res.fv = rnd(TM.vil.length); }
-      else if (three && r[0] === 'mask') { const holes = [0, 0, 0].map(() => (600 + rnd(1401)) * sc * bet * (ev === 'raid' ? 2 : 1)); res.holes = holes; gain = holes[0]; kind = 'pillage'; }
-      else if (three && r[0] === 'shield') { if (sh < 3) sh++; else gain = 300 * sc * bet; kind = 'bouclier'; }
-      else if (three && r[0] === 'bolt') { spins += 5 * bet; kind = 'tours'; }
-      else for (const x of r) gain += (TM.small[x] || 0) * bet * gm;
-      const s2 = Math.min(TM.cap, v.s - bet + spins);
-      up = Object.assign(up, { s: iv(s2), c: iv(v.c + gain), sh: iv(sh), ts: iv(v.spins + 1) });
-      if (!ival(f, 'la')) up.la = ivL(t);
-      res = Object.assign(res, { reels: r, gain, spins, ev: kind, bet });
-    } else if (op === 'build' || op === 'repair') {
-      const i = b.i | 0; if (!(i >= 0 && i < 5)) return { error: 'requête', status: 400, tm: v };
-      if (v.soon) return { error: 'Nouveaux villages à venir', status: 400, tm: v };
-      const k = v.b[i], cost = op === 'build' ? v.costs[i] : v.rep[i];
-      if (op === 'build' && v.dm[i]) return { error: 'Répare d’abord ce bâtiment', status: 400, tm: v };
-      if (op === 'build' && k >= TM.stars) return { error: 'Déjà construit', status: 400, tm: v };
-      if (op === 'repair' && !v.dm[i]) return { error: 'Rien à réparer', status: 400, tm: v };
-      if (v.c < cost) return { error: 'Il te manque ' + (cost - v.c).toLocaleString('fr-FR') + ' pièces', status: 400, tm: v };
-      const nb = v.b.slice(), dm = v.dm.slice(); if (op === 'build') nb[i] = k + 1; else dm[i] = 0;
-      let lv = v.lv;
-      if (nb.every(x => x >= TM.stars) && dm.every(x => !x)) { lv++; nb.fill(0); dm.fill(0); res.village = true; }
-      up = Object.assign(up, { c: iv(v.c - cost), b: sv(nb.join(',')), dm: sv(dm.join(',')), vl: iv(lv) });
-      if (res.village) {
-        // coffre de fin de village (bois ou or au hasard, magique tous les 10 villages), tiré dans les séries du nouveau village
-        const k = tmVBox(v.lv), ch = TM.chests[k], ids = tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch, tmUnl(lv));
-        res.vchest = { k, cards: ids }; res.cards = ids; if (tmUnl(lv) > v.unl) res.newser = tmUnl(lv);
-        up.s = iv(Math.min(TM.cap, v.s + 10 + addCards(ids)));
-      }
+    } else if (TM_JEU.test(op)) {
+      const p = tmPlay(op, b, f, v, t, c, u32); if (p.error) return { error: p.error, status: 400, tm: v };
+      Object.assign(up, p.up); Object.assign(res, p.res);
     } else if (op === 'chest' || op === 'pack') {
       const wf = wl.fields || {}, ch = op === 'chest' && Object.hasOwn(TM.chests, String(b.k)) ? TM.chests[String(b.k)] : null, pk = op === 'pack' ? TM.packs[b.k | 0] : null;
       if (!(ch || (pk && (b.k | 0) >= 0))) return { error: 'requête', status: 400, tm: v };
@@ -584,7 +542,7 @@ async function tmAct(env, uid, b, t) {
       if (ival(wf, 'e') < pr) return { error: 'Pas assez d’Éclats', status: 400, tm: v };
       wup = { w: wl, fields: { e: iv(ival(wf, 'e') - pr) } }; eOut = ival(wf, 'e') - pr;
       if (ch) {
-        const opens = []; for (let j = 0; j < nb; j++) opens.push({ k: String(b.k), cards: tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch, v.unl) });
+        const opens = []; for (let j = 0; j < nb; j++) opens.push({ k: String(b.k), cards: tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch, v.unl, u32) });
         const ids = opens.flatMap(x => x.cards); res.opens = opens; res.cards = ids; const sp = addCards(ids); if (sp) up.s = iv(Math.min(TM.cap, v.s + sp));
       }
       else { up.s = iv(Math.min(TM.cap, v.s + pk[0])); res.got = pk[0]; }
@@ -598,9 +556,6 @@ async function tmAct(env, uid, b, t) {
       const of = od.fields || {}, ocd = tmList(of, 'cd', tmNC()), olg = tmLog(of); ocd[id]++; olg.push({ t, k: 'gift', f: str(me, 'pseudo') || 'Un ami', id });
       other = { update: { name: DOCS + '/tm/' + to, fields: { cd: sv(ocd.join(',')), lg: sv(JSON.stringify(olg.slice(-8))) } }, updateMask: { fieldPaths: ['cd', 'lg'] }, currentDocument: od.updateTime ? { updateTime: od.updateTime } : { exists: false } };
       res.sent = { id, to: str(them, 'pseudo') };
-    } else if (op === 'daily') {
-      if (!v.daily) return { error: 'Cadeau déjà récupéré aujourd’hui', status: 400, tm: v };
-      up = Object.assign(up, { s: iv(Math.min(TM.cap, v.s + TM.daily)), dk: sv(c.day) }); res.daily = TM.daily;
     } else if (op === 'conv') {
       const packs = Math.min(Math.floor(v.c / v.cpp), Math.floor(v.xleft / TM.rate), Math.max(1, b.n | 0));
       if (packs < 1) return { error: v.xleft < TM.rate ? 'Limite du jour atteinte (' + TM.xcap + ' Éclats)' : 'Il faut au moins ' + v.cpp.toLocaleString('fr-FR') + ' pièces', status: 400, tm: v };
@@ -618,14 +573,14 @@ async function tmAct(env, uid, b, t) {
     if (other) writes.push(other);
     if (res.village) { const wl2 = await getRaw(env, 'wallet/' + uid), wf2 = wl2.fields || {}; writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(ival(wf2, 'e') + 100), tot: iv(ival(wf2, 'tot') + 100) } }, updateMask: { fieldPaths: ['e', 'tot'] }, currentDocument: wl2.updateTime ? { updateTime: wl2.updateTime } : { exists: false } }); res.bonus = 100; eOut = ival(wf2, 'e') + 100; }
     const r = await commitRaw(env, writes);
-    if (r.ok) return Object.assign({ ok: true, role, tm: tmView({ ...f, ...up }, t, c) }, res, eOut === null ? {} : { e: eOut });
+    if (r.ok) return Object.assign({ ok: true, role, t, tm: tmView({ ...f, ...up }, t, c) }, res, eOut === null ? {} : { e: eOut }, op === 'state' ? { of: await tmOff(env, uid, f) } : {});
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
   }
   return { error: 'Réessaie', status: 503 };
 }
 // ===== Abonnement « sans pub » (Google Play) : le serveur vérifie le jeton chez Google et note la date de fin dans wallet.af (ms)
 const NOADS_ODDS = 1000;
-// lot « Stop pub à vie » : même chance que le jackpot EuroMillions (1 sur 139 838 160 par tour) ; af = an 9999
+// lot « Stop pub à vie » : 1 chance sur 139 838 160 par tour ; af = an 9999. Les deux chances sont affichées sous la roue (wRender dans main.js)
 const LIFE_ODDS = 139838160n, AF_LIFE = 253402300799000;
 const SUBS = { sans_pub: 1 }; // un seul abonnement « sans_pub » avec 4 formules : hebdo (0,50 €), mensuel (0,99 €), semestriel (2,99 €), annuel (4,99 €)
 async function subAct(env, uid, b, t) {
@@ -691,6 +646,28 @@ async function iapAct(env, uid, b, t) {
     if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
   }
   return { error: 'Réessaie', status: 503 };
+}
+// Remboursements Google Play : chaque nuit, la liste des achats annulés des 30 derniers jours est relue ; ce qui a été crédité est repris une seule fois (champ vd)
+async function refunds(env) {
+  const tok = await saToken(env, 'https://www.googleapis.com/auth/androidpublisher'); let page = '';
+  do {
+    const r = await fetch('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG + '/purchases/voidedpurchases?maxResults=1000' + (page ? '&token=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + tok } });
+    if (!r.ok) throw new Error('remboursements ' + r.status);
+    const d = await r.json();
+    for (const v of d.voidedPurchases || []) if (v.purchaseToken) await refundOne(env, v.purchaseToken);
+    page = (d.tokenPagination && d.tokenPagination.nextPageToken) || '';
+  } while (page);
+}
+async function refundOne(env, token) {
+  const path = 'iap/' + (await sha256hex(token)).slice(0, 40);
+  for (let tries = 0; tries < 4; tries++) {
+    const a = await getRaw(env, path), f = a.fields; if (!f || ival(f, 'vd')) return; // achat inconnu ici, ou déjà repris
+    const uid = str(f, 'uid'), p = str(f, 'p'), n = ival(f, 'n'), unl = UNL[p], [w, us] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'users/' + uid)]), wf = w.fields || {};
+    const less = (k, x) => iv(Math.max(0, ival(wf, k) - x)), up = unl ? { [unl]: less(unl, 1) } : { e: less('e', n), pd: less('pd', n) };
+    const writes = [{ update: { name: DOCS + '/' + path, fields: { vd: ivL(Date.now()) } }, updateMask: { fieldPaths: ['vd'] }, currentDocument: { updateTime: a.updateTime } }, admLog(uid, str(us, 'code'), str(us, 'pseudo') || 'Compte supprimé', 'achat remboursé par Google : ' + (unl ? p : '−' + n + ' Éclats'), 'google')];
+    if (w.updateTime) writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: { updateTime: w.updateTime } });
+    const r = await commitRaw(env, writes); if (r.ok) return; if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
 }
 // Panel fondateur › Options payantes : offrir ou retirer une option payante (ex. écran d'ouverture) à un joueur, sans achat
 // Écran d'ouverture : le joueur dépense 1 changement (acheté 0,50 € ou offert) pour choisir l'écran sur lequel l'appli s'ouvre
@@ -865,6 +842,8 @@ async function admRec(env, uid, b) {
     { update: { name: DOCS + '/stats/' + tg.to, fields: { p4: iv(0) } }, updateMask: { fieldPaths: ['p4'] } },
     { update: { name: DOCS + '/mod/' + tg.to, fields: { sr: bv(true) } }, updateMask: { fieldPaths: ['sr'] } },
     admLog(tg.to, tg.code, tg.pseudo, 'records effacés (triche)', uid)]);
+  await lbPut(env, tg.to, ['all', ...LBG], null); await lbXSet(env, tg.to, '', 0); await IDEES.jourOte(env, tg.to);
+  const att = (await listQ(env, 'flags', eqF('to', tg.to), 80)).filter(x => x.id.startsWith('score_')); if (att.length) await commit(env, att.map(x => ({ delete: DOCS + '/flags/' + x.id })));
   return { ok: true, pseudo: tg.pseudo, code: tg.code };
 }
 const admLog = (to, code, pseudo, r, by) => ({ update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(0), r: sv(r), by: sv(by) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } });
@@ -900,13 +879,32 @@ async function countQ(env, collectionId, where) {
   return row ? +((row.result.aggregateFields.n || {}).integerValue || 0) : 0;
 }
 const since = (f, ms) => ({ fieldFilter: { field: { fieldPath: f }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(Math.floor(ms)) } } });
+// Par jour : « stat/<jour> » compte les joueurs venus (a) et, pour les comptes créés ce jour-là, ceux qui sont revenus le lendemain (r1) et le 7e jour (r7)
+const dnum = d => Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5), visVu = new Map();
+async function visite(env, uid) {
+  const day = clockNow(Date.now()).day; if (visVu.get(uid) === day) return;
+  const [q, us] = await Promise.all([getRaw(env, 'vq/' + uid), getDoc(env, 'users/' + uid)]); if (!us) return;
+  if (visVu.size > 5000) visVu.clear(); visVu.set(uid, day); if (str(q.fields, 'j') === day) return;
+  const c = ival(us, 'created'), cd = c ? clockNow(c).day : '', k = cd ? { 1: 'r1', 7: 'r7' }[dnum(day) - dnum(cd)] : '';
+  const plus = (d, f) => ({ update: { name: DOCS + '/stat/' + d, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: f, increment: iv(1) }] });
+  await commitRaw(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { j: sv(day) } }, updateMask: { fieldPaths: ['j'] }, currentDocument: q.updateTime ? { updateTime: q.updateTime } : { exists: false } }, plus(day, 'a'), ...(k ? [plus(cd, k)] : [])]);
+}
+const entre = (f, a, b) => ({ compositeFilter: { op: 'AND', filters: [['GREATER_THAN_OR_EQUAL', a], ['LESS_THAN', b]].map(([op, x]) => ({ fieldFilter: { field: { fieldPath: f }, op, value: { integerValue: String(Math.floor(x)) } } })) } });
+async function admJours(env, day0, nb) {
+  const L = Array.from({ length: nb }, (_, i) => { const a = day0 - i * 864e5; return { d: clockNow(a + 432e5).day, a, b: a + 864e5 }; }), D = {}, V = {}, non = () => null;
+  const [cre, pub, st, ven] = await Promise.all([Promise.all(L.map(x => countQ(env, 'users', entre('created', x.a, x.b)).catch(non))), Promise.all(L.map(x => countQ(env, 'adtx', entre('t', x.a, x.b)).catch(non))),
+    fsPost(env, ':batchGet', { documents: L.map(x => DOCS + '/stat/' + x.d) }).catch(() => []), listQ(env, 'iap', { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: new Date(L[nb - 1].a).toISOString() } } }, 500).catch(() => [])]);
+  for (const { found } of st) if (found) D[found.name.split('/').pop()] = found.fields;
+  for (const x of ven) { if (ival(x.f, 'vd')) continue; const d = clockNow(Date.parse(tval(x.f, 'at'))).day; V[d] = (V[d] || 0) + 1; }
+  return L.map((x, i) => ({ d: x.d, n: cre[i], a: ival(D[x.d], 'a'), r1: ival(D[x.d], 'r1'), r7: ival(D[x.d], 'r7'), p: pub[i], v: V[x.d] || 0 }));
+}
 async function admStats(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const t = Date.now(), p = paris(t), day0 = t - ((p.h * 60 + p.m) * 60 + p.s) * 1000, wk0 = day0 - 6 * 864e5;
   const safe = x => x.catch(() => null);
-  const [users, newDay, newWeek, tokens, pres] = await Promise.all([safe(countQ(env, 'users')), safe(countQ(env, 'users', since('created', day0))), safe(countQ(env, 'users', since('created', wk0))), safe(countQ(env, 'tokens')),
+  const [users, newDay, newWeek, tokens, days, pres] = await Promise.all([safe(countQ(env, 'users')), safe(countQ(env, 'users', since('created', day0))), safe(countQ(env, 'users', since('created', wk0))), safe(countQ(env, 'tokens')), safe(admJours(env, day0, 14)),
     env.PRESENCE ? safe(env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch('https://presence/stats?d=' + day0 + '&w=' + wk0).then(r => r.json())) : null]);
-  return { ok: true, users, newDay, newWeek, tokens, pres };
+  return { ok: true, users, newDay, newWeek, tokens, pres, days };
 }
 
 // ---------- Modération : signalements, conditions d'utilisation, muet / bannissement ----------
@@ -960,11 +958,11 @@ async function listQ(env, collectionId, where, n) {
   if (!r.ok) throw new Error('liste ' + r.status);
   return (await r.json()).filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), f: x.document.fields || {} }));
 }
-const eqF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { stringValue: v } } });
+const eqF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { stringValue: v } } }), hasF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'ARRAY_CONTAINS', value: { stringValue: v } } });
 async function admFlags(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const L = await listQ(env, 'flags', eqF('st', 'new'), 80);
-  const items = L.map(({ id, f }) => ({ id, to: str(f, 'to'), toPseudo: str(f, 'toPseudo'), toCode: str(f, 'toCode'), why: FLAGW[str(f, 'why')] || str(f, 'why'), ctx: str(f, 'ctx'), x: str(f, 'x'), bio: str(f, 'bio'), byPseudo: str(f, 'byPseudo'), img: !!str(f, 'img'), au: !!str(f, 'au'), at: tval(f, 'at') }))
+  const items = L.map(({ id, f }) => ({ id, to: str(f, 'to'), toPseudo: str(f, 'toPseudo'), toCode: str(f, 'toCode'), why: str(f, 'why') === 'score' ? 'Record inhabituel' : FLAGW[str(f, 'why')] || str(f, 'why'), ctx: str(f, 'ctx'), x: str(f, 'x'), bio: str(f, 'bio'), byPseudo: str(f, 'byPseudo'), img: !!str(f, 'img'), au: !!str(f, 'au'), at: tval(f, 'at') }))
     .sort((a, c) => (c.at > a.at ? 1 : -1));
   return { ok: true, items };
 }
@@ -980,6 +978,8 @@ async function admMod(env, uid, b) {
   if (act === 'ok') {
     if (!fid) return { error: 'requête', status: 400 };
     await commit(env, [{ update: { name: DOCS + '/flags/' + fid, fields: { st: sv('ok') } }, updateMask: { fieldPaths: ['st'] }, currentDocument: { exists: true } }]);
+    const m = /^score_([A-Za-z0-9]+)_(\w+)$/.exec(fid); // record accepté : il entre dans le classement
+    if (m && LBV[m[2]]) { await lbXSet(env, m[1], m[2], 0); const [f, cos] = await Promise.all([getDoc(env, 'users/' + m[1]), getDoc(env, 'cos/' + m[1])]); if (f) await lbPut(env, m[1], [m[2]], f, cos); }
     return { ok: true };
   }
   if (!/^(m1|m7|ban|lift|look)$/.test(act)) return { error: 'requête', status: 400 };
@@ -1014,6 +1014,178 @@ async function admBans(env, uid, b) {
 }
 
 const spinLast = new Map();
+// ---------- Appels : relais réseau et effacement des fiches ----------
+// relais pour les réseaux qui bloquent la connexion directe : Cloudflare, ou un compte gratuit à nom et mot de passe fixes ; null = l'appli garde ses serveurs habituels
+const TURN_HOST = 'relay1.expressturn.com:3478';
+async function iceAct(env, uid) {
+  const cf = env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN;
+  if (!cf && !(env.TURN_USER && env.TURN_PASS)) return { ok: true, ice: null };
+  const day = clockNow(Date.now()).day, q = await getDoc(env, 'vq/' + uid), n = str(q, 'cd') === day ? ival(q, 'cn') : 0;
+  if (n >= 30) return { ok: true, ice: null };
+  await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { cd: sv(day), cn: iv(n + 1) } }, updateMask: { fieldPaths: ['cd', 'cn'] } }]);
+  if (!cf) return { ok: true, ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: ['udp', 'tcp'].map(t => 'turn:' + TURN_HOST + '?transport=' + t), username: env.TURN_USER, credential: env.TURN_PASS }] };
+  try {
+    const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + env.TURN_KEY_ID + '/credentials/generate-ice-servers', { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 10800, customIdentifier: (await acctOf(uid)).slice(0, 32) }) });
+    return { ok: true, ice: r.ok ? (await r.json()).iceServers : null };
+  } catch (e) { return { ok: true, ice: null }; }
+}
+const docsOf = async (env, parent, from, limit) => { const r = await fetch(FS + parent + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ structuredQuery: { from: [from], limit } }) }); if (!r.ok) throw new Error('liste ' + r.status); return (await r.json()).filter(x => x.document).map(x => x.document); };
+// fin d'appel : la fiche et les adresses réseau échangées sont effacées
+async function callDel(env, uid, b) {
+  const id = String(b.id || ''); if (!/^[A-Za-z0-9]{1,40}$/.test(id)) return { error: 'requête', status: 400 };
+  const c = await getDoc(env, 'calls/' + id); if (!c) return { ok: true };
+  if (str(c, 'from') !== uid && str(c, 'to') !== uid) return { error: 'appel', status: 403 };
+  if (/^(ringing|active)$/.test(str(c, 'state'))) return { error: 'appel en cours', status: 409 };
+  await commit(env, [...(await docsOf(env, '/calls/' + id, { collectionId: 'cands' }, 400)).map(d => ({ delete: d.name })), { delete: DOCS + '/calls/' + id }]);
+  return { ok: true };
+}
+// ménage quotidien : fiches créées depuis plus longtemps que « age » (tous : aussi dans les sous-dossiers)
+async function purge(env, col, tous, age) {
+  for (let i = 0; i < 6; i++) {
+    const l = await docsOf(env, '', { collectionId: col, allDescendants: tous }, 400), vieux = l.filter(d => Date.parse(d.createTime) < Date.now() - age);
+    if (vieux.length) await commit(env, vieux.map(d => ({ delete: d.name })));
+    if (l.length < 400 || !vieux.length) return;
+  }
+}
+// ---------- Classements et recherche de joueurs ----------
+// L'appli ne charge plus tous les profils : elle demande ici les 50 premiers d'un jeu, gardés dans lb/<jeu> (une seule lecture par affichage).
+// La liste est refaite toutes les 6 heures ; entre-temps, chaque nouveau record annoncé par l'appli (lbme) est glissé à sa place.
+const LBG = ['tong', 'carnage', 'bblast', 'lizard', 'plat', 'snake', 'g2048i', 'g2048goal', 'blocs', 'space', 'arrows', 'potions', 'race0', 'race1', 'race2', 'race3'];
+const LBT = 6 * 3600e3, LBA = 10 * 60e3; // durée de garde : un jeu, le général
+const fsPost = async (env, path, body) => { const r = await fetch(FS + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify(body) }); if (!r.ok) throw new Error('base ' + r.status); return r.json(); };
+const lbRead = f => { try { return f ? { t: ival(f, 't'), l: JSON.parse(str(f, 'j')) } : null; } catch (e) { return null; } };
+const lbSave = (env, g, t, l, n) => commit(env, [{ update: { name: DOCS + '/lb/' + g, fields: { t: ivL(t), j: sv(JSON.stringify(l)), ...(n ? { n: iv(n) } : {}) } } }]);
+const lbVal = v => (v ? Math.floor(+(v.integerValue || v.doubleValue) || 0) : 0), lbCos = f => Object.fromEntries(['f', 'n', 'g', 't'].filter(k => str(f, k)).map(k => [k, str(f, k)]));
+const lbRow = (u, f, g, cos) => { const sc = (f.sc && f.sc.mapValue && f.sc.mapValue.fields) || {}, c = lbCos(cos); return { u, p: str(f, 'pseudo'), a: ival(f, 'av'), v: lbVal(sc[g]), n: LBG.filter(k => lbVal(sc[k]) > 0).length, ...(Object.keys(c).length ? { c } : {}) }; };
+// remet un joueur à sa place dans les listes déjà faites (f : son profil, ou null pour l'en retirer)
+async function lbPut(env, uid, ks, f, cos) {
+  for (let tour = 0; tour < 2; tour++) {
+    const ws = [];
+    for (const { found } of await fsPost(env, ':batchGet', { documents: ks.map(k => DOCS + '/lb/' + k) })) if (found) {
+      const g = found.name.split('/').pop(), c = lbRead(found.fields); if (!c) continue;
+      const r = f && g !== 'all' ? lbRow(uid, f, g, cos) : null, l = c.l.filter(x => x.u !== uid); if (r && r.v > 0 && (c.l.length < 50 || r.v >= l[l.length - 1].v)) l.push(r);
+      const j = JSON.stringify(l.sort((x, y) => y.v - x.v).slice(0, 50));
+      if (j !== str(found.fields, 'j')) ws.push({ update: { name: found.name, fields: { j: sv(j) } }, updateMask: { fieldPaths: ['j'] }, currentDocument: { updateTime: found.updateTime } });
+    }
+    if (!ws.length || (await commitRaw(env, ws)).ok) return;
+  }
+}
+async function lbMe(env, uid, b) {
+  const ks = [...new Set(Array.isArray(b.k) ? b.k : [])].filter(k => LBG.includes(k)), d = b.d && typeof b.d === 'object' ? b.d : {}; if (!ks.length) return { ok: true };
+  const [f, cos, x] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'cos/' + uid), lbX(env)]); if (!f) return { ok: true };
+  const bons = []; for (const g of ks) if (await lbOk(env, uid, f, g, x, d[g])) bons.push(g);
+  if (bons.length) await lbPut(env, uid, bons, f, cos);
+  return Object.defineProperty({ ok: true }, 'nb', { value: bons.length && bons.map(g => [g, lbVal(f.sc.mapValue.fields[g])]) }); // nb : records valables, pour les points de jeu, jamais envoyés au téléphone
+}
+// ---- Contrôle des records : [a, b, c, plafond] = au plus a·s² + b·s + c points en s secondes de jeu ; au-delà du plafond, l'admin vérifie toujours.
+// Un record refusé n'entre pas dans les classements et arrive dans Admin › Signalements ; l'admin l'accepte ou efface les records du joueur.
+const LBV = { tong: [0, 800, 8000, 3e6], carnage: [0, 1 / 45, 2, 5000], bblast: [4, 100, 1500, 15e5], lizard: [0, .67, 3, 2000], plat: [0, 200, 2500, 3e5], snake: [0, 20, 100, 3400], g2048i: [0, 800, 3000, 3e6], g2048goal: [0, 6000, 1e4, 5e6],
+  blocs: [10, 150, 2000, 1e6], space: [0, 1200, 5000, 2e6], arrows: [0, .67, 3, 2000], potions: [0, .67, 3, 2000], race0: [0, 150, 300, 3e4], race1: [0, 150, 300, 3e4], race2: [0, 150, 300, 3e4], race3: [0, 150, 300, 3e4] };
+const LBN = { tong: 'Tongkitong', carnage: 'Carnage', bblast: 'Block Blast', lizard: 'Lézard', plat: 'Aventure', snake: 'Snake', g2048i: '2048 infini', g2048goal: '2048 objectif', blocs: 'Blocs', space: 'Astro', arrows: 'Flèches', potions: 'Fioles', race0: 'Bolide Campagne', race1: 'Bolide Lune', race2: 'Bolide Désert', race3: 'Bolide Arctique' };
+// lb/x : records en attente de l'admin, { joueur: { jeu: score } }
+const lbX = async env => { const d = await getRaw(env, 'lb/x'); let o = {}; try { o = JSON.parse(str(d.fields, 'j')) || {}; } catch (e) {} return { o, ut: d.updateTime }; };
+async function lbXSet(env, uid, g, v) { // v : score mis en attente (0 : le retirer ; sans jeu : tous ceux du joueur)
+  for (let i = 0; i < 3; i++) {
+    const { o, ut } = await lbX(env); if (!v && !(o[uid] && (!g || g in o[uid]))) return;
+    if (v) (o[uid] = o[uid] || {})[g] = v; else if (g) delete o[uid][g]; if (o[uid] && (!g || !Object.keys(o[uid]).length)) delete o[uid];
+    if ((await commitRaw(env, [{ update: { name: DOCS + '/lb/x', fields: { j: sv(JSON.stringify(o)) } }, currentDocument: ut ? { updateTime: ut } : { exists: false } }])).ok) return;
+  }
+}
+async function lbOk(env, uid, f, g, x, d) {
+  const v = lbVal(((f.sc && f.sc.mapValue && f.sc.mapValue.fields) || {})[g]), att = x.o[uid] && x.o[uid][g]; if (att && v >= att) return false;
+  const [a, b, c, max] = LBV[g], s = Array.isArray(d) ? Math.max(0, +d[0] || 0) : -1, base = s < 0 ? 0 : Math.max(0, +d[1] || 0);
+  if (v <= max && (s < 0 || v - base <= a * s * s + b * s + c)) return true;
+  const id = 'score_' + uid + '_' + g, vieux = await getDoc(env, 'flags/' + id); if (vieux && str(vieux, 'st') === 'ok' && ival(vieux, 'n') >= v) return true; // déjà accepté par l'admin
+  const txt = LBN[g] + ' : ' + v + (s < 0 ? '' : ' en ' + Math.round(s) + ' s de jeu'), F = { by: sv(''), byPseudo: sv('Contrôle automatique'), to: sv(uid), toPseudo: sv(str(f, 'pseudo')), toCode: sv(str(f, 'code')), why: sv('score'), ctx: sv('record'), x: sv(txt), n: iv(v), st: sv('new') };
+  await commit(env, [{ update: { name: DOCS + '/flags/' + id, fields: F }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]); (x.o[uid] = x.o[uid] || {})[g] = v; await lbXSet(env, uid, g, v);
+  if (!vieux || str(vieux, 'st') !== 'new') await mailAdmin(env, '🏆 Record à vérifier : ' + str(f, 'pseudo'), '<h2>Record inhabituel</h2><p><b>' + escH(str(f, 'pseudo')) + '</b> #' + escH(str(f, 'code')) + '</p><p>' + escH(txt) + '</p><p>Il n’apparaît pas dans les classements. À accepter ou à effacer dans l’appli : Paramètres › Admin › Signalements.</p>');
+  return false;
+}
+// les 50 premiers d'un jeu, avec leurs effets de pseudo ; n = nombre de jeux où le joueur a un score (pour le général)
+async function lbFill(env, g, t) {
+  const brut = (await fsPost(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'users' }], select: { fields: ['pseudo', 'av', 'sc', 'code'].map(f => ({ fieldPath: f })) }, orderBy: [{ field: { fieldPath: 'sc.' + g }, direction: 'DESCENDING' }], limit: 50 } })).filter(x => x.document)
+    .map(({ document: { name, fields } }) => ({ u: name.split('/').pop(), f: fields })), X = await lbX(env), rows = [];
+  for (const { u, f } of brut) { const r = lbRow(u, f, g); if (r.v > 0 && (await lbOk(env, u, f, g, X))) rows.push(r); }
+  if (rows.length) for (const { found } of await fsPost(env, ':batchGet', { documents: rows.map(x => DOCS + '/cos/' + x.u), mask: { fieldPaths: ['f', 'n', 'g', 't'] } })) if (found) {
+    const c = lbCos(found.fields); if (Object.keys(c).length) rows.find(x => x.u === found.name.split('/').pop()).c = c;
+  }
+  await lbSave(env, g, t, rows); return rows;
+}
+async function lbAct(env, uid, b, t) {
+  const g = String(b.g || 'all'), vue = (t0, l, more, nb) => ({ ok: true, t: t0, l: l.map(({ n, ...x }) => x), ...(nb ? { n: nb } : {}), ...(more ? { more: true } : {}) });
+  if (g !== 'all' && !LBG.includes(g)) return { error: 'Jeu inconnu', status: 400 };
+  const d = await getDoc(env, 'lb/' + g), c = lbRead(d);
+  if (g !== 'all') {
+    const bon = c && t - c.t < LBT, l = bon ? c.l : await lbFill(env, g, t), r = vue(bon ? c.t : t, l), v = Math.min(1e12, Math.floor(+b.v) || 0);
+    // pas dans les 50 premiers : sa place exacte = le nombre de joueurs qui ont mieux que son score
+    if (v > 0 && !l.some(x => x.u === uid)) r.me = 1 + await countQ(env, 'users', { fieldFilter: { field: { fieldPath: 'sc.' + g }, op: 'GREATER_THAN', value: { integerValue: String(v) } } });
+    return r;
+  }
+  if (c && t - c.t < LBA) return vue(c.t, c.l, false, ival(d, 'n'));
+  // général : 1er d'un jeu 100 points, 2e 90… 10 points au minimum par jeu où on a un score ; on remet à jour 4 jeux au plus par demande
+  const B = {}; for (const { found } of await fsPost(env, ':batchGet', { documents: LBG.map(k => DOCS + '/lb/' + k) })) if (found) B[found.name.split('/').pop()] = lbRead(found.fields);
+  const vieux = LBG.filter(k => !B[k] || t - B[k].t >= LBT).sort((x, y) => (B[x] ? B[x].t : 0) - (B[y] ? B[y].t : 0));
+  for (const k of vieux.slice(0, 4)) B[k] = { t, l: await lbFill(env, k, t) };
+  const T = new Map(); for (const k of LBG) if (B[k]) B[k].l.forEach((x, i) => { const o = T.get(x.u) || { ...x, v: 10 * x.n }; if (i < 9) o.v += 90 - 10 * i; if (x.c) o.c = x.c; T.set(x.u, o); });
+  const l = [...T.values()].sort((x, y) => y.v - x.v).slice(0, 50), more = LBG.some(k => !B[k]);
+  if (more) return vue(t, l, more);
+  const nb = await countQ(env, 'users').catch(() => 0); // nombre de joueurs inscrits, affiché dans le profil
+  await lbSave(env, 'all', t, l, nb); return vue(t, l, false, nb);
+}
+// profils publics des joueurs affichés (carte, groupe, demande envoyée) ; am : ce joueur m'a ajouté
+async function profAct(env, uid, b) {
+  const ids = [...new Set(Array.isArray(b.u) ? b.u : [])].filter(x => typeof x === 'string' && ID_RE.test(x)).slice(0, 30), l = {};
+  if (ids.length) for (const { found } of await fsPost(env, ':batchGet', { documents: ids.flatMap(u => [DOCS + '/users/' + u, DOCS + '/cos/' + u]) })) if (found) {
+    const [c, u] = found.name.split('/').slice(-2), f = found.fields || {}, o = l[u] = l[u] || {};
+    if (c === 'cos') o.c = Object.fromEntries(Object.keys(f).filter(k => str(f, k)).map(k => [k, str(f, k)]));
+    else { const sc = (f.sc && f.sc.mapValue && f.sc.mapValue.fields) || {}; o.p = { pseudo: str(f, 'pseudo'), av: ival(f, 'av'), code: str(f, 'code'), bio: str(f, 'bio'), sc: Object.fromEntries(Object.keys(sc).map(k => [k, lbVal(sc[k])])), ph: bval(f, 'ph') }; if (arr(f, 'out').includes(uid)) o.am = true; }
+  }
+  for (const u in l) if (!l[u].p) delete l[u];
+  return { ok: true, l };
+}
+// recherche : code ami exact, ou début de pseudo (la base distingue les majuscules : on essaie les écritures courantes)
+async function findAct(env, uid, b) {
+  const q = typeof b.q === 'string' ? b.q.trim().replace(/^#/, '').slice(0, 16) : ''; if (q.length < 2) return { ok: true, l: [] };
+  const code = q.toUpperCase().replace(/[^A-Z0-9]/g, ''), fld = { fieldPath: 'pseudo' }, U = new Map();
+  if (code.length === 6) for (const x of await usersByCode(env, code)) U.set(x.uid, x.f);
+  for (const v of new Set([q, q.toLowerCase(), q[0].toUpperCase() + q.slice(1).toLowerCase(), q.toUpperCase()]))
+    for (const x of await listQ(env, 'users', { compositeFilter: { op: 'AND', filters: [['GREATER_THAN_OR_EQUAL', v], ['LESS_THAN', v + '\uf8ff']].map(([op, s]) => ({ fieldFilter: { field: fld, op, value: { stringValue: s } } })) } }, 8)) U.set(x.id, x.f);
+  U.delete(uid);
+  return { ok: true, l: [...U].slice(0, 20).map(([u, f]) => ({ u, p: str(f, 'pseudo'), a: ival(f, 'av') })) };
+}
+// ---------- Suppression des données d'un joueur ----------
+// supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge, échanges, défis de la semaine) :
+// sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
+async function walletWipe(env, uid) {
+  const w = await getRaw(env, 'wallet/' + uid), keep = {};
+  for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra', 'rau', 'xk', 'xn', 'wk', 'wc', 'wb']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
+  return [Object.keys(keep).length ? { update: { name: DOCS + '/wallet/' + uid, fields: keep }, currentDocument: { updateTime: w.updateTime } } : { delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }];
+}
+// Compte : tout ce qui porte le joueur est effacé. Restent les messages déjà envoyés (ils appartiennent aussi à ses amis), la preuve des achats, les sanctions et les compteurs ci-dessus.
+async function delAcct(env, uid, t) {
+  const D = x => ({ delete: DOCS + '/' + x }), jour = x => clockNow(x).day.replace(/-/g, '');
+  const [cf, ct, du, vt, gr, wal] = await Promise.all([listQ(env, 'calls', eqF('from', uid), 10), listQ(env, 'calls', eqF('to', uid), 10), listQ(env, 'duels', hasF('p', uid), 100), listQ(env, 'votev', eqF('u', uid), 200), listQ(env, 'groups', hasF('m', uid), 10), walletWipe(env, uid)]);
+  const ws = [...wal, ...[...cf, ...ct].map(x => D('calls/' + x.id)), ...du.map(x => D('duels/' + x.id)), ...vt.map(x => D('votev/' + x.id))];
+  for (const x of [...cf, ...ct]) for (const c of await docsOf(env, '/calls/' + x.id, { collectionId: 'cands' }, 100)) ws.push({ delete: c.name });
+  for (const g of gr) {
+    const m = arr(g.f, 'm').filter(x => x !== uid);
+    if (m.length > 1) ws.push({ update: { name: DOCS + '/groups/' + g.id, fields: { m: { arrayValue: { values: m.map(sv) } }, o: sv(m.includes(str(g.f, 'o')) ? str(g.f, 'o') : m[0]) } }, updateMask: { fieldPaths: ['m', 'o'] } });
+    else { for (const d of await docsOf(env, '/groups/' + g.id, { collectionId: 'messages' }, 300)) ws.push({ delete: d.name }); ws.push(D('groups/' + g.id)); }
+  }
+  for (const d of [jour(t), jour(t - 864e5)]) if (await getDoc(env, 'daily/' + d)) ws.push({ update: { name: DOCS + '/daily/' + d, fields: {} }, updateMask: { fieldPaths: ['t.`' + uid + '`'] } });
+  const pt = await getDoc(env, 'pt/' + uid); if (pt && str(pt, 'gid')) ws.push({ update: { name: DOCS + '/ligue/' + str(pt, 'gid'), fields: {} }, updateMask: { fieldPaths: ['m.`' + uid + '`'] } });
+  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'users']) ws.push(D(c + '/' + uid));
+  for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
+  await lbPut(env, uid, ['all', ...LBG], null); await IDEES.jourOte(env, uid);
+  if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
+  // l'identité de connexion en dernier : si une étape rate, le joueur garde son compte et peut recommencer
+  let auth = 'erreur';
+  try {
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT + '/accounts:delete', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await saToken(env, 'https://www.googleapis.com/auth/cloud-platform') }, body: JSON.stringify({ localId: uid }) });
+    auth = r.ok ? 'ok' : 'http ' + r.status;
+  } catch (e) {}
+  return { ok: true, auth };
+}
 // ---------- Groupes : création et ajout de membres vérifiés par le serveur (seulement ses amis, pas les sanctionnés) ----------
 const ID_RE = /^[A-Za-z0-9]{1,64}$/;
 // ---- Vote des futures mises à jour : publications créées par l'admin (« vote »). Deux modes : « q » = question à 2 choix (a / b), « r » = une réaction (👍).
@@ -1021,7 +1193,7 @@ const ID_RE = /^[A-Za-z0-9]{1,64}$/;
 const VOTE_ST = ['open', 'planned', 'done', 'closed'], VOTE_ID = /^[A-Za-z0-9]{20}$/, VOTE_CF = { r: 'n', a: 'na', b: 'nb' };
 const voteLock = new Map();
 const tsMs = f => { const v = f && f.at && f.at.timestampValue; const t = v ? Date.parse(v) : 0; return t || 0; };
-const voteView = (id, f, mine, seen) => ({ id, title: str(f, 'title'), desc: str(f, 'desc'), cat: str(f, 'cat'), st: str(f, 'st'), mode: str(f, 'mode') === 'q' ? 'q' : 'r', a: str(f, 'a'), b: str(f, 'b'),
+const voteView = (id, f, mine, seen) => ({ id, title: str(f, 'title'), desc: str(f, 'desc'), cat: str(f, 'cat'), st: str(f, 'st'), mode: str(f, 'mode') === 'q' ? 'q' : 'r', a: str(f, 'a'), b: str(f, 'b'), ma: str(f, 'ma'), mb: str(f, 'mb'),
   n: Math.max(0, ival(f, 'n')), na: Math.max(0, ival(f, 'na')), nb: Math.max(0, ival(f, 'nb')), me: mine.get(id) || '', isNew: str(f, 'st') === 'open' && tsMs(f) > seen });
 async function voteList(env, uid, all) {
   const [props, mine, sf] = await Promise.all([listQ(env, 'vote', null, 100), uid ? listQ(env, 'votev', eqF('u', uid), 200) : [], uid ? getDoc(env, 'vseen/' + uid) : null]);
@@ -1080,17 +1252,35 @@ async function votePush(env, id, page) {
   if (dead.length) try { await commit(env, dead.map(name => ({ delete: name }))); } catch (e) {}
   return { ok: true, sent, next: d.nextPageToken || null };
 }
+// Photo ou vidéo d'un choix (ma, mb) : le serveur signe l'envoi, le fichier part directement du téléphone vers Cloudinary (dossier twikap/votes), la publication garde son adresse
+const CLD = 'ddskcgdng', CLD_KEY = '726119275891456', VOTE_M = /^https:\/\/res\.cloudinary\.com\/ddskcgdng\/(image|video)\/upload\/v\d{1,12}\/(twikap\/votes\/[A-Za-z0-9]{20})\.(jpg|jpeg|png|webp|mp4|mov|webm|m4v|3gp|mkv)$/;
+// vidéo : version 720p (h264, lisible partout) préparée en arrière-plan : le plan gratuit ne transforme en direct que les vidéos de moins de 40 Mo
+const CLD_V = { allowed_formats: 'mp4,mov,webm,m4v,3gp,mkv', eager: 'c_limit,w_720,h_720/q_auto:good,vc_h264', eager_async: 'true' };
+async function cldSign(env, p) {
+  const q = { ...p, timestamp: Math.floor(Date.now() / 1000) }, s = Object.keys(q).sort().map(k => k + '=' + q[k]).join('&');
+  return { p: q, sig: [...new Uint8Array(await crypto.subtle.digest('SHA-1', enc.encode(s + env.CLOUDINARY_SECRET)))].map(x => x.toString(16).padStart(2, '0')).join('') };
+}
+async function voteMediaDel(env, f) {
+  for (const k of ['ma', 'mb']) { const m = VOTE_M.exec(str(f, k)); if (!m || !env.CLOUDINARY_SECRET) continue;
+    try { const g = await cldSign(env, { public_id: m[2], invalidate: 'true' }); await fetch('https://api.cloudinary.com/v1_1/' + CLD + '/' + m[1] + '/destroy', { method: 'POST', body: new URLSearchParams({ ...g.p, api_key: CLD_KEY, signature: g.sig }) }); } catch (e) {} }
+}
 async function admVote(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const op = String(b.op || 'list'), id = String(b.id || '');
   if (op === 'list') return Object.assign({ ok: true }, await voteList(env, '', true));
+  if (op === 'sign') {
+    if (!env.CLOUDINARY_SECRET) return { error: 'Les photos et vidéos ne sont pas encore activées.', status: 503 };
+    const v = b.k === 'v';
+    return { ok: true, cloud: CLD, key: CLD_KEY, kind: v ? 'video' : 'image', ...(await cldSign(env, { public_id: 'twikap/votes/' + rid(), ...(v ? CLD_V : { allowed_formats: 'jpg,png,webp' }) })) };
+  }
   if (op === 'add') {
     const title = String(b.title || '').trim().slice(0, 80), desc = String(b.desc || '').trim().slice(0, 200), mode = b.mode === 'q' ? 'q' : 'r';
     const a = String(b.a || '').trim().slice(0, 40), c = String(b.b || '').trim().slice(0, 40);
     if (title.length < 3) return { error: 'Titre trop court', status: 400 };
     if (mode === 'q' && (!a || !c)) return { error: 'Écris les deux choix A et B', status: 400 };
+    if ([b.ma, b.mb].some(u => u && (typeof u !== 'string' || !VOTE_M.test(u)))) return { error: 'Photo ou vidéo refusée', status: 400 };
     if ((await listQ(env, 'vote', eqF('st', 'open'), 100)).length >= 30) return { error: 'Déjà 30 publications ouvertes : ferme-en une.', status: 400 };
-    const nid = rid(), f = { title: sv(title), desc: sv(desc), mode: sv(mode), st: sv('open'), n: iv(0), na: iv(0), nb: iv(0), notif: bv(b.notif) }; if (mode === 'q') { f.a = sv(a); f.b = sv(c); }
+    const nid = rid(), f = { title: sv(title), desc: sv(desc), mode: sv(mode), st: sv('open'), n: iv(0), na: iv(0), nb: iv(0), notif: bv(b.notif) }; if (mode === 'q') { f.a = sv(a); f.b = sv(c); if (b.ma) f.ma = sv(b.ma); if (b.mb) f.mb = sv(b.mb); }
     await commit(env, [{ update: { name: DOCS + '/vote/' + nid, fields: f }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
     return Object.assign({ ok: true, id: nid }, await voteList(env, '', true));
   }
@@ -1102,15 +1292,29 @@ async function admVote(env, uid, b) {
     return Object.assign({ ok: true }, await voteList(env, '', true));
   }
   if (op === 'del') {
-    const vs = await listQ(env, 'votev', eqF('p', id), 500);
+    const vs = await listQ(env, 'votev', eqF('p', id), 500), old = await getDoc(env, 'vote/' + id);
     for (let i = 0; i < vs.length; i += 400) await commit(env, vs.slice(i, i + 400).map(x => ({ delete: DOCS + '/votev/' + id + '_' + str(x.f, 'u') })));
     await commit(env, [{ delete: DOCS + '/vote/' + id }]);
+    await voteMediaDel(env, old);
     return Object.assign({ ok: true }, await voteList(env, '', true));
   }
   return { error: 'requête', status: 400 };
 }
 async function grpAct(env, uid, b) {
   const op = String(b.op || '');
+  if (op === 'kick') { // retirer un membre : le créateur du groupe (ou, s'il est parti, le plus ancien membre)
+    const gid = String(b.g || ''), u = String(b.u || ''); if (!ID_RE.test(gid) || !ID_RE.test(u) || u === uid) return { error: 'requête', status: 400 };
+    for (let tries = 0; tries < 3; tries++) {
+      const g = await getRaw(env, 'groups/' + gid), m = arr(g.fields, 'm'), o = str(g.fields, 'o');
+      if (!g.fields) return { error: 'Groupe introuvable', status: 404 };
+      if ((m.includes(o) ? o : m[0]) !== uid) return { error: 'Seul le créateur du groupe peut retirer quelqu’un', status: 403 };
+      if (!m.includes(u)) return { ok: true };
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/groups/' + gid, fields: { m: { arrayValue: { values: m.filter(x => x !== u).map(sv) } } } }, updateMask: { fieldPaths: ['m'] }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { updateTime: g.updateTime } }]);
+      if (r.ok) return { ok: true };
+      if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+    }
+    return { error: 'Réessaie', status: 503 };
+  }
   if (op !== 'create' && op !== 'add') return { error: 'requête', status: 400 };
   const ms = await modState(env, uid);
   if (ms.b || ms.m > Date.now()) return { error: 'Action impossible pendant une sanction', status: 403 };
@@ -1182,6 +1386,7 @@ async function p4Move(env, uid, b) {
   }
   return { error: 'Réessaie', status: 503 };
 }
+const PLUS = plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, commitRaw, listQ, fsPost: (env, p, b) => fsPost(env, p, b), usersByCode, clockNow, weekOf, isAdmin, sanctioned, reserve: n => /twikap|twist|admin|mod[eé]rat|fondateur|officiel/i.test(n) });
 async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
   if (act === 'wheel') {
@@ -1208,6 +1413,12 @@ async function wheel(env, uid, b) {
   if (act === 'iapacct') return { ok: true, acct: await acctOf(uid) };
   if (act === 'admrec') return await admRec(env, uid, b);
   if (act === 'grp') return await grpAct(env, uid, b);
+  if (act === 'ice') return await iceAct(env, uid);
+  if (act === 'lb') return await lbAct(env, uid, b, t);
+  if (act === 'lbme') return await lbMe(env, uid, b);
+  if (act === 'find') return await findAct(env, uid, b);
+  if (act === 'prof') return await profAct(env, uid, b);
+  if (act === 'calldel') return await callDel(env, uid, b);
   if (act === 'p4') return await p4Move(env, uid, b);
   if (act === 'admgift') return await admGift(env, uid, b);
   if (act === 'admfx') return await admFx(env, uid, b);
@@ -1237,6 +1448,7 @@ async function wheel(env, uid, b) {
   if (act === 'cgu') { const v = Math.max(1, Math.min(99, Math.floor(+b.v || 1))); await commit(env, [{ update: { name: DOCS + '/cgu/' + uid, fields: { v: iv(v) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]); return { ok: true }; }
   if (act === 'perks') return { ok: true, enabled: perksOn(), perks: catalog() }; // pay to win : désactivé tant que perks.json enabled=false
   if (act === 'admflags') return await admFlags(env, uid, b);
+  if (act === 'admcrash') return await admCrash(env, uid, b);
   if (act === 'admmedia') return await admMedia(env, uid, b);
   if (act === 'admmod') return await admMod(env, uid, b);
   if (act === 'admbans') return await admBans(env, uid, b);
@@ -1251,14 +1463,8 @@ async function wheel(env, uid, b) {
     }
     return { error: 'Réessaie', status: 503 };
   }
-  if (act === 'delwallet') {
-    // supprime solde, objets et cosmétiques, mais garde les compteurs de limites (tours, cadeau, recharge) :
-    // sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
-    const w = await getRaw(env, 'wallet/' + uid), keep = {};
-    for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
-    const ws = Object.keys(keep).length ? [{ update: { name: DOCS + '/wallet/' + uid, fields: keep }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }] : [{ delete: DOCS + '/wallet/' + uid }];
-    await commit(env, [...ws, { delete: DOCS + '/cos/' + uid }]); return { ok: true };
-  }
+  if (act === 'delwallet') { await commit(env, await walletWipe(env, uid)); return { ok: true }; }
+  if (act === 'delacct') return await delAcct(env, uid, t);
   if (act === 'recharge') {
     if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement !', status: 429 };
     for (let tries = 0; tries < 4; tries++) {
@@ -1268,9 +1474,10 @@ async function wheel(env, uid, b) {
       if (hn < W.perHalf) return { error: 'Il te reste encore des tours', status: 400 };
       let cr = ival(f, 'cr');
       const verify = b.p === 'u' ? !!env.UNITY_S2S : env.SSV === '1';
-      if (verify && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; } else if (verify) cr--;
+      const same = str(f, 'rak') === c.half; let rau = same ? ival(f, 'rau') : 0; // pubs comptées sans confirmation pendant cette période
+      if (verify && cr < 1) { if (!b.last) return { ok: false, wait: 1 }; if (++rau > 1) return { error: 'Ta pub n’est pas encore confirmée : réessaie dans quelques minutes', status: 400 }; } else if (verify) cr--;
       const ra = (str(f, 'rak') === c.half ? ival(f, 'ra') : 0) + 1, done = ra >= RCH;
-      const up = { rak: sv(c.half), ra: iv(done ? 0 : ra), cr: iv(cr) };
+      const up = { rak: sv(c.half), ra: iv(done ? 0 : ra), rau: iv(rau), cr: iv(cr) };
       if (done) { up.rk = sv(c.half); up.hk = sv(c.half); up.hn = iv(0); up.rt = iv(ival(f, 'rt') + 1); }
       const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { spinLast.set(uid, t); const cos = await getDoc(env, 'cos/' + uid); return { ok: true, ra: done ? RCH : ra, done, w: walletView(env, { ...f, ...up }, cos, t) }; }
@@ -1330,6 +1537,7 @@ async function wheel(env, uid, b) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, own = arr(f, 'own'), e = ival(f, 'e');
       if (own.includes(id)) return { error: 'Déjà acheté', status: 400 };
       if (it.adm) return { error: 'Collection Co-fondateur : elle ne s’achète pas, elle est offerte par TWIKAP', status: 403 };
+      if (it.sz) return { error: 'Objet de saison : il se gagne en jouant, dans le parcours du mois', status: 403 };
       if (it.ex && !exOk(f)) return { error: 'Objet Fondateur : il faut ' + EXN.toLocaleString('fr-FR') + ' tours de roue, ou le gagner lors d’un événement', status: 403 };
       const price = priceOf(it, t); if (e < price) return { error: 'Pas assez d’Éclats', status: 400 };
       const r = await commitRaw(env, [
@@ -1396,12 +1604,18 @@ async function unityCallback(env, url) {
   return new Response('1');
 }
 
+// Défis entre amis, partie du jour : voir idees.js
+const IDEES = ideesMake({ DOCS, sv, iv, str, ival, bval, arr, tval, lbVal, getRaw, getDoc, commitRaw, sanctioned, clockNow, prevDay, deliver, sha256hex, LBV, LBN, ID_RE, MAIL_CUT, MAIL_NON });
+
 export default {
-  // chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
-  async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
+  // chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
+  async scheduled(ev, env, ctx) {
+    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'ligue', false, 21 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
+    if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
+  },
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    ADMIN_SECRET = String(env.ADMIN_KEY || '');
+    ADMIN_SECRET = String(env.ADMIN_KEY || ''); ADMIN_ENV = env;
     // Salons temps réel de Carnage (WebSocket → Durable Object)
     const url = new URL(req.url);
     if (url.pathname.startsWith('/room/')) {
@@ -1427,6 +1641,7 @@ export default {
     try {
       const b = await req.json(), type = String(b.type || '');
       if (type === 'bug') { if (!(await rl(env, 'RL_BUG', req.headers.get('CF-Connecting-IP') || 'ip'))) return tooMany(); return await bugReport(env, req, b); }
+      if (type === 'crash') { if (!(await rl(env, 'RL_BUG', 'c' + (req.headers.get('CF-Connecting-IP') || 'ip')))) return tooMany(); return await crashReport(env, b); }
       if (type === 'broadcast') { const r = await broadcast(env, b); return json(r, r.status || 200); }
       // Actions depuis une notif Android (clé de réponse au lieu du jeton Firebase)
       if (type === 'reply' || type === 'decline') {
@@ -1440,36 +1655,39 @@ export default {
         }
         const to = String(b.to || ''), text = String(b.text || '').trim().slice(0, 300);
         if (!to || !text || to === uid) return json({ error: 'requête' }, 400);
-        const [me, them] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to)]);
+        const [me, them, md] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'users/' + to), getDoc(env, 'mod/' + uid)]);
+        if (sanctioned(md)) return json({ error: 'Action impossible pendant une sanction' }, 403);
         if (!me || !them || !arr(me, 'out').includes(to) || !arr(them, 'out').includes(uid)) return json({ error: 'amis' }, 403);
         const cid = [uid, to].sort().join('_');
         await commit(env, [{ update: { name: DOCS + '/chats/' + cid + '/messages/' + rid(), fields: { from: { stringValue: uid }, x: { stringValue: text } } }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
-        const r = await deliver(env, ctx, uid, to, 'msg', { text });
+        const r = await deliver(env, ctx, uid, to, 'msg', { text }, true);
         return json({ ok: true, push: r });
       }
-      const uid = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''));
+      const id = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''), true), uid = id.sub, ev = id.email_verified === true;
       if (!(await rl(env, 'RL_API', uid))) return tooMany();
       if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid, true))) return tooMany();
-      if (type === 'replykey') return json({ ok: true, key: await makeReplyKey(env, uid) });
+      if (type === 'modme') ctx.waitUntil(visite(env, uid).catch(() => {})); // envoyé à chaque ouverture de l'appli
+      if (type === 'replykey') { if (!ev && ival(await getDoc(env, 'users/' + uid), 'created') >= MAIL_CUT) return json(MAIL_NON, 403); return json({ ok: true, key: await makeReplyKey(env, uid) }); }
+      if (/^(defi|jour)$/.test(type)) { const r = await IDEES.act(env, uid, b, ev); ctx.waitUntil(PLUS.apres(env, uid, type, b, r, ev).catch(() => {})); return json(r, r.status || 200); }
       // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
       if (type === 'vsign') {
         if (!env.CLOUDINARY_SECRET) return json({ error: 'Les vidéos ne sont pas encore activées.' }, 503);
+        if (b.v !== 2) return json({ error: 'Mets l’appli à jour pour envoyer des vidéos.' }, 426);
         const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
         const q = await getDoc(env, 'vq/' + uid), n = q && str(q, 'd') === day ? ival(q, 'n') : 0;
         if (n >= 20) return json({ error: 'Tu as atteint la limite de 20 vidéos aujourd’hui.' }, 429);
-        await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } } }]);
-        // version 720p (h264, lisible partout) préparée en arrière-plan : le plan gratuit ne transforme en direct que les vidéos de moins de 40 Mo
-        const ts = Math.floor(Date.now() / 1000), folder = 'twikap/chats', tr = 'c_limit,w_720,h_720/q_auto:good,vc_h264';
-        const dg = await crypto.subtle.digest('SHA-1', enc.encode('eager=' + tr + '&eager_async=true&folder=' + folder + '&timestamp=' + ts + env.CLOUDINARY_SECRET));
-        const sig = [...new Uint8Array(dg)].map(x => x.toString(16).padStart(2, '0')).join('');
-        return json({ ok: true, cloud: 'ddskcgdng', key: '726119275891456', ts, folder, tr, sig });
+        await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
+        return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof)$/.test(type)) {
+        const r = /^(pts|ligue|saison|club|parrain)$/.test(type) ? await PLUS.act(env, uid, b, ev) : await wheel(env, uid, b);
+        ctx.waitUntil(PLUS.apres(env, uid, type, b, r, ev).catch(() => {})); return json(r, r.status || 200); // points de jeu, après la réponse
+      }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
       if (!(await rl(env, 'RL_PUSH', uid))) return tooMany();
-      const r = await deliver(env, ctx, uid, to, type, b);
+      const r = await deliver(env, ctx, uid, to, type, b, ev);
       return json(r, r.status || 200);
     } catch (e) { return json({ error: String(e && e.message || e) }, 401); }
   }
@@ -1530,9 +1748,10 @@ export class Room {
 }
 
 // ---------- Présence : qui est en ligne, à quoi il joue, vu pour la dernière fois ----------
+// Un statut n'est envoyé qu'aux joueurs que la personne a elle-même ajoutés en ami (liste « out » de son profil, gardée ici sous f:<joueur>).
 export class Presence {
   constructor(state, env) {
-    this.state = state;
+    this.state = state; this.env = env; this.out = new Map();
     // les « ping » de maintien sont répondus sans réveiller l'objet (gratuit)
     try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {}
   }
@@ -1547,39 +1766,53 @@ export class Presence {
       return new Response(JSON.stringify({ online: on.size, acts, today: today + on.size, week: week + on.size }), { headers: { 'Content-Type': 'application/json' } });
     }
     const uid = req.headers.get('X-Uid') || '', hide = u0.searchParams.get('h') === '1';
+    if (u0.pathname === '/forget') { await this.state.storage.delete('s:' + uid); await this.state.storage.delete('f:' + uid); this.out.delete(uid); return new Response('ok'); } // compte supprimé
+    await this.outOf(uid, true);
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     const was = this.status(uid).on;
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ uid, hide, act: '', subs: [], j: Date.now() });
-    if (!hide && !was) this.notify(uid, { on: 1, act: '' });
+    if (!hide && !was) await this.notify(uid, { on: 1, act: '' });
     if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + 60e3);
     return wsResp(req, client);
   }
   socks(except) { return this.state.getWebSockets().filter(w => w !== except && w.readyState === 1).map(ws => ({ ws, a: ws.deserializeAttachment() || {} })); }
   status(uid, except) { let on = 0, act = ''; for (const { a } of this.socks(except)) if (a.uid === uid && !a.hide) { on = 1; if (a.act) act = a.act; } return { on, act }; }
-  notify(uid, st) { const msg = JSON.stringify({ t: 'p', u: uid, ...st }); for (const { ws, a } of this.socks()) if (a.subs && a.subs.includes(uid)) { try { ws.send(msg); } catch (e) {} } }
+  // amis ajoutés par un joueur ; relire = depuis son profil (à la connexion, et quand sa liste d'amis change)
+  async outOf(uid, relire) {
+    if (!relire && this.out.has(uid)) return this.out.get(uid);
+    const old = await this.state.storage.get('f:' + uid); let l = old || [];
+    if (relire) { try { const d = await getDoc(this.env, 'users/' + uid); if (d) l = arr(d, 'out').slice(0, 200); } catch (e) {} if (JSON.stringify(l) !== JSON.stringify(old)) await this.state.storage.put('f:' + uid, l); }
+    if (this.out.size > 5000) this.out.clear();
+    this.out.set(uid, new Set(l)); return this.out.get(uid);
+  }
+  // lecture de plusieurs fiches (128 au plus à la fois)
+  async many(pre, ids) { const r = new Map(); for (let i = 0; i < ids.length; i += 128) for (const [k, v] of await this.state.storage.get(ids.slice(i, i + 128).map(u => pre + u))) r.set(k.slice(pre.length), v); return r; }
+  async notify(uid, st) { const out = await this.outOf(uid), msg = JSON.stringify({ t: 'p', u: uid, ...st }); for (const { ws, a } of this.socks()) if (a.subs && a.subs.includes(uid) && out.has(a.uid)) { try { ws.send(msg); } catch (e) {} } }
   async webSocketMessage(ws, msg) {
     if (typeof msg !== 'string' || msg.length > 12000) return;
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     const a = ws.deserializeAttachment() || {};
     if (d.t === 'sub') {
-      a.subs = (Array.isArray(d.ids) ? d.ids : []).filter(x => typeof x === 'string' && x.length < 64).slice(0, 200); ws.serializeAttachment(a);
+      if (a.s || (Array.isArray(d.ids) && d.ids.some(u => !(this.out.get(a.uid) || new Set()).has(u)))) await this.outOf(a.uid, true); // la liste d'amis vient de changer pendant la connexion
+      a.s = 1; a.subs = (Array.isArray(d.ids) ? d.ids : []).filter(x => typeof x === 'string' && x.length < 64).slice(0, 200); ws.serializeAttachment(a);
+      for (const [u, l] of await this.many('f:', a.subs.filter(u => !this.out.has(u)))) this.out.set(u, new Set(l));
       const out = {}, off = [];
-      for (const u of a.subs) { out[u] = this.status(u); if (!out[u].on) off.push('s:' + u); }
-      if (off.length) { const m = await this.state.storage.get(off); for (const k of off) { const v = m.get(k); if (v) out[k.slice(2)].seen = v; } }
+      for (const u of a.subs) { const ami = this.out.has(u) && this.out.get(u).has(a.uid); out[u] = ami ? this.status(u) : { on: 0, act: '' }; if (ami && !out[u].on) off.push(u); }
+      for (const [u, v] of await this.many('s:', off)) out[u].seen = v;
       ws.send(JSON.stringify({ t: 'all', s: out }));
     } else if (d.t === 'act') {
       a.act = String(d.g || '').slice(0, 24); ws.serializeAttachment(a);
-      if (!a.hide) this.notify(a.uid, this.status(a.uid));
+      if (!a.hide) await this.notify(a.uid, this.status(a.uid));
     }
   }
   async gone(ws) {
     const a = ws.deserializeAttachment() || {};
     if (!a.uid || a.hide) return;
     const st = this.status(a.uid, ws);
-    if (st.on) { this.notify(a.uid, st); return; }
+    if (st.on) { await this.notify(a.uid, st); return; }
     const now = Date.now(); await this.state.storage.put('s:' + a.uid, now);
-    this.notify(a.uid, { on: 0, act: '', seen: now });
+    await this.notify(a.uid, { on: 0, act: '', seen: now });
   }
   async webSocketClose(ws) { try { ws.close(1000, 'bye'); } catch (e) {} await this.gone(ws); }
   async webSocketError(ws) { await this.gone(ws); }

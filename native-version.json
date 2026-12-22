@@ -3,5 +3,6 @@
   "name": "2.9",
   "min": 1,
   "playNew": 0,
-  "playMin": 24
+  "playMin": 24,
+  "delta": 0
 }

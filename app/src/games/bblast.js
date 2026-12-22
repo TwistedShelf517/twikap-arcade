@@ -1,5 +1,6 @@
 import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
+import { cube } from './cube.js';
 // Block Blast : place les pièces sur la grille 8x8, complète lignes et colonnes
 // Style « bonbons dans l'espace » : fond violet étoilé, blocs brillants, gros score, explosions en vague
 export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud }) {
@@ -120,13 +121,11 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       // en-tête : record + score
       const best = Math.max(st.get('bblast') || 0, g.score);
       x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      x.font = '800 16px Rubik,sans-serif'; x.fillStyle = '#f8d35a'; x.fillText('🏆 RECORD ' + fmt(best), CW / 2, 30);
+      x.font = '800 16px Rubik,sans-serif'; x.fillStyle = '#f8d35a'; x.fillText('🏆 ' + _T_('RECORD') + ' ' + fmt(best), CW / 2, 30);
       x.font = '800 44px Rubik,sans-serif'; x.fillStyle = 'rgba(0,0,0,.25)'; x.fillText(fmt(shown), CW / 2, 80); x.fillStyle = '#fff'; x.fillText(fmt(shown), CW / 2, 77);
       // plateau
       const P = 10, BW = N * CS + 2 * P;
-      x.fillStyle = 'rgba(0,0,0,.28)'; rr(GX - P, GY - P + 5, BW, BW, 18); x.fill();
-      x.fillStyle = '#0f1430'; rr(GX - P, GY - P, BW, BW, 18); x.fill();
-      x.strokeStyle = 'rgba(160,170,255,.14)'; x.lineWidth = 1.5; rr(GX - P + .75, GY - P + .75, BW - 1.5, BW - 1.5, 17.5); x.stroke();
+      plateau(GX - P, GY - P, BW, P);
       const gcol = ghost && drag && tray[drag.i] ? tray[drag.i].col : null, pulse = .55 + .45 * Math.sin(T / 110);
       for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
         const v = bd[yy][xx], X = GX + xx * CS, Y = GY + yy * CS;
@@ -136,8 +135,6 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
           candy(X + CS / 2, Y + CS / 2, CS * sc, hl ? gcol : COLS[v]);
           if (hl) { x.globalAlpha = .35 * pulse; x.fillStyle = '#fff'; rr(X + 3, Y + 3, CS - 6, CS - 6, 7); x.fill(); x.globalAlpha = 1; }
         } else {
-          x.fillStyle = '#1a2042'; rr(X + 2.5, Y + 2.5, CS - 5, CS - 5, 8); x.fill();
-          x.fillStyle = 'rgba(0,0,0,.22)'; rr(X + 2.5, Y + 2.5, CS - 5, 6, [8, 8, 2, 2]); x.fill();
           if (hl) { x.globalAlpha = .28 * pulse; x.fillStyle = gcol; rr(X + 2.5, Y + 2.5, CS - 5, CS - 5, 8); x.fill(); x.globalAlpha = 1; }
         }
       }
@@ -179,7 +176,8 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
   const cache = new Map();
   const dpr = () => { try { const t = x.getTransform(); return Math.max(1, Math.min(4, Math.hypot(t.a, t.b))); } catch (e) { return 2; } };
   function candyImg(col, s) {
-    const k = dpr(), S = Math.max(8, Math.round(s)), id = col + S + '@' + k;
+    const k = dpr(), S = Math.max(8, Math.round(s)), cu = cube(col, S, k); if (cu) return cu; // dessin ci-dessous : seulement si l'image manque
+    const id = col + S + '@' + k;
     let im = cache.get(id); if (im) return im;
     im = document.createElement('canvas'); im.width = Math.ceil(S * k); im.height = Math.ceil(S * k);
     const q = im.getContext('2d'); q.scale(k, k);
@@ -192,34 +190,29 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     if (cache.size > 300) cache.clear();
     cache.set(id, im); return im;
   }
-  function candy(cx, cy, s, col) { x.drawImage(candyImg(col, s), cx - s / 2, cy - s / 2, s, s); }
-  // Fond : dégradé violet, étoiles, planète à anneau, petite lune bleue
-  let bgIm = null, bgK = 0, stars = null;
-  function background() {
-    const k = dpr();
-    if (!bgIm || bgK !== k) {
-      bgK = k; bgIm = document.createElement('canvas'); bgIm.width = Math.ceil(CW * k); bgIm.height = Math.ceil(CH * k);
-      const q = bgIm.getContext('2d'); q.scale(k, k);
-      let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      const gr = q.createLinearGradient(0, 0, 0, CH); gr.addColorStop(0, '#26206b'); gr.addColorStop(.55, '#3d2a8c'); gr.addColorStop(1, '#5a3399');
-      q.fillStyle = gr; q.fillRect(0, 0, CW, CH);
-      for (const [cx, cy, r, c] of [[300, 120, 200, 'rgba(255,79,216,.13)'], [40, 470, 220, 'rgba(0,229,255,.10)']]) { const g2 = q.createRadialGradient(cx, cy, 0, cx, cy, r); g2.addColorStop(0, c); g2.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g2; q.fillRect(0, 0, CW, CH); }
-      for (let i = 0; i < 90; i++) { const a = R(); q.fillStyle = `rgba(255,255,255,${.15 + a * .5})`; q.beginPath(); q.arc(R() * CW, R() * CH, .4 + a * .9, 0, 7); q.fill(); }
-      // planète à anneau (coin haut gauche, à moitié hors champ)
-      const px = 18, py = 40, pr = 34;
-      q.save(); q.translate(px, py); q.rotate(-.35);
-      q.strokeStyle = 'rgba(255,190,140,.55)'; q.lineWidth = 5; q.beginPath(); q.ellipse(0, 0, pr * 1.75, pr * .42, 0, Math.PI, 2 * Math.PI); q.stroke();
-      const pg = q.createRadialGradient(-pr * .35, -pr * .35, pr * .1, 0, 0, pr); pg.addColorStop(0, '#ffb07a'); pg.addColorStop(.6, '#f0726a'); pg.addColorStop(1, '#a8406a');
-      q.fillStyle = pg; q.beginPath(); q.arc(0, 0, pr, 0, 7); q.fill();
-      q.strokeStyle = 'rgba(255,190,140,.7)'; q.beginPath(); q.ellipse(0, 0, pr * 1.75, pr * .42, 0, 0, Math.PI); q.stroke();
-      q.restore();
-      // petite lune bleue (bas droite)
-      const mx = 336, my = 560, mr = 26, mg = q.createRadialGradient(mx - 8, my - 8, 2, mx, my, mr); mg.addColorStop(0, '#9fe8ff'); mg.addColorStop(1, '#3b6fd8');
-      q.fillStyle = 'rgba(120,200,255,.18)'; q.beginPath(); q.arc(mx, my, mr * 1.6, 0, 7); q.fill();
-      q.fillStyle = mg; q.beginPath(); q.arc(mx, my, mr, 0, 7); q.fill();
-      stars = []; for (let i = 0; i < 60 && stars.length < 14; i++) { const sx = R() * CW, sy = R() * CH; if ((sy < 96 && sx > 70 && sx < 290) || (sy > GY - 14 && sy < GY + N * CS + 14 && sx > GX - 14 && sx < GX + N * CS + 14)) continue; stars.push([sx, sy, 1 + R() * 1.6, R() * 6]); }
+  // plateau vide (cadre et cases creusées), dessiné une fois
+  let pl = null;
+  function plateau(X, Y, w, m) {
+    const k = dpr(), M = 16;
+    if (!pl || pl.k !== k) {
+      pl = document.createElement('canvas'); pl.k = k; pl.width = pl.height = Math.ceil((w + 2 * M) * k); const q = pl.getContext('2d'); q.scale(k, k); q.translate(M, M);
+      const box = (a, b, c, d, e) => { q.beginPath(); q.roundRect(a, b, c, d, e); };
+      q.save(); q.shadowColor = 'rgba(5,4,30,.6)'; q.shadowBlur = 14 * k; q.shadowOffsetY = 5 * k; q.fillStyle = '#0d1130'; box(0, 0, w, w, 18); q.fill(); q.restore();
+      let g = q.createLinearGradient(0, 0, 0, w); g.addColorStop(0, '#1c2258'); g.addColorStop(1, '#0c102e'); q.fillStyle = g; box(0, 0, w, w, 18); q.fill();
+      g = q.createLinearGradient(0, 0, 0, w); g.addColorStop(0, 'rgba(190,200,255,.6)'); g.addColorStop(.3, 'rgba(160,170,255,.2)'); g.addColorStop(1, 'rgba(160,170,255,.1)'); q.strokeStyle = g; q.lineWidth = 1.6; box(.8, .8, w - 1.6, w - 1.6, 17.3); q.stroke();
+      for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+        const u = m + a * CS + 2, v = m + b * CS + 2, c = CS - 4; g = q.createLinearGradient(0, v, 0, v + c); g.addColorStop(0, '#080b24'); g.addColorStop(.22, '#12173c'); g.addColorStop(1, '#1f2658'); q.fillStyle = g; box(u, v, c, c, 7); q.fill();
+        g = q.createLinearGradient(0, v, 0, v + c); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(.6, 'rgba(120,130,220,.05)'); g.addColorStop(1, 'rgba(160,170,255,.26)'); q.strokeStyle = g; q.lineWidth = 1; box(u + .5, v + .5, c - 1, c - 1, 6.5); q.stroke();
+      }
     }
-    x.drawImage(bgIm, 0, 0, CW, CH);
+    x.drawImage(pl, X - M, Y - M, w + 2 * M, w + 2 * M);
+  }
+  function candy(cx, cy, s, col) { x.drawImage(candyImg(col, s), cx - s / 2, cy - s / 2, s, s); }
+  // le fond (espace, planète, lune) est derrière la zone de jeu : games/fond.js ; ici, seulement les étoiles qui scintillent
+  let stars = null;
+  function background() {
+    x.clearRect(0, 0, CW, CH);
+    if (!stars) { let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; stars = []; for (let i = 0; i < 60 && stars.length < 14; i++) { const sx = R() * CW, sy = R() * CH; if (sx < 14 || sx > CW - 14 || (sx < 130 && sy < 130) || (sx > 290 && sy > 470) || (sy < 96 && sx > 70 && sx < 290) || (sy > GY - 14 && sy < GY + N * CS + 14 && sx > GX - 14 && sx < GX + N * CS + 14)) continue; stars.push([sx, sy, 1 + R() * 1.6, R() * 6]); } }
     // étoiles scintillantes
     for (const [sx, sy, s, ph] of stars) {
       const a = .35 + .65 * Math.max(0, Math.sin(T / 600 + ph)); x.globalAlpha = a; x.fillStyle = '#fff';

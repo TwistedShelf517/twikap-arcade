@@ -5,10 +5,10 @@ import { LANG } from './i18n.js';
 import {
   getAuth, initializeAuth, indexedDBLocalPersistence, onAuthStateChanged,
   GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, deleteUser
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, reload, signOut, deleteUser
 } from 'firebase/auth';
 import {
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocs, documentId, addDoc, deleteDoc, updateDoc, deleteField, onSnapshot, query, orderBy, limit, where, serverTimestamp
 } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { firebaseConfig, vapidKey } from './firebase-config.js';
@@ -43,32 +43,37 @@ export async function google() {
   }
 }
 export const emailIn = (e, p) => signInWithEmailAndPassword(auth, e, p);
-export const emailUp = (e, p) => createUserWithEmailAndPassword(auth, e, p);
+export const emailUp = async (e, p) => { const r = await createUserWithEmailAndPassword(auth, e, p); mailSend().catch(() => {}); return r; };
+// Nouveaux comptes : e-mail à confirmer avant d'écrire à quelqu'un (même date dans firestore.rules et sur le serveur ; compte Google : déjà confirmé)
+const MAIL_CUT = Date.UTC(2026, 11, 27);
+export const mailToDo = created => !!auth.currentUser && !auth.currentUser.emailVerified && (+created || 0) >= MAIL_CUT;
+export const mailSend = () => { auth.languageCode = { zh: 'zh-CN', zt: 'zh-TW' }[LANG] || LANG; return sendEmailVerification(auth.currentUser); };
+export async function mailCheck() { await reload(auth.currentUser); const ok = auth.currentUser.emailVerified; if (ok) await auth.currentUser.getIdToken(true); return ok; }
+// heure du serveur (le téléphone peut être mal réglé) : celle du dernier jeton de connexion
+export async function serverNow() { try { return Date.parse((await auth.currentUser.getIdTokenResult()).issuedAtTime) || Date.now(); } catch (e) { return Date.now(); } }
 export const resetPwd = e => sendPasswordResetEmail(auth, e);
-// Suppression du compte (exigée par le Play Store) : profil, photo, statistiques, jeton de notif puis le compte lui-même
+// Suppression du compte (exigée par le Play Store) : le serveur efface tout, puis l'identité de connexion.
+// S'il n'a pas pu effacer l'identité, l'appli le fait elle-même (Firebase peut alors demander une reconnexion).
 export async function deleteAccount(uid) {
-  // Ne jamais supprimer l'identité Firebase si le nettoyage des données a échoué.
-  // Le serveur garde certains compteurs anti-abus du portefeuille, même après suppression.
-  const wallet = await api('delwallet');
-  if (!wallet || !wallet.ok) throw new Error((wallet && wallet.error) || 'Suppression du portefeuille impossible.');
-
-  // Les suppressions sont volontairement séquentielles : une erreur arrête le processus
-  // avant la suppression Auth, afin que l'utilisateur puisse réessayer avec son compte.
-  for (const c of ['photos', 'tokens', 'stats', 'priv', 'users']) {
-    await deleteDoc(doc(db, c, uid));
-  }
-
+  const r = await api('delacct');
+  if (!r || !r.ok) throw new Error((r && r.error) || 'Suppression impossible.');
   const u = auth.currentUser;
-  if (u && u.uid === uid) await deleteUser(u);
-  try { if (native) await NativeAuth.signOut(); } catch (e) {}
+  if (r.auth !== 'ok' && u && u.uid === uid) await deleteUser(u);
+  await logout().catch(() => {});
 }
 export async function logout() { try { if (native) await NativeAuth.signOut(); } catch (e) {} return signOut(auth); }
 
-export function watchUsers(cb, err) {
-  return onSnapshot(query(collection(db, 'users'), limit(500)), s => {
-    const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); cb(o, s.metadata.fromCache);
-  }, err);
+// Profils : le mien et ceux des joueurs qui m'ont ajouté (amis et demandes) sont suivis en direct ; les autres sont lus quand on les affiche
+const plat = s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); return o; };
+export function watchMine(uid, cb, err) {
+  const a = onSnapshot(doc(db, 'users', uid), s => cb('me', s.exists() ? s.data() : null, s.metadata.fromCache), err);
+  const b = onSnapshot(query(collection(db, 'users'), where('out', 'array-contains', uid), limit(300)), s => cb('in', plat(s), s.metadata.fromCache), () => cb('in', {}, true));
+  return () => { a(); b(); };
 }
+// lecture par paquets de 30 (limite de la base)
+const lots = ids => { const l = []; for (let i = 0; i < ids.length; i += 30) l.push(ids.slice(i, i + 30)); return l; };
+const lot = (col, ids) => query(collection(db, col), where(documentId(), 'in', ids));
+export async function getMany(col, ids) { return Object.assign({}, ...(await Promise.all(lots(ids).map(l => getDocs(lot(col, l))))).map(plat)); }
 export function saveProfile(uid, data) {
   const body = {}; for (const k of ALLOWED) if (data[k] !== undefined) body[k] = data[k];
   body.upd = serverTimestamp();
@@ -78,9 +83,9 @@ const chatId = (a, b) => [a, b].sort().join('_');
 // conversation privée (b = uid d'un ami) ou de groupe (b = 'g:' + id du groupe)
 const msgCol = (a, b) => String(b).startsWith('g:') ? collection(db, 'groups', String(b).slice(2), 'messages') : collection(db, 'chats', chatId(a, b), 'messages');
 const msgDoc = (a, b, id) => doc(msgCol(a, b), id);
-export function watchChat(a, b, cb, onErr) {
-  return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(60)), { includeMetadataChanges: true }, s => {
-    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, vd: !del && typeof m.vd === 'string' && /^https:\/\/res\.cloudinary\.com\/ddskcgdng\/video\/upload\/[A-Za-z0-9_\/.,:-]+$/.test(m.vd) ? m.vd : '', vdur: m.vdur | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: m.k === 'call' ? 'call' : m.k === 'p4' ? 'p4' : m.k === 'c3' ? 'c3' : '', g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
+export function watchChat(a, b, cb, onErr, nb = 60) {
+  return onSnapshot(query(msgCol(a, b), orderBy('t', 'desc'), limit(nb)), { includeMetadataChanges: true }, s => {
+    cb(s.docs.map(d => { const m = d.data(), del = !!m.del; return { id: d.id, p: d.metadata.hasPendingWrites, from: m.from, del, x: del ? '' : String(m.x || ''), img: !del && typeof m.img === 'string' ? m.img : '', au: !del && typeof m.au === 'string' && /^data:audio\//.test(m.au) ? m.au : '', ad: m.ad | 0, vd: !del && typeof m.vd === 'string' && /^https:\/\/res\.cloudinary\.com\/ddskcgdng\/video\/upload\/[A-Za-z0-9_\/.,:-]+$/.test(m.vd) ? m.vd : '', vdur: m.vdur | 0, re: !del && m.re && typeof m.re === 'object' ? m.re : {}, k: ['call', 'p4', 'c3', 'df', 'dr'].includes(m.k) ? m.k : '', v: m.v | 0, r: typeof m.r === 'number' ? m.r : -1, g: typeof m.g === 'string' ? m.g : '', cs: String(m.cs || ''), cd: m.cd | 0, cv: !!m.cv, t: m.t && m.t.toMillis ? m.t.toMillis() : Date.now() }; }).reverse());
   }, e => { if (onErr) onErr(e); });
 }
 export const sendCallLog = (a, b, cs, cd, cv) => addDoc(collection(db, 'chats', chatId(a, b), 'messages'), { from: a, x: '', k: 'call', cs, cd: Math.min(86400, cd | 0), cv: !!cv, t: serverTimestamp() });
@@ -176,9 +181,10 @@ export async function api(type, extra = {}) {
     return j;
   } catch (e) { return { error: _T_('pas de connexion internet'), net: true }; }
 }
-// Bannières et effets équipés par tous les joueurs (écrits seulement par le serveur)
-export function watchCos(cb) {
-  return onSnapshot(query(collection(db, 'cos'), limit(500)), s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); cb(o); }, () => {});
+// Bannières et effets équipés (écrits seulement par le serveur) : suivis en direct pour moi et mes amis
+export function watchCos(ids, cb) {
+  const u = lots(ids).map(l => onSnapshot(lot('cos', l), s => { const o = plat(s); for (const id of l) o[id] = o[id] || null; cb(o); }, () => {}));
+  return () => u.forEach(f => f());
 }
 export async function enablePush(uid, onTap, onFg) {
   if (!native) return;

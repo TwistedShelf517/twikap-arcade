@@ -1,13 +1,16 @@
 # TWIKAP Arcade
 
-Mini arcade Android (Capacitor) : Snake, 2048, Blocs, Astro, Flèches, Fioles, Bolide, avec comptes, amis, discussions privées et classements (Firebase).
+Mini arcade Android (Capacitor) : 13 jeux (Snake, 2048, Blocs, Astro, Flèches, Fioles, Bolide, Lézard, Aventure, Puissance 4, Block Blast, Carnage, Tongkitong), TwikapMaster, comptes, amis, discussions, classements (Firebase) et serveur Cloudflare Worker (`worker/`).
 
 - Site et téléchargement : https://twistedshelf517.github.io/twikap-arcade/
 - Version web jouable : https://twistedshelf517.github.io/twikap-arcade/play/
 
 ## Comment ça marche
 
+Chaque envoi sur une autre branche lance les tests (`tests.yml`) : serveur, règles de la base, construction web et Android, sans rien publier.
+
 Chaque envoi sur `main` lance GitHub Actions, qui :
+0. relance les tests du serveur et des règles (`node tests/lance.mjs`) : si l'un rate, rien n'est publié ;
 1. construit la version web (`app/` → `dist/`) ;
 2. fabrique l'APK Android signé ;
 3. publie le site (`site/`), l'APK, la version web, `version.json` et le paquet de mise à jour sur GitHub Pages.

@@ -1,5 +1,7 @@
 import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
+import { decor } from './decor.js';
+import { IM, monde, nuages, coeurs, lune } from './plat2d.js';
 // Aventure : plateformer original. Kap traverse les mondes pour retrouver la princesse Lumi.
 export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
   const c = $('platC'), x = c.getContext('2d'), fx = FX(), T = 24, ROWS = 12;
@@ -9,7 +11,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   wrap.insertAdjacentHTML('beforeend', _T_('<div class="tc"><button class="tcb tl" data-t="left" aria-label="Gauche">◀</button><button class="tcb tr" data-t="right" aria-label="Droite">▶</button><button class="tcb tj" data-t="jump" aria-label="Sauter">⤒</button><button class="tcx" data-t="rot" aria-label="Plein écran">⤢</button></div>'));
   function fit() {
     if (land) { const r = wrap.getBoundingClientRect(), rotd = host.classList.contains('rot'), w = rotd ? r.height : r.width, h = rotd ? r.width : r.height; CH = 360; CW = Math.max(480, Math.min(820, Math.round(360 * (w / Math.max(1, h))))); }
-    else { CW = 384; CH = 460; }
+    else { CW = 384; CH = window.__hautJeu ? window.__hautJeu(384, 460, 640) : 460; } // écran haut : plus de ciel, pas de vide sous le jeu
     OY = CH - ROWS * T - (land ? 0 : 104); c._lw = CW; c._lh = CH; wrap.style.setProperty('--pa', CW + '/' + CH);
     const rr = c.getBoundingClientRect(), k = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * (rr.width || CW) / CW));
     c.width = Math.round(CW * k); c.height = Math.round(CH * k); x.setTransform(k, 0, 0, k, 0, 0);
@@ -35,7 +37,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
     { n: 'Banquise', sky: ['#bae6fd', '#f8fafc'], g: '#e0f2fe', d: '#7dd3fc', b: '#38bdf8', hill: '#ffffff' },
     { n: 'Château', sky: ['#1e1b4b', '#4c1d95'], g: '#6b7280', d: '#374151', b: '#7f1d1d', hill: '#312e81' }
   ];
-  let lvl = st.get('platlvl') || 1, midCheck = null, map, coins, foes, cols, p, cam, keys, lives, state, check, time, theme, endX, flagY, princess, jumpBuf = 0, coyote = 0, inv = 0, runCoins = 0;
+  let lvl = st.get('platlvl') || 1, midCheck = null, map, coins, foes, cols, p, cam, keys, lives, state, check, time, theme, endX, flagY, princess, jumpBuf = 0, coyote = 0, inv = 0, runCoins = 0, fant = null;
   const solid = (cx, cy) => { if (cx < 0) return true; if (cx >= cols || cy < 0) return false; if (cy >= ROWS) return false; const v = map[cy][cx]; return v === 1 || v === 2 || v >= 4; };
   const tileAt = (cx, cy) => (cx < 0 || cx >= cols || cy < 0 || cy >= ROWS) ? 0 : map[cy][cx];
 
@@ -109,10 +111,10 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   function hurt() {
     if (inv > 0 || state !== 'play') return;
     lives--; buzz(120); shake(true); snd(180, .35, 'sawtooth', .06, -120);
-    fx.burst(p.x + 7 - cam, p.y + 10 + OY, '#ef4444', 18, 3);
+    fx.burst(p.x + 7 - cam, p.y + 10 + OY, '#ef4444', 18, 3); fant = { x: p.x, y: p.y, d: p.dir, v: -7 }; // image de Kap touché, sans effet sur le jeu
     if (lives <= 0) {
       state = 'over'; hud();
-      show('plat', _T_('Game over'), _T_('Score : ') + g.score + '<span class="mb">' + btn('retry', _T_('Réessayer le niveau')) + '</span>');
+      window.__fin && window.__fin(); show('plat', _T_('Game over'), _T_('Score : ') + g.score + '<span class="mb">' + btn('retry', _T_('Réessayer le niveau')) + '</span>');
       return;
     }
     spawn();
@@ -221,24 +223,25 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
       cam += ((p.x - CW * .4) - cam) * Math.min(1, .15 * k); cam = Math.max(0, Math.min(cols * T - CW, cam));
     },
     draw(dt) {
-      const th = theme, gr = x.createLinearGradient(0, 0, 0, CH);
+      const th = theme, k = c.width / CW, img = IM.fin(k), gr = x.createLinearGradient(0, 0, 0, CH);
       gr.addColorStop(0, th.sky[0]); gr.addColorStop(1, th.sky[1]); x.fillStyle = gr; x.fillRect(0, 0, CW, CH);
       // décor parallaxe : soleil, montagnes, collines, nuages, oiseaux, particules
       const tt = performance.now();
       if (th.n !== 'Château') { x.fillStyle = 'rgba(255,240,170,.35)'; x.beginPath(); x.arc(CW - 60, 46, 34 + Math.sin(tt / 700) * 3, 0, 7); x.fill(); x.fillStyle = '#fff7c2'; x.beginPath(); x.arc(CW - 60, 46, 22, 0, 7); x.fill(); }
-      x.fillStyle = th.n === 'Château' ? '#1e1b4b' : th.n === 'Banquise' ? '#cbd5e1' : th.n === 'Désert' ? '#f59e0b55' : '#64748b55';
-      x.beginPath(); x.moveTo(0, CH); for (let i = -1; i < CW / 90 + 2; i++) { const mx = i * 90 - (cam * .1 % 90); x.lineTo(mx, CH - 150 - ((i * 37 + Math.floor(cam * .1 / 90) * 37) % 60 + 60) * (CH > 400 ? 1.4 : 1)); x.lineTo(mx + 45, CH - 110); } x.lineTo(CW, CH); x.fill();
       if (th.n !== 'Château') { x.strokeStyle = '#1f2937'; x.lineWidth = 2; for (let i = 0; i < 3; i++) { const bx = ((tt / 30 + i * 170) % (CW + 80)) - 40, by = 70 + i * 22 + Math.sin(tt / 400 + i) * 6, w = Math.sin(tt / 120 + i) * 4; x.beginPath(); x.moveTo(bx - 7, by - w); x.quadraticCurveTo(bx - 3, by - 3, bx, by); x.quadraticCurveTo(bx + 3, by - 3, bx + 7, by - w); x.stroke(); } }
-      { const hg = x.createLinearGradient(0, CH - 100, 0, CH); hg.addColorStop(0, hex(th.hill, .12)); hg.addColorStop(1, hex(th.hill, -.25)); x.fillStyle = hg; }
-      for (let i = -1; i < 6; i++) { const hx = i * 160 - (cam * .3 % 160); x.beginPath(); x.ellipse(hx + 80, CH - 30, 110, 70, 0, Math.PI, 0); x.fill(); x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.ellipse(hx + 60, CH - 70, 60, 26, -.2, 0, 7); x.fill(); x.restore(); }
-      if (th.n === 'Château') { x.fillStyle = '#fef9c3'; x.beginPath(); x.arc(300, 50, 18, 0, 7); x.fill(); }
+      if (th.n === 'Château' && img) lune(x, CW * .6, 84);
+      else if (th.n === 'Château') { x.fillStyle = '#fef9c3'; x.beginPath(); x.arc(300, 50, 18, 0, 7); x.fill(); }
+      else if (img) nuages(x, cam, CW);
       else { for (let i = 0; i < 4; i++) { const cx = (i * 140 - cam * .15) % 600, X = cx < -60 ? cx + 600 : cx, Y0 = 40 + i % 2 * 25;
           for (const [dx, dy, r] of [[0, 0, 16], [16, -6, 14], [30, 0, 13], [12, 4, 15]]) { const cg = x.createRadialGradient(X + dx - 4, Y0 + dy - 6, 2, X + dx, Y0 + dy, r); cg.addColorStop(0, 'rgba(255,255,255,.98)'); cg.addColorStop(.7, 'rgba(240,246,255,.85)'); cg.addColorStop(1, 'rgba(210,225,245,0)'); x.fillStyle = cg; x.beginPath(); x.arc(X + dx, Y0 + dy, r, 0, 7); x.fill(); } } }
       { const pc = th.n === 'Banquise' ? '#ffffff' : th.n === 'Château' ? '#fde047' : th.n === 'Désert' ? '#fde68a' : '#ffffff'; x.fillStyle = pc;
         for (let i = 0; i < 26; i++) { const sp = th.n === 'Banquise' ? .03 : .012, px = ((i * 97 + tt * sp * (i % 3 + 1) - cam * .2) % (CW + 20) + CW + 20) % (CW + 20) - 10, py = th.n === 'Banquise' ? ((i * 53 + tt * .04 * (1 + i % 2)) % CH) : (i * 61 % (CH - 40)) + Math.sin(tt / 900 + i) * 8;
           x.globalAlpha = th.n === 'Château' ? .4 + .4 * Math.sin(tt / 300 + i) : th.n === 'Banquise' ? .8 : .25; x.beginPath(); x.arc(px, py, th.n === 'Banquise' ? 1.8 : 1.4, 0, 7); x.fill(); }
         x.globalAlpha = 1; }
-      x.save(); x.translate(-Math.round(cam), OY);
+      decor(x, th.n, cam, CW, OY + ROWS * T, c.width / CW, land ? 1 : 1 + Math.max(0, CH - 460) / 400); // trois plans de décor qui défilent à des vitesses différentes
+      x.save();
+      if (img) { x.translate(-Math.round(cam * k) / k, Math.round(OY * k) / k); monde(x, { monde: th.n, map, cols, ROWS, T, coins, foes, bumps, p, cam, CW, CH, OY, k, dt, inv, state, endX, flagY, princess, midCheck, check, fant, t: tt }); }
+      else { x.translate(-Math.round(cam), OY);
       const c0 = Math.max(0, Math.floor(cam / T)), c1 = Math.min(cols - 1, c0 + Math.ceil(CW / T) + 1);
       for (let cy = 0; cy < ROWS; cy++) for (let cx = c0; cx <= c1; cx++) {
         const v = map[cy][cx], X = cx * T, Y = cy * T;
@@ -284,15 +287,15 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
         x.fillStyle = '#fed7aa'; x.beginPath(); x.arc(X + 7, Y + 4, 6, 0, 7); x.fill();
         x.fillStyle = '#14b8a6'; x.beginPath(); x.arc(X + 7, Y + 2, 6.3, Math.PI, 0); x.fill(); x.fillRect(X + (d > 0 ? 7 : -1), Y + 1, 8, 2.5);
         x.fillStyle = '#111'; x.fillRect(X + 7 + d * 2, Y + 4, 2, 2);
-      }
+      } }
       x.restore();
       fx.draw(x, dt);
       // barre de progression
       x.font = '800 15px Rubik,sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#0006'; x.fillText(_T_('Niv. ') + lvl + ' · ' + _T_(theme.n), 13, 31); x.fillStyle = '#fff'; x.fillText(_T_('Niv. ') + lvl + ' · ' + theme.n, 12, 30);
-      x.textAlign = 'right'; const hs = '♥'.repeat(Math.max(0, lives)) + '  ' + g.score; x.fillStyle = '#0006'; x.fillText(hs, CW - 59, 31); x.fillStyle = '#fff'; x.fillText(hs, CW - 60, 30); x.fillStyle = '#ef4444'; x.fillText('♥'.repeat(Math.max(0, lives)), CW - 60 - x.measureText('  ' + g.score).width, 30);
+      x.textAlign = 'right'; const hs = (img ? '' : '♥'.repeat(Math.max(0, lives)) + '  ') + g.score; x.fillStyle = '#0006'; x.fillText(hs, CW - 59, 31); x.fillStyle = '#fff'; x.fillText(hs, CW - 60, 30); if (img) coeurs(x, lives, CW - 66 - x.measureText(g.score).width, 29); else { x.fillStyle = '#ef4444'; x.fillText('♥'.repeat(Math.max(0, lives)), CW - 60 - x.measureText('  ' + g.score).width, 30); }
       x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(12, 10, CW - 24, 6); x.fillStyle = '#facc15'; x.fillRect(12, 10, (CW - 24) * Math.min(1, p.x / endX), 6);
     }
   };
-  function start() { keys = { l: false, r: false, j: false }; gen(); state = 'play'; time = 0; cam = 0; spawn(); hide('plat'); hud(); }
+  function start() { keys = { l: false, r: false, j: false }; gen(); state = 'play'; time = 0; cam = 0; fant = null; spawn(); hide('plat'); hud(); }
   keys = { l: false, r: false, j: false }; theme = THEMES[0]; lives = 3;
 }

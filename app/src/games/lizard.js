@@ -1,5 +1,6 @@
 import { t as _T_ } from '../i18n.js';
 import { grass, rock as rockImg, scales } from './art2d.js';
+import { IM, lizard2d } from './lizard2d.js';
 // Lézard : guide le lézard, mange toutes les mouches puis rejoins le terrier. Il grandit à chaque mouche !
 export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
   const c = $('lizC'), x = c.getContext('2d'), fx = FX(), CW = 360, CH = 520;
@@ -147,6 +148,9 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
     draw(dt) {
       const T = performance.now();
       x.clearRect(0, 0, CW, CH);
+      const k = c.width / CW, img = IM.fin(k);
+      if (img) lizard2d(x, { k, W, H, S, ox, oy, wall, flies, eaten, exit, body, from, anim, state, sunk, face, bump, moves, drag, T, dt, lvl });
+      else { // dessin d'avant : seulement si les images manquent
       x.save(); x.beginPath(); x.roundRect(ox - 4, oy - 4, W * S + 8, H * S + 8, 10); x.fillStyle = 'rgba(0,0,0,.35)'; x.fill(); x.restore();
       grass(x, ox, oy, W * S, H * S, { cell: S });
       // terrier
@@ -201,10 +205,10 @@ export default function lizard({ G, $, st, snd, chord, buzz, shake, FX, show, hi
       if (Math.sin(T / 400) > .7) { x.strokeStyle = '#f43f5e'; x.lineWidth = S * .05; x.beginPath(); x.moveTo(S * .42, 0); x.lineTo(S * .6, 0); x.lineTo(S * .66, -S * .05); x.moveTo(S * .6, 0); x.lineTo(S * .66, S * .05); x.stroke(); }
       x.restore(); }
       }
-      x.restore();
+      x.restore(); }
       // compteur
       x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '700 13px Rubik,sans-serif';
-      x.fillText(_T_('Mouches : ') + eaten.filter(Boolean).length + '/' + flies.length + _T_('   Coups : ') + moves, ox, oy - 8);
+      x.fillText(_T_('Mouches : ') + eaten.filter(Boolean).length + '/' + flies.length + _T_('   Coups : ') + moves, ox, oy - (img ? 13 : 8));
       fx.draw(x, dt);
     }
   };
