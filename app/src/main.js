@@ -1707,11 +1707,13 @@ function admItem(){const d=admBox(_T_('<h3>🗑️ Retirer un objet</h3><p>Tape 
  setTimeout(()=>{const c=$('adm-c');if(c)c.focus()},100)}
 function admStats(){const d=admBox(_T_('<h3>📊 Joueurs TWIKAP</h3><div id="adm-s" class="ast"><p>Chargement…</p></div><p class="mut2" style="font-size:12.5px">Seuls les joueurs avec un compte sont comptés ici. Les visiteurs sans compte sont dans Google Analytics.</p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Actualiser</button></div>'));if(!d)return;
  const S=$('adm-s'),go=$('adm-go');
+ // par jour : comptes créés, part revenue le lendemain et le 7e jour, pubs confirmées par Unity, achats
+ const pc=(x,n,ok)=>ok&&n?Math.round(x/n*100)+' %':'–',jours=l=>l.length?'<table class="asj"><tr><th>'+_T_('Jour')+'</th><th>'+_T_('Nouveaux')+'</th><th>'+_T_('Revenus J+1')+'</th><th>'+_T_('Revenus J+7')+'</th><th>'+_T_('Pubs vues')+'</th><th>'+_T_('Ventes')+'</th></tr>'+l.map((x,i)=>'<tr><td>'+x.d.slice(8)+'/'+x.d.slice(5,7)+'</td><td>'+nf(x.n)+'</td><td>'+pc(x.r1,x.n,i>0&&l[i-1].a)+'</td><td>'+pc(x.r7,x.n,i>6&&l[i-7].a)+'</td><td>'+nf(x.p)+'</td><td>'+nf(x.v)+'</td></tr>').join('')+'</table>':'';
  const load=async()=>{go.disabled=true;S.innerHTML=_T_('<p>Chargement…</p>');const r=await admApi('admstats');go.disabled=false;
   if(!r||!r.ok){S.innerHTML='<p>❌ '+escA((r&&r.error)||_T_('Erreur'))+'</p>';return}
   const p=r.pres||{},acts=Object.entries(p.acts||{}).sort((x,y)=>y[1]-x[1]).map(([g,n])=>escA(g)+' '+n).join(', ');
   const row=(i,l,v,sub)=>'<div class="asr"><i>'+i+'</i><span>'+l+(sub?'<small>'+sub+'</small>':'')+'</span><b>'+v+'</b></div>';
-  S.innerHTML=row('👥',_T_('Comptes créés'),nf(r.users))+row('🆕',_T_('Nouveaux aujourd’hui'),nf(r.newDay),nf(r.newWeek)+' sur 7 jours')+row('🟢',_T_('En ligne maintenant'),nf(p.online),acts?_T_('En jeu : ')+acts:'')+row('📅',_T_('Venus aujourd’hui'),nf(p.today),nf(p.week)+' sur 7 jours')+row('🔔',_T_('Appareils avec notifs'),nf(r.tokens))};
+  S.innerHTML=row('👥',_T_('Comptes créés'),nf(r.users))+row('🆕',_T_('Nouveaux aujourd’hui'),nf(r.newDay),nf(r.newWeek)+' sur 7 jours')+row('🟢',_T_('En ligne maintenant'),nf(p.online),acts?_T_('En jeu : ')+acts:'')+row('📅',_T_('Venus aujourd’hui'),nf(p.today),nf(p.week)+' sur 7 jours')+row('🔔',_T_('Appareils avec notifs'),nf(r.tokens))+jours(r.days||[])};
  go.onclick=load;load()}
 // Plantages de l'appli chez les joueurs (erreurs techniques envoyées par boot-watch.js)
 function admCrash(){const d=admBox(_T_('<h3>💥 Plantages</h3><p class="mut2" style="font-size:12.5px">Erreurs techniques des 30 derniers jours, sans nom ni e-mail.</p><div id="adm-l" class="afl"><p>Chargement…</p></div><p id="adm-m"></p><div class="admb"><button class="out" data-x>Fermer</button><button id="adm-go">Tout effacer</button></div>'));if(!d)return;

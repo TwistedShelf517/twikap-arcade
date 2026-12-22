@@ -877,13 +877,32 @@ async function countQ(env, collectionId, where) {
   return row ? +((row.result.aggregateFields.n || {}).integerValue || 0) : 0;
 }
 const since = (f, ms) => ({ fieldFilter: { field: { fieldPath: f }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(Math.floor(ms)) } } });
+// Par jour : « stat/<jour> » compte les joueurs venus (a) et, pour les comptes créés ce jour-là, ceux qui sont revenus le lendemain (r1) et le 7e jour (r7)
+const dnum = d => Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5), visVu = new Map();
+async function visite(env, uid) {
+  const day = clockNow(Date.now()).day; if (visVu.get(uid) === day) return;
+  const [q, us] = await Promise.all([getRaw(env, 'vq/' + uid), getDoc(env, 'users/' + uid)]); if (!us) return;
+  if (visVu.size > 5000) visVu.clear(); visVu.set(uid, day); if (str(q.fields, 'j') === day) return;
+  const c = ival(us, 'created'), cd = c ? clockNow(c).day : '', k = cd ? { 1: 'r1', 7: 'r7' }[dnum(day) - dnum(cd)] : '';
+  const plus = (d, f) => ({ update: { name: DOCS + '/stat/' + d, fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: f, increment: iv(1) }] });
+  await commitRaw(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { j: sv(day) } }, updateMask: { fieldPaths: ['j'] }, currentDocument: q.updateTime ? { updateTime: q.updateTime } : { exists: false } }, plus(day, 'a'), ...(k ? [plus(cd, k)] : [])]);
+}
+const entre = (f, a, b) => ({ compositeFilter: { op: 'AND', filters: [['GREATER_THAN_OR_EQUAL', a], ['LESS_THAN', b]].map(([op, x]) => ({ fieldFilter: { field: { fieldPath: f }, op, value: { integerValue: String(Math.floor(x)) } } })) } });
+async function admJours(env, day0, nb) {
+  const L = Array.from({ length: nb }, (_, i) => { const a = day0 - i * 864e5; return { d: clockNow(a + 432e5).day, a, b: a + 864e5 }; }), D = {}, V = {}, non = () => null;
+  const [cre, pub, st, ven] = await Promise.all([Promise.all(L.map(x => countQ(env, 'users', entre('created', x.a, x.b)).catch(non))), Promise.all(L.map(x => countQ(env, 'adtx', entre('t', x.a, x.b)).catch(non))),
+    fsPost(env, ':batchGet', { documents: L.map(x => DOCS + '/stat/' + x.d) }).catch(() => []), listQ(env, 'iap', { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: new Date(L[nb - 1].a).toISOString() } } }, 500).catch(() => [])]);
+  for (const { found } of st) if (found) D[found.name.split('/').pop()] = found.fields;
+  for (const x of ven) { if (ival(x.f, 'vd')) continue; const d = clockNow(Date.parse(tval(x.f, 'at'))).day; V[d] = (V[d] || 0) + 1; }
+  return L.map((x, i) => ({ d: x.d, n: cre[i], a: ival(D[x.d], 'a'), r1: ival(D[x.d], 'r1'), r7: ival(D[x.d], 'r7'), p: pub[i], v: V[x.d] || 0 }));
+}
 async function admStats(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const t = Date.now(), p = paris(t), day0 = t - ((p.h * 60 + p.m) * 60 + p.s) * 1000, wk0 = day0 - 6 * 864e5;
   const safe = x => x.catch(() => null);
-  const [users, newDay, newWeek, tokens, pres] = await Promise.all([safe(countQ(env, 'users')), safe(countQ(env, 'users', since('created', day0))), safe(countQ(env, 'users', since('created', wk0))), safe(countQ(env, 'tokens')),
+  const [users, newDay, newWeek, tokens, days, pres] = await Promise.all([safe(countQ(env, 'users')), safe(countQ(env, 'users', since('created', day0))), safe(countQ(env, 'users', since('created', wk0))), safe(countQ(env, 'tokens')), safe(admJours(env, day0, 14)),
     env.PRESENCE ? safe(env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch('https://presence/stats?d=' + day0 + '&w=' + wk0).then(r => r.json())) : null]);
-  return { ok: true, users, newDay, newWeek, tokens, pres };
+  return { ok: true, users, newDay, newWeek, tokens, pres, days };
 }
 
 // ---------- Modération : signalements, conditions d'utilisation, muet / bannissement ----------
@@ -1639,6 +1658,7 @@ export default {
       const id = await verifyIdToken((req.headers.get('Authorization') || '').replace('Bearer ', ''), true), uid = id.sub, ev = id.email_verified === true;
       if (!(await rl(env, 'RL_API', uid))) return tooMany();
       if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid, true))) return tooMany();
+      if (type === 'modme') ctx.waitUntil(visite(env, uid).catch(() => {})); // envoyé à chaque ouverture de l'appli
       if (type === 'replykey') { if (!ev && ival(await getDoc(env, 'users/' + uid), 'created') >= MAIL_CUT) return json(MAIL_NON, 403); return json({ ok: true, key: await makeReplyKey(env, uid) }); }
       // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
       if (type === 'vsign') {
