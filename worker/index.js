@@ -1668,7 +1668,7 @@ export default {
       if (/^adm/.test(type) && !(await rl(env, 'RL_ADMIN', uid, true))) return tooMany();
       if (type === 'modme') ctx.waitUntil(visite(env, uid).catch(() => {})); // envoyé à chaque ouverture de l'appli
       if (type === 'replykey') { if (!ev && ival(await getDoc(env, 'users/' + uid), 'created') >= MAIL_CUT) return json(MAIL_NON, 403); return json({ ok: true, key: await makeReplyKey(env, uid) }); }
-      if (/^(defi|jour)$/.test(type)) { const r = await IDEES.act(env, uid, b, ev); return json(r, r.status || 200); }
+      if (/^(defi|jour)$/.test(type)) { const r = await IDEES.act(env, uid, b, ev); ctx.waitUntil(PLUS.apres(env, uid, type, b, r, ev).catch(() => {})); return json(r, r.status || 200); }
       // Vidéos des discussions : le serveur signe l'envoi vers Cloudinary (dossier twikap/chats, 20 vidéos par jour et par joueur)
       if (type === 'vsign') {
         if (!env.CLOUDINARY_SECRET) return json({ error: 'Les vidéos ne sont pas encore activées.' }, 503);

@@ -2,7 +2,7 @@
 // « pt/<joueur> » : d, dn = points du jour ; w, ws = de la semaine ; m, ms = du mois ; tt, jd = total et jours joués ; gn, gt = parties du jour ;
 //                   mr = paliers de saison récupérés ; lg, gid, fl = ligue, groupe de 20 et points déjà reportés ; bl = bilan de la semaine passée ; cl = club ; pa, pk = parrain, parrainage payé
 import SAISONS from '../app/src/saisons.json';
-export const PT = { cap: 100, partie: 3, parties: 12, pause: 40e3, spin: 2, gift: 10, wclaim: 10, build: 3, record: 10, p4: 10 };
+export const PT = { cap: 100, partie: 3, parties: 12, pause: 40e3, spin: 2, gift: 10, wclaim: 10, build: 3, record: 10, p4: 10, defi: 10, jour: 10 };
 export const PAL = SAISONS.paliers, LIG = { n: 20, haut: 5, bas: 5, min: 30, prix: [[60, 40, 20], [100, 60, 40], [150, 100, 60]] }, PAR = { pts: 150, jours: 3, moi: 300, ami: 200, max: 10, age: 7 * 864e5 };
 export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, commitRaw, listQ, fsPost, usersByCode, clockNow, weekOf, isAdmin, sanctioned, reserve }) {
   const D = p => DOCS + '/' + p, ko = (error, status = 400) => ({ error, status }), rep = r => { if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status); };
@@ -139,7 +139,7 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
     return { ...vue({ ...f, pa: sv(P.uid) }), p: str(P.f, 'pseudo'), u: P.uid };
   }
   // après une action réussie du serveur : combien de points elle rapporte
-  const valeur = (uid, type, b, r) => type === 'spin' ? PT.spin : type === 'spinoff' ? PT.spin * Math.min(5, r.n | 0) : type === 'gift' && !r.already ? PT.gift : type === 'wclaim' ? PT.wclaim : type === 'tm' && b.op === 'build' ? PT.build : type === 'lbme' && r.nb ? PT.record : type === 'p4' && r.w === uid ? PT.p4 : 0;
+  const valeur = (uid, type, b, r) => type === 'spin' ? PT.spin : type === 'spinoff' ? PT.spin * Math.min(5, r.n | 0) : type === 'gift' && !r.already ? PT.gift : type === 'wclaim' ? PT.wclaim : type === 'tm' && b.op === 'build' ? PT.build : type === 'lbme' && r.nb ? PT.record : type === 'p4' && r.w === uid ? PT.p4 : type === 'defi' && r.gagne ? PT.defi : type === 'jour' && r.nouveau ? PT.jour : 0;
   async function apres(env, uid, type, b, r, ev) { const n = r && r.ok ? valeur(uid, type, b, r) : 0; if (n) await gagne(env, uid, n, false, ev); }
   const act = (env, uid, b, ev) => b.type === 'pts' ? gagne(env, uid, PT.partie, true, ev) : b.type === 'ligue' ? ligue(env, uid, b) : b.type === 'saison' ? saison(env, uid, b) : b.type === 'club' ? club(env, uid, b) : parrain(env, uid, b);
   return { act, apres, gagne };
