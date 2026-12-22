@@ -868,6 +868,9 @@ html.vpshort{--sab:0px}
 /* barre du haut de Social sur petits écrans : le pseudo se raccourcit (…) au lieu de passer sous les boutons, le mot « Social » disparaît avant de se tronquer */
 #appv[data-app=social] .ascore{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:389px){#appv[data-app=social] .atitle{display:none}}
+/* pendant un jeu et dans les Paramètres : pas de boutons TWIKAP+, Profil ni Vote, la place revient au titre */
+#appv:not([data-app=social]) .awh.inapp{display:none}
+#appv:not([data-app=social]) .atitle{flex:0 0 auto;max-width:72%}#appv:not([data-app=social]) .ascore{flex:1 1 0;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:339px){.awh.inapp.vt span{display:none}.awh.inapp.vt{padding:0 9px}}
 @media (max-width:370px){.stabs{gap:2px}.stabs button{font-size:10px}}
 /* ===== v2.x : la Roue devient un vrai écran de Social (onglet « Roue » de la barre du bas), comme Classements ===== */
