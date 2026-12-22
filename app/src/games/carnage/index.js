@@ -6,6 +6,7 @@ import { buildWorld, loadModels, loadModel } from './world.js';
 import { chargeVille } from './ville.js';
 import { chargeZombies } from './zombies.js';
 import { chargeArmes, monteArmes } from './armes3d.js';
+import { monteAtelier } from './garage3d.js';
 import { createRace } from './race.js';
 import { makeFX } from './fx.js';
 import { makeAudio } from './audio.js';
@@ -74,14 +75,16 @@ export function launch(ctx = {}) {
   // ---------- scène garage (menus) ----------
   let scene = null, race = null, fx = null, world = null, mode = 'menu', models = {}, paused = false;
   const gScene = new THREE.Scene(); gScene.background = new THREE.Color('#0d0b10'); gScene.fog = new THREE.Fog('#0d0b10', 18, 45);
+  let gSol = null;
   {
     gScene.add(new THREE.HemisphereLight('#b9a4ff', '#1a120c', .7));
     const key = new THREE.SpotLight('#ffd9a8', 260, 40, .5, .5, 1.4); key.position.set(6, 11, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); gScene.add(key);
     const rim = new THREE.SpotLight('#ff3d5a', 160, 40, .6, .6, 1.4); rim.position.set(-8, 6, -6); gScene.add(rim);
-    const fl = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#1b1820', roughness: .35, metalness: .4 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; gScene.add(fl);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#1b1820', roughness: .35, metalness: .4 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; gScene.add(fl); gSol = fl;
     const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 64), new THREE.MeshBasicMaterial({ color: '#facc15' })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; gScene.add(ring);
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.3, .2, 48), new THREE.MeshStandardMaterial({ color: '#2a2630', roughness: .4, metalness: .6 })); plate.position.y = .1; plate.receiveShadow = true; gScene.add(plate);
   }
+  let atelier = null; monteAtelier(gScene, gSol).then(f => { atelier = f; });
   const turn = new THREE.Group(); turn.position.y = .2; gScene.add(turn);
   let showCar = null, showArme = null, showNom = '';
   async function showModel(model = showNom) {
@@ -103,7 +106,7 @@ export function launch(ctx = {}) {
       drawMini();
       if (race.state === 'done' && race.finishOrder.length && !resultsShown && endWait(dt)) showResults();
     } else {
-      turn.rotation.y += dt * .45; if (showArme) showArme.maj(dt, 0);
+      turn.rotation.y += dt * .45; if (showArme) showArme.maj(dt, 0); if (atelier) atelier(dt);
       camera.position.set(4.2, 3.4, 9.5); camera.lookAt(-2.6, 1, 0); camera.fov = 42; camera.updateProjectionMatrix();
       renderer.render(gScene, camera);
     }

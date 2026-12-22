@@ -13,3 +13,9 @@ Rendus sans fenêtre avec le module Python `bpy` (Blender 5.0) : `rendu.sh <doss
 - `cartes/` : 171 cartes de TwikapMaster (séries 2 à 20) et 12 badges de saison. `monte.py` assemble les modèles et écrit les travaux, `finir.py` fabrique `site/tm/c/NN.bin` et `app/public/shop/g_sNN.webp`.
 - `jeux2d/` : images d'Aventure, Astro, Lézard, Snake, Puissance 4, Fioles et des cubes ; `fab_*.py` fabriquent les planches de `app/public/g`.
 - `jeux3d/` : véhicules, photos et icônes de Carnage, héros et objets de Tongkitong (`app/public/c3d`).
+
+### Tongkitong et Carnage (branche `tong-carnage`, 22/12/2026)
+- `jeux3d/glb.sh <module.py> <nom,…>` : fabrique et compresse un lot (module `bpy` 5.2 dans `/home/claude/work/trois/py`, gltfpack dans `gltf/`). Les fichiers de `art/blender/*.py` vont dans `/home/claude/work/lib`.
+- `trois_basket.py` (tong-basket), `trois_ville.py` (c-imm, c-rue, c-vie : map 1), `trois_zombies.py` (c-zombies), `trois_armes.py` (c-armes), `trois_garage.py` (c-garage).
+- `planche.py`, `icone.py` : photos d'une pièce dans le moteur du jeu. Banc d'essai : `scripts/ui-preview/banc.config.js`, page `/banc.html?jeu=tong|carnage`.
+- Mesures : `tests/tong/` (parties simulées), `tests/carnage/` (appels de dessin, temps d'une image, preuves des bugs).
