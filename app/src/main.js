@@ -20,7 +20,6 @@ import { createCalls } from './call.js';
 import NEWS from './news.json';
 import SHOP from './shop.json';
 import { tr as _TR_, trObj, LANGS, LANGS_OK, LANG, LOC, setLang, langName } from './i18n.js';
-import { tmMake } from './tm.js';
 import { plusUi } from './plus-ui.js';
 trObj(SHOP,['name']);
 import './stats.js';
@@ -1646,10 +1645,14 @@ const COFOI=SHOP.items.filter(i=>i.adm).map(i=>i.id);
 const TM_ALL=true; // TwikapMaster ouvert à tous les joueurs connectés (mettre false pour revenir à « sur invitation »)
 window.__tmRole=()=>isAdm()||(TM_ALL&&!!me)||(!STORE&&!!(wal&&(wal.tma||wal.own&&COFOI.some(id=>wal.own.includes(id)))));
 const tmKey=()=>{try{return localStorage.getItem('twk_admin')||''}catch(_){return ''}},tmApi=(op,x)=>on.api('tm',Object.assign({op},tmKey()?{admin:tmKey()}:{},x||{}));
-// TwikapMaster v2 (machine, 200 villages, cartes, coffres, événements) : écrans dans tm.js, règles et argent côté serveur
-const TMX=tmMake({onClose:()=>walletGet(),api:tmApi,uid:()=>me,plus:n=>{if(!wal)return null;wal=Object.assign({},wal,{e:wal.e+n,tot:wal.tot+n});if(wofLoad()){wof.w=Object.assign({},wof.w,{e:wof.w.e+n,tot:wof.w.tot+n});wofSave()}return wal.e},wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}});
+// TwikapMaster v2 (machine, 200 villages, cartes, coffres, événements) : écrans dans tm.js, règles et argent côté serveur.
+// tm.js est gros : il n'est chargé qu'à la première ouverture, ou s'il reste des actions jouées sans réseau à envoyer (tmReste).
+let tmx=null,tmP=null;const tmCtx={onClose:()=>walletGet(),api:tmApi,uid:()=>me,plus:n=>{if(!wal)return null;wal=Object.assign({},wal,{e:wal.e+n,tot:wal.tot+n});if(wofLoad()){wof.w=Object.assign({},wof.w,{e:wof.w.e+n,tot:wof.w.tot+n});wofSave()}return wal.e},wal:()=>wal,walletGet,toast,esc,nfr,snd,chord,buzz,friends:()=>window.__socFriends?window.__socFriends():[],buyEclats:()=>{try{bubOpen()}catch(_){toast(_T_('Achète des Éclats dans la bulle TWIKAP+.'))}}};
+const tmLoad=()=>tmP=tmP||import('./tm.js').then(m=>tmx=m.tmMake(tmCtx)).catch(e=>{tmP=null;throw e}),tmReste=()=>{try{const o=JSON.parse(localStorage.getItem('twk_tm_'+me)||'null');return !!(o&&o.l&&o.l.length)}catch(_){return false}};
+const TMX={isOpen:()=>!!tmx&&tmx.isOpen(),back:()=>!!tmx&&tmx.back(),attente:()=>tmx?tmx.attente():tmReste(),sync:async()=>{if(tmx||tmReste())await(await tmLoad()).sync()}};
+if(!(window.Capacitor&&Capacitor.isNativePlatform()))setTimeout(()=>tmLoad().catch(()=>{}),12e3); // web : gardé d'avance, pour y jouer aussi sans réseau
 window.__tmBack=()=>TMX.back();
-function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : sur invitation seulement.'));return}TMX.open()}
+function tmOpen(){if(TMX.isOpen()||!me)return;if(!window.__tmRole()){toast(_T_('TwikapMaster est en test : sur invitation seulement.'));return}tmLoad().then(m=>{if(!m.isOpen())m.open()},()=>toast(_T_('Erreur, réessaie.')))}
 window.__tmOpen=tmOpen;
 window.__bubMore=()=>st.get('tm')!==0&&window.__tmRole()?_T_('<button class="wlink tmbtn" data-b="tm">🎰 TwikapMaster <small>test</small></button>'):'';
 window.__bubAct=(a,close)=>{if(a!=='tm')return false;close();tmOpen();return true};
