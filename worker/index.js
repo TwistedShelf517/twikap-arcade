@@ -51,6 +51,22 @@ async function bugReport(env, req, b) {
   return json({ ok: true });
 }
 
+// Plantages de l'appli : l'erreur technique seulement (ni joueur, ni e-mail, ni adresse), regroupée par erreur, 300 erreurs différentes au plus, gardées 30 jours
+async function crashReport(env, b) {
+  const net = (x, n) => (typeof x === 'string' ? x : '').slice(0, 4000).replace(/\S+@\S+\.\w+/g, '…').replace(/https?:\/\/[^\s)]*\//g, '').replace(/[A-Za-z0-9_-]{20,}/g, '…').slice(0, n);
+  const m = net(b.m, 200).trim(); if (m.length < 3) return json({ error: 'requête' }, 400);
+  const s = net(b.s, 700), id = (await sha256hex(m + '|' + s.split('\n')[0].replace(/[-.\w]*\.js/g, ''))).slice(0, 20), F = { m: sv(m), s: sv(s), v: sv(net(b.v, 16)), p: sv(net(b.p, 12)), e: sv(net(b.e, 24)), o: sv(net(b.o, 60)) };
+  if (!(await getDoc(env, 'crash/' + id)) && (await countQ(env, 'crash')) >= 300) return json({ ok: true, skipped: 1 });
+  await commit(env, [{ update: { name: DOCS + '/crash/' + id, fields: F }, updateMask: { fieldPaths: Object.keys(F) }, updateTransforms: [{ fieldPath: 'n', increment: iv(1) }, { fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]);
+  return json({ ok: true });
+}
+async function admCrash(env, uid, b) {
+  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
+  const L = await listQ(env, 'crash', null, 300);
+  if (b.id) { const l = L.filter(x => b.id === '*' || x.id === b.id); if (l.length) await commit(env, l.map(x => ({ delete: DOCS + '/crash/' + x.id }))); return { ok: true }; }
+  return { ok: true, items: L.map(({ id, f }) => ({ id, ...Object.fromEntries(['m', 's', 'v', 'p', 'e', 'o'].map(k => [k, str(f, k)])), n: ival(f, 'n'), at: tval(f, 'at') })).sort((x, y) => (y.at > x.at ? 1 : -1)).slice(0, 80) };
+}
+
 async function verifyIdToken(tok, tout) {
   const [h, p, s] = tok.split('.'); if (!s) throw new Error('jeton');
   const head = JSON.parse(new TextDecoder().decode(ub64u(h))), pay = JSON.parse(new TextDecoder().decode(ub64u(p)));
@@ -1406,6 +1422,7 @@ async function wheel(env, uid, b) {
   if (act === 'cgu') { const v = Math.max(1, Math.min(99, Math.floor(+b.v || 1))); await commit(env, [{ update: { name: DOCS + '/cgu/' + uid, fields: { v: iv(v) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]); return { ok: true }; }
   if (act === 'perks') return { ok: true, enabled: perksOn(), perks: catalog() }; // pay to win : désactivé tant que perks.json enabled=false
   if (act === 'admflags') return await admFlags(env, uid, b);
+  if (act === 'admcrash') return await admCrash(env, uid, b);
   if (act === 'admmedia') return await admMedia(env, uid, b);
   if (act === 'admmod') return await admMod(env, uid, b);
   if (act === 'admbans') return await admBans(env, uid, b);
@@ -1563,7 +1580,7 @@ async function unityCallback(env, url) {
 export default {
   // chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
-    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
+    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
     if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
   },
   async fetch(req, env, ctx) {
@@ -1594,6 +1611,7 @@ export default {
     try {
       const b = await req.json(), type = String(b.type || '');
       if (type === 'bug') { if (!(await rl(env, 'RL_BUG', req.headers.get('CF-Connecting-IP') || 'ip'))) return tooMany(); return await bugReport(env, req, b); }
+      if (type === 'crash') { if (!(await rl(env, 'RL_BUG', 'c' + (req.headers.get('CF-Connecting-IP') || 'ip')))) return tooMany(); return await crashReport(env, b); }
       if (type === 'broadcast') { const r = await broadcast(env, b); return json(r, r.status || 200); }
       // Actions depuis une notif Android (clé de réponse au lieu du jeton Firebase)
       if (type === 'reply' || type === 'decline') {
@@ -1629,7 +1647,7 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);

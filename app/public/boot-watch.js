@@ -1,4 +1,5 @@
-// Surveillance du démarrage (appli téléphone, téléphone du fondateur seulement : accès admin).
+// 1) Pour tout le monde : quand l'appli plante, l'erreur technique part au serveur (sans joueur, e-mail ni adresse) → Admin › Plantages.
+// 2) Surveillance du démarrage (appli téléphone, téléphone du fondateur seulement : accès admin).
 // Si l'appli reste bloquée sur l'écran de démarrage, ou si une nouvelle version ne se charge pas,
 // un rapport automatique part par le même chemin que « Signaler un bug » (e-mail au fondateur) :
 // étapes atteintes, erreurs de chargement, versions installées par la mise à jour web (Capgo).
@@ -10,9 +11,29 @@
   W.addEventListener('error', function (e) {
     var t = e.target;
     if (t && t !== W && (t.src || t.href)) add('fichier non chargé : ' + String(t.src || t.href).split('/').pop());
-    else add('erreur : ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')');
+    else { add('erreur : ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); plante(e.message, (e.error && e.error.stack) || String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno); }
   }, true);
-  W.addEventListener('unhandledrejection', function (e) { var r = e.reason; add('promesse : ' + ((r && (r.message || r.code)) || r)); });
+  W.addEventListener('unhandledrejection', function (e) { var r = e.reason; add('promesse : ' + ((r && (r.message || r.code)) || r)); if (r && r.stack && !r.code) plante(r.message, r.stack); });
+
+  // coupures de réseau, sons et vidéos interrompus : pas des plantages
+  var RIEN = /ResizeObserver|^Script error|fetch|network|load failed|offline|abort|interrupted|NotAllowed|not allowed|unavailable|timeout|timed out|quota|IndexedDB|connection/i, envoyes = 0;
+  function plante(msg, pile) {
+    try {
+      msg = String(msg || '').slice(0, 200); pile = String(pile || '').replace(msg, '').split('\n').filter(function (l) { return /:\d+/.test(l); }).slice(0, 8).map(function (l) { return l.trim().replace(/^at /, '').replace(/(https?|capacitor|file):\/\/[^\s)]*\//g, ''); }).join('\n').slice(0, 700);
+      if (!msg || RIEN.test(msg) || envoyes >= 3 || navigator.onLine === false || /^(localhost|127\.)/.test(location.hostname) && !(W.Capacitor && W.Capacitor.isNativePlatform && W.Capacitor.isNativePlatform())) return;
+      // une même erreur : une fois par jour et par téléphone
+      var cle = msg + '|' + pile.split('\n')[0], jour = new Date().toISOString().slice(0, 10), vu = {};
+      try { vu = JSON.parse(localStorage.getItem('twk_crash') || '{}'); } catch (_) {}
+      if (vu.j !== jour) vu = { j: jour, l: [] };
+      if (vu.l.indexOf(cle) >= 0 || vu.l.length >= 10) return;
+      vu.l.push(cle); envoyes++; try { localStorage.setItem('twk_crash', JSON.stringify(vu)); } catch (_) {}
+      var ua = navigator.userAgent, os = (/Android [\d.]+/.exec(ua) || /OS \d+[_\d]* like Mac/.exec(ua) || /Windows|Mac OS X|Linux/.exec(ua) || ['?'])[0].replace(' like Mac', '').replace(/_/g, '.').replace(/^OS/, 'iOS'), nv = (/Chrome\/\d+/.exec(ua) || /Version\/[\d.]+/.exec(ua) || ['?'])[0].replace('/', ' ');
+      var natif = !!(W.Capacitor && W.Capacitor.isNativePlatform && W.Capacitor.isNativePlatform());
+      fetch('https://twistedshelf517.github.io/twikap-arcade/push.json').then(function (x) { return x.json(); }).then(function (p) {
+        if (p && p.url) return fetch(p.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'crash', m: msg, s: pile, v: W.__twkV || '?', p: natif ? 'android' : /iPhone|iPad/.test(ua) ? 'iphone' : 'web', e: W.__twkEcran || 'démarrage', o: os + ' · ' + nv }) });
+      }).catch(function () {});
+    } catch (_) {}
+  }
 
   W.__twkReport = function (why) {
     var C = W.Capacitor, adm = '';

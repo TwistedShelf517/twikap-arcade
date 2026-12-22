@@ -3,7 +3,7 @@ name: Construire l'appli et le site
 on:
   push:
     branches: [main]
-    # l'appli iPhone a sa propre construction (ios.yml)
+    # l'appli iPhone a sa propre construction, lancée à la main (ios.yml)
     paths-ignore: ['ios/**', 'scripts/patch-ios.mjs', '.github/workflows/ios.yml', 'scripts/ai-art.mjs', '.github/workflows/ai-art.yml']
   workflow_dispatch:
 

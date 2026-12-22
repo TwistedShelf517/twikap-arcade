@@ -9,6 +9,7 @@ fs.rmSync('public', { recursive: true, force: true });
 fs.mkdirSync('public', { recursive: true });
 fs.cpSync('site', 'public', { recursive: true });
 fs.cpSync('dist', 'public/play', { recursive: true });
+execSync('node scripts/sw-files.mjs public/play', { stdio: 'inherit' }); // cache web et iPhone
 fs.copyFileSync('app/src/stats.js', 'public/stats.js'); // même bandeau « statistiques anonymes » sur les pages du site
 fs.copyFileSync('app/src/news.json', 'public/news.json'); // lu par la CI pour savoir s'il faut prévenir tout le monde
 

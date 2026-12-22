@@ -3,11 +3,9 @@ name: Version iPhone (IPA non signée)
 # Fabrique l'appli iPhone sur un Mac de GitHub, sans signature Apple.
 # Le fichier .ipa est publié dans la release « fichiers ». Pour l'installer sur un iPhone :
 # Sideloadly (PC ou Mac) avec un identifiant Apple, ou Xcode. Pour l'App Store : compte Apple Developer.
+# Lancement à la main seulement (les joueurs iPhone passent par le site ; un Mac de GitHub coûte cher et manque souvent).
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['ios/**', 'scripts/patch-ios.mjs', '.github/workflows/ios.yml', 'capacitor.config.json', 'app/**', 'package.json', 'package-lock.json']
 
 permissions:
   contents: write
