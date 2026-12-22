@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TWIKAP Arcade</title>
-<meta name="description" content="TWIKAP Arcade : 13 jeux dans une appli (Snake, 2048, Blocs, Astro, Aventure, Carnage…), avec amis, discussion et classements en ligne.">
+<meta name="description" content="TWIKAP Arcade : 13 jeux dans une appli, plus TwikapMaster (Snake, 2048, Blocs, Astro, Aventure, Carnage…), avec amis, discussion et classements en ligne.">
 <meta name="theme-color" content="#0b0b14">
 <link rel="icon" href="icon.png">
 <style>
@@ -29,7 +29,10 @@ h1 span{color:var(--c);text-shadow:0 0 18px rgba(0,229,255,.6)}h1 b{color:var(--
 h2{font:800 30px/1.1 Rubik,sans-serif;margin:0 0 18px}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .g{background:var(--card);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center}
-.g svg{width:48px;height:48px;border-radius:13px;flex:none}.g b{display:block}.g small{color:var(--mut);display:block;line-height:1.3}
+.g img{width:56px;height:56px;object-fit:contain;border-radius:13px;flex:none}.age{display:inline-block;background:var(--p);color:#14051b;border-radius:8px;padding:1px 8px;margin-right:4px}
+.shots{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px}.shots figure{margin:0;flex:0 0 auto;scroll-snap-align:start}.shots img{height:420px;width:auto;border-radius:18px;display:block}.shots figcaption,.wide figcaption{color:var(--mut);font-size:14px;margin-top:6px}.wide{margin:0 0 16px}.wide img{width:100%;height:auto;border-radius:18px;display:block}
+.new{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px 28px;margin:0;padding:0;list-style:none}.new b{display:block}.new span{color:var(--mut)}
+.g b{display:block}.g small{color:var(--mut);display:block;line-height:1.3}
 .steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .steps li{counter-increment:s;background:var(--card);border-radius:18px;padding:16px 16px 16px 66px;position:relative}
 .steps li:before{content:counter(s);position:absolute;left:16px;top:14px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--p);color:#fff;font-weight:800}
@@ -47,11 +50,26 @@ footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
 <section class="band hero">
  <div>
   <h1><span>TWIKAP</span> <b>Arcade</b></h1>
-  <p class="lead">Treize jeux dans une seule appli : Snake, 2048, Blocs, Astro, Flèches, Fioles, Bolide, Lézard, Aventure, Puissance 4, Block Blast, Carnage et Tongkitong. Ajoute tes amis, discute avec eux et grimpe dans les classements.</p>
+  <p class="lead">Treize jeux dans une seule appli, plus TwikapMaster et ses villages. Défie tes amis, discute avec eux et grimpe dans les classements.</p>
   <div class="btns"><a class="btn" id="dl" href="twikap-arcade.apk" download>Télécharger pour Android</a><a class="btn alt" href="play/">Jouer dans le navigateur</a></div><p class="ver"><a href="#installer" style="color:var(--c)">Comment installer ? (1 minute)</a> · Sur iPhone : ouvre « Jouer dans le navigateur » dans Safari, puis Partager › Sur l’écran d’accueil.</p><div style="display:none"></div>
+  <p class="ver"><b class="age">18+</b> Appli réservée aux adultes : TwikapMaster contient un jeu d’argent simulé, sans argent réel à gagner.</p>
   <p class="ver" id="ver">Chargement de la version…</p>
  </div>
  <img src="icon.png" alt="Logo TWIKAP Arcade : monogramme T et M en néon">
+</section>
+<section class="band">
+ <h2>En images</h2>
+ <figure class="wide"><img src="photos/carnage-course.webp" width="1040" height="480" alt="Capture d’une course dans Carnage"><figcaption>Carnage : course de combat en 3D</figcaption></figure>
+ <div class="shots" tabindex="0" aria-label="Photos des jeux"><figure><img src="photos/cartes.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu TwikapMaster : les cartes"><figcaption>TwikapMaster : les cartes</figcaption></figure><figure><img src="photos/tong.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu Tongkitong"><figcaption>Tongkitong</figcaption></figure><figure><img src="photos/race.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu Bolide"><figcaption>Bolide</figcaption></figure><figure><img src="photos/p4.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu Puissance 4"><figcaption>Puissance 4</figcaption></figure><figure><img src="photos/potions.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu Fioles"><figcaption>Fioles</figcaption></figure><figure><img src="photos/space.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu Astro"><figcaption>Astro</figcaption></figure><figure><img src="photos/arrows.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu Flèches"><figcaption>Flèches</figcaption></figure><figure><img src="photos/lizard.webp" width="480" height="1040" loading="lazy" alt="Capture du jeu Lézard"><figcaption>Lézard</figcaption></figure></div>
+</section>
+<section class="band">
+ <h2>Nouveau dans l’appli</h2>
+ <ul class="new">
+  <li><b>Graphismes refaits</b><span>Jeux, voitures, villages et cartes ont été redessinés.</span></li>
+  <li><b>« Bats mon score »</b><span>Envoie ton score à un ami et défie-le de faire mieux.</span></li>
+  <li><b>Partie du jour</b><span>La même partie pour tout le monde, avec son classement.</span></li>
+  <li><b>Saisons, ligues et clubs</b><span>Gagne des points en jouant et monte en ligue.</span></li>
+ </ul>
 </section>
 <section class="band">
  <h2>Les jeux</h2>
@@ -79,26 +97,28 @@ footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
  <h2>Questions</h2>
  <details><summary>Les mises à jour sont automatiques ?</summary><p>Oui. À chaque lancement, l’appli vérifie la version du site et télécharge les nouveautés toute seule. Si une nouvelle version d’Android est nécessaire, un bouton te propose de la télécharger.</p></details>
  <details><summary>Pourquoi Android affiche un avertissement ?</summary><p>L’appli ne vient pas (encore) du Play Store, donc Android demande ta permission avant de l’installer. C’est normal pour une appli téléchargée depuis un site.</p></details>
+ <details><summary>C’est gratuit ?</summary><p>Oui. La version Android contient des pubs, et certaines versions proposent des achats facultatifs. Rien de ce que tu gagnes dans l’appli ne peut être changé en argent.</p></details>
  <details><summary>Mes messages sont privés ?</summary><p>Oui : une discussion ne peut être lue que par les deux amis concernés.</p></details>
  <details><summary>Et sur iPhone ?</summary><p>Pas d’appli iPhone pour l’instant, mais tu peux jouer dans le navigateur avec « Jouer dans le navigateur ».</p></details>
 </section>
 <footer>TWIKAP Arcade · un projet TWIKAP · <a href="conditions.html" style="color:inherit">Conditions</a> · <a href="confidentialite.html" style="color:inherit">Confidentialité</a> · <a href="suppression-compte.html" style="color:inherit">Supprimer mon compte</a> · <a href="privacy.html" style="color:inherit">Privacy (EN)</a> · <a href="#" id="stats-set" style="color:inherit">Statistiques</a></footer>
 <script>
 {
-const G=[['Snake','Mange les pommes, évite ta queue','#1b4332','<path d="M14 40 q0-10 10-10 h10 q8 0 8-8 t-8-8 h-6" fill="none" stroke="#74c69d" stroke-width="7" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#ff6b6b"/>'],
-['2048','Lâche les tuiles et fusionne','#f59157','<text x="29" y="36" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="800" font-size="17" fill="#fff">2048</text>'],
-['Blocs','Complète les lignes','#5a189a','<g fill="#4dd6e8"><rect x="10" y="34" width="10" height="10" rx="2"/><rect x="21" y="34" width="10" height="10" rx="2"/><rect x="21" y="23" width="10" height="10" rx="2"/></g><g fill="#ffd84d"><rect x="32" y="34" width="10" height="10" rx="2"/><rect x="32" y="23" width="10" height="10" rx="2"/><rect x="32" y="12" width="10" height="10" rx="2"/><rect x="43" y="34" width="10" height="10" rx="2"/></g>'],
-['Astro','Shoot spatial et boss','#10153a','<path d="M29 10 L41 42 L29 37 L17 42Z" fill="#4cc9f0"/><path d="M26 42 L29 51 L32 42Z" fill="#ff9e00"/>'],
-['Flèches','Libère la grille','#1c1f2b','<path d="M14 44 V22 H32" fill="none" stroke="#aab4f8" stroke-width="4" stroke-linecap="round"/><path d="M40 22 L31 16 V28Z" fill="#aab4f8"/>'],
-['Fioles','Trie les couleurs','#5b21b6','<rect x="21" y="12" width="16" height="36" rx="7" fill="none" stroke="#e9d5ff" stroke-width="2.5"/><rect x="23" y="32" width="12" height="14" rx="5" fill="#ec4899"/><rect x="23" y="24" width="12" height="8" fill="#facc15"/>'],
-['Bolide','Grimpe les collines','#5fb4ea','<path d="M0 46 Q20 30 40 40 T58 36 V58 H0Z" fill="#58b947"/><rect x="14" y="22" width="30" height="9" rx="3" fill="#e63946"/><circle cx="18" cy="34" r="5.5" fill="#1d1d1d"/><circle cx="40" cy="32" r="5.5" fill="#1d1d1d"/>'],
-['Block Blast','Place les pièces, vide les lignes','#3730a3','<rect x="10" y="10" width="11" height="11" rx="3" fill="#f43f5e"/><rect x="23" y="10" width="11" height="11" rx="3" fill="#f43f5e"/><rect x="23" y="23" width="11" height="11" rx="3" fill="#facc15"/><rect x="36" y="23" width="11" height="11" rx="3" fill="#facc15"/><rect x="10" y="36" width="11" height="11" rx="3" fill="#22c55e"/><rect x="23" y="36" width="11" height="11" rx="3" fill="#06b6d4"/><rect x="36" y="36" width="11" height="11" rx="3" fill="#06b6d4"/>'],
-['Lézard','Mange les mouches, file au terrier','#4d7c0f','<path d="M12 46 Q20 30 30 34 T44 18" fill="none" stroke="#22c55e" stroke-width="7" stroke-linecap="round"/><circle cx="45" cy="16" r="6" fill="#16a34a"/><circle cx="47" cy="14" r="2" fill="#fff"/><circle cx="44" cy="40" r="3.5" fill="#1c1917"/>'],
-['Carnage','Course de combat 3D en ligne, jusqu’à 7 joueurs','#1c0a0a','<path d="M10 40 Q14 18 22 28 Q24 12 32 24 Q38 10 44 30 Q50 22 48 40Z" fill="#f97316"/><path d="M8 44 L14 36 H40 L50 42 V48 H8Z" fill="#111"/><circle cx="17" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/><circle cx="42" cy="48" r="5" fill="#000" stroke="#666" stroke-width="2"/>'],
-['Tongkitong','Plateformes 3D contre une tong géante','#0ea5e9','<rect y="40" width="58" height="18" fill="#f1d39a"/><path d="M29 8c9 0 12 9 10 18s4 14 2 20-20 6-24 0 3-12 2-20S20 8 29 8z" fill="#ff3d7f"/><circle cx="24" cy="34" r="3.4" fill="#fff"/><circle cx="34" cy="34" r="3.4" fill="#fff"/><circle cx="24.5" cy="34.5" r="1.6" fill="#111"/><circle cx="34.5" cy="34.5" r="1.6" fill="#111"/>'],
-['Aventure','Saute, cours, bats les niveaux','#38bdf8','<rect y="42" width="58" height="16" fill="#92400e"/><rect y="40" width="58" height="4" fill="#65a30d"/><circle cx="44" cy="12" r="5" fill="#facc15"/><rect x="36" y="24" width="10" height="10" fill="#b45309"/><circle cx="18" cy="21" r="5" fill="#fcd9b6"/><rect x="13" y="15" width="10" height="4" fill="#14b8a6"/><rect x="14" y="26" width="9" height="9" fill="#2563eb"/><rect x="14" y="35" width="3" height="5" fill="#1e3a8a"/><rect x="20" y="35" width="3" height="5" fill="#1e3a8a"/>'],
-['Puissance 4','Aligne 4 jetons, contre l’ordi ou un ami','#1d4ed8','<rect x="7" y="9" width="44" height="40" rx="6" fill="#2563eb"/><g fill="#0b1230"><circle cx="17" cy="19" r="5"/><circle cx="29" cy="19" r="5"/><circle cx="41" cy="19" r="5"/></g><circle cx="17" cy="37" r="5" fill="#ef4444"/><circle cx="29" cy="37" r="5" fill="#facc15"/><circle cx="41" cy="37" r="5" fill="#ef4444"/>']];
-document.getElementById('games').innerHTML=G.map(([n,d,bg,s])=>'<div class="g"><svg viewBox="0 0 58 58"><rect width="58" height="58" fill="'+bg+'"/>'+s+'</svg><div><b>'+n+'</b><small>'+d+'</small></div></div>').join('');
+const G=[["snake", "Snake", "Mange les pommes, évite ta queue"],
+["g2048", "2048", "Lâche les tuiles et fusionne"],
+["blocs", "Blocs", "Complète les lignes"],
+["space", "Astro", "Shoot spatial et boss"],
+["arrows", "Flèches", "Libère la grille"],
+["potions", "Fioles", "Trie les couleurs"],
+["race", "Bolide", "Grimpe les collines"],
+["bblast", "Block Blast", "Place les pièces, vide les lignes"],
+["lizard", "Lézard", "Mange les mouches, file au terrier"],
+["carnage", "Carnage", "Course de combat 3D en ligne, jusqu’à 7 joueurs"],
+["tong", "Tongkitong", "Plateformes 3D contre une tong géante"],
+["plat", "Aventure", "Saute, cours, bats les niveaux"],
+["p4", "Puissance 4", "Aligne 4 jetons, contre l’ordi ou un ami"],
+["wheel", "La roue", "Tourne et gagne des Éclats, la monnaie de l’appli"]];
+document.getElementById('games').innerHTML=G.map(([i,n,d])=>'<div class="g"><img src="play/ui/ic-'+i+'.webp" width="56" height="56" alt="" loading="lazy"><div><b>'+n+'</b><small>'+d+'</small></div></div>').join('')+'<div class="g"><img src="play/tm/ch-or.webp" width="56" height="56" alt=""><div><b>TwikapMaster</b><small>Construis 40 villages et collectionne les cartes</small></div></div>';
 {const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  if(ios){const b=document.getElementById('dl');b.textContent='Installer sur iPhone';b.setAttribute('href','play/');b.removeAttribute('download');b.id='dl-ios'}}
 {const c=(new URLSearchParams(location.search).get('ami')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(c){try{localStorage.setItem('twk_ami',c)}catch(e){}document.getElementById('icode').textContent='#'+c;document.getElementById('invite').hidden=false}}
