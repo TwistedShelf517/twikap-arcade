@@ -59,7 +59,7 @@ service cloud.firestore {
     // écrire ou appeler : e-mail confirmé (compte Google : toujours bon ; comptes créés avant le 23/12/2026 : dispensés)
     function mailOk() {
       let c = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('created', 0);
-      return request.auth.token.get('email_verified', false) == true || !(c is number) || c < 1797984000000;
+      return request.auth.token.get('email_verified', false) == true || !(c is number) || c < 1798329600000;
     }
     // date de création : celle d'aujourd'hui (à 2 jours près, pour les téléphones mal réglés), puis elle ne change plus
     function newCreated(d) { return d.created is number && d.created > request.time.toMillis() - 172800000 && d.created < request.time.toMillis() + 172800000; }

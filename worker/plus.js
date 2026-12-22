@@ -32,13 +32,15 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
     if (e) ws.push(plusE(uid, e)); return { up, ws };
   }
   // n points de plus (au plus PT.cap par jour) ; partie = fin de partie signalée par le téléphone, limitée à part
-  async function gagne(env, uid, n, partie, ev) {
+  // rec : records annoncés [jeu, valeur] ; « rs » garde le dernier record payé de chaque jeu : payé s'il est battu, une fois par jeu et par jour. Le record monté après le paiement n'est pas réécrit (une écriture par progrès coûterait trop) : le reste compte une fois le lendemain
+  async function gagne(env, uid, n, partie, ev, rec) {
     for (let i = 0; i < 4; i++) {
       const t = Date.now(), z = cles(t), d = await getRaw(env, 'pt/' + uid), f0 = d.fields || {}, jour = str(f0, 'd') === z.d, dn = jour ? ival(f0, 'dn') : 0, gn = jour ? ival(f0, 'gn') : 0;
       if (partie && (gn >= PT.parties || t - ival(f0, 'gt') < PT.pause)) return { ok: true, n: 0 };
       const k = Math.min(n, PT.cap - dn); if (k <= 0) return { ok: true, n: 0 };
+      let rs = null; if (rec) { try { rs = JSON.parse(str(f0, 'rs') || '{}'); } catch (e) { rs = {}; } const l = rec.filter(([g, v]) => !rs[g] || (v > rs[g][0] && rs[g][1] !== z.d)); if (!l.length) return { ok: true, n: 0 }; for (const [g, v] of l) rs[g] = [v, z.d]; }
       const { up, ws } = await tourne(env, uid, f0, z), f = { ...f0, ...up };
-      Object.assign(up, { d: sv(z.d), dn: iv(dn + k), gn: iv(gn + (partie ? 1 : 0)), ws: iv(ival(f, 'ws') + k), ms: iv(ival(f, 'ms') + k), tt: iv(ival(f, 'tt') + k), jd: iv(ival(f, 'jd') + (jour ? 0 : 1)) }); if (partie) up.gt = ivL(t);
+      Object.assign(up, { d: sv(z.d), dn: iv(dn + k), gn: iv(gn + (partie ? 1 : 0)), ws: iv(ival(f, 'ws') + k), ms: iv(ival(f, 'ms') + k), tt: iv(ival(f, 'tt') + k), jd: iv(ival(f, 'jd') + (jour ? 0 : 1)) }); if (partie) up.gt = ivL(t); if (rs) up.rs = sv(JSON.stringify(rs));
       const g = { ...f, ...up }, parr = str(g, 'pa') && !ival(g, 'pk') && ev !== false && ival(g, 'tt') >= PAR.pts && ival(g, 'jd') >= PAR.jours ? await parrainOk(env, uid, g, z) : null;
       if (parr) { Object.assign(up, parr.up); ws.push(...parr.ws); }
       const r = await commitRaw(env, [maj('pt/' + uid, up, d.updateTime || ''), ...ws]);
@@ -60,8 +62,8 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
       const cl = str(f, 'cl');
       if (cl) {
         const [g, c] = await Promise.all([getDoc(env, 'groups/' + cl), getRaw(env, 'clubs/' + cl)]);
-        if (!g || !arr(g, 'm').includes(uid) || !c.fields) up.cl = sv('');
-        else if (plus) { const s = (str(c.fields, 'w') === z.w ? ival(c.fields, 's') : 0) + plus; W.push(maj('clubs/' + cl, { n: sv(str(g, 'n').slice(0, 24)), w: sv(z.w), s: iv(s), t: iv(ival(c.fields, 't') + plus), k: iv(sem(z.w) % 2000 * 1e6 + Math.min(s, 999999)), mb: iv(arr(g, 'm').length) }, c.updateTime)); }
+        if (!g || !arr(g, 'm').includes(uid) || !c.fields || ival(c.fields, 'h')) up.cl = sv('');
+        else if (plus) { const s = (str(c.fields, 'w') === z.w ? ival(c.fields, 's') : 0) + plus; W.push(maj('clubs/' + cl, { n: sv(reserve(str(g, 'n')) ? str(c.fields, 'n') : str(g, 'n').slice(0, 24)), w: sv(z.w), s: iv(s), t: iv(ival(c.fields, 't') + plus), k: iv(sem(z.w) % 2000 * 1e6 + Math.min(s, 999999)), mb: iv(arr(g, 'm').length) }, c.updateTime)); }
       }
       const r = await commitRaw(env, [maj('pt/' + uid, up, d.updateTime), ...W]); if (r.ok) return { ...f, ...up }; rep(r);
     }
@@ -131,7 +133,7 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
   async function parrain(env, uid, b) {
     const d = await getRaw(env, 'pt/' + uid), f = d.fields || {}, vue = g => ({ ok: true, a: str(g, 'pa') ? 1 : 0, paye: ival(g, 'pk'), pts: ival(g, 'tt'), jours: ival(g, 'jd'), faut: PAR.pts, fautj: PAR.jours, moi: PAR.moi, ami: PAR.ami, filleuls: ival(g, 'pf') });
     if (b.op !== 'code') return vue(f);
-    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) return ko('Le code ami fait 6 caractères'); if (str(f, 'pa')) return ko('Tu as déjà un parrain');
+    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) return ko('Le code ami fait 6 caractères'); if (str(f, 'pa')) return ko('Tu as déjà un parrain'); if (ival(f, 'jd') > 8) return ko('Le parrainage se fait dans les 7 jours après la création du compte');
     const us = await getDoc(env, 'users/' + uid); if (!us) return ko('Crée d’abord ton profil'); if (Date.now() - ival(us, 'created') > PAR.age) return ko('Le parrainage se fait dans les 7 jours après la création du compte');
     const L = (await usersByCode(env, code)).filter(x => x.uid !== uid); if (!L.length) return ko('Aucun joueur avec ce code', 404); const P = L[0];
     if (ival(P.f, 'created') && ival(P.f, 'created') >= ival(us, 'created')) return ko('Ton parrain doit avoir créé son compte avant toi');
@@ -140,7 +142,7 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
   }
   // après une action réussie du serveur : combien de points elle rapporte
   const valeur = (uid, type, b, r) => type === 'spin' ? PT.spin : type === 'spinoff' ? PT.spin * Math.min(5, r.n | 0) : type === 'gift' && !r.already ? PT.gift : type === 'wclaim' ? PT.wclaim : type === 'tm' && b.op === 'build' ? PT.build : type === 'lbme' && r.nb ? PT.record : type === 'p4' && r.w === uid ? PT.p4 : type === 'defi' && r.gagne ? PT.defi : type === 'jour' && r.nouveau ? PT.jour : 0;
-  async function apres(env, uid, type, b, r, ev) { const n = r && r.ok ? valeur(uid, type, b, r) : 0; if (n) await gagne(env, uid, n, false, ev); }
+  async function apres(env, uid, type, b, r, ev) { const n = r && r.ok ? valeur(uid, type, b, r) : 0; if (n) await gagne(env, uid, n, false, ev, type === 'lbme' ? r.nb : null); }
   const act = (env, uid, b, ev) => b.type === 'pts' ? gagne(env, uid, PT.partie, true, ev) : b.type === 'ligue' ? ligue(env, uid, b) : b.type === 'saison' ? saison(env, uid, b) : b.type === 'club' ? club(env, uid, b) : parrain(env, uid, b);
   return { act, apres, gagne };
 }

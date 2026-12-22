@@ -1,5 +1,6 @@
 // I1 : défi « bats mon score » : envoyé par le serveur dans la discussion, joué une seule fois, 3 jours au plus, entre vrais amis, avec un score vraisemblable
 import { put, get, S, I, A, B, user, call, check, end, env, stats, tick, setNow, getNow, DB, P } from './banc.mjs';
+import { nt, NT_LANGS } from '../../worker/notif-i18n.js';
 setNow('2026-12-22T10:00:00Z'); let k = 0; const M = o => ({ mapValue: { fields: Object.fromEntries(Object.entries(o).map(([a, b]) => [a, I(b)])) } });
 const joueur = (pseudo, out = [], sc = {}) => { const id = 'defiTest' + String(++k).padStart(8, '0'); put('users/' + id, { pseudo: S(pseudo), code: S('COD' + String(k).padStart(3, '0')), av: I(1), out: A(out), sc: M(sc), created: { integerValue: '1790000000000' } }); return id; };
 const amis = (sa = {}, sb = {}) => { const a = joueur('Twist' + k, [], sa), b = joueur('Luna' + k, [a], sb); put('users/' + a, { ...get('users/' + a), out: A([b]) }); return [a, b]; };
@@ -26,7 +27,7 @@ const envoi = (a, b, x = {}, ev) => call(a, { type: 'defi', op: 'new', to: b, g:
 {
   for (const [n, f] of [['muet', { m: { integerValue: String(getNow() + 36e5) } }], ['suspendu', { b: B(true) }], ['records bloqués', { sr: B(true) }]]) { const [a, b] = amis({ snake: 650 }); put('mod/' + a, f); const r = await envoi(a, b); check(n + ' : pas de défi', [r.s, msgs(a, b).length], [403, 0]); }
   { const [a, b] = amis({ snake: 650 }); put('mod/' + a, { m: I(5) }); check('sanction terminée : possible', (await envoi(a, b)).ok, true); }
-  const [a, b] = amis({ snake: 650 }); put('users/' + a, { ...get('users/' + a), created: { integerValue: '1798100000000' } }); let r = await envoi(a, b, {}, false); check('e-mail pas confirmé', [r.s, /e-mail/.test(r.error)], [403, true]); r = await envoi(a, b, {}, true); check('e-mail confirmé', r.ok, true);
+  const [a, b] = amis({ snake: 650 }); put('users/' + a, { ...get('users/' + a), created: { integerValue: '1800000000000' } }); let r = await envoi(a, b, {}, false); check('e-mail pas confirmé', [r.s, /e-mail/.test(r.error)], [403, true]); r = await envoi(a, b, {}, true); check('e-mail confirmé', r.ok, true);
 }
 // 4. scores et jeux
 {
@@ -62,4 +63,5 @@ const envoi = (a, b, x = {}, ev) => call(a, { type: 'defi', op: 'new', to: b, g:
 }
 // points de saison : un défi gagné en rapporte 10, une seule fois ; un défi perdu n'en rapporte pas
 { const [a, b] = amis({ snake: 650 }), att = () => new Promise(r => setTimeout(r, 15)), tt = u => +(((get('pt/' + u) || {}).tt || {}).integerValue || 0); let e = await envoi(a, b); await rep(b, a, e.id); await att(); check('défi gagné : +10 points', tt(b), 10); await rep(b, a, e.id); await att(); check('déjà joué : rien de plus', tt(b), 10); tick(864e5); e = await envoi(a, b, { v: 350 }); await rep(b, a, e.id, { v: 20 }); await att(); check('défi perdu : aucun point', tt(b), 10); }
+for (const k of ['defi', 'defiW', 'defiL']) check('notification « ' + k + ' » traduite partout', NT_LANGS.filter(l => l !== 'fr' && nt(l, k) === nt('fr', k)), []);
 end();

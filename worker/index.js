@@ -81,7 +81,7 @@ async function verifyIdToken(tok, tout) {
   return tout ? pay : pay.sub;
 }
 // Nouveaux comptes : e-mail confirmé avant d'écrire à quelqu'un (compte Google : toujours bon ; comptes créés avant cette date : dispensés). Même date dans firestore.rules.
-const MAIL_CUT = Date.UTC(2026, 11, 23), MAIL_NON = { error: 'Confirme ton e-mail pour écrire aux autres joueurs.', status: 403 };
+const MAIL_CUT = Date.UTC(2026, 11, 27), MAIL_NON = { error: 'Confirme ton e-mail pour écrire aux autres joueurs.', status: 403 };
 // Clé de réponse : permet au téléphone de répondre / refuser depuis la notif sans être dans l'appli
 async function hmacKey(env) {
   if (hkey) return hkey;
@@ -1075,7 +1075,7 @@ async function lbMe(env, uid, b) {
   const [f, cos, x] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'cos/' + uid), lbX(env)]); if (!f) return { ok: true };
   const bons = []; for (const g of ks) if (await lbOk(env, uid, f, g, x, d[g])) bons.push(g);
   if (bons.length) await lbPut(env, uid, bons, f, cos);
-  return Object.defineProperty({ ok: true }, 'nb', { value: bons.length }); // nb : pour les points de jeu, jamais envoyé au téléphone
+  return Object.defineProperty({ ok: true }, 'nb', { value: bons.length && bons.map(g => [g, lbVal(f.sc.mapValue.fields[g])]) }); // nb : records valables, pour les points de jeu, jamais envoyés au téléphone
 }
 // ---- Contrôle des records : [a, b, c, plafond] = au plus a·s² + b·s + c points en s secondes de jeu ; au-delà du plafond, l'admin vérifie toujours.
 // Un record refusé n'entre pas dans les classements et arrive dans Admin › Signalements ; l'admin l'accepte ou efface les records du joueur.
@@ -1794,7 +1794,7 @@ export class Presence {
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     const a = ws.deserializeAttachment() || {};
     if (d.t === 'sub') {
-      if (a.s) await this.outOf(a.uid, true); // la liste d'amis vient de changer pendant la connexion
+      if (a.s || (Array.isArray(d.ids) && d.ids.some(u => !(this.out.get(a.uid) || new Set()).has(u)))) await this.outOf(a.uid, true); // la liste d'amis vient de changer pendant la connexion
       a.s = 1; a.subs = (Array.isArray(d.ids) ? d.ids : []).filter(x => typeof x === 'string' && x.length < 64).slice(0, 200); ws.serializeAttachment(a);
       for (const [u, l] of await this.many('f:', a.subs.filter(u => !this.out.has(u)))) this.out.set(u, new Set(l));
       const out = {}, off = [];

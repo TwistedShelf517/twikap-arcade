@@ -34,4 +34,7 @@ user(AA, 'A', [BB]); user(BB, 'B', [AA]); user(CC, 'C', [AA]); user(DD, 'D', [])
   const g = await entre(id('G')); let err = ''; try { await dit(g, { t: 'sub', ids: am }); } catch (e) { err = e.message; } check('200 amis : pas de plantage', err, ''); check('dernières connexions reçues', Object.values(tout(g)).filter(x => x.seen).length, 190);
 }
 { const r0 = stats.reads; const w = await entre(DD); await dit(w, { t: 'sub', ids: [] }); check('une connexion coûte 1 lecture de la base au plus', stats.reads - r0 <= 1); }
+{ // premier ami : ajouté pendant la connexion, avant la première liste demandée
+  const N1 = id('N'), M1 = id('M'); user(N1, 'N', []); user(M1, 'M', [N1]); const x = await entre(N1), y = await entre(M1); user(N1, 'N', [M1]); await dit(x, { t: 'sub', ids: [M1] }); await dit(y, { t: 'sub', ids: [N1] }); await dit(x, { t: 'act', g: 'Snake' }); check('premier ami : il voit le nouveau en ligne', !!(tout(y)[N1] || {}).on, true);
+  const r0 = stats.reads; for (let i = 0; i < 6; i++) await dit(y, { t: 'sub', ids: [N1] }); await dit(x, { t: 'sub', ids: [M1] }); check('la liste d’amis n’est pas relue sans raison', stats.reads - r0 <= 7, true); }
 end();
