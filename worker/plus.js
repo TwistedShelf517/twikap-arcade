@@ -139,7 +139,7 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
     return { ...vue({ ...f, pa: sv(P.uid) }), p: str(P.f, 'pseudo'), u: P.uid };
   }
   // après une action réussie du serveur : combien de points elle rapporte
-  const valeur = (uid, type, b, r) => type === 'spin' ? PT.spin : type === 'spinoff' ? PT.spin * Math.min(5, r.n | 0) : type === 'gift' && !r.already ? PT.gift : type === 'wclaim' ? PT.wclaim : type === 'tm' && b.op === 'build' ? PT.build : type === 'lbme' && r.n ? PT.record : type === 'p4' && r.w === uid ? PT.p4 : 0;
+  const valeur = (uid, type, b, r) => type === 'spin' ? PT.spin : type === 'spinoff' ? PT.spin * Math.min(5, r.n | 0) : type === 'gift' && !r.already ? PT.gift : type === 'wclaim' ? PT.wclaim : type === 'tm' && b.op === 'build' ? PT.build : type === 'lbme' && r.nb ? PT.record : type === 'p4' && r.w === uid ? PT.p4 : 0;
   async function apres(env, uid, type, b, r, ev) { const n = r && r.ok ? valeur(uid, type, b, r) : 0; if (n) await gagne(env, uid, n, false, ev); }
   const act = (env, uid, b, ev) => b.type === 'pts' ? gagne(env, uid, PT.partie, true, ev) : b.type === 'ligue' ? ligue(env, uid, b) : b.type === 'saison' ? saison(env, uid, b) : b.type === 'club' ? club(env, uid, b) : parrain(env, uid, b);
   return { act, apres, gagne };

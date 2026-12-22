@@ -1074,7 +1074,7 @@ async function lbMe(env, uid, b) {
   const [f, cos, x] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'cos/' + uid), lbX(env)]); if (!f) return { ok: true };
   const bons = []; for (const g of ks) if (await lbOk(env, uid, f, g, x, d[g])) bons.push(g);
   if (bons.length) await lbPut(env, uid, bons, f, cos);
-  return { ok: true, n: bons.length };
+  return Object.defineProperty({ ok: true }, 'nb', { value: bons.length }); // nb : pour les points de jeu, jamais envoyé au téléphone
 }
 // ---- Contrôle des records : [a, b, c, plafond] = au plus a·s² + b·s + c points en s secondes de jeu ; au-delà du plafond, l'admin vérifie toujours.
 // Un record refusé n'entre pas dans les classements et arrive dans Admin › Signalements ; l'admin l'accepte ou efface les records du joueur.
