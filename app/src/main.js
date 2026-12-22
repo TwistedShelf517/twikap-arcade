@@ -476,9 +476,7 @@ const g=G.potions={score:0,key:'potions',app:true,title:_T_('Fioles'),hudText:()
    while(tq.length&&!pour&&state==='play')tap(tq.shift())}},
  draw(dt){
   x.clearRect(0,0,CW,CH);const im=FIO.pret(c.width/CW); // images de l'atlas ; le dessin d'avant sert seulement si elles manquent
-  {const bg=x.createRadialGradient(CW/2,CH*.35,20,CW/2,CH*.45,CH*.8);bg.addColorStop(0,'rgba(90,60,140,.55)');bg.addColorStop(1,'rgba(20,12,40,0)');x.fillStyle=bg;x.fillRect(0,0,CW,CH);
-   for(let k=0;k<7;k++){const bx=(k*97+30)%CW,by=40+(k*61)%(CH*.5),br=14+k%3*10,bk=x.createRadialGradient(bx,by,0,bx,by,br);bk.addColorStop(0,'rgba(255,214,150,.12)');bk.addColorStop(1,'rgba(255,214,150,0)');x.fillStyle=bk;x.fillRect(bx-br,by-br,br*2,br*2)}
-   const rows=[...new Set(pos.map(q=>Math.round(q.y+q.h)))];for(const ry of rows){if(im){FIO.etagere(x,ry,CW);continue}x.fillStyle='rgba(0,0,0,.35)';x.fillRect(10,ry+6,CW-20,6);ART.wood(x,6,ry-2,CW-12,10,{plank:10});x.fillStyle='rgba(255,230,190,.25)';x.fillRect(6,ry-2,CW-12,1)}}
+  {const rows=[...new Set(pos.map(q=>Math.round(q.y+q.h)))];for(const ry of rows){if(im){FIO.etagere(x,ry,CW);continue}x.fillStyle='rgba(0,0,0,.35)';x.fillRect(10,ry+6,CW-20,6);ART.wood(x,6,ry-2,CW-12,10,{plank:10});x.fillStyle='rgba(255,230,190,.25)';x.fillRect(6,ry-2,CW-12,1)}}
   b.forEach((t,i)=>drawBottle(i));
   tq.forEach((i,k)=>{const q=pos[i];if(!q)return;x.fillStyle='rgba(255,224,102,.9)';x.beginPath();x.arc(q.x+q.w/2,q.y-30-k*2,4,0,7);x.fill()});
   if(pour&&im){const a=pos[pour.from],q=pos[pour.to];FIO.filet(x,a.x+a.w/2,a.y-20,q.x+q.w/2,q.y+6,COLS[pour.col])}

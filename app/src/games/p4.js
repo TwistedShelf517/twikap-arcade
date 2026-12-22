@@ -223,7 +223,7 @@ export default function p4({ G, $, st, snd, chord, buzz, shake, FX, show, hide, 
       if (g.toastT > 0) g.toastT -= dt;
     },
     draw(dt) {
-      const bg = x.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, '#16213e'); bg.addColorStop(1, '#0b1020'); x.fillStyle = bg; x.fillRect(0, 0, CW, CH);
+      x.clearRect(0, 0, CW, CH); // décor de la page : fond.js
       if (!bd) bd = empty();
       const k = c.width / CW, img = P4.IM.fin(k);
       // bandeau joueurs
