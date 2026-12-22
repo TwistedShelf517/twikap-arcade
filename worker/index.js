@@ -5,6 +5,7 @@ import SHOP from '../app/src/shop.json';
 import ADMOB from '../app/src/admob.json';
 import { perksOn, catalog } from './perks.js';
 import { nt } from './notif-i18n.js';
+import { plusMake } from './plus.js';
 import { TM, TM_JEU, paris, clockNow, tmNC, tmList, tmLog, tmView, tmDraw, tmSeries, tmAdd, tmPlay, tmStep, TM_LOT } from '../app/src/tm-regles.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
@@ -1073,7 +1074,7 @@ async function lbMe(env, uid, b) {
   const [f, cos, x] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'cos/' + uid), lbX(env)]); if (!f) return { ok: true };
   const bons = []; for (const g of ks) if (await lbOk(env, uid, f, g, x, d[g])) bons.push(g);
   if (bons.length) await lbPut(env, uid, bons, f, cos);
-  return { ok: true };
+  return { ok: true, n: bons.length };
 }
 // ---- Contrôle des records : [a, b, c, plafond] = au plus a·s² + b·s + c points en s secondes de jeu ; au-delà du plafond, l'admin vérifie toujours.
 // Un record refusé n'entre pas dans les classements et arrive dans Admin › Signalements ; l'admin l'accepte ou efface les records du joueur.
@@ -1171,7 +1172,8 @@ async function delAcct(env, uid, t) {
     else { for (const d of await docsOf(env, '/groups/' + g.id, { collectionId: 'messages' }, 300)) ws.push({ delete: d.name }); ws.push(D('groups/' + g.id)); }
   }
   for (const d of [jour(t), jour(t - 864e5)]) if (await getDoc(env, 'daily/' + d)) ws.push({ update: { name: DOCS + '/daily/' + d, fields: {} }, updateMask: { fieldPaths: ['t.`' + uid + '`'] } });
-  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'users']) ws.push(D(c + '/' + uid));
+  const pt = await getDoc(env, 'pt/' + uid); if (pt && str(pt, 'gid')) ws.push({ update: { name: DOCS + '/ligue/' + str(pt, 'gid'), fields: {} }, updateMask: { fieldPaths: ['m.`' + uid + '`'] } });
+  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'users']) ws.push(D(c + '/' + uid));
   for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
   await lbPut(env, uid, ['all', ...LBG], null);
   if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
@@ -1383,6 +1385,7 @@ async function p4Move(env, uid, b) {
   }
   return { error: 'Réessaie', status: 503 };
 }
+const PLUS = plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, commitRaw, listQ, fsPost: (env, p, b) => fsPost(env, p, b), usersByCode, clockNow, weekOf, isAdmin, sanctioned, reserve: n => /twikap|twist|admin|mod[eé]rat|fondateur|officiel/i.test(n) });
 async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
   if (act === 'wheel') {
@@ -1533,6 +1536,7 @@ async function wheel(env, uid, b) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, own = arr(f, 'own'), e = ival(f, 'e');
       if (own.includes(id)) return { error: 'Déjà acheté', status: 400 };
       if (it.adm) return { error: 'Collection Co-fondateur : elle ne s’achète pas, elle est offerte par TWIKAP', status: 403 };
+      if (it.sz) return { error: 'Objet de saison : il se gagne en jouant, dans le parcours du mois', status: 403 };
       if (it.ex && !exOk(f)) return { error: 'Objet Fondateur : il faut ' + EXN.toLocaleString('fr-FR') + ' tours de roue, ou le gagner lors d’un événement', status: 403 };
       const price = priceOf(it, t); if (e < price) return { error: 'Pas assez d’Éclats', status: 400 };
       const r = await commitRaw(env, [
@@ -1602,7 +1606,7 @@ async function unityCallback(env, url) {
 export default {
   // chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
-    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
+    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'ligue', false, 21 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
     if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
   },
   async fetch(req, env, ctx) {
@@ -1670,7 +1674,10 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof)$/.test(type)) {
+        const r = /^(pts|ligue|saison|club|parrain)$/.test(type) ? await PLUS.act(env, uid, b, ev) : await wheel(env, uid, b);
+        ctx.waitUntil(PLUS.apres(env, uid, type, b, r, ev).catch(() => {})); return json(r, r.status || 200); // points de jeu, après la réponse
+      }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
