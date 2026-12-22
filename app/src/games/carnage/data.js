@@ -47,7 +47,7 @@ export const MAPS = [
   {
     id: 'ruines', name: _T_('Ville en ruines'), desc: _T_('Avenues effondrées sous un ciel de poussière'), mult: 1,
     pts: [[0, 0], [120, -10], [210, 30], [240, 120], [180, 190], [90, 170], [40, 230], [-60, 240], [-150, 190], [-170, 90], [-110, 40]],
-    w: 17, sky: ['#5f86b8', '#ffb673'], fog: '#e3a878', fogD: .0036, sun: '#ffd2a1', sunI: 3, hemi: ['#b5ccff', '#7a5238'], ground: '#7b6248',
+    w: 17, sky: ['#5f86b8', '#ffb673'], fog: '#e3a878', fogD: .0036, sun: '#ffcf9e', sunI: 2.5, hemi: ['#b5ccff', '#7a5238'], ground: '#7b6248',
     style: 'city', neuf: true, fires: 12, ruin: .6, towers: 18, zombies: 6, ash: true,
   },
   {

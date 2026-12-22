@@ -113,10 +113,12 @@ export function buildWorld(scene, map, models, seed = 1) {
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
   }
   const as = asphaltSet(seed + 7, night);
-  ribbon(W / 2, -W / 2, .02, new THREE.MeshStandardMaterial({ map: as.map, roughnessMap: as.rough, normalMap: as.normal, normalScale: new THREE.Vector2(.9, .9).multiplyScalar(map.neuf ? .3 : 1), roughness: 1, metalness: 0, envMapIntensity: night ? 1.4 : 1, color: night ? 0x9aa0aa : 0xffffff }), 28);
+  const routeM = new THREE.MeshStandardMaterial({ map: as.map, roughnessMap: as.rough, normalMap: as.normal, normalScale: new THREE.Vector2(.9, .9).multiplyScalar(map.neuf ? .3 : 1), roughness: 1, metalness: 0, envMapIntensity: night ? 1.4 : 1, color: night ? 0x9aa0aa : 0xffffff });
+  if (map.neuf) routeM.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = max(roughnessFactor, .62);'); }; // flaques : reflet doux, plus de tache blanche éblouissante
+  ribbon(W / 2, -W / 2, .02, routeM, 28);
   // vibreurs dans les virages
   {
-    const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : 0xffffff });
+    const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : map.neuf ? 0xb8b2aa : 0xffffff });
     const sm = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0; for (let k = -6; k <= 6; k++) a += Math.abs(curv[(i + k + n) % n]); sm[i] = a / 13; }
     const pos = [], uv = [], idx = [];
     for (const side of [1, -1]) {
@@ -308,14 +310,14 @@ export function buildWorld(scene, map, models, seed = 1) {
   }
   // épaves de voitures brûlées + débris
   const wreckNames = ['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance'].filter(k => models[k]);
-  for (let t = 0; t < 26 && wreckNames.length; t++) {
+  for (let t = 0; t < (vieux ? 26 : 16) && wreckNames.length; t++) {
     const p = spot(1.5, 14, 3); if (!p) continue;
     const w = dimmed(models[wreckNames[r() * wreckNames.length | 0]], .22 + r() * .12, '#1a120c'); w.scale.setScalar(1.8);
     w.position.set(p.x, 0, p.z); w.rotation.y = r() * 6.28; if (r() < .3) { w.rotation.z = Math.PI; w.position.y = 2.1; } else if (r() < .3) { w.rotation.z = Math.PI / 2 * (r() < .5 ? 1 : -1); w.position.y = 1.2; }
     scene.add(w); if (r() < .45) fires.push([p.x, 1.4, p.z, 1.4]);
   }
   const deb = ['debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', 'cone', 'box'].filter(k => models[k]);
-  for (let t = 0; t < 90 && deb.length; t++) {
+  for (let t = 0; t < (vieux ? 90 : 40) && deb.length; t++) {
     const i = r() * n | 0, s = r() < .5 ? -1 : 1, off = s * (W / 2 + 1.8 + r() * 3.5), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;
     const d = dimmed(models[deb[r() * deb.length | 0]], .5 + r() * .3, null); d.scale.setScalar(1.6 + r()); d.position.set(x, 0, z); d.rotation.set(r() < .4 ? Math.PI / 2 : 0, r() * 6.28, 0); scene.add(d);
   }

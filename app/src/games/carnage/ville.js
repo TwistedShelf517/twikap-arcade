@@ -19,7 +19,7 @@ function lots(scene) {
       const o = new THREE.Object3D(); o.rotation.order = 'YXZ';
       for (const lot of ['imm', 'mat', 'lum']) {
         const q = lot === 'lum' ? 'lum' : 'mat', F = file.filter(e => V[e.n][q] && (lot === 'lum' || (lot === 'imm') === e.n.startsWith('imm_'))), noms = [...new Set(F.flatMap(e => V[e.n + '_l'] && V[e.n + '_l'][q] ? [e.n, e.n + '_l'] : [e.n]))]; let nv = 0, ni = 0; for (const n of noms) { nv += V[n][q].attributes.position.count; ni += V[n][q].index.count; }
-        const b = new THREE.BatchedMesh(F.length, nv, ni, q === 'lum' ? vc('MeshBasicMaterial', {}) : vc('MeshStandardMaterial', { roughness: .88 })), id = {};
+        const b = new THREE.BatchedMesh(F.length, nv, ni, q === 'lum' ? vc('MeshBasicMaterial', {}) : vc('MeshLambertMaterial', {})), id = {};
         for (const n of noms) id[n] = b.addGeometry(V[n][q]);
         for (const e of F) { const i = b.addInstance(id[e.n]); o.position.set(e.x, e.y, e.z); o.rotation.set(e.rx, e.ry, e.rz); o.scale.setScalar(K * e.s); o.updateMatrix(); b.setMatrixAt(i, o.matrix); if (e.c) b.setColorAt(i, e.c); e[lot] = i; e.g = e.g || {}; e.g[lot] = [id[e.n], id[e.n + '_l'] ?? id[e.n]]; }
         b.castShadow = lot === 'mat'; b.receiveShadow = q === 'mat'; b.frustumCulled = false; b.matrixAutoUpdate = false; scene.add(b); out[lot] = b;
