@@ -30,7 +30,8 @@ export function creeFoule(scene, nb, r) {
   const montre = (z, on) => { if (z.vu === on) return; z.vu = on; for (const i of z.id) lot.mat.setVisibleAt(i, on); lot.lum.setVisibleAt(z.oeil, on); };
   const pose = (z, j, M) => { lot.mat.setMatrixAt(z.id[j], M); if (j === 1) lot.lum.setMatrixAt(z.oeil, M); };
 
-  function marche(z) { // angles [corps x, corps z, saut, tête x, tête z, bras g, bras d, jambe g, jambe d]
+  function marche(z) { const A = allure(z), u = z.haut || 0; if (u > .02) { const s = Math.sin(z.ph * 1.3); A[0] += .42 * u; A[5] = A[5] * (1 - u) + (-1.15 + s * .45) * u; A[6] = A[6] * (1 - u) + (-1.15 - s * .45) * u; A[7] = A[7] * (1 - u) + (-.55 + s * .75) * u; A[8] = A[8] * (1 - u) + (-.55 - s * .75) * u; } return A; } // sur le muret : bras en avant, genoux levés
+  function allure(z) { // angles [corps x, corps z, saut, tête x, tête z, bras g, bras d, jambe g, jambe d]
     const p = z.ph, s = Math.sin(p), c = Math.cos(p), a = Math.abs(s), l = Math.sin(p * .37 + z.type);
     if (z.type === 0) return [.10, s * .07, a * .03, .05 + l * .1, .18 + s * .10, -.12 + s * .14, .10 - s * .14, s * .52, -s * .52];
     if (z.type === 1) return [.16, -.10 + s * .10, Math.max(0, s) * .05, .10, -.34 + l * .14, -.30 + s * .10, 1.15 + s * .22, s * .60, .10 - s * .20]; // traîne une jambe, un bras ballant

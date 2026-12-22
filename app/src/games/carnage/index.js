@@ -207,7 +207,7 @@ export function launch(ctx = {}) {
     disposeScene();
     scene = new THREE.Scene(); fx = makeFX(scene);
     world = buildWorld(scene, map, models, mi + 1);
-    { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = map.night ? .25 : .6; pm.dispose(); }
+    { const pm = new THREE.PMREMGenerator(renderer); refl = pm.fromScene(new RoomEnvironment(), .04); scene.environment = refl.texture; scene.environmentIntensity = map.night ? .25 : .6; pm.dispose(); }
     if (!map.night && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); L.position.copy(world.sunDir).multiplyScalar(1000); scene.add(L); }
     { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
     // participants : moi + 6 IA
@@ -238,8 +238,6 @@ export function launch(ctx = {}) {
       onFinish: () => {},
     } });
     // post-traitement : halo lumineux sur les feux et explosions
-    if (composer) composer.dispose();
-    composer = null;
     if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(VW, VH, { type: THREE.HalfFloatType, samples: 4 })); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GRADE); composer.addPass(gradePass); }
     // pré-compile les shaders pendant le chargement
     renderer.compile(scene, camera);
@@ -254,9 +252,14 @@ export function launch(ctx = {}) {
       }
     }
   }
+  // rend la mémoire de la course finie : formes, matières, textures, ombres, reflets ; les modèles gardés d'une course à l'autre (keep, garde) restent
+  let refl = null;
+  const jette = m => { if (!m || m.userData.keep) return; const L = Object.values(m).concat(m.uniforms ? Object.values(m.uniforms).map(u => u && u.value) : []); for (const t of L) if (t && t.isTexture && !t.userData.garde) t.dispose(); m.dispose(); };
   function disposeScene() {
     if (race) { race.dispose(); race = null; }
-    if (scene) { scene.traverse(o => { if (o.isBatchedMesh || o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); scene = null; }
+    if (composer) { for (const p of composer.passes) if (p.dispose) p.dispose(); composer.dispose(); composer = null; gradePass = null; }
+    if (scene) { scene.traverse(o => { if (o.isBatchedMesh || o.isInstancedMesh || o.isLight || o.isLensflare) o.dispose(); if (o.geometry && !o.isBatchedMesh) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(jette); }); scene = null; }
+    if (refl) { refl.dispose(); refl = null; }
   }
   function flashMenu(t) { const e = document.createElement('div'); e.className = 'c3toast'; e.textContent = t; ui.appendChild(e); setTimeout(() => e.remove(), 1800); }
   function flash(text, cls, ms) {

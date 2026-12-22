@@ -10,7 +10,7 @@ import { rng, asphaltSet, kerbTex, groundTex, concreteTex, facadeTex, metalTex, 
 const cache = {};
 export function loadModel(name) {
   if (!cache[name] && PROC_CARS.includes(name)) cache[name] = glb(name).then(s => carFromGLB(name, s)).catch(() => buildCar(name)); // fichier absent ou illisible : voiture faite en code
-  if (!cache[name]) cache[name] = glb(name).then(s => { s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return s; });
+  if (!cache[name]) cache[name] = glb(name).then(s => { s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material.map) o.material.map.userData.garde = true; } }); return s; });
   return cache[name];
 }
 export async function loadModels(names, onProg) {
@@ -161,10 +161,12 @@ export function buildWorld(scene, map, models, seed = 1) {
   const bg = new THREE.ExtrudeGeometry(shape, { depth: 3.7, bevelEnabled: false }); bg.translate(0, 0, -1.85);
   const barMats = [new THREE.MeshStandardMaterial({ map: concreteTex(seed + 1, true), roughness: .95 }), new THREE.MeshStandardMaterial({ map: concreteTex(seed + 2, false), roughness: .95 })];
   const tireG = new THREE.CylinderGeometry(.55, .55, 1.6, 10); const tireM = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: .9 });
+  const typeMur = (i, s) => { const seg = Math.floor(cum[i] / 60) + (s > 0 ? 7 : 0); return map.style === 'industry' ? (seg % 4 === 1 ? 2 : seg % 2) : (seg % 5 === 3 ? 2 : seg % 2); };
+  T.mur = (i, s) => typeMur(i, s) === 2 ? 1.6 : 1.05; // hauteur du muret : les zombies l'enjambent
   const counts = [0, 0, 0], plan = [];
   for (let i = 0; i < n; i += 2) {
     for (const s of [-1, 1]) {
-      const seg = Math.floor(cum[i] / 60) + (s > 0 ? 7 : 0), type = map.style === 'industry' ? (seg % 4 === 1 ? 2 : seg % 2) : (seg % 5 === 3 ? 2 : seg % 2);
+      const type = typeMur(i, s);
       plan.push([i, s, type]); counts[type]++;
     }
   }
