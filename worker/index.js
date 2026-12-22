@@ -615,6 +615,28 @@ async function iapAct(env, uid, b, t) {
   }
   return { error: 'Réessaie', status: 503 };
 }
+// Remboursements Google Play : chaque nuit, la liste des achats annulés des 30 derniers jours est relue ; ce qui a été crédité est repris une seule fois (champ vd)
+async function refunds(env) {
+  const tok = await saToken(env, 'https://www.googleapis.com/auth/androidpublisher'); let page = '';
+  do {
+    const r = await fetch('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG + '/purchases/voidedpurchases?maxResults=1000' + (page ? '&token=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + tok } });
+    if (!r.ok) throw new Error('remboursements ' + r.status);
+    const d = await r.json();
+    for (const v of d.voidedPurchases || []) if (v.purchaseToken) await refundOne(env, v.purchaseToken);
+    page = (d.tokenPagination && d.tokenPagination.nextPageToken) || '';
+  } while (page);
+}
+async function refundOne(env, token) {
+  const path = 'iap/' + (await sha256hex(token)).slice(0, 40);
+  for (let tries = 0; tries < 4; tries++) {
+    const a = await getRaw(env, path), f = a.fields; if (!f || ival(f, 'vd')) return; // achat inconnu ici, ou déjà repris
+    const uid = str(f, 'uid'), p = str(f, 'p'), n = ival(f, 'n'), unl = UNL[p], [w, us] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'users/' + uid)]), wf = w.fields || {};
+    const less = (k, x) => iv(Math.max(0, ival(wf, k) - x)), up = unl ? { [unl]: less(unl, 1) } : { e: less('e', n), pd: less('pd', n) };
+    const writes = [{ update: { name: DOCS + '/' + path, fields: { vd: ivL(Date.now()) } }, updateMask: { fieldPaths: ['vd'] }, currentDocument: { updateTime: a.updateTime } }, admLog(uid, str(us, 'code'), str(us, 'pseudo') || 'Compte supprimé', 'achat remboursé par Google : ' + (unl ? p : '−' + n + ' Éclats'), 'google')];
+    if (w.updateTime) writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: { updateTime: w.updateTime } });
+    const r = await commitRaw(env, writes); if (r.ok) return; if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
+  }
+}
 // Panel fondateur › Options payantes : offrir ou retirer une option payante (ex. écran d'ouverture) à un joueur, sans achat
 // Écran d'ouverture : le joueur dépense 1 changement (acheté 0,50 € ou offert) pour choisir l'écran sur lequel l'appli s'ouvre
 const STARTS = ['wheel', 'rank', 'friends', 'chat', 'play'];
@@ -937,6 +959,36 @@ async function admBans(env, uid, b) {
 }
 
 const spinLast = new Map();
+// ---------- Appels : relais réseau et effacement des fiches ----------
+// relais Cloudflare (gratuit jusqu'à 1 000 Go par mois) pour les réseaux qui bloquent la connexion directe ; null = l'appli garde ses serveurs habituels
+async function iceAct(env, uid) {
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return { ok: true, ice: null };
+  const day = clockNow(Date.now()).day, q = await getDoc(env, 'vq/' + uid), n = str(q, 'cd') === day ? ival(q, 'cn') : 0;
+  if (n >= 30) return { ok: true, ice: null };
+  await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { cd: sv(day), cn: iv(n + 1) } }, updateMask: { fieldPaths: ['cd', 'cn'] } }]);
+  try {
+    const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + env.TURN_KEY_ID + '/credentials/generate-ice-servers', { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 10800, customIdentifier: (await acctOf(uid)).slice(0, 32) }) });
+    return { ok: true, ice: r.ok ? (await r.json()).iceServers : null };
+  } catch (e) { return { ok: true, ice: null }; }
+}
+const docsOf = async (env, parent, from, limit) => { const r = await fetch(FS + parent + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify({ structuredQuery: { from: [from], limit } }) }); if (!r.ok) throw new Error('liste ' + r.status); return (await r.json()).filter(x => x.document).map(x => x.document); };
+// fin d'appel : la fiche et les adresses réseau échangées sont effacées
+async function callDel(env, uid, b) {
+  const id = String(b.id || ''); if (!/^[A-Za-z0-9]{1,40}$/.test(id)) return { error: 'requête', status: 400 };
+  const c = await getDoc(env, 'calls/' + id); if (!c) return { ok: true };
+  if (str(c, 'from') !== uid && str(c, 'to') !== uid) return { error: 'appel', status: 403 };
+  if (/^(ringing|active)$/.test(str(c, 'state'))) return { error: 'appel en cours', status: 409 };
+  await commit(env, [...(await docsOf(env, '/calls/' + id, { collectionId: 'cands' }, 400)).map(d => ({ delete: d.name })), { delete: DOCS + '/calls/' + id }]);
+  return { ok: true };
+}
+// ménage quotidien : fiches créées depuis plus longtemps que « age » (tous : aussi dans les sous-dossiers)
+async function purge(env, col, tous, age) {
+  for (let i = 0; i < 6; i++) {
+    const l = await docsOf(env, '', { collectionId: col, allDescendants: tous }, 400), vieux = l.filter(d => Date.parse(d.createTime) < Date.now() - age);
+    if (vieux.length) await commit(env, vieux.map(d => ({ delete: d.name })));
+    if (l.length < 400 || !vieux.length) return;
+  }
+}
 // ---------- Groupes : création et ajout de membres vérifiés par le serveur (seulement ses amis, pas les sanctionnés) ----------
 const ID_RE = /^[A-Za-z0-9]{1,64}$/;
 // ---- Vote des futures mises à jour : publications créées par l'admin (« vote »). Deux modes : « q » = question à 2 choix (a / b), « r » = une réaction (👍).
@@ -1150,6 +1202,8 @@ async function wheel(env, uid, b) {
   if (act === 'iapacct') return { ok: true, acct: await acctOf(uid) };
   if (act === 'admrec') return await admRec(env, uid, b);
   if (act === 'grp') return await grpAct(env, uid, b);
+  if (act === 'ice') return await iceAct(env, uid);
+  if (act === 'calldel') return await callDel(env, uid, b);
   if (act === 'p4') return await p4Move(env, uid, b);
   if (act === 'admgift') return await admGift(env, uid, b);
   if (act === 'admfx') return await admFx(env, uid, b);
@@ -1340,8 +1394,11 @@ async function unityCallback(env, url) {
 }
 
 export default {
-  // chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
-  async scheduled(ev, env, ctx) { if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {})); },
+  // chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
+  async scheduled(ev, env, ctx) {
+    if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
+    if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
+  },
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     ADMIN_SECRET = String(env.ADMIN_KEY || '');
@@ -1402,10 +1459,10 @@ export default {
         const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
         const q = await getDoc(env, 'vq/' + uid), n = q && str(q, 'd') === day ? ival(q, 'n') : 0;
         if (n >= 20) return json({ error: 'Tu as atteint la limite de 20 vidéos aujourd’hui.' }, 429);
-        await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } } }]);
+        await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|admflags|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel)$/.test(type)) { const r = await wheel(env, uid, b); return json(r, r.status || 200); }
       const to = String(b.to || '');
       if (!to || (to === uid) !== (type === 'test') || !/^(msg|call|callend|friend|test|race|beat|duel|gmsg)$/.test(type)) return json({ error: 'requête' }, 400);
       const k = uid + type + to, t = Date.now(); if (last.has(k) && t - last.get(k) < (type === 'msg' || type === 'gmsg' ? 1500 : type === 'callend' ? 0 : 5000)) return json({ ok: true, skipped: 1 }); last.set(k, t);
