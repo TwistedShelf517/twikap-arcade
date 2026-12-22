@@ -821,7 +821,8 @@ async function admRec(env, uid, b) {
     { update: { name: DOCS + '/stats/' + tg.to, fields: { p4: iv(0) } }, updateMask: { fieldPaths: ['p4'] } },
     { update: { name: DOCS + '/mod/' + tg.to, fields: { sr: bv(true) } }, updateMask: { fieldPaths: ['sr'] } },
     admLog(tg.to, tg.code, tg.pseudo, 'records effacés (triche)', uid)]);
-  await lbPut(env, tg.to, ['all', ...LBG], null);
+  await lbPut(env, tg.to, ['all', ...LBG], null); await lbXSet(env, tg.to, '', 0);
+  const att = (await listQ(env, 'flags', eqF('to', tg.to), 80)).filter(x => x.id.startsWith('score_')); if (att.length) await commit(env, att.map(x => ({ delete: DOCS + '/flags/' + x.id })));
   return { ok: true, pseudo: tg.pseudo, code: tg.code };
 }
 const admLog = (to, code, pseudo, r, by) => ({ update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), n: iv(0), r: sv(r), by: sv(by) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } });
@@ -921,7 +922,7 @@ const eqF = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', va
 async function admFlags(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const L = await listQ(env, 'flags', eqF('st', 'new'), 80);
-  const items = L.map(({ id, f }) => ({ id, to: str(f, 'to'), toPseudo: str(f, 'toPseudo'), toCode: str(f, 'toCode'), why: FLAGW[str(f, 'why')] || str(f, 'why'), ctx: str(f, 'ctx'), x: str(f, 'x'), bio: str(f, 'bio'), byPseudo: str(f, 'byPseudo'), img: !!str(f, 'img'), au: !!str(f, 'au'), at: tval(f, 'at') }))
+  const items = L.map(({ id, f }) => ({ id, to: str(f, 'to'), toPseudo: str(f, 'toPseudo'), toCode: str(f, 'toCode'), why: str(f, 'why') === 'score' ? 'Record inhabituel' : FLAGW[str(f, 'why')] || str(f, 'why'), ctx: str(f, 'ctx'), x: str(f, 'x'), bio: str(f, 'bio'), byPseudo: str(f, 'byPseudo'), img: !!str(f, 'img'), au: !!str(f, 'au'), at: tval(f, 'at') }))
     .sort((a, c) => (c.at > a.at ? 1 : -1));
   return { ok: true, items };
 }
@@ -937,6 +938,8 @@ async function admMod(env, uid, b) {
   if (act === 'ok') {
     if (!fid) return { error: 'requête', status: 400 };
     await commit(env, [{ update: { name: DOCS + '/flags/' + fid, fields: { st: sv('ok') } }, updateMask: { fieldPaths: ['st'] }, currentDocument: { exists: true } }]);
+    const m = /^score_([A-Za-z0-9]+)_(\w+)$/.exec(fid); // record accepté : il entre dans le classement
+    if (m && LBV[m[2]]) { await lbXSet(env, m[1], m[2], 0); const [f, cos] = await Promise.all([getDoc(env, 'users/' + m[1]), getDoc(env, 'cos/' + m[1])]); if (f) await lbPut(env, m[1], [m[2]], f, cos); }
     return { ok: true };
   }
   if (!/^(m1|m7|ban|lift|look)$/.test(act)) return { error: 'requête', status: 400 };
@@ -1025,15 +1028,41 @@ async function lbPut(env, uid, ks, f, cos) {
   }
 }
 async function lbMe(env, uid, b) {
-  const ks = [...new Set(Array.isArray(b.k) ? b.k : [])].filter(k => LBG.includes(k)); if (!ks.length) return { ok: true };
-  const [f, cos] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'cos/' + uid)]);
-  if (f) await lbPut(env, uid, ks, f, cos);
+  const ks = [...new Set(Array.isArray(b.k) ? b.k : [])].filter(k => LBG.includes(k)), d = b.d && typeof b.d === 'object' ? b.d : {}; if (!ks.length) return { ok: true };
+  const [f, cos, x] = await Promise.all([getDoc(env, 'users/' + uid), getDoc(env, 'cos/' + uid), lbX(env)]); if (!f) return { ok: true };
+  const bons = []; for (const g of ks) if (await lbOk(env, uid, f, g, x, d[g])) bons.push(g);
+  if (bons.length) await lbPut(env, uid, bons, f, cos);
   return { ok: true };
+}
+// ---- Contrôle des records : [a, b, c, plafond] = au plus a·s² + b·s + c points en s secondes de jeu ; au-delà du plafond, l'admin vérifie toujours.
+// Un record refusé n'entre pas dans les classements et arrive dans Admin › Signalements ; l'admin l'accepte ou efface les records du joueur.
+const LBV = { tong: [0, 800, 8000, 3e6], carnage: [0, 1 / 45, 2, 5000], bblast: [4, 100, 1500, 15e5], lizard: [0, .67, 3, 2000], plat: [0, 200, 2500, 3e5], snake: [0, 20, 100, 3400], g2048i: [0, 800, 3000, 3e6], g2048goal: [0, 6000, 1e4, 5e6],
+  blocs: [10, 150, 2000, 1e6], space: [0, 1200, 5000, 2e6], arrows: [0, .67, 3, 2000], potions: [0, .67, 3, 2000], race0: [0, 150, 300, 3e4], race1: [0, 150, 300, 3e4], race2: [0, 150, 300, 3e4], race3: [0, 150, 300, 3e4] };
+const LBN = { tong: 'Tongkitong', carnage: 'Carnage', bblast: 'Block Blast', lizard: 'Lézard', plat: 'Aventure', snake: 'Snake', g2048i: '2048 infini', g2048goal: '2048 objectif', blocs: 'Blocs', space: 'Astro', arrows: 'Flèches', potions: 'Fioles', race0: 'Bolide Campagne', race1: 'Bolide Lune', race2: 'Bolide Désert', race3: 'Bolide Arctique' };
+// lb/x : records en attente de l'admin, { joueur: { jeu: score } }
+const lbX = async env => { const d = await getRaw(env, 'lb/x'); let o = {}; try { o = JSON.parse(str(d.fields, 'j')) || {}; } catch (e) {} return { o, ut: d.updateTime }; };
+async function lbXSet(env, uid, g, v) { // v : score mis en attente (0 : le retirer ; sans jeu : tous ceux du joueur)
+  for (let i = 0; i < 3; i++) {
+    const { o, ut } = await lbX(env); if (!v && !(o[uid] && (!g || g in o[uid]))) return;
+    if (v) (o[uid] = o[uid] || {})[g] = v; else if (g) delete o[uid][g]; if (o[uid] && (!g || !Object.keys(o[uid]).length)) delete o[uid];
+    if ((await commitRaw(env, [{ update: { name: DOCS + '/lb/x', fields: { j: sv(JSON.stringify(o)) } }, currentDocument: ut ? { updateTime: ut } : { exists: false } }])).ok) return;
+  }
+}
+async function lbOk(env, uid, f, g, x, d) {
+  const v = lbVal(((f.sc && f.sc.mapValue && f.sc.mapValue.fields) || {})[g]), att = x.o[uid] && x.o[uid][g]; if (att && v >= att) return false;
+  const [a, b, c, max] = LBV[g], s = Array.isArray(d) ? Math.max(0, +d[0] || 0) : -1, base = s < 0 ? 0 : Math.max(0, +d[1] || 0);
+  if (v <= max && (s < 0 || v - base <= a * s * s + b * s + c)) return true;
+  const id = 'score_' + uid + '_' + g, vieux = await getDoc(env, 'flags/' + id); if (vieux && str(vieux, 'st') === 'ok' && ival(vieux, 'n') >= v) return true; // déjà accepté par l'admin
+  const txt = LBN[g] + ' : ' + v + (s < 0 ? '' : ' en ' + Math.round(s) + ' s de jeu'), F = { by: sv(''), byPseudo: sv('Contrôle automatique'), to: sv(uid), toPseudo: sv(str(f, 'pseudo')), toCode: sv(str(f, 'code')), why: sv('score'), ctx: sv('record'), x: sv(txt), n: iv(v), st: sv('new') };
+  await commit(env, [{ update: { name: DOCS + '/flags/' + id, fields: F }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]); (x.o[uid] = x.o[uid] || {})[g] = v; await lbXSet(env, uid, g, v);
+  if (!vieux || str(vieux, 'st') !== 'new') await mailAdmin(env, '🏆 Record à vérifier : ' + str(f, 'pseudo'), '<h2>Record inhabituel</h2><p><b>' + escH(str(f, 'pseudo')) + '</b> #' + escH(str(f, 'code')) + '</p><p>' + escH(txt) + '</p><p>Il n’apparaît pas dans les classements. À accepter ou à effacer dans l’appli : Paramètres › Admin › Signalements.</p>');
+  return false;
 }
 // les 50 premiers d'un jeu, avec leurs effets de pseudo ; n = nombre de jeux où le joueur a un score (pour le général)
 async function lbFill(env, g, t) {
-  const rows = (await fsPost(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'users' }], select: { fields: ['pseudo', 'av', 'sc'].map(f => ({ fieldPath: f })) }, orderBy: [{ field: { fieldPath: 'sc.' + g }, direction: 'DESCENDING' }], limit: 50 } })).filter(x => x.document)
-    .map(({ document: { name, fields } }) => lbRow(name.split('/').pop(), fields, g)).filter(x => x.v > 0);
+  const brut = (await fsPost(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'users' }], select: { fields: ['pseudo', 'av', 'sc', 'code'].map(f => ({ fieldPath: f })) }, orderBy: [{ field: { fieldPath: 'sc.' + g }, direction: 'DESCENDING' }], limit: 50 } })).filter(x => x.document)
+    .map(({ document: { name, fields } }) => ({ u: name.split('/').pop(), f: fields })), X = await lbX(env), rows = [];
+  for (const { u, f } of brut) { const r = lbRow(u, f, g); if (r.v > 0 && (await lbOk(env, u, f, g, X))) rows.push(r); }
   if (rows.length) for (const { found } of await fsPost(env, ':batchGet', { documents: rows.map(x => DOCS + '/cos/' + x.u), mask: { fieldPaths: ['f', 'n', 'g', 't'] } })) if (found) {
     const c = lbCos(found.fields); if (Object.keys(c).length) rows.find(x => x.u === found.name.split('/').pop()).c = c;
   }

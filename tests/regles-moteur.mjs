@@ -45,7 +45,7 @@ export function lire(src) {
   function suite(a) {
     for (;;) {
       if (si('.')) { const n = nom(); a = si('(') ? { k: 'met', a, n, l: args(')') } : { k: 'pro', a, n }; }
-      else if (si('[')) { const i = expr(); mange(']'); a = { k: 'ind', a, i }; }
+      else if (si('[')) { const i = expr(); a = si(':') ? { k: 'tra', a, i, j: expr() } : { k: 'ind', a, i }; mange(']'); }
       else return a;
     }
   }
@@ -90,6 +90,7 @@ function methode(o, n, a) {
   if (o instanceof Diff && n === 'affectedKeys') return new Set([...new Set([...Object.keys(o.a), ...Object.keys(o.b)])].filter(k => !(k in o.a && k in o.b && egal(o.a[k], o.b[k]))));
   if (estMap(o)) { if (n === 'keys') return Object.keys(o); if (n === 'get') return a[0] in o ? o[a[0]] : a[1]; if (n === 'diff') return new Diff(o, a[0]); }
   if (o === 'duration' && n === 'value') return new Dur(a[0] * { s: 1e3, m: 6e4, h: 36e5, d: 864e5 }[a[1]]);
+  if (o === 'timestamp' && n === 'date') { const t = Date.UTC(a[0], a[1] - 1, a[2]); return new Date(t).getUTCMonth() === a[1] - 1 ? new Ts(t) : erreur('date impossible'); }
   return erreur('méthode inconnue : ' + n);
 }
 function calc(e, x) {
@@ -106,9 +107,11 @@ function calc(e, x) {
     case 'est': return TYPES[e.ty] ? TYPES[e.ty](v(e.a)) : erreur('type inconnu : ' + e.ty);
     case 'pro': { const o = v(e.a); return estMap(o) && e.n in o ? o[e.n] : erreur('champ absent : ' + e.n); }
     case 'ind': { const o = v(e.a), i = v(e.i); return (Array.isArray(o) ? i < o.length : estMap(o) && i in o) ? o[i] : erreur('élément absent : ' + i); }
-    case 'met': return e.a.k === 'var' && e.a.n === 'duration' ? methode('duration', e.n, e.l.map(v)) : methode(v(e.a), e.n, e.l.map(v));
+    case 'tra': { const o = v(e.a); return typeof o === 'string' || Array.isArray(o) ? o.slice(v(e.i), v(e.j)) : erreur('tranche impossible'); }
+    case 'met': return e.a.k === 'var' && (e.a.n === 'duration' || e.a.n === 'timestamp') ? methode(e.a.n, e.n, e.l.map(v)) : methode(v(e.a), e.n, e.l.map(v));
     case 'app': {
       if (e.n === 'get' || e.n === 'exists') { const c = v(e.l[0]); if (!(c instanceof Chemin)) erreur('chemin attendu'); const k = c.p.replace(/^databases\/[^/]+\/documents\//, ''), d = x.base[k]; x.lus.add(k); return e.n === 'exists' ? !!d : d ? { data: d, id: k.split('/').pop() } : erreur('document absent : ' + k); }
+      if (e.n === 'int') { const n = v(e.l[0]); return /^-?\d+$/.test(String(n)) ? +n : erreur('int() impossible'); }
       const f = x.f[e.n]; if (!f) erreur('fonction inconnue : ' + e.n); if (f.a.length !== e.l.length) erreur('nombre d’arguments : ' + e.n);
       const y = { ...x, v: { ...f.ctx.v } , f: f.ctx.f }; f.a.forEach((n, i) => { y.v[n] = v(e.l[i]); }); for (const [n, z] of f.lets) y.v[n] = calc(z, y); return calc(f.r, y);
     }

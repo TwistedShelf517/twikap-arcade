@@ -137,8 +137,14 @@ service cloud.firestore {
 
     // --- Statistiques publiques : niveau (bonus d'XP), série de jours, victoires Puissance 4 ---
     match /stats/{uid} {
+      // XP : au-delà de 20 000, seulement la récompense du jour (300 au plus, une fois par jour) ; victoires : 3 à la fois au-delà de 500
+      function had(k) { return resource == null ? 0 : resource.data.get(k, 0); }
+      function newDay(d) { return d > (resource == null ? '' : resource.data.get('d', '')) && timestamp.date(int(d[0:4]), int(d[5:7]), int(d[8:10])) <= request.time + duration.value(1, 'd'); }
+      function okXp(x) { return x.get('b', 0) <= 20000 || x.b <= had('b') || (x.b <= had('b') + 300 && newDay(x.d)); }
+      function okWins(x) { return x.get('p4', 0) <= 500 || x.p4 <= had('p4') + 3; }
       allow read: if signedIn();
       allow write: if isMe(uid) && notBanned() && (request.resource.data.get('p4', 0) == 0 || !recLocked()) && request.resource.data.keys().hasOnly(['b','s','d','sm','p4'])
+        && okXp(request.resource.data) && okWins(request.resource.data)
         && (!('b' in request.resource.data) || (request.resource.data.b is int && request.resource.data.b >= 0 && request.resource.data.b <= 10000000))
         && (!('s' in request.resource.data) || (request.resource.data.s is int && request.resource.data.s >= 0 && request.resource.data.s <= 100000))
         && (!('sm' in request.resource.data) || (request.resource.data.sm is int && request.resource.data.sm >= 0 && request.resource.data.sm <= 100000))
