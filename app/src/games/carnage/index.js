@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
 import { buildWorld, loadModels, loadModel } from './world.js';
 import { chargeVille } from './ville.js';
+import { chargeZombies } from './zombies.js';
 import { createRace } from './race.js';
 import { makeFX } from './fx.js';
 import { makeAudio } from './audio.js';
@@ -194,6 +195,7 @@ export function launch(ctx = {}) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + _T_('</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>');
     const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', ...AI_MODELS, ...CARS.map(c => c.model)]);
+    await chargeZombies();
     if (!(map.neuf && await chargeVille())) for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
     models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
     if (!alive) return;
@@ -250,7 +252,7 @@ export function launch(ctx = {}) {
   }
   function disposeScene() {
     if (race) { race.dispose(); race = null; }
-    if (scene) { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene = null; }
+    if (scene) { scene.traverse(o => { if (o.isBatchedMesh || o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); scene = null; }
   }
   function flashMenu(t) { const e = document.createElement('div'); e.className = 'c3toast'; e.textContent = t; ui.appendChild(e); setTimeout(() => e.remove(), 1800); }
   function flash(text, cls, ms) {

@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { WEAPONS, LAPS } from './data.js';
 import { makeAudio } from './audio.js';
 import { blobTex } from './fx.js';
+import { creeFoule } from './zombies.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const CAR_R = 2.1;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapA = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
 
-// ---------- zombie (fait de blocs) ----------
+// ---------- zombie de secours (fait de blocs, si le fichier des modèles manque) ----------
 function makeZombie(r) {
   const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(.28 + r() * .06, .3, .35 + r() * .1), roughness: 1 });
   const cloth = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(r(), .25, .2 + r() * .15), roughness: 1 }), pants = new THREE.MeshStandardMaterial({ color: 0x2a2a35, roughness: 1 });
@@ -29,7 +30,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   const R = Math.random;
   const cars = [];
   const proj = [], mines = [];
-  const zombies = [];
+  const zombies = []; let foule = null;
   let held = !!opts.hold; // multijoueur : on attend que tout le monde ait fini de charger avant le décompte
   const stable = calme(); // pas de secousses si le joueur ou son téléphone les refuse
   let t = 0, state = 'count', countT = 3.2, finishOrder = [], lastBeep = 4, shake = 0, endT = 0;
@@ -94,7 +95,8 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   function skidMark(x, z, h) { skO.position.set(x, .035, z); skO.rotation.set(0, h, 0); skO.updateMatrix(); skid.setMatrixAt(skI, skO.matrix); skI = (skI + 1) % SKN; skid.count = Math.max(skid.count, skI === 0 ? SKN : skI); skid.instanceMatrix.needsUpdate = true; }
   // ---------- zombies ----------
   { let s = 7; const zr = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-    for (const i of world.zSpots) { const z = makeZombie(zr); scene.add(z.g); zombies.push({ ...z, i, off: (zr() - .5) * (W + 6), dir: zr() < .5 ? 1 : -1, sp: .8 + zr() * .8, ph: zr() * 6, dead: 0 }); }
+    foule = creeFoule(scene, world.zSpots.length, zr); let k = 0;
+    for (const i of world.zSpots) { const z = foule ? foule.L[k++] : makeZombie(zr); if (!foule) scene.add(z.g); zombies.push(Object.assign(z, { i, off: (zr() - .5) * (W + 6), dir: zr() < .5 ? 1 : -1, sp: .8 + zr() * .8, ph: zr() * 6, dead: 0 })); }
   }
 
   // ---------- utilitaires ----------
@@ -332,9 +334,10 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       const i = z.i, x = T.px[i] + T.tz[i] * z.off, y = 0, zz = T.pz[i] - T.tx[i] * z.off;
       z.g.position.set(x, y, zz); z.g.rotation.y = Math.atan2(T.tz[i] * z.dir, -T.tx[i] * z.dir);
       z.ph += dt * z.sp * 5; const s = Math.sin(z.ph);
-      z.legL.rotation.x = s * .6; z.legR.rotation.x = -s * .6; z.armL.rotation.x = -.15 + s * .15; z.armR.rotation.x = -.15 - s * .15; z.head.rotation.z = Math.sin(z.ph * .5) * .25;
-      for (const c of cars) { if (c.dead > 0) continue; if (Math.hypot(c.x - x, c.z - zz) < 2.3) { z.dead = 9; z.g.visible = false; fx.slime(x, 0, zz); audio.splat(); if (c.local) { c.money += 25; opts.onZombie && opts.onZombie(); } c.vx *= .93; c.vz *= .93; break; } }
+      if (!foule) { z.legL.rotation.x = s * .6; z.legR.rotation.x = -s * .6; z.armL.rotation.x = -.15 + s * .15; z.armR.rotation.x = -.15 - s * .15; z.head.rotation.z = Math.sin(z.ph * .5) * .25; }
+      for (const c of cars) { if (c.dead > 0) continue; if (Math.hypot(c.x - x, c.z - zz) < 2.3) { z.dead = 9; z.kx = c.vx; z.kz = c.vz; z.g.visible = false; fx.slime(x, 0, zz); audio.splat(); if (c.local) { c.money += 25; opts.onZombie && opts.onZombie(); } c.vx *= .93; c.vz *= .93; break; } }
     }
+    if (foule) foule.maj(dt);
   }
 
   // ---------- réseau ----------
