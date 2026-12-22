@@ -1471,9 +1471,10 @@ export class Room {
 }
 
 // ---------- Présence : qui est en ligne, à quoi il joue, vu pour la dernière fois ----------
+// Un statut n'est envoyé qu'aux joueurs que la personne a elle-même ajoutés en ami (liste « out » de son profil, gardée ici sous f:<joueur>).
 export class Presence {
   constructor(state, env) {
-    this.state = state;
+    this.state = state; this.env = env; this.out = new Map();
     // les « ping » de maintien sont répondus sans réveiller l'objet (gratuit)
     try { state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) {}
   }
@@ -1488,39 +1489,52 @@ export class Presence {
       return new Response(JSON.stringify({ online: on.size, acts, today: today + on.size, week: week + on.size }), { headers: { 'Content-Type': 'application/json' } });
     }
     const uid = req.headers.get('X-Uid') || '', hide = u0.searchParams.get('h') === '1';
+    await this.outOf(uid, true);
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     const was = this.status(uid).on;
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ uid, hide, act: '', subs: [], j: Date.now() });
-    if (!hide && !was) this.notify(uid, { on: 1, act: '' });
+    if (!hide && !was) await this.notify(uid, { on: 1, act: '' });
     if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + 60e3);
     return wsResp(req, client);
   }
   socks(except) { return this.state.getWebSockets().filter(w => w !== except && w.readyState === 1).map(ws => ({ ws, a: ws.deserializeAttachment() || {} })); }
   status(uid, except) { let on = 0, act = ''; for (const { a } of this.socks(except)) if (a.uid === uid && !a.hide) { on = 1; if (a.act) act = a.act; } return { on, act }; }
-  notify(uid, st) { const msg = JSON.stringify({ t: 'p', u: uid, ...st }); for (const { ws, a } of this.socks()) if (a.subs && a.subs.includes(uid)) { try { ws.send(msg); } catch (e) {} } }
+  // amis ajoutés par un joueur ; relire = depuis son profil (à la connexion, et quand sa liste d'amis change)
+  async outOf(uid, relire) {
+    if (!relire && this.out.has(uid)) return this.out.get(uid);
+    const old = await this.state.storage.get('f:' + uid); let l = old || [];
+    if (relire) { try { const d = await getDoc(this.env, 'users/' + uid); if (d) l = arr(d, 'out').slice(0, 200); } catch (e) {} if (JSON.stringify(l) !== JSON.stringify(old)) await this.state.storage.put('f:' + uid, l); }
+    if (this.out.size > 5000) this.out.clear();
+    this.out.set(uid, new Set(l)); return this.out.get(uid);
+  }
+  // lecture de plusieurs fiches (128 au plus à la fois)
+  async many(pre, ids) { const r = new Map(); for (let i = 0; i < ids.length; i += 128) for (const [k, v] of await this.state.storage.get(ids.slice(i, i + 128).map(u => pre + u))) r.set(k.slice(pre.length), v); return r; }
+  async notify(uid, st) { const out = await this.outOf(uid), msg = JSON.stringify({ t: 'p', u: uid, ...st }); for (const { ws, a } of this.socks()) if (a.subs && a.subs.includes(uid) && out.has(a.uid)) { try { ws.send(msg); } catch (e) {} } }
   async webSocketMessage(ws, msg) {
     if (typeof msg !== 'string' || msg.length > 12000) return;
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     const a = ws.deserializeAttachment() || {};
     if (d.t === 'sub') {
-      a.subs = (Array.isArray(d.ids) ? d.ids : []).filter(x => typeof x === 'string' && x.length < 64).slice(0, 200); ws.serializeAttachment(a);
+      if (a.s) await this.outOf(a.uid, true); // la liste d'amis vient de changer pendant la connexion
+      a.s = 1; a.subs = (Array.isArray(d.ids) ? d.ids : []).filter(x => typeof x === 'string' && x.length < 64).slice(0, 200); ws.serializeAttachment(a);
+      for (const [u, l] of await this.many('f:', a.subs.filter(u => !this.out.has(u)))) this.out.set(u, new Set(l));
       const out = {}, off = [];
-      for (const u of a.subs) { out[u] = this.status(u); if (!out[u].on) off.push('s:' + u); }
-      if (off.length) { const m = await this.state.storage.get(off); for (const k of off) { const v = m.get(k); if (v) out[k.slice(2)].seen = v; } }
+      for (const u of a.subs) { const ami = this.out.has(u) && this.out.get(u).has(a.uid); out[u] = ami ? this.status(u) : { on: 0, act: '' }; if (ami && !out[u].on) off.push(u); }
+      for (const [u, v] of await this.many('s:', off)) out[u].seen = v;
       ws.send(JSON.stringify({ t: 'all', s: out }));
     } else if (d.t === 'act') {
       a.act = String(d.g || '').slice(0, 24); ws.serializeAttachment(a);
-      if (!a.hide) this.notify(a.uid, this.status(a.uid));
+      if (!a.hide) await this.notify(a.uid, this.status(a.uid));
     }
   }
   async gone(ws) {
     const a = ws.deserializeAttachment() || {};
     if (!a.uid || a.hide) return;
     const st = this.status(a.uid, ws);
-    if (st.on) { this.notify(a.uid, st); return; }
+    if (st.on) { await this.notify(a.uid, st); return; }
     const now = Date.now(); await this.state.storage.put('s:' + a.uid, now);
-    this.notify(a.uid, { on: 0, act: '', seen: now });
+    await this.notify(a.uid, { on: 0, act: '', seen: now });
   }
   async webSocketClose(ws) { try { ws.close(1000, 'bye'); } catch (e) {} await this.gone(ws); }
   async webSocketError(ws) { await this.gone(ws); }
