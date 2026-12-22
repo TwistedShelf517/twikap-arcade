@@ -83,7 +83,7 @@ export function wood(ctx, X, Y, w, h, o = {}) {
     const pl = o.plank || 46;
     for (let py = 0; py < h; py += pl) {
       const t = (R() - .5) * 30; x.fillStyle = `rgba(${b[0] + t},${b[1] + t * .7},${b[2] + t * .5},1)`; x.fillRect(0, py, w, pl);
-      for (let i = 0; i < 26; i++) { const yy = py + R() * pl, a = .05 + R() * .12; x.strokeStyle = R() < .5 ? `rgba(0,0,0,${a})` : `rgba(255,220,180,${a * .7})`; x.lineWidth = .6 + R() * 1.4; x.beginPath(); x.moveTo(0, yy); for (let xx = 0; xx <= w; xx += 20) x.lineTo(xx, yy + Math.sin(xx * .03 + i) * 1.6); x.stroke(); }
+      for (let i = 0; i < 26; i++) { const yy = py + R() * pl, a = .05 + R() * .12; x.strokeStyle = R() < .5 ? `rgba(0,0,0,${a})` : `rgba(255,220,180,${a * .7})`; x.lineWidth = .6 + R() * 1.4; x.beginPath(); x.moveTo(0, yy); for (let xx = 0; xx < w + 20; xx += 20) x.lineTo(xx, yy + Math.sin(xx * .03 + i) * 1.6); x.stroke(); }
       if (R() < .6) { const kx = R() * w, ky = py + pl * (.3 + R() * .4); x.strokeStyle = 'rgba(40,20,10,.35)'; for (let r = 2; r < 9; r += 2) { x.beginPath(); x.ellipse(kx, ky, r * 1.8, r * .6, 0, 0, 7); x.stroke(); } }
       x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, py + pl - 1.5, w, 1.5); x.fillStyle = 'rgba(255,230,200,.12)'; x.fillRect(0, py, w, 1);
     }
