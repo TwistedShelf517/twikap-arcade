@@ -5,6 +5,7 @@ import { WEAPONS, LAPS } from './data.js';
 import { makeAudio } from './audio.js';
 import { blobTex } from './fx.js';
 import { creeFoule } from './zombies.js';
+import { monteArmes, projectile } from './armes3d.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const CAR_R = 2.1;
@@ -78,10 +79,11 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       x.font = '800 34px Rubik, Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(p.name, 128, 44); x.fillStyle = p.remote ? '#67e8f9' : '#fde68a'; x.fillText(p.name, 128, 44);
       tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false, transparent: true, fog: false, color: 0xb0b0b0 })); tag.scale.set(6, 1.5, 1); tag.position.y = 4.2; g.add(tag);
     }
+    const arme = monteArmes(m, src, p.weapons.map(w => w.id), !!p.local);
     scene.add(g);
     const s0 = world.grid7[k];
     cars.push({
-      ...p, g, m, wheels, tail, tag, x: s0.x, z: s0.z, h: s0.h, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, hp: p.stats.hp, boost: p.stats.boostCap,
+      ...p, g, m, wheels, tail, tag, arme, x: s0.x, z: s0.z, h: s0.h, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, hp: p.stats.hp, boost: p.stats.boostCap,
       gear: 1, ti: s0.i, lap: 0, half: false, prog: 0, finished: false, fT: 0, kills: 0, deaths: 0, dead: 0, inv: 0, cd: 0, wi: 0, roll: 0, pitch: 0, spin: 0,
       stuck: 0, wrong: 0, aiRev: 0, aiOff: (R() - .5) * W * .3, aiT: R() * 5, burn: 0, lastHit: null, flash: 0, place: k + 1, money: 0,
       input: p.local ? input : { steer: 0, gas: 0, brake: 0, hand: 0, boost: 0, fire: 0 },
@@ -140,20 +142,22 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (c.cd > 0) return;
     c.cd = def.cd * (1 - .15 * (lv - 1));
     const [fx_, fz_] = fwd(c), sx = c.x + fx_ * 2.6, sz = c.z + fz_ * 2.6, vol = c.local ? 1 : clamp(1 - Math.hypot(c.x - (me() || c).x, c.z - (me() || c).z) / 80, 0, .6);
+    // bout du canon : départ des flammes et des traçantes (les dégâts gardent leur calcul)
+    const bt = c.arme && c.arme.bout(c.wi), by_ = bt ? bt.haut : 1.1, bx_ = bt ? c.x + fx_ * bt.av + fz_ * bt.cote : sx, bz_ = bt ? c.z + fz_ * bt.av - fx_ * bt.cote : sz; if (c.arme) c.arme.tir(c.wi);
     if (w.id === 'mg') {
       const sp = (c.ai ? .07 + (1 - c.skill) * .08 : .035), a = c.h + (R() - .5) * sp, dx = Math.sin(a), dz = Math.cos(a);
-      proj.push({ k: 'bullet', x: sx, y: 1.1, z: sz, vx: dx * 230 + c.vx, vz: dz * 230 + c.vz, life: .5, dmg: def.dmg * mul, by: c });
-      fx.muzzle(sx, 1.1, sz, dx, dz, [1, .8, .35]); audio.shot('mg', vol);
+      proj.push({ k: 'bullet', x: sx, y: by_, z: sz, vx: dx * 230 + c.vx, vz: dz * 230 + c.vz, life: .5, dmg: def.dmg * mul, by: c });
+      fx.muzzle(bx_, by_, bz_, dx, dz, [1, .8, .35]); audio.shot('mg', vol);
     } else if (w.id === 'shotgun') {
-      for (let k = 0; k < 10; k++) { const a = c.h + (R() - .5) * .32, dx = Math.sin(a), dz = Math.cos(a); proj.push({ k: 'bullet', x: sx, y: 1.1, z: sz, vx: dx * 190 + c.vx, vz: dz * 190 + c.vz, life: .16, dmg: def.dmg * mul, by: c }); }
-      fx.muzzle(sx, 1.1, sz, fx_, fz_, [1, .7, .3]); fx.muzzle(sx, 1.1, sz, fx_, fz_, [1, .7, .3]); audio.shot('shotgun', vol); if (c.local) shake = Math.min(1, shake + .15);
+      for (let k = 0; k < 10; k++) { const a = c.h + (R() - .5) * .32, dx = Math.sin(a), dz = Math.cos(a); proj.push({ k: 'bullet', x: sx, y: by_, z: sz, vx: dx * 190 + c.vx, vz: dz * 190 + c.vz, life: .16, dmg: def.dmg * mul, by: c }); }
+      fx.muzzle(bx_, by_, bz_, fx_, fz_, [1, .7, .3]); fx.muzzle(bx_, by_, bz_, fx_, fz_, [1, .7, .3]); audio.shot('shotgun', vol); if (c.local) shake = Math.min(1, shake + .15);
     } else if (w.id === 'rocket' || w.id === 'homing') {
-      const mesh = new THREE.Mesh(rocketG, rocketM); scene.add(mesh);
+      const mesh = projectile(w.id) || new THREE.Mesh(rocketG, rocketM); scene.add(mesh);
       const tg = w.id === 'homing' ? targetAhead(c, 160, .9) : null;
-      proj.push({ k: w.id, x: sx, y: 1.2, z: sz, vx: fx_ * (w.id === 'homing' ? 62 : 85) + c.vx * .5, vz: fz_ * (w.id === 'homing' ? 62 : 85) + c.vz * .5, life: 3.2, dmg: def.dmg * mul, by: c, mesh, tg });
+      proj.push({ k: w.id, x: sx, y: bt ? by_ : 1.2, z: sz, vx: fx_ * (w.id === 'homing' ? 62 : 85) + c.vx * .5, vz: fz_ * (w.id === 'homing' ? 62 : 85) + c.vz * .5, life: 3.2, dmg: def.dmg * mul, by: c, mesh, tg });
       audio.shot(w.id, vol);
     } else if (w.id === 'mine') {
-      const mesh = new THREE.Group(), b = new THREE.Mesh(mineG, mineM), l = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), mineL); l.position.y = .2; mesh.add(b, l);
+      const mesh = new THREE.Group(), b = projectile('mine') || new THREE.Mesh(mineG, mineM), l = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), mineL); l.position.y = b.isMesh ? .2 : .42; mesh.add(b, l);
       const mx = c.x - fx_ * 3.2, mz = c.z - fz_ * 3.2; mesh.position.set(mx, .12, mz); scene.add(mesh);
       mines.push({ x: mx, z: mz, arm: .6, life: 40, dmg: def.dmg * mul, by: c, mesh, light: l }); audio.shot('mine', vol);
     } else if (w.id === 'oil') {
@@ -165,7 +169,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (tg) { damage(tg, def.dmg * mul, c); fx.sparks(tg.x, 1.2, tg.z, -fx_, -fz_, 10); tg.vx += fx_ * 3; tg.vz += fz_ * 3; }
       if (c.local) shake = Math.min(1, shake + .12);
     } else if (w.id === 'flame') {
-      for (let k = 0; k < 3; k++) fx.flameJet(sx, 1.1, sz, Math.sin(c.h + (R() - .5) * .25), Math.cos(c.h + (R() - .5) * .25), c.vx, c.vz);
+      for (let k = 0; k < 3; k++) fx.flameJet(bx_, by_, bz_, Math.sin(c.h + (R() - .5) * .25), Math.cos(c.h + (R() - .5) * .25), c.vx, c.vz);
       if (c.local) { audio.flame(true); c.flaming = t; }
       for (const o of cars) { if (o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d < 15 && (dx * fx_ + dz * fz_) / d > .9) { damage(o, def.dmg * mul * .05, c); o.burn = 1.5; } }
     }
@@ -177,7 +181,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
         const a = Math.atan2(p.vx, p.vz), want = Math.atan2(p.tg.x - p.x, p.tg.z - p.z), d = clamp(wrapA(want - a), -2.8 * dt, 2.8 * dt), sp = Math.hypot(p.vx, p.vz) + 18 * dt;
         p.vx = Math.sin(a + d) * sp; p.vz = Math.cos(a + d) * sp;
       }
-      const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt;
+      const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; p.y += (1.1 - p.y) * Math.min(1, dt * 7);
       let hit = null;
       for (const c of cars) {
         if (c === p.by || c.dead > 0) continue;
@@ -432,6 +436,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (c.dead > 0) { c.g.rotation.y += (c.spinV || 0) * dt; c.g.rotation.z += 3 * dt; }
       else { c.g.rotation.set(0, c.h, 0); c.m.rotation.set(c.pitch, 0, c.roll); }
       if (c.inv > 0 && c.dead <= 0) c.g.visible = (t * 12 | 0) % 2 === 0; else if (c.dead <= 0) c.g.visible = true;
+      if (c.arme) c.arme.maj(dt, c.wi);
       const w = c.wheels; for (const k in w) { w[k].rotation.x = c.spin; if (k.startsWith('front')) w[k].rotation.y = -c.steer * .45; }
       c.tail.material.color.setHex(c.input.brake ? 0xff2020 : 0x550000);
     }

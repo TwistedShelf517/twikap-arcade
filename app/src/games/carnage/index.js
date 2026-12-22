@@ -5,6 +5,7 @@ import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, l
 import { buildWorld, loadModels, loadModel } from './world.js';
 import { chargeVille } from './ville.js';
 import { chargeZombies } from './zombies.js';
+import { chargeArmes, monteArmes } from './armes3d.js';
 import { createRace } from './race.js';
 import { makeFX } from './fx.js';
 import { makeAudio } from './audio.js';
@@ -82,10 +83,10 @@ export function launch(ctx = {}) {
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.3, .2, 48), new THREE.MeshStandardMaterial({ color: '#2a2630', roughness: .4, metalness: .6 })); plate.position.y = .1; plate.receiveShadow = true; gScene.add(plate);
   }
   const turn = new THREE.Group(); turn.position.y = .2; gScene.add(turn);
-  let showCar = null;
-  async function showModel(model) {
-    const m = await loadModel(model); if (!alive) return;
-    if (showCar) turn.remove(showCar); showCar = m.clone(true); showCar.scale.setScalar(1.8); turn.add(showCar);
+  let showCar = null, showArme = null, showNom = '';
+  async function showModel(model = showNom) {
+    showNom = model; const [m] = await Promise.all([loadModel(model), chargeArmes()]); if (!alive || model !== showNom) return;
+    if (showCar) turn.remove(showCar); showCar = m.clone(true); showCar.scale.setScalar(1.8); showArme = monteArmes(showCar, m, save.wpn, true); turn.add(showCar);
   }
 
   // ---------- boucle ----------
@@ -102,7 +103,7 @@ export function launch(ctx = {}) {
       drawMini();
       if (race.state === 'done' && race.finishOrder.length && !resultsShown && endWait(dt)) showResults();
     } else {
-      turn.rotation.y += dt * .45;
+      turn.rotation.y += dt * .45; if (showArme) showArme.maj(dt, 0);
       camera.position.set(4.2, 3.4, 9.5); camera.lookAt(-2.6, 1, 0); camera.fov = 42; camera.updateProjectionMatrix();
       renderer.render(gScene, camera);
     }
@@ -195,7 +196,7 @@ export function launch(ctx = {}) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + _T_('</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>');
     const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', ...AI_MODELS, ...CARS.map(c => c.model)]);
-    await chargeZombies();
+    await Promise.all([chargeZombies(), chargeArmes()]);
     if (!(map.neuf && await chargeVille())) for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
     models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
     if (!alive) return;
@@ -438,9 +439,9 @@ export function launch(ctx = {}) {
     else if (a === 'pick') { save.car = v; writeSave(save); showModel(carStats(v).model); garage(); }
     else if (a === 'buycar') { const c = CARS.find(x => x.id === v); if (save.money >= c.price) { save.money -= c.price; save.cars[v] = { engine: 0, turbo: 0, brakes: 0, armor: 0 }; save.car = v; writeSave(save); showModel(c.model); garage(); } }
     else if (a === 'up') { const u = UPG.find(x => x.id === v), up = save.cars[save.car], l = up[v] || 0; if (l < 5 && save.money >= u.cost[l]) { save.money -= u.cost[l]; up[v] = l + 1; writeSave(save); garage(); } }
-    else if (a === 'buyw') { const w = WP[v]; if (save.money >= w.price) { save.money -= w.price; save.weapons[v] = 1; if (save.wpn.length < 2) save.wpn.push(v); writeSave(save); garage(); } }
+    else if (a === 'buyw') { const w = WP[v]; if (save.money >= w.price) { save.money -= w.price; save.weapons[v] = 1; if (save.wpn.length < 2) save.wpn.push(v); writeSave(save); showModel(); garage(); } }
     else if (a === 'upw') { const w = WP[v], l = save.weapons[v]; const c = wUpCost(w, l); if (l < 3 && save.money >= c) { save.money -= c; save.weapons[v] = l + 1; writeSave(save); garage(); } }
-    else if (a === 'eq') { const i = save.wpn.indexOf(v); if (i >= 0) { if (save.wpn.length > 1) save.wpn.splice(i, 1); } else { save.wpn.push(v); if (save.wpn.length > 2) save.wpn.shift(); } writeSave(save); garage(); }
+    else if (a === 'eq') { const i = save.wpn.indexOf(v); if (i >= 0) { if (save.wpn.length > 1) save.wpn.splice(i, 1); } else { save.wpn.push(v); if (save.wpn.length > 2) save.wpn.shift(); } writeSave(save); showModel(); garage(); }
     else if (a === 'pause') pauseUI();
     else if (a === 'resume') { paused = false; const p = $('.c3pause'); if (p) p.remove(); if (race) audio.resume(); }
     else if (a === 'reset') race.respawnMe();
