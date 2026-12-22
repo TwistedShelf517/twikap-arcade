@@ -43,7 +43,7 @@ details{background:var(--card);border-radius:16px;padding:14px 16px;margin-botto
 footer{color:var(--mut);font-size:14px;text-align:center;padding:30px 18px 40px}
 @media(max-width:700px){.hero{grid-template-columns:1fr}.hero img{width:200px;order:-1}}
 </style></head><body>
-<div id="invite" class="band" hidden style="padding-bottom:0"><div class="calm" style="border-color:#7a2a6a;background:#2a1030"><b>Un ami t’invite !</b><span>Installe l’appli, crée ton compte, puis va dans <em>Social › Amis</em> et ajoute le code <em id="icode"></em>.</span></div></div>
+<div id="invite" class="band" hidden style="padding-bottom:0"><div class="calm" style="border-color:#7a2a6a;background:#2a1030"><b>Un ami t’invite !</b><span>Installe l’appli et entre le code <em id="icode"></em> en créant ton compte : vous serez amis, et vous gagnerez tous les deux des Éclats quand tu auras joué quelques jours.</span></div></div>
 <section class="band hero">
  <div>
   <h1><span>TWIKAP</span> <b>Arcade</b></h1>
@@ -101,7 +101,7 @@ const G=[['Snake','Mange les pommes, évite ta queue','#1b4332','<path d="M14 40
 document.getElementById('games').innerHTML=G.map(([n,d,bg,s])=>'<div class="g"><svg viewBox="0 0 58 58"><rect width="58" height="58" fill="'+bg+'"/>'+s+'</svg><div><b>'+n+'</b><small>'+d+'</small></div></div>').join('');
 {const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  if(ios){const b=document.getElementById('dl');b.textContent='Installer sur iPhone';b.setAttribute('href','play/');b.removeAttribute('download');b.id='dl-ios'}}
-{const c=(new URLSearchParams(location.search).get('ami')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(c){document.getElementById('icode').textContent='#'+c;document.getElementById('invite').hidden=false}}
+{const c=(new URLSearchParams(location.search).get('ami')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(c){try{localStorage.setItem('twk_ami',c)}catch(e){}document.getElementById('icode').textContent='#'+c;document.getElementById('invite').hidden=false}}
 fetch('version.json?t='+Date.now()).then(r=>r.json()).then(v=>{
  const el=document.getElementById('ver');
  el.textContent='Version '+v.nativeName+' · contenu '+v.web+' · mis à jour le '+new Date(v.date).toLocaleDateString('fr-FR');
