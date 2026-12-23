@@ -71,7 +71,7 @@ export const MAPS = [
   {
     id: 'usine', name: _T_('Zone industrielle'), desc: _T_('Course de nuit entre containers et hangars'), mult: 1.6,
     pts: [[0, 0], [140, 0], [180, 70], [120, 110], [170, 170], [260, 150], [300, 240], [200, 300], [80, 260], [10, 300], [-90, 250], [-60, 160], [-140, 110], [-110, 30]],
-    w: 15, sky: ['#0b1730', '#02040a'], fog: '#0b1426', fogD: .0072, sun: '#9bb7ff', sunI: .7, hemi: ['#5a6f9e', '#05070d'], ground: '#1d2128',
+    w: 15, sky: ['#0b2a56', '#54504e'], fog: '#1a2f3a', fogD: .0052, sun: '#a9ccff', sunI: 1.0, hemi: ['#86a6cf', '#2a2622'], ground: '#33383b', bord: '#2f3436', sol: { flaques: 13, voile: '18,28,34', force: .3 },
     style: 'industry', fires: 10, ruin: .5, towers: 10, zombies: 4, night: true,
   },
 ];

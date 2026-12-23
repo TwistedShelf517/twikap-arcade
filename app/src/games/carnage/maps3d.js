@@ -13,14 +13,25 @@ const debris = (D, nb, L = DEBRIS) => D.pres(L, nb, 1.8, { jeu: 6.28, large: 3.5
 // fûts qui brûlent au bord de la piste
 const futs = (D, nb) => { for (let k = 0; k < nb; k++) { const i = D.r() * D.n | 0, s = D.r() < .5 ? -1 : 1, [x, z] = D.at(i, s * (D.W / 2 + 2.6)); D.pose('c_fut', x, 0, z, D.r() * 6); D.fires.push([x, 1.4, z, .8]); } };
 // objet qui enjambe la piste : posé dans une ligne droite, là où ses appuis ne tombent pas sur un autre bout de piste ; leur place reste libre
-const enjambe = (D, nom, fractions, { appuis = [-24, -18, -12, 12, 18, 24], ray = 6, k = 7, marge = 1 } = {}) => {
+const enjambe = (D, nom, fractions, { appuis = [-24, -18, -12, 12, 18, 24], ray = 6, k = 7, marge = 1, dos = false } = {}) => {
   const L = []; for (const f of fractions) for (let q = 0; q < 12; q++) {
     const i = D.cherche(f + q * .02, k); if (i < 0) break; const s = L.length % 2 ? -1 : 1, P = appuis.map(o => D.at(i, o * s)); if (P.some(p => D.T.dist(p[0], p[1]) < D.W / 2 + marge)) continue;
-    const [x, z] = D.at(i, 0); D.pose(nom, x, 0, z, D.cap(i) + (s < 0 ? PI : 0), 1); for (const p of P) D.take(p[0], p[1], ray); L.push(i); break;
+    const [x, z] = D.at(i, 0); D.pose(nom, x, 0, z, D.cap(i) + (dos || s < 0 ? PI : 0), 1); for (const p of P) D.take(p[0], p[1], ray); L.push(i); break;
   } return L;
 };
 // flammes accrochées aux façades : pour chaque modèle, [hauteur, recul de la façade, demi-largeur, taille]
 const FEUX = { t_verre: [[21, 8.3, 6, 7], [45.5, 8.3, 6, 6]], t_deco: [[17.5, 10.3, 8, 6.5], [33, 7.5, 5.5, 7]], t_brulee: [[12, 6.4, 5.5, 7], [26, 6.2, 4.5, 6]], i_affaires: [[12.6, 6.9, 7.5, 6], [23.6, 2, 7, 5]], i_banque: [[1.8, 3.6, 7, 6.5], [11, 0, 6, 6]], imm_a: [[18.4, 3, 6, 5]], imm_b: [[33, 2, 5, 6]], imm_d: [[12.5, 5, 6, 5]] };
+
+// zombies de décor : ils rôdent derrière les murets et se tournent vers toi quand tu passes
+const rodeurs = (D, nb) => {
+  const { r, n, W, T } = D, F = creeFoule(D.scene, nb, r); if (!F) return;
+  for (const z of F.L) { let p = D.centre; for (let q = 0; q < 8; q++) { const [x, zz] = D.at(r() * n, (r() < .5 ? -1 : 1) * (W / 2 + 5 + r() * 7)); if (T.dist(x, zz) > W / 2 + 4) { p = [x, zz]; break; } } Object.assign(z, { x: p[0], z: p[1], hx: p[0], hz: p[1], cap: r() * 6, sp: .5 + r() * .5, ph: r() * 6, dead: 0, att: r() * 4 }); }
+  D.vit.push((dt, t, mx, mz) => {
+    for (const z of F.L) { const d = Math.hypot(z.x - mx, z.z - mz); z.g.visible = d < 120; if (d > 120) continue; const vu = d < 26; z.att -= dt; if (vu) z.cap = Math.atan2(mx - z.x, mz - z.z); else if (z.att < 0) { z.att = 3 + Math.random() * 4; z.cap = Math.hypot(z.x - z.hx, z.z - z.hz) > 5 ? Math.atan2(z.hx - z.x, z.hz - z.z) : Math.random() * 6.28; }
+      const v = z.sp * (vu ? 1.5 : 1), nx = z.x + Math.sin(z.cap) * v * dt, nz = z.z + Math.cos(z.cap) * v * dt, ok = T.dist(nx, nz) > W / 2 + 2.6; if (ok) { z.x = nx; z.z = nz; } z.ph += dt * v * (ok ? 5 : 2.4); let da = z.cap - z.g.rotation.y; while (da > PI) da -= 2 * PI; while (da < -PI) da += 2 * PI; z.g.rotation.y += da * Math.min(1, dt * 3); z.g.position.set(z.x, 0, z.z); }
+    F.maj(dt);
+  });
+};
 
 // ---------- 1. Ville en ruines ----------
 function ruines(c) {
@@ -150,14 +161,58 @@ function banlieue(c) {
   // brume qui rampe, chauves-souris, feuilles mortes, lucioles
   D.voiles('vapeur', Array.from({ length: 46 }, () => { const [x, z] = D.at(r() * n, (r() < .5 ? -1 : 1) * (W / 2 + 2 + r() * 26)); return [x, -.4, z, 16 + r() * 16, 3 + r() * 3, .22, .5]; }), '#a9c2a4');
   const a = D.at(n * .2, 8), b = D.at(n * .6, -8); D.oiseaux('corbeau_c', 'corbeau_a', 16, [[a[0], 9, a[1], 14], [b[0], 10, b[1], 16], [cx, 22, cz, 40]], { taille: .95, plane: -2 }); D.envol(26, '#b0602a', { taille: [.2, .26], haut: 6, vent: .7 }); D.envol(26, '#c9ff8f', { taille: [.05, .05], haut: 3, vent: .12, lum: true });
-  // zombies qui rôdent dans les jardins et se tournent vers toi quand tu passes
-  const F = creeFoule(D.scene, 14, r); if (F) for (const z of F.L) { let p = null; for (let q = 0; q < 8 && !p; q++) { const [x, zz] = D.at(r() * n, (r() < .5 ? -1 : 1) * (W / 2 + 5 + r() * 7)); if (T.dist(x, zz) > W / 2 + 4) p = [x, zz]; } p = p || [cx, cz]; Object.assign(z, { x: p[0], z: p[1], hx: p[0], hz: p[1], cap: r() * 6, sp: .5 + r() * .5, ph: r() * 6, dead: 0, att: r() * 4 }); }
-  D.vit.push((dt, t, mx, mz) => {
-    for (const e of bal) e.g.rotation.x = Math.sin(t * 1.9 + e.ph) * .42; for (const g of tour) g.rotation.y += dt * (.7 + .5 * Math.sin(t * .3));
-    if (!F) return; for (const z of F.L) { const d = Math.hypot(z.x - mx, z.z - mz); z.g.visible = d < 120; if (d > 120) continue; const vu = d < 26; z.att -= dt; if (vu) z.cap = Math.atan2(mx - z.x, mz - z.z); else if (z.att < 0) { z.att = 3 + Math.random() * 4; z.cap = Math.hypot(z.x - z.hx, z.z - z.hz) > 5 ? Math.atan2(z.hx - z.x, z.hz - z.z) : Math.random() * 6.28; }
-      const v = z.sp * (vu ? 1.5 : 1), nx = z.x + Math.sin(z.cap) * v * dt, nz = z.z + Math.cos(z.cap) * v * dt, ok = T.dist(nx, nz) > W / 2 + 2.6; if (ok) { z.x = nx; z.z = nz; } z.ph += dt * v * (ok ? 5 : 2.4); let da = z.cap - z.g.rotation.y; while (da > PI) da -= 2 * PI; while (da < -PI) da += 2 * PI; z.g.rotation.y += da * Math.min(1, dt * 3); z.g.position.set(z.x, 0, z.z); }
-    F.maj(dt);
+  rodeurs(D, 14); D.vit.push((dt, t) => { for (const e of bal) e.g.rotation.x = Math.sin(t * 1.9 + e.ph) * .42; for (const g of tour) g.rotation.y += dt * (.7 + .5 * Math.sin(t * .3)); });
+  return D.anime;
+}
+
+// ---------- 5. Zone industrielle ----------
+function usine(c) {
+  const gros = { u_hangar: [23, 17, 10], u_usine: [27, 16, 8], u_raff: [17.5, 13.5, 20], u_silos: [22, 10, 15], u_gaz: [19.5, 11.5, 10], u_cuve: [17, 17, 8], u_centr: [19, 21, 13], u_cont: [14.5, 14, 7.5] };
+  const D = creeDecor(c, { gros, vent: ['arbre', 'herbe'], loin: { ...PETITS, grill_i: 100, futx: 110, mare_x: 120, bobine: 110, palet: 100, chelev: 120, panx: 110, gyro_s: 130, benne: 130, vanne: 100, tuyr: 170, cont_o: 220, cont_b: 220, cont_v: 220 } }), { W, n, r, T } = D, halo = [], cones = [], vap = [], [cx, cz] = D.centre, bord = W / 2;
+  const portq = enjambe(D, 'portq', [.12, .56], { appuis: [-21, -13.4, 13.4, 21], ray: 6, dos: true }), tuy = enjambe(D, 'ponttuy', [.34, .8], { appuis: [-15.6, -12, 12, 15.6], ray: 4 });
+  // viaduc : la ligne droite qui coupe la piste le plus franchement, loin du départ ; un train y passe
+  let V = null; for (let k = 0; k < 24; k++) for (let q = -4; q <= 4; q++) {
+    const a = k / 24 * PI, dx = Math.sin(a), dz = Math.cos(a), x0 = cx + dz * q * 14, z0 = cz - dx * q * 14; let sur = 0, nb = 0, av = 0, ko = 0; for (let s = -300; s <= 300; s += 4) { const x = x0 + dx * s, z = z0 + dz * s, d = T.dist(x, z) < bord + 2; if (d) { sur++; if (!av) nb++; } av = d; if (Math.hypot(x, z) < 34) ko = 1; for (const i of [...portq, ...tuy]) if (Math.hypot(x - T.px[i], z - T.pz[i]) < 26) ko = 1; }
+    if (ko || nb < 3) continue; const note = sur / nb - nb * .5; if (!V || note < V.note) V = { note, a, dx, dz, x0, z0 }; }
+  if (V) {
+    for (let s = -330; s <= 330; s += 12) { const x = V.x0 + V.dx * s, z = V.z0 + V.dz * s; D.pose('viaduc', x, 0, z, V.a); if (T.dist(x, z) > bord + 2.6) { D.pose('pile', x, 0, z, V.a); D.take(x, z, 4.5); } else for (const w of [-4, 4]) if (T.dist(x + V.dx * w, z + V.dz * w) > bord + 3) D.take(x + V.dx * w, z + V.dz * w, 4); halo.push([x, .06, z, 5, '#ff9a3a']); }
+    const g = D.piece('train'); D.scene.add(g); g.rotation.y = V.a; const L = 330, tour = 960; D.vit.push((dt, t) => { const s = (t * 19) % tour - L - 125; g.visible = s < L + 130; if (g.visible) g.position.set(V.x0 + V.dx * s, 10.62 + Math.sin(t * 17) * .012, V.z0 + V.dz * s); });
+  }
+  // repères au loin : tours de refroidissement, cheminées rayées, torchères
+  for (let k = 0; k < 4; k++) { const p = D.spot(34, 120, 19); if (!p) continue; const s = D.entre(.9, 1.25); D.clign(D.pose('refroid', p.x, 0, p.z, r() * 6, s), t => (t + k) % 2.6 < 1.7); for (let q = 0; q < 2; q++) vap.push([p.x, 41 * s, p.z, 34 * s, (58 + q * 26) * s, .22, .62]); }
+  for (let k = 0; k < 7; k++) { const p = D.spot(20, 90, 4); if (!p) continue; const s = D.entre(.8, 1.15), ph = r() * 3; D.clign(D.pose('chem', p.x, 0, p.z, r() * 6, s), t => (t + ph) % 2 < 1.2); vap.push([p.x, 53 * s, p.z, 20, 44, .35, .75]); }
+  const feu = []; for (let k = 0; k < 6; k++) { const p = D.spot(12, 60, 3); if (!p) continue; const s = D.entre(.8, 1.2); D.pose('torche', p.x, 0, p.z, r() * 6, s); for (let q = 0; q < 2; q++) feu.push([p.x, 28.6 * s, p.z, 5 + q, 9 + q * 4]); halo.push([p.x, .06, p.z, 16, '#ff7a26']); }
+  D.cables('pyl', { pas: 32, off: 32, haut: 17, bras: [-4.9, 4.9], creux: 4.5, casse: 0, cote: -1, couleur: '#10161c', prend: 5 });
+  D.front(['u_hangar', 'u_raff', 'u_usine', 'u_cont', 'u_silos', 'u_centr', 'u_gaz', 'u_hangar', 'u_cuve', 'u_cont', 'u_raff'], { recul: 9.5, vide: .1, jeu: 3, ecart: [2, 7], taille: [.96, 1.08], penche: 0, y: 0, sur: (e, h) => {
+    const av = (d, x = 0) => [e.x + (Math.sin(e.ry) * d + Math.cos(e.ry) * x) * e.s, e.z + (Math.cos(e.ry) * d - Math.sin(e.ry) * x) * e.s]; let p;
+    if (e.n === 'u_hangar') { p = av(11.5); halo.push([p[0], .07, p[1], 7, '#ffa23c']); for (const x of [-5.5, 5.5]) { p = av(8.8, x); cones.push([p[0], 6.1 * e.s, p[1], 0, 0]); } if (r() < .4) { const ph = r() * 9; D.clign(e, t => Math.sin(t * 17 + ph) + Math.sin(t * 1.5 + ph) > -1); } }
+    if (e.n === 'u_usine') { p = av(-4, 9.5); vap.push([p[0], 24.6 * e.s, p[1], 9, 22, .6, .8]); } if (e.n === 'u_centr') for (const x of [-3.8, 3.8]) { p = av(-1.5, x); vap.push([p[0], 37 * e.s, p[1], 11, 30, .5, .8]); }
+    if (e.n === 'u_raff') { for (const x of [-5.6, 2.2]) { p = av(0, x); vap.push([p[0], 17 * e.s, p[1], 5, 12, 1.1, .55]); } p = av(9); halo.push([p[0], .07, p[1], 9, '#7fd8ff']); }
+    if (e.n === 'u_gaz' || e.n === 'u_silos') { p = av(7); halo.push([p[0], .07, p[1], 7, '#ff7a4a']); } } });
+  D.front(['u_centr', 'u_cont', 'u_usine', 'u_raff', 'u_cuve', 'u_silos', 'u_hangar'], { recul: 44, vide: .25, jeu: 8, ecart: [5, 18], taille: [1, 1.3], penche: 0, y: 0 });
+  for (let k = 0; k < 12; k++) { const p = D.spot(80, 130, 10); if (p) D.pose(D.un(['u_centr', 'u_raff', 'u_usine', 'u_silos']), p.x, 0, p.z, r() * 6.28, D.entre(1.1, 1.5), D.teinte()); }
+  // éclairage : lampes au sodium, mâts de projecteurs
+  for (let i = 6, k = 0; i < n; i += 13, k++) { const s = k % 2 ? 1 : -1, [x, z] = D.at(i, s * (bord + 2.6)); if ([...portq, ...tuy].some(p => Math.abs(p - i) < 5)) continue; const mort = r() < .2, e = D.pose('lamp_i', x, 0, z, D.versRue(i, s), 1, null, 0, mort ? .1 : 0), ph = r() * 9; if (mort) { D.clign(e, t => Math.sin(t * 25 + ph) + Math.sin(t * 2.2 + ph) > .5); continue; } const [lx, lz] = D.at(i, s * (bord - .3)); D.lamps.push([lx, 9.3, lz]); halo.push([lx, .06, lz, 8, '#ff9c38']); cones.push([lx, 9.4, lz, 0, 0]); }
+  const proj = []; for (let k = 0; k < 7; k++) { const i = Math.round((k + .5) / 7 * n), s = k % 2 ? 1 : -1, [x, z] = D.at(i, s * (bord + 5.5)), a = D.versRue(i, s); if (T.dist(x, z) < bord + 4) continue; D.pose('mat_p', x, 0, z, a); proj.push([x + Math.sin(a) * .8, 16, z + Math.cos(a) * .8, a, .95]); const [hx, hz] = D.at(i, -s * 1.5); halo.push([hx, .06, hz, 11, '#bfe6ff']); }
+  D.cones(cones, 9.2, 4.2, '#ff9c38', .2); D.cones(proj, 22, 7, '#cfeaff', .24);
+  // bords de piste : tuyaux, grillages, fûts toxiques, conteneurs, engins
+  for (const s of [-1, 1]) { let d = 4, reste = 0, quoi = ''; while (d < T.L - 6) { if (reste-- <= 0) { quoi = D.un(['tuyr', 'grill_i', 'grill_i', '']); reste = quoi === 'tuyr' ? 2 + r() * 3 | 0 : 4 + r() * 7 | 0; } const pas = quoi === 'tuyr' ? 12 : 3.5, [x, z, i] = D.at((d + pas / 2) / T.L * n, s * (bord + (quoi === 'tuyr' ? 7.6 : 4.4))); if (quoi && T.dist(x, z) > bord + 4 && (quoi === 'grill_i' || D.droit(i, 3, .006))) { D.pose(quoi, x, 0, z, quoi === 'tuyr' ? D.cap(i) : D.versRue(i, s)); if (quoi === 'tuyr' && r() < .5) { vap.push([x, 1.6, z, 3.4, 6, 1.7, .7]); D.pose('vanne', ...(p => [p[0], 0, p[1]])(D.at(i, s * (bord + 5.6))), D.versRue(i, s)); } } d += pas; } }
+  for (const e of D.pres(['futx', 'futx', 'mare_x'], 30, 2.5, { jeu: 6, large: 3 })) { halo.push([e.x, .07, e.z, 3.4, '#6dff2e']); if (r() < .5) vap.push([e.x, .1, e.z, 2.6, 3.4, .8, .35]); }
+  D.pres(['cont_o', 'cont_b', 'cont_v'], 20, 5, { jeu: 2.4, large: 3 }); D.pres(['bobine', 'palet', 'palet', 'chelev', 'benne'], 34, 3.4, { jeu: 3, large: 4 }); D.pres('panx', 14, 2.4, { jeu: .4 }); D.pres('c_pneus', 10, 2.4, { jeu: 3 }); D.pres('herbe', 40, 2.2, { large: 6, s: [.6, 1.2], y: 0 }); D.pres('arbre', 10, 9, { s: [.8, 1.2] });
+  for (const e of D.pres('gyro_s', 16, 1.9, { large: .6 })) { const ph = r(); D.clign(e, t => (t * 1.7 + ph) % 1 < .45); }
+  for (const e of D.pres('chevre', 9, 2.4)) { const ph = r() * 3; D.clign(D.pose('chevre_l', e.x, e.y, e.z, e.ry, e.s), t => (t + ph) % 1 < .5); }
+  D.epaves(['truck', 'van', 'delivery', 'sedan', 'suv'], 12, { a: 2, b: 8, feu: .3, sombre: [.3, .25], droites: .7 }); futs(D, D.map.fires); debris(D, 44);
+  D.voiles('flamme', feu); D.voiles('vapeur', vap, '#8798a8'); D.halos(halo, .55); D.fini();
+  // chariots des portiques, grands ventilateurs, gerbes de soudure
+  const ch = portq.map((i, k) => { const g = D.piece('port_c'), q = new THREE.Group(); q.add(g); q.position.set(...(p => [p[0], 15.1, p[1]])(D.at(i, 0))); q.rotation.y = D.cap(i) + (k % 2 ? PI : 0); D.scene.add(q); return { g, ph: r() * 20, a: 0 }; }), hel = [];
+  for (let k = 0; k < 6; k++) { const i = r() * n | 0, s = r() < .5 ? -1 : 1, [x, z] = D.at(i, s * (bord + 6)); if (T.dist(x, z) < bord + 5) continue; const q = new THREE.Group(), a = D.piece('helic_c'), b = D.piece('helic'); b.position.y = 2.6; q.add(a, b); q.position.set(x, 0, z); q.rotation.y = D.versRue(i, s); D.scene.add(q); hel.push({ b, v: 3 + r() * 6 }); }
+  const soud = Array.from({ length: 12 }, () => { const s = r() < .5 ? -1 : 1, [x, z] = D.at(r() * n, s * (bord + 9 + r() * 2)); return [x, 3 + r() * 9, z, r() * 5]; });
+  D.vit.push((dt, t, mx, mz, fx) => {
+    for (const e of ch) { const u = Math.sin(t * .16 + e.ph) * 1.35, x = Math.max(-1, Math.min(1, u)) * 9.6, v = (x - e.a) / Math.max(dt, .001); e.a = x; e.g.position.x = x; e.g.rotation.z += (Math.max(-.1, Math.min(.1, -v * .02)) + Math.sin(t * 1.1) * .012 - e.g.rotation.z) * Math.min(1, dt * 2); }
+    for (const e of hel) e.b.rotation.z += dt * e.v;
+    if (fx) for (const p of soud) if ((t + p[3]) % 5 < 1.6 && Math.abs(p[0] - mx) + Math.abs(p[2] - mz) < 100 && Math.random() < dt * 22) fx.sparks(p[0], p[1], p[2], 0, 0, 5);
   });
+  D.envol(18, '#9db4c4', { haut: 6 }); rodeurs(D, 8);
   return D.anime;
 }
 
@@ -165,5 +220,6 @@ export const DECORS = {
   ruines: { lots: ['c-com', 'c-imm', 'c-rue', 'c-vie'], autos: EPAVES, f: ruines },
   flammes: { lots: ['c-com', 'c-imm', 'c-rue', 'c-vie', 'c-tours', 'c-flam'], autos: EPAVES, f: flammes },
   banlieue: { lots: ['c-com', 'c-rue', 'c-vie', 'c-pav', 'c-banl'], autos: ['sedan', 'van', 'suv', 'taxi', 'police', 'ambulance'], f: banlieue },
+  usine: { lots: ['c-com', 'c-rue', 'c-usi', 'c-zone'], autos: ['sedan', 'van', 'suv', 'truck', 'delivery'], f: usine },
   fantome: { lots: ['c-com', 'c-fant', 'c-dese'], autos: ['truck', 'sedan', 'suv', 'van', 'taxi'], f: fantome },
 };

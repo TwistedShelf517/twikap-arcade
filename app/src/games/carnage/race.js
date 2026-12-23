@@ -430,7 +430,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const c = me(); const cx = c ? c.x : 0, cz = c ? c.z : 0;
     for (const f of world.fires) { const d = Math.hypot(f[0] - cx, f[2] - cz); if (d > 260) continue; const rate = (d < 120 ? 1 : .4) * fr;
       if (!f[4] && R() < .9 * rate) fx.flame(f[0], f[1], f[2], f[3]); if (R() < .22 * rate) fx.smokeP(f[0], f[1] + f[3], f[2], f[3] * .9, f[4] ? .3 : .1); }
-    for (const l of world.lamps) if (R() < .03 * fr) fx.add.add(l[0], l[1], l[2], 0, 0, 0, .6, 5, 5, 1, .75, .4, .35);
+    for (const l of world.lamps) if (R() < .03 * fr) fx.add.add(l[0], l[1], l[2], 0, 0, 0, .6, 4.6, 4.6, 1, .72, .42, .2);
     for (const tb of world.tumble) { // virevoltants : quelques mètres par seconde, position entre deux points du tracé
       tb.f = ((tb.f ?? tb.i) + tb.sp * dt / 2) % n; const i = tb.f | 0, j = (i + 1) % n, k = tb.f - i, x = T.px[i] + (T.px[j] - T.px[i]) * k, z = T.pz[i] + (T.pz[j] - T.pz[i]) * k;
       tb.m.position.set(x + T.tz[i] * tb.off, .8 + Math.abs(Math.sin(t * 2.2 + tb.off)) * .6, z - T.tx[i] * tb.off); tb.m.rotation.x += dt * tb.sp / .8; }

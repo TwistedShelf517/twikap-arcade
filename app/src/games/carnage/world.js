@@ -54,9 +54,9 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
   sky.renderOrder = -1; scene.add(sky);
   if (night) {
     const g = new THREE.BufferGeometry(), p = [];
-    for (let i = 0; i < 900; i++) { const a = r() * 6.28, y = .15 + r() * .85, k = Math.sqrt(1 - y * y); p.push(Math.cos(a) * k * 1100, y * 1100, Math.sin(a) * k * 1100); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false })));
+    const co = []; for (let i = 0; i < 900; i++) { const a = r() * 6.28, y = .15 + r() * .85, k = Math.sqrt(1 - y * y), l = .2 + (i * 37 % 100) / 125; p.push(Math.cos(a) * k * 1100, y * 1100, Math.sin(a) * k * 1100); co.push(l, l, l * 1.08); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(co, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: neuf ? 1.5 : 2.2, vertexColors: neuf, sizeAttenuation: false, fog: false, depthWrite: false })));
   }
   // ---------- lumières ----------
   const hemi = new THREE.HemisphereLight(map.hemi[0], map.hemi[1], night ? .55 : 1.05); scene.add(hemi);
