@@ -267,3 +267,10 @@ export function carFromGLB(name, sc) {
   for (const [k, p, s, q] of [['front-left', av, 1, G], ['front-right', av, -1, D], ['back-left', ar, 1, G], ['back-right', ar, -1, D]]) { const w = q.clone(); w.name = 'wheel-' + k; w.position.set(s * p.x, p.y, p.z); w.scale.setScalar(p.y / av.y); w.rotation.order = 'YXZ'; root.add(w); }
   root.userData.proc = true; root.userData.head = n('phare').position.toArray(); return root;
 }
+// voiture immobile d'une seule pièce (épaves et décors) : toutes les matières réunies, roues comprises
+export function autoFixe(name, sc) {
+  const S = SPEC[name], n = k => sc.getObjectByName(k), sac = {}, teintes = { peint: new THREE.Color(S.col) }, av = n('axe_av').position;
+  lis(n('corps_d'), sac, { mir: 1, teintes }); if (n('corps')) lis(n('corps'), sac, { teintes });
+  for (const p of [av, n('axe_ar').position]) { const w = n('roue').clone(true); w.position.copy(p); w.scale.setScalar(p.y / av.y); w.updateMatrixWorld(true); lis(w, sac, { mir: 1 }); }
+  return sac;
+}
