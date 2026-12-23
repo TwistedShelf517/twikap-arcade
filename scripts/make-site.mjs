@@ -9,6 +9,8 @@ fs.rmSync('public', { recursive: true, force: true });
 fs.mkdirSync('public', { recursive: true });
 fs.cpSync('site', 'public', { recursive: true });
 fs.cpSync('dist', 'public/play', { recursive: true });
+// machine à pince 3D et mini-démos de la page d'accueil : si elles ne se construisent plus, l'appli sort quand même (la page garde alors ses images et ses liens)
+try { execSync('node site-src/construit.mjs public', { stdio: 'inherit' }); } catch (e) { console.log('::warning::Page d’accueil : cage 3D ou démos non construites'); }
 execSync('node scripts/sw-files.mjs public/play', { stdio: 'inherit' }); // cache web et iPhone
 fs.copyFileSync('app/src/stats.js', 'public/stats.js'); // même bandeau « statistiques anonymes » sur les pages du site
 for (const f of ['rubik-latin.woff2', 'rubik-latin-ext.woff2', 'OFL.txt']) fs.copyFileSync('app/src/polices/' + f, 'public/' + f); // police de la page d'accueil, sans passer par Google
