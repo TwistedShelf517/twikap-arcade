@@ -121,13 +121,13 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
     touche(u, w) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(u * 2 - 1, 1 - w * 2), oeil); let m = null, d0 = 1e9; const s = new THREE.Sphere(), q = new THREE.Vector3(); for (const j of Object.values(J)) { if (!j.la) continue; s.center.set(j.x, j.h * .5 - .1, j.z); s.radius = Math.max(j.r, j.h * .5) * .95; const t = r.ray.intersectSphere(s, q); if (t) { const d = t.distanceTo(r.ray.origin); if (d < d0) { d0 = d; m = j; } } } if (m) return { id: m.id, x: m.x, z: m.z }; const t = r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.2), q); return t ? { x: t.x, z: t.z } : null; },
     // place à l'écran, en pixels de la vitre
     ecran(x, y, z) { tv.set(x, y, z).project(oeil); return { x: (tv.x + 1) / 2 * W, y: (1 - tv.y) / 2 * H }; },
-    async attrape() {
+    async attrape(pris) {
       if (occupe) return null; const j = cible; occupe = true; manche.x = manche.z = 0; surCible && surCible(null); cible = null;
       const bas = j ? j.h - .5 + LP - .12 : LP + .04, x0 = p.x, z0 = p.z; but = null; v.x = v.z = 0;
       await anime(.62, k => { p.h = mix(HAUT, bas, k); if (j) { p.x = mix(x0, j.x, Math.min(1, k * 1.4)); p.z = mix(z0, j.z, Math.min(1, k * 1.4)); } }); boules.choc(p.x, p.z, j ? .35 : .8);
       p.vide = !j; await anime(.2, k => { p.f = k; });
       if (!j) { await anime(.5, k => { p.h = mix(bas, HAUT, k); }); await anime(.16, k => { p.f = 1 - k; }); occupe = false; reveille(); return { rate: true }; }
-      tenu = j; j.la = false; ombresBoules(); await anime(.72, k => { p.h = mix(bas, HAUT, k); });
+      tenu = j; j.la = false; pris && pris(j.id); ombresBoules(); await anime(.72, k => { p.h = mix(bas, HAUT, k); });
       await va(TROU.x, TROU.z); await attends(.14); return { id: j.id };
     },
     async lache() { // au-dessus du trou : la pince s'ouvre, le jouet tombe dedans

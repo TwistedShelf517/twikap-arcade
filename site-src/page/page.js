@@ -45,7 +45,7 @@ const volet = (() => {
   const TX = { pts: n => n + (n > 1 ? ' points' : ' point'), niv: n => 'niveau ' + n, m: n => n + ' m', vic: n => n + (n > 1 ? ' victoires' : ' victoire') };
   const ouvert = () => D.classList.contains('ouvert'), reste = [...document.body.children].filter(e => e !== D && !/^(SCRIPT|STYLE)$/.test(e.tagName));
   const affiche = () => { sc.textContent = c.score > 0 && c.j.u ? TX[c.j.u](c.score) : ''; };
-  function pret() { if (c.pret) return; c.pret = true; c.v = 1; clearTimeout(c.garde); c.okPret(); }
+  function pret() { if (c.pret) return; c.pret = true; c.v = 1; clearTimeout(c.garde); try { c.f.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); }); } catch (_) { } c.okPret(); }
   function secours() { if (!c || c.type === 'v' || c.pret) return; if (c.f) c.f.remove(); c.f = null; if (['tong', 'race'].includes(c.j.id)) film(); else { c.panne = true; pret(); } }
   function film() {
     c.type = 'v'; const v = document.createElement('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', poster: 'demo-video/' + c.j.id + '.webp', src: 'demo-video/' + c.j.id + '.mp4' }); v.setAttribute('playsinline', ''); v.setAttribute('aria-label', 'Vidéo de ' + c.j.nom);
@@ -67,7 +67,7 @@ const volet = (() => {
   }
   // ouvre le volet en cercle, à partir d'un point de l'écran
   async function ouvre(x, y, r) {
-    c.x = x; c.y = y; c.r = r; if (c.pret) D.classList.add('pret'); D.classList.toggle('film', c.type === 'v'); c.avant = document.activeElement; D.classList.add('ouvert'); D.removeAttribute('inert'); reste.forEach(e => { e.inert = true; }); history.pushState({ demo: c.j.id }, ''); document.documentElement.classList.add('fige'); $('vx').focus({ preventScroll: true });
+    c.x = x; c.y = y; c.r = r; if (c.pret) D.classList.add('pret'); D.classList.toggle('film', c.type === 'v'); c.avant = document.activeElement; D.classList.add('ouvert'); D.removeAttribute('inert'); reste.forEach(e => { e.inert = true; }); try { history.pushState({ demo: c.j.id }, ''); } catch (_) { } document.documentElement.classList.add('fige'); $('vx').focus({ preventScroll: true });
     if (!sobre) await D.animate([{ clipPath: 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)' }, { clipPath: 'circle(' + Math.hypot(innerWidth, innerHeight) + 'px at ' + x + 'px ' + y + 'px)' }], { duration: 620, easing: 'cubic-bezier(.45,0,.25,1)' }).finished;
   }
   async function lance() {
@@ -100,8 +100,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-j]')
 // ---------- la partie : attraper, revenir au-dessus du trou, lâcher, charger, jouer ----------
 async function attrape() {
   if (!S || S.occupe || enCours) return; enCours = true; GO.classList.add('bas'); setTimeout(() => GO.classList.remove('bas'), 160); vibre(14); GO.disabled = true; dit('Et… hop !', 'La pince descend.');
-  const r = await S.attrape(); if (!r || r.rate) { dit('Raté !', 'Place la pince au-dessus d’un jouet : les points deviennent jaunes.'); GO.disabled = false; enCours = false; return; }
-  const j = PAR[r.id]; dit(j.nom + ', attrapé !', 'Il tombe dans le trou…'); vibre([20, 40, 30]); const c = volet.prepare(j), f = volet.fermeture(); try { if (window.TWKStats) TWKStats.track('demo', { jeu: j.nom }); } catch (_) { }
+  const r = await S.attrape(id => { dit(PAR[id].nom + ', attrapé !', 'La pince revient au-dessus du trou.'); vibre([20, 40, 30]); }); if (!r || r.rate) { dit('Raté !', 'Place la pince au-dessus d’un jouet : les points deviennent jaunes.'); GO.disabled = false; enCours = false; return; }
+  const j = PAR[r.id], c = volet.prepare(j), f = volet.fermeture(); try { if (window.TWKStats) TWKStats.track('demo', { jeu: j.nom }); } catch (_) { }
   const chute = S.lache(); await attends(sobre ? 0 : 260); S.approche(true, .95); await chute; dit('Chargement de ' + j.nom, 'Les ampoules s’allument autour du trou.');
   // l'anneau suit le vrai chargement, sans aller plus vite qu'une seconde par tour
   let k = 0, t = performance.now(); await new Promise(ok => { const tour = n => { const dt = Math.min(.1, (n - t) / 1000); t = n; const but = c.pret ? 1 : Math.max(c.v, Math.min(.86, k + .02)); k = Math.min(but, k + dt / (sobre ? .1 : 1.15)); S.charge(k); if (k >= 1 || volet.c !== c) ok(); else requestAnimationFrame(tour); }; requestAnimationFrame(tour); });

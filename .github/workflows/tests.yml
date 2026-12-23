@@ -46,6 +46,8 @@ jobs:
         run: npm i @capacitor-firebase/authentication@8.6.0
       - name: Construction web
         run: npm run build
+      - name: Page d'accueil (cage 3D et mini-démos tirées du code des jeux)
+        run: node site-src/construit.mjs "$RUNNER_TEMP/site"
       - name: Construction Android (sans signature)
         run: |
           npx cap add android
