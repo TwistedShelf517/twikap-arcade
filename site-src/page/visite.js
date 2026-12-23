@@ -51,18 +51,18 @@ export function visite({ PAR, sobre, leger }) {
   })();
 
   // ---------- l'installation, pas à pas ----------
-  // Le premier bouton du faux téléphone est le vrai : il télécharge, et le guide passe à la suite en même temps que le téléphone du visiteur.
+  // Le premier bouton du faux téléphone est le vrai : il ouvre les étapes du Play Store (testeur.html).
   {
-    const V = [...$('mobile').querySelectorAll('.vue')], L = [...$('etapes').children], O = [$('o-a'), $('o-i')], pil = $('pil'), dl = $('dl2'), note = $('note'), note0 = note.textContent, large = matchMedia('(hover:hover) and (pointer:fine) and (min-aspect-ratio:1/1)').matches, sansApk = () => H.dataset.sansapk; let t = 'a', n = 0;
+    const V = [...$('mobile').querySelectorAll('.vue')], L = [...$('etapes').children], O = [$('o-a'), $('o-i')], pil = $('pil'), dl = $('dl2'), note = $('note'), note0 = note.textContent, large = matchMedia('(hover:hover) and (pointer:fine) and (min-aspect-ratio:1/1)').matches; let t = 'a', n = 0;
     const suite = () => V.filter(v => v.dataset.e[0] === t || v.dataset.e === 'fin'), pas = () => L.filter(l => l.dataset.e[0] === t);
     const va = k => {
       const S = suite(), P = pas(); n = (k + S.length) % S.length; const e = S[n].dataset.e, un = S[n].dataset.pil !== undefined, r = e === 'fin' ? P.length - 1 : P.findIndex(l => l.dataset.e === e); V.forEach(v => v.classList.toggle('on', v === S[n])); $('coque').classList.toggle('un', un); pil.classList.toggle('ici2', un);
       L.forEach(l => l.classList.toggle('on', l === P[r])); $('rang4').lastChild.data = (r + 1) + '/' + P.length;
     };
     const choix = x => {
-      t = x; const a = x === 'a', lien = a && !sansApk(); O.forEach(o => o.setAttribute('aria-pressed', o.dataset.t === x)); L.forEach(l => { l.hidden = l.dataset.e[0] !== x; }); pil.textContent = large ? 'Scanne-moi avec ton téléphone' : a ? 'Télécharger pour Android' : 'Jouer dans le navigateur';
-      dl.textContent = !a ? 'Jouer dans le navigateur' : lien ? 'Télécharger pour Android' : 'APK bientôt disponible'; dl.toggleAttribute('download', lien); a && !lien ? dl.removeAttribute('href') : dl.setAttribute('href', a ? 'twikap-arcade.apk' : 'play/');
-      if (lien && !large) { pil.href = 'twikap-arcade.apk'; pil.setAttribute('download', ''); } else { pil.removeAttribute('href'); pil.removeAttribute('download'); } note.textContent = a ? note0 : 'Pas d’appli iPhone pour l’instant : TWIKAP Arcade s’ajoute à l’écran d’accueil depuis Safari.'; va(0);
+      t = x; const a = x === 'a'; O.forEach(o => o.setAttribute('aria-pressed', o.dataset.t === x)); L.forEach(l => { l.hidden = l.dataset.e[0] !== x; }); pil.textContent = large ? 'Scanne-moi avec ton téléphone' : a ? 'Télécharger pour Android' : 'Jouer dans le navigateur';
+      dl.textContent = a ? 'Télécharger pour Android' : 'Jouer dans le navigateur'; dl.setAttribute('href', a ? 'testeur.html' : 'play/');
+      if (a && !large) pil.href = 'testeur.html'; else pil.removeAttribute('href'); note.textContent = a ? note0 : 'Pas d’appli iPhone pour l’instant : TWIKAP Arcade s’ajoute à l’écran d’accueil depuis Safari.'; va(0);
     };
     O.forEach(o => o.addEventListener('click', () => choix(o.dataset.t))); $('mobile').addEventListener('click', () => va(n + 1)); $('suite').addEventListener('click', () => { const S = suite(), e = S[n].dataset.e; let k = n; do k = (k + 1) % S.length; while (S[k].dataset.e === e); va(S[k].dataset.e === 'fin' ? 0 : k); });
     dl.addEventListener('click', () => { if (t === 'a' && !n) va(1); }); L.forEach(l => l.addEventListener('click', () => va(suite().findIndex(v => v.dataset.e === l.dataset.e))));
