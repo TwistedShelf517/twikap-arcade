@@ -1,7 +1,7 @@
 # local.py <lot> <travaux.json> [i/n] : les mêmes travaux que l'atelier du PC, mais dans Blender en module Python (sans carte graphique)
 import sys, os, json, time, traceback
 import bpy
-A = '/home/claude/work/trois'; L2 = '/mnt/user-data/outputs/atelier/lib'; LIBS = ('twk_lib.py', 'twk_b1.py', 'twk_b2.py', 'twk_b3.py', 'twk_b4.py', 'twk_b5.py', 'twk_b6.py', 'twk_b7.py', 'twk_b8.py', 'twk_photo.py')
+A = '/home/claude/work/trois'; L2 = '/home/claude/work/lib'; LIBS = ('twk_lib.py', 'twk_b1.py', 'twk_b2.py', 'twk_b3.py', 'twk_b4.py', 'twk_b5.py', 'twk_b6.py', 'twk_b7.py', 'twk_b8.py')
 def lire(n):
     for d in (A, L2):
         if os.path.exists(d+'/'+n): return open(d+'/'+n, encoding='utf-8').read()

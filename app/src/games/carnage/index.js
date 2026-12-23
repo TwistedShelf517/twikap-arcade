@@ -3,6 +3,11 @@ import { t as _T_, LANG } from '../../i18n.js';
 import * as THREE from 'three';
 import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
 import { buildWorld, loadModels, loadModel } from './world.js';
+import { DECORS } from './maps3d.js';
+import { charge } from './decor3d.js';
+import { chargeZombies } from './zombies.js';
+import { chargeArmes, monteArmes } from './armes3d.js';
+import { monteAtelier } from './garage3d.js';
 import { createRace } from './race.js';
 import { makeFX } from './fx.js';
 import { makeAudio } from './audio.js';
@@ -71,19 +76,21 @@ export function launch(ctx = {}) {
   // ---------- scène garage (menus) ----------
   let scene = null, race = null, fx = null, world = null, mode = 'menu', models = {}, paused = false;
   const gScene = new THREE.Scene(); gScene.background = new THREE.Color('#0d0b10'); gScene.fog = new THREE.Fog('#0d0b10', 18, 45);
+  let gSol = null;
   {
     gScene.add(new THREE.HemisphereLight('#b9a4ff', '#1a120c', .7));
     const key = new THREE.SpotLight('#ffd9a8', 260, 40, .5, .5, 1.4); key.position.set(6, 11, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); gScene.add(key);
     const rim = new THREE.SpotLight('#ff3d5a', 160, 40, .6, .6, 1.4); rim.position.set(-8, 6, -6); gScene.add(rim);
-    const fl = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#1b1820', roughness: .35, metalness: .4 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; gScene.add(fl);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#1b1820', roughness: .35, metalness: .4 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; gScene.add(fl); gSol = fl;
     const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 64), new THREE.MeshBasicMaterial({ color: '#facc15' })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; gScene.add(ring);
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.3, .2, 48), new THREE.MeshStandardMaterial({ color: '#2a2630', roughness: .4, metalness: .6 })); plate.position.y = .1; plate.receiveShadow = true; gScene.add(plate);
   }
+  let atelier = null; monteAtelier(gScene, gSol).then(f => { atelier = f; });
   const turn = new THREE.Group(); turn.position.y = .2; gScene.add(turn);
-  let showCar = null;
-  async function showModel(model) {
-    const m = await loadModel(model); if (!alive) return;
-    if (showCar) turn.remove(showCar); showCar = m.clone(true); showCar.scale.setScalar(1.8); turn.add(showCar);
+  let showCar = null, showArme = null, showNom = '';
+  async function showModel(model = showNom) {
+    showNom = model; const [m] = await Promise.all([loadModel(model), chargeArmes()]); if (!alive || model !== showNom) return;
+    if (showCar) turn.remove(showCar); showCar = m.clone(true); showCar.scale.setScalar(1.8); showArme = monteArmes(showCar, m, save.wpn, true); turn.add(showCar);
   }
 
   // ---------- boucle ----------
@@ -100,7 +107,7 @@ export function launch(ctx = {}) {
       drawMini();
       if (race.state === 'done' && race.finishOrder.length && !resultsShown && endWait(dt)) showResults();
     } else {
-      turn.rotation.y += dt * .45;
+      turn.rotation.y += dt * .45; if (showArme) showArme.maj(dt, 0); if (atelier) atelier(dt);
       camera.position.set(4.2, 3.4, 9.5); camera.lookAt(-2.6, 1, 0); camera.fov = 42; camera.updateProjectionMatrix();
       renderer.render(gScene, camera);
     }
@@ -192,16 +199,16 @@ export function launch(ctx = {}) {
   async function startRace(mi, spec) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + _T_('</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>');
-    const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', ...AI_MODELS, ...CARS.map(c => c.model)]);
-    for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
+    const need = new Set([...AI_MODELS, ...CARS.map(c => c.model)]); // que les voitures : le décor a ses propres fichiers
+    const dec = DECORS[map.id], [neuf] = await Promise.all([dec ? charge(dec.lots, dec.autos) : false, chargeZombies(), chargeArmes()]);
     models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
     if (!alive) return;
     await new Promise(r => setTimeout(r, 30));
     disposeScene();
     scene = new THREE.Scene(); fx = makeFX(scene);
-    world = buildWorld(scene, map, models, mi + 1);
-    { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = map.night ? .25 : .6; pm.dispose(); }
-    if (!map.night && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); L.position.copy(world.sunDir).multiplyScalar(1000); scene.add(L); }
+    world = buildWorld(scene, map, models, mi + 1, neuf);
+    { const pm = new THREE.PMREMGenerator(renderer); refl = pm.fromScene(new RoomEnvironment(), .04); scene.environment = refl.texture; scene.environmentIntensity = map.night ? .25 : neuf && map.lune ? .42 : .6; pm.dispose(); }
+    if (!map.night && !(neuf && map.lune) && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); scene.add(L); scene.onBeforeRender = (R, S, cam) => { L.position.copy(world.sunDir).multiplyScalar(1000).add(cam.position); L.updateMatrixWorld(true); }; } // le reflet reste sur le soleil, qui suit la caméra
     { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
     // participants : moi + 6 IA
     const me = { id: 'me', name: ctx.name || _T_('Moi'), local: true, ai: !!window.__c3dAuto, skill: .8, stats: carStats(save.car, save.cars[save.car]), weapons: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) };
@@ -231,9 +238,7 @@ export function launch(ctx = {}) {
       onFinish: () => {},
     } });
     // post-traitement : halo lumineux sur les feux et explosions
-    if (composer) composer.dispose();
-    composer = null;
-    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(VW, VH, { type: THREE.HalfFloatType, samples: 4 })); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GRADE); composer.addPass(gradePass); }
+    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(VW, VH, { type: THREE.HalfFloatType, samples: 4 })); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night || map.lune ? .5 : .32, .4, map.night || map.lune ? .86 : .93)); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GRADE); composer.addPass(gradePass); }
     // pré-compile les shaders pendant le chargement
     renderer.compile(scene, camera);
     raceUI(); mode = 'race';
@@ -247,9 +252,14 @@ export function launch(ctx = {}) {
       }
     }
   }
+  // rend la mémoire de la course finie : formes, matières, textures, ombres, reflets ; les modèles gardés d'une course à l'autre (keep, garde) restent
+  let refl = null;
+  const jette = m => { if (!m || m.userData.keep) return; const L = Object.values(m).concat(m.uniforms ? Object.values(m.uniforms).map(u => u && u.value) : []); for (const t of L) if (t && t.isTexture && !t.userData.garde) t.dispose(); m.dispose(); };
   function disposeScene() {
     if (race) { race.dispose(); race = null; }
-    if (scene) { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene = null; }
+    if (composer) { for (const p of composer.passes) if (p.dispose) p.dispose(); composer.dispose(); composer = null; gradePass = null; }
+    if (scene) { scene.traverse(o => { if (o.isBatchedMesh || o.isInstancedMesh || o.isLight || o.isLensflare) o.dispose(); if (o.geometry && !o.isBatchedMesh) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(jette); }); scene = null; }
+    if (refl) { refl.dispose(); refl = null; }
   }
   function flashMenu(t) { const e = document.createElement('div'); e.className = 'c3toast'; e.textContent = t; ui.appendChild(e); setTimeout(() => e.remove(), 1800); }
   function flash(text, cls, ms) {
@@ -435,9 +445,9 @@ export function launch(ctx = {}) {
     else if (a === 'pick') { save.car = v; writeSave(save); showModel(carStats(v).model); garage(); }
     else if (a === 'buycar') { const c = CARS.find(x => x.id === v); if (save.money >= c.price) { save.money -= c.price; save.cars[v] = { engine: 0, turbo: 0, brakes: 0, armor: 0 }; save.car = v; writeSave(save); showModel(c.model); garage(); } }
     else if (a === 'up') { const u = UPG.find(x => x.id === v), up = save.cars[save.car], l = up[v] || 0; if (l < 5 && save.money >= u.cost[l]) { save.money -= u.cost[l]; up[v] = l + 1; writeSave(save); garage(); } }
-    else if (a === 'buyw') { const w = WP[v]; if (save.money >= w.price) { save.money -= w.price; save.weapons[v] = 1; if (save.wpn.length < 2) save.wpn.push(v); writeSave(save); garage(); } }
+    else if (a === 'buyw') { const w = WP[v]; if (save.money >= w.price) { save.money -= w.price; save.weapons[v] = 1; if (save.wpn.length < 2) save.wpn.push(v); writeSave(save); showModel(); garage(); } }
     else if (a === 'upw') { const w = WP[v], l = save.weapons[v]; const c = wUpCost(w, l); if (l < 3 && save.money >= c) { save.money -= c; save.weapons[v] = l + 1; writeSave(save); garage(); } }
-    else if (a === 'eq') { const i = save.wpn.indexOf(v); if (i >= 0) { if (save.wpn.length > 1) save.wpn.splice(i, 1); } else { save.wpn.push(v); if (save.wpn.length > 2) save.wpn.shift(); } writeSave(save); garage(); }
+    else if (a === 'eq') { const i = save.wpn.indexOf(v); if (i >= 0) { if (save.wpn.length > 1) save.wpn.splice(i, 1); } else { save.wpn.push(v); if (save.wpn.length > 2) save.wpn.shift(); } writeSave(save); showModel(); garage(); }
     else if (a === 'pause') pauseUI();
     else if (a === 'resume') { paused = false; const p = $('.c3pause'); if (p) p.remove(); if (race) audio.resume(); }
     else if (a === 'reset') race.respawnMe();

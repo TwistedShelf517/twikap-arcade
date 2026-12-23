@@ -4,13 +4,23 @@ import * as THREE from 'three';
 import { WEAPONS, LAPS } from './data.js';
 import { makeAudio } from './audio.js';
 import { blobTex } from './fx.js';
+import { creeFoule } from './zombies.js';
+import { monteArmes, projectile } from './armes3d.js';
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
-const CAR_R = 2.1;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapA = a => { while (a > Math.PI) a -= 6.283185; while (a < -Math.PI) a += 6.283185; return a; };
 
-// ---------- zombie (fait de blocs) ----------
+// carré de la distance entre un point et le segment a→b
+const dSeg = (px, pz, ax, az, bx, bz) => { const ex = bx - ax, ez = bz - az, u = clamp(((px - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez || 1), 0, 1), qx = ax + ex * u - px, qz = az + ez * u - pz; return qx * qx + qz * qz; };
+// points les plus proches de deux segments (plan) → [x1, z1, x2, z2]
+function proches(ax, az, bx, bz, cx, cz, dx, dz) {
+  const ux = bx - ax, uz = bz - az, vx = dx - cx, vz = dz - cz, wx = ax - cx, wz = az - cz, a = ux * ux + uz * uz, e = vx * vx + vz * vz, f = vx * wx + vz * wz, c = ux * wx + uz * wz, b = ux * vx + uz * vz, den = a * e - b * b;
+  let q = den > 1e-6 ? clamp((b * f - c * e) / den, 0, 1) : .5, t = (b * q + f) / (e || 1); if (t < 0) { t = 0; q = clamp(-c / (a || 1), 0, 1); } else if (t > 1) { t = 1; q = clamp((b - c) / (a || 1), 0, 1); }
+  return [ax + ux * q, az + uz * q, cx + vx * t, cz + vz * t];
+}
+
+// ---------- zombie de secours (fait de blocs, si le fichier des modèles manque) ----------
 function makeZombie(r) {
   const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(.28 + r() * .06, .3, .35 + r() * .1), roughness: 1 });
   const cloth = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(r(), .25, .2 + r() * .15), roughness: 1 }), pants = new THREE.MeshStandardMaterial({ color: 0x2a2a35, roughness: 1 });
@@ -29,9 +39,10 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   const R = Math.random;
   const cars = [];
   const proj = [], mines = [];
-  const zombies = [];
+  const zombies = []; let foule = null;
   let held = !!opts.hold; // multijoueur : on attend que tout le monde ait fini de charger avant le décompte
   const stable = calme(); // pas de secousses si le joueur ou son téléphone les refuse
+  let fr = 1; // part d'image à 60 par seconde : 1 à 60 Hz, 0,5 à 120 Hz (mêmes quantités de fumée et de feu partout)
   let t = 0, state = 'count', countT = 3.2, finishOrder = [], lastBeep = 4, shake = 0, endT = 0;
   const me = () => cars.find(c => c.local);
   const input = { steer: 0, gas: 0, brake: 0, hand: 0, boost: 0, fire: 0 };
@@ -60,7 +71,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     m.traverse(o => { if (o.isMesh && proc) { const mt = o.material.userData || {}; if (mt.tail) o.material = tailM; else if (tint && mt.paint && !['taxi', 'police', 'ambulance', 'garbage-truck', 'firetruck', 'delivery'].includes(p.stats.model)) { if (!tintM.has(o.material)) { const c = o.material.clone(); c.color.set(tint); tintM.set(o.material, c); } o.material = tintM.get(o.material); } } });
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.material.userData && o.material.userData.keep) return; if (!shiny.has(o.material)) { const s0 = o.material, sm = new THREE.MeshPhysicalMaterial({ map: s0.map, color: s0.color, metalness: .3, roughness: .32, clearcoat: .9, clearcoatRoughness: .12, envMapIntensity: 1.25 }); shiny.set(s0, sm); } o.material = shiny.get(o.material); } });
     const hp = proc ? src.userData.head.map(v => v * 1.8) : [.7, .9, 2.45];
-    for (const sx of [-1, 1]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(p.local ? .9 : world.night ? 2.6 : 1.2); gl.position.set(sx * hp[0], hp[1], hp[2]); g.add(gl); }
+    for (const sx of [-1, 1]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(p.local ? .9 : world.night || world.soir ? 2.6 : 1.2); gl.position.set(sx * hp[0], hp[1], hp[2]); g.add(gl); }
     const wheels = {}; m.traverse(o => { if (o.name && o.name.startsWith('wheel')) wheels[o.name.replace('wheel-', '')] = o; if (o.name === 'body') g.userData.body = o; });
     // ombre douce sous la voiture
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.2), blobMat);
@@ -68,7 +79,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     // phares
     if (world.night && p.local) { const sl = new THREE.SpotLight(0xfff2cc, 60, 70, .55, .6, 1.2); sl.position.set(0, 1.4, 1.5); sl.target.position.set(0, 0, 25); g.add(sl, sl.target); }
     let tail = { material: tailM };
-    if (!proc) { const hl = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .05), new THREE.MeshBasicMaterial({ color: world.night ? 0xfff6d0 : 0xd8d2c0 })); hl.position.set(0, .9, 2.3); g.add(hl);
+    if (!proc) { const hl = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .05), new THREE.MeshBasicMaterial({ color: world.night || world.soir ? 0xfff6d0 : 0xd8d2c0 })); hl.position.set(0, .9, 2.3); g.add(hl);
       tail = new THREE.Mesh(new THREE.BoxGeometry(1.9, .16, .05), new THREE.MeshBasicMaterial({ color: 0x550000 })); tail.position.set(0, 1, -2.3); g.add(tail); }
     // nom au-dessus des adversaires
     let tag = null;
@@ -77,10 +88,13 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       x.font = '800 34px Rubik, Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(p.name, 128, 44); x.fillStyle = p.remote ? '#67e8f9' : '#fde68a'; x.fillText(p.name, 128, 44);
       tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false, transparent: true, fog: false, color: 0xb0b0b0 })); tag.scale.set(6, 1.5, 1); tag.position.y = 4.2; g.add(tag);
     }
+    // forme de choc : la vraie taille de la voiture (avant d'y poser les armes)
+    m.updateMatrixWorld(true); const bo = new THREE.Box3().setFromObject(m), cr = Math.min(1.5, (bo.max.x - bo.min.x) * .45), av = Math.max(.1, bo.max.z - cr), ar = Math.min(-.1, bo.min.z + cr);
+    const arme = monteArmes(m, src, p.weapons.map(w => w.id), !!p.local);
     scene.add(g);
     const s0 = world.grid7[k];
     cars.push({
-      ...p, g, m, wheels, tail, tag, x: s0.x, z: s0.z, h: s0.h, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, hp: p.stats.hp, boost: p.stats.boostCap,
+      ...p, g, m, wheels, tail, tag, arme, cr, av, ar, x: s0.x, z: s0.z, h: s0.h, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, hp: p.stats.hp, boost: p.stats.boostCap,
       gear: 1, ti: s0.i, lap: 0, half: false, prog: 0, finished: false, fT: 0, kills: 0, deaths: 0, dead: 0, inv: 0, cd: 0, wi: 0, roll: 0, pitch: 0, spin: 0,
       stuck: 0, wrong: 0, aiRev: 0, aiOff: (R() - .5) * W * .3, aiT: R() * 5, burn: 0, lastHit: null, flash: 0, place: k + 1, money: 0,
       input: p.local ? input : { steer: 0, gas: 0, brake: 0, hand: 0, boost: 0, fire: 0 },
@@ -94,11 +108,26 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   function skidMark(x, z, h) { skO.position.set(x, .035, z); skO.rotation.set(0, h, 0); skO.updateMatrix(); skid.setMatrixAt(skI, skO.matrix); skI = (skI + 1) % SKN; skid.count = Math.max(skid.count, skI === 0 ? SKN : skI); skid.instanceMatrix.needsUpdate = true; }
   // ---------- zombies ----------
   { let s = 7; const zr = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-    for (const i of world.zSpots) { const z = makeZombie(zr); scene.add(z.g); zombies.push({ ...z, i, off: (zr() - .5) * (W + 6), dir: zr() < .5 ? 1 : -1, sp: .8 + zr() * .8, ph: zr() * 6, dead: 0 }); }
+    foule = creeFoule(scene, world.zSpots.length, zr); let k = 0;
+    for (const i of world.zSpots) { const z = foule ? foule.L[k++] : makeZombie(zr); if (!foule) scene.add(z.g); zombies.push(Object.assign(z, { i, off: (zr() - .5) * (W + 6), dir: zr() < .5 ? 1 : -1, sp: .8 + zr() * .8, ph: zr() * 6, dead: 0, x: 0, z: 0 })); }
   }
 
   // ---------- utilitaires ----------
   const fwd = c => [Math.sin(c.h), Math.cos(c.h)];
+  const axe = c => { const a = Math.sin(c.h), b = Math.cos(c.h); return [c.x + a * c.ar, c.z + b * c.ar, c.x + a * c.av, c.z + b * c.av]; }; // de l'arrière à l'avant
+  // vue dégagée : suit la piste de proche en proche ; dès que la ligne droite en sort, un mur la coupe. Rend le dernier point libre.
+  function degage(c, x, z) {
+    const d = Math.hypot(x - c.x, z - c.z), k = Math.max(1, Math.ceil(d / 4)); let i = c.ti, lx = c.x, lz = c.z;
+    for (let q = 1; q <= k; q++) { const px = c.x + (x - c.x) * q / k, pz = c.z + (z - c.z) * q / k, v = T.near(px, pz, i); if (Math.abs(v.off) > W / 2 + .8 || Math.abs(v.along) > 5) return { ok: false, x: lx, z: lz }; i = v.i; lx = px; lz = pz; }
+    return { ok: true, x, z };
+  }
+  // passages de la ligne d'arrivée, dans les deux sens ; sert aussi quand une explosion projette la voiture par-dessus
+  function ligne(c, i) {
+    const pi = c.ti; c.ti = i;
+    if (pi > n * .85 && i < n * .15) { if (c.half || c.lap === 0) { c.lap++; c.half = false; if (c.lap > LAPS && !c.finished) finish(c); else if (c.local && c.lap > 1) opts.onLap && opts.onLap(c.lap); } }
+    else if (pi < n * .15 && i > n * .85) { c.lap--; c.half = true; } // repoussée derrière la ligne : le tour revient dès qu'elle la repasse
+    if (i > n * .4 && i < n * .6) c.half = true;
+  }
   function placeAt(c, i, off = 0) {
     c.ti = i; c.x = T.px[i] + T.tz[i] * off; c.z = T.pz[i] - T.tx[i] * off; c.h = Math.atan2(T.tx[i], T.tz[i]); c.vx = c.vz = c.vF = c.vL = 0;
   }
@@ -118,17 +147,18 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     c.vy = 9; c.spinV = (R() - .5) * 8;
   }
   function respawn(c) {
-    const q = T.near(c.x, c.z, c.ti); placeAt(c, q.i, clamp(q.off, -W * .25, W * .25));
-    c.hp = c.stats.hp; c.dead = 0; c.inv = 2; c.g.visible = true; c.y = 0; c.vy = 0; c.g.rotation.set(0, c.h, 0);
+    const q = T.near(c.x, c.z, c.ti); c.dead = 0; c.burn = c.slip = 0; c.steer = 0; ligne(c, q.i); placeAt(c, q.i, clamp(q.off, -W * .25, W * .25));
+    c.hp = c.stats.hp; c.inv = 2; c.g.visible = true; c.y = 0; c.vy = 0; c.g.rotation.set(0, c.h, 0);
   }
   const blast = (x, z, rad, dmg, by) => {
     fx.explode(x, .8, z, rad / 6); audio.boom(.55);
     for (const c of cars) { const d = Math.hypot(c.x - x, c.z - z); if (d < rad) { damage(c, dmg * (1 - d / rad * .6), by); const k = (1 - d / rad) * 10 / c.stats.mass; c.vx += (c.x - x) / (d + .1) * k; c.vz += (c.z - z) / (d + .1) * k; } }
+    for (const q of zombies) if (!(q.dead > 0)) { const d = Math.hypot(q.x - x, q.z - z); if (d < rad) creve(q, by, (q.x - x) / (d + .1) * 12, (q.z - z) / (d + .1) * 12); }
     const m = me(); if (m) { const d = Math.hypot(m.x - x, m.z - z); if (d < 40) shake = Math.min(1, shake + (1 - d / 40) * .6); }
   };
   function targetAhead(c, range, cone) {
     const [fx_, fz_] = fwd(c); let best = null, bd = range;
-    for (const o of cars) { if (o === c || o.dead > 0 || o.finished) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d > bd || d < 1) continue; const a = Math.acos(clamp((dx * fx_ + dz * fz_) / d, -1, 1)); if (a < cone) { bd = d; best = o; } }
+    for (const o of cars) { if (o === c || o.dead > 0 || o.finished) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d > bd || d < 1) continue; const a = Math.acos(clamp((dx * fx_ + dz * fz_) / d, -1, 1)); if (a < cone && degage(c, o.x, o.z).ok) { bd = d; best = o; } }
     return best;
   }
 
@@ -138,34 +168,38 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (c.cd > 0) return;
     c.cd = def.cd * (1 - .15 * (lv - 1));
     const [fx_, fz_] = fwd(c), sx = c.x + fx_ * 2.6, sz = c.z + fz_ * 2.6, vol = c.local ? 1 : clamp(1 - Math.hypot(c.x - (me() || c).x, c.z - (me() || c).z) / 80, 0, .6);
+    // bout du canon : départ des flammes et des traçantes (les dégâts gardent leur calcul)
+    const bt = c.arme && c.arme.bout(c.wi), by_ = bt ? bt.haut : 1.1, bx_ = bt ? c.x + fx_ * bt.av + fz_ * bt.cote : sx, bz_ = bt ? c.z + fz_ * bt.av - fx_ * bt.cote : sz; if (c.arme) c.arme.tir(c.wi);
     if (w.id === 'mg') {
       const sp = (c.ai ? .07 + (1 - c.skill) * .08 : .035), a = c.h + (R() - .5) * sp, dx = Math.sin(a), dz = Math.cos(a);
-      proj.push({ k: 'bullet', x: sx, y: 1.1, z: sz, vx: dx * 230 + c.vx, vz: dz * 230 + c.vz, life: .5, dmg: def.dmg * mul, by: c });
-      fx.muzzle(sx, 1.1, sz, dx, dz, [1, .8, .35]); audio.shot('mg', vol);
+      proj.push({ k: 'bullet', x: sx, y: by_, z: sz, vx: dx * 230 + c.vx, vz: dz * 230 + c.vz, life: .5, dmg: def.dmg * mul, by: c });
+      fx.muzzle(bx_, by_, bz_, dx, dz, [1, .8, .35]); audio.shot('mg', vol);
     } else if (w.id === 'shotgun') {
-      for (let k = 0; k < 10; k++) { const a = c.h + (R() - .5) * .32, dx = Math.sin(a), dz = Math.cos(a); proj.push({ k: 'bullet', x: sx, y: 1.1, z: sz, vx: dx * 190 + c.vx, vz: dz * 190 + c.vz, life: .16, dmg: def.dmg * mul, by: c }); }
-      fx.muzzle(sx, 1.1, sz, fx_, fz_, [1, .7, .3]); fx.muzzle(sx, 1.1, sz, fx_, fz_, [1, .7, .3]); audio.shot('shotgun', vol); if (c.local) shake = Math.min(1, shake + .15);
+      for (let k = 0; k < 10; k++) { const a = c.h + (R() - .5) * .32, dx = Math.sin(a), dz = Math.cos(a); proj.push({ k: 'bullet', x: sx, y: by_, z: sz, vx: dx * 190 + c.vx, vz: dz * 190 + c.vz, life: .16, dmg: def.dmg * mul, by: c }); }
+      fx.muzzle(bx_, by_, bz_, fx_, fz_, [1, .7, .3]); fx.muzzle(bx_, by_, bz_, fx_, fz_, [1, .7, .3]); audio.shot('shotgun', vol); if (c.local) shake = Math.min(1, shake + .15);
     } else if (w.id === 'rocket' || w.id === 'homing') {
-      const mesh = new THREE.Mesh(rocketG, rocketM); scene.add(mesh);
+      const mesh = projectile(w.id) || new THREE.Mesh(rocketG, rocketM); scene.add(mesh);
       const tg = w.id === 'homing' ? targetAhead(c, 160, .9) : null;
-      proj.push({ k: w.id, x: sx, y: 1.2, z: sz, vx: fx_ * (w.id === 'homing' ? 62 : 85) + c.vx * .5, vz: fz_ * (w.id === 'homing' ? 62 : 85) + c.vz * .5, life: 3.2, dmg: def.dmg * mul, by: c, mesh, tg });
+      proj.push({ k: w.id, x: sx, y: bt ? by_ : 1.2, z: sz, vx: fx_ * (w.id === 'homing' ? 62 : 85) + c.vx * .5, vz: fz_ * (w.id === 'homing' ? 62 : 85) + c.vz * .5, life: 3.2, dmg: def.dmg * mul, by: c, mesh, tg });
       audio.shot(w.id, vol);
     } else if (w.id === 'mine') {
-      const mesh = new THREE.Group(), b = new THREE.Mesh(mineG, mineM), l = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), mineL); l.position.y = .2; mesh.add(b, l);
+      const mesh = new THREE.Group(), b = projectile('mine') || new THREE.Mesh(mineG, mineM), l = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), mineL); l.position.y = b.isMesh ? .2 : .42; mesh.add(b, l);
       const mx = c.x - fx_ * 3.2, mz = c.z - fz_ * 3.2; mesh.position.set(mx, .12, mz); scene.add(mesh);
       mines.push({ x: mx, z: mz, arm: .6, life: 40, dmg: def.dmg * mul, by: c, mesh, light: l }); audio.shot('mine', vol);
     } else if (w.id === 'oil') {
-      const mx = c.x - fx_ * 3.6, mz = c.z - fz_ * 3.6, mesh = new THREE.Mesh(oilG, oilM); mesh.position.set(mx, .045, mz); mesh.rotation.z = R() * 6; scene.add(mesh);
+      const mx = c.x - fx_ * 3.6, mz = c.z - fz_ * 3.6, mesh = new THREE.Mesh(oilG, oilM.clone()); mesh.position.set(mx, .045, mz); mesh.rotation.z = R() * 6; scene.add(mesh);
       slicks.push({ x: mx, z: mz, life: 14, mesh, by: c }); audio.shot('mine', vol * .7);
     } else if (w.id === 'laser') {
-      const tg = targetAhead(c, 95, .14), ex = tg ? tg.x : c.x + fx_ * 95, ez = tg ? tg.z : c.z + fz_ * 95;
+      const tg = targetAhead(c, 95, .14), bl = tg || degage(c, c.x + fx_ * 95, c.z + fz_ * 95), ex = bl.x, ez = bl.z;
       beam(sx, sz, ex, ez); audio.shot('rocket', vol * .8);
+      for (const z of zombies) if (!(z.dead > 0) && dSeg(z.x, z.z, sx, sz, ex, ez) < 1) creve(z, c, fx_ * 14, fz_ * 14);
       if (tg) { damage(tg, def.dmg * mul, c); fx.sparks(tg.x, 1.2, tg.z, -fx_, -fz_, 10); tg.vx += fx_ * 3; tg.vz += fz_ * 3; }
       if (c.local) shake = Math.min(1, shake + .12);
     } else if (w.id === 'flame') {
-      for (let k = 0; k < 3; k++) fx.flameJet(sx, 1.1, sz, Math.sin(c.h + (R() - .5) * .25), Math.cos(c.h + (R() - .5) * .25), c.vx, c.vz);
+      for (let k = 0; k < 3; k++) fx.flameJet(bx_, by_, bz_, Math.sin(c.h + (R() - .5) * .25), Math.cos(c.h + (R() - .5) * .25), c.vx, c.vz);
       if (c.local) { audio.flame(true); c.flaming = t; }
-      for (const o of cars) { if (o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d < 15 && (dx * fx_ + dz * fz_) / d > .9) { damage(o, def.dmg * mul * .05, c); o.burn = 1.5; } }
+      for (const o of cars) { if (o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d < 15 && !(o.dead > 0) && (dx * fx_ + dz * fz_) / d > .9 && degage(c, o.x, o.z).ok) { damage(o, def.dmg * mul * .05, c); o.burn = 1.5; } }
+      for (const z of zombies) { const dx = z.x - c.x, dz = z.z - c.z, d = Math.hypot(dx, dz); if (!(z.dead > 0) && d < 13 && (dx * fx_ + dz * fz_) / d > .9) creve(z, c, fx_ * 6, fz_ * 6); }
     }
   }
   function updProj(dt) {
@@ -175,30 +209,33 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
         const a = Math.atan2(p.vx, p.vz), want = Math.atan2(p.tg.x - p.x, p.tg.z - p.z), d = clamp(wrapA(want - a), -2.8 * dt, 2.8 * dt), sp = Math.hypot(p.vx, p.vz) + 18 * dt;
         p.vx = Math.sin(a + d) * sp; p.vz = Math.cos(a + d) * sp;
       }
-      const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt;
+      const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; p.y += (1.1 - p.y) * Math.min(1, dt * 7);
       let hit = null;
       for (const c of cars) {
         if (c === p.by || c.dead > 0) continue;
-        // distance segment–cercle
-        const ex = p.x - ox, ez = p.z - oz, l2 = ex * ex + ez * ez || 1, u = clamp(((c.x - ox) * ex + (c.z - oz) * ez) / l2, 0, 1), qx = ox + ex * u - c.x, qz = oz + ez * u - c.z;
-        if (qx * qx + qz * qz < CAR_R * CAR_R) { hit = c; break; }
+        if (Math.abs(c.x - p.x) > 12 || Math.abs(c.z - p.z) > 12) continue;
+        const v = axe(c), k = proches(ox, oz, p.x, p.z, v[0], v[1], v[2], v[3]), ra = c.cr + (p.k === 'bullet' ? .15 : .35);
+        if ((k[0] - k[2]) ** 2 + (k[1] - k[3]) ** 2 < ra * ra) { hit = c; break; }
       }
+      let zo = null; if (!hit) for (const z of zombies) if (!(z.dead > 0) && dSeg(z.x, z.z, ox, oz, p.x, p.z) < (p.k === 'bullet' ? .45 : .9)) { zo = z; break; }
+      if (zo) { const v = Math.hypot(p.vx, p.vz) || 1; creve(zo, p.by, p.vx / v * 12, p.vz / v * 12); }
       const q = T.near(p.x, p.z, p.ti == null ? -1 : p.ti); p.ti = q.i;
       const wall = Math.abs(q.off) > W / 2 + .6;
       if (p.k === 'bullet') {
-        fx.tracer(p.x, p.y, p.z, p.vx * .02, 0, p.vz * .02);
+        if (R() < fr) fx.tracer(p.x, p.y, p.z, p.vx * .02, 0, p.vz * .02);
         if (hit) { damage(hit, p.dmg, p.by); fx.sparks(p.x, 1.2, p.z, -p.vx / 230, -p.vz / 230, 4); proj.splice(i, 1); continue; }
+        if (zo) { proj.splice(i, 1); continue; }
         if (wall) { fx.sparks(p.x, 1, p.z, 0, 0, 3); proj.splice(i, 1); continue; }
       } else {
-        p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.y = Math.atan2(p.vx, p.vz); fx.trail(p.x, p.y, p.z);
-        if (hit || wall || p.life <= 0) { blast(p.x, p.z, 7, p.dmg, p.by); if (hit) damage(hit, p.dmg * .5, p.by); scene.remove(p.mesh); proj.splice(i, 1); continue; }
+        p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.y = Math.atan2(p.vx, p.vz); if (R() < fr) fx.trail(p.x, p.y, p.z);
+        if (hit || zo || wall || p.life <= 0) { blast(p.x, p.z, 7, p.dmg, p.by); if (hit) damage(hit, p.dmg * .5, p.by); scene.remove(p.mesh); proj.splice(i, 1); continue; }
       }
       if (p.life <= 0) proj.splice(i, 1);
     }
     for (let i = slicks.length - 1; i >= 0; i--) {
       const s0 = slicks[i]; s0.life -= dt; if (s0.life < 1.5) s0.mesh.material.opacity = Math.max(0, s0.life / 1.5) * .9;
       for (const c of cars) if (c.dead <= 0 && Math.hypot(c.x - s0.x, c.z - s0.z) < 3 && (c !== s0.by || s0.life < 12.5)) { if (!(c.slip > 0)) { c.slipDir = R() < .5 ? -1 : 1; if (c.local) shake = Math.min(1, shake + .2); } c.slip = 1.4; }
-      if (s0.life <= 0) { scene.remove(s0.mesh); slicks.splice(i, 1); }
+      if (s0.life <= 0) { scene.remove(s0.mesh); s0.mesh.material.dispose(); slicks.splice(i, 1); }
     }
     for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i]; b.life -= dt; b.m.material.opacity = Math.max(0, b.life / .22); if (b.life <= 0) { scene.remove(b.m); b.m.geometry.dispose(); beams.splice(i, 1); } }
     for (let i = mines.length - 1; i >= 0; i--) {
@@ -227,7 +264,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const lat = 21 * c.stats.grip * (.8 + sk * .28), vmax = kmax > .002 ? Math.sqrt(lat / kmax) : 999;
     const band = c.rubber || 1;
     I.gas = sp < vmax * band ? 1 : 0; I.brake = sp > vmax * 1.08 * band ? 1 : 0; I.hand = Math.abs(ang) > .7 && sp > 18 ? 1 : 0;
-    I.boost = c.bLock ? 0 : (kmax < .006 && sk > .25 && c.boost > c.stats.boostCap * .3 && R() < .02 + sk * .05 ? 1 : (I.boost && kmax < .008 && c.boost > 0 ? 1 : 0));
+    I.boost = c.bLock ? 0 : (kmax < .006 && sk > .25 && c.boost > c.stats.boostCap * .3 && R() < (.02 + sk * .05) * fr ? 1 : (I.boost && kmax < .008 && c.boost > 0 ? 1 : 0));
     // coincée → marche arrière
     if (state === 'race' && Math.abs(sp) < 2.5) c.stuck += dt; else c.stuck = Math.max(0, c.stuck - dt);
     if (c.stuck > 1.6) { c.aiRev = 1.1; c.stuck = 0; }
@@ -284,21 +321,18 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (vn > 0) { c.vx -= nx * vn * 1.35; c.vz -= nz * vn * 1.35; c.vx *= .965; c.vz *= .965; if (vn > 6) { fx.sparks(c.x + nx * 1.6, .8, c.z + nz * 1.6, -nx, -nz, 6 + vn | 0); if (vn > 14) damage(c, (vn - 14) * .9, null); if (c.local) { shake = Math.min(1, shake + vn / 50); audio.crash(vn / 28); } } }
     }
     // sens / progression
-    const pi = c.ti; c.ti = q.i;
-    if (pi > n * .85 && c.ti < n * .15) { if (c.half || c.lap === 0) { c.lap++; c.half = false; if (c.lap > LAPS && !c.finished) finish(c); else if (c.local && c.lap > 1) opts.onLap && opts.onLap(c.lap); } }
-    else if (pi < n * .15 && c.ti > n * .85) { c.lap--; }
-    if (c.ti > n * .4 && c.ti < n * .6) c.half = true;
+    ligne(c, q.i);
     c.prog = c.lap * T.L + T.cum[c.ti] + q.along;
     const dirDot = c.vx * T.tx[c.ti] + c.vz * T.tz[c.ti];
     c.wrong = racing && dirDot < -4 ? c.wrong + dt : 0;
     // effets
     const fast = Math.abs(vL) > 5 || (hand && spd > 10);
-    if (fast && R() < .7) { const bx = c.x - f2x * 1.6, bz = c.z - f2z * 1.6; fx.drift(bx + r2x * 1, 0, bz + r2z * 1); fx.drift(bx - r2x * 1, 0, bz - r2z * 1); }
+    if (fast && R() < .7 * fr) { const bx = c.x - f2x * 1.6, bz = c.z - f2z * 1.6; fx.drift(bx + r2x * 1, 0, bz + r2z * 1); fx.drift(bx - r2x * 1, 0, bz - r2z * 1); }
     if (fast || (I.brake && spd > 14)) { c.skD = (c.skD || 0) + spd * dt; if (c.skD > .7) { c.skD = 0; const bx = c.x - f2x * 1.5, bz = c.z - f2z * 1.5; skidMark(bx + r2x * .85, bz + r2z * .85, c.h); skidMark(bx - r2x * .85, bz - r2z * .85, c.h); } }
-    if (boosting && R() < .9) { fx.add.add(c.x - f2x * 2.6, .7, c.z - f2z * 2.6, -f2x * 8, 0, -f2z * 8, .18, 1.4, .3, .5, .7, 1, 1); }
-    if (c.hp < c.stats.hp * .35 && R() < .4) fx.smokeP(c.x + f2x * 1.6, 1.2, c.z + f2z * 1.6, .5, c.hp < c.stats.hp * .15 ? .05 : .4);
+    if (boosting && R() < .9 * fr) { fx.add.add(c.x - f2x * 2.6, .7, c.z - f2z * 2.6, -f2x * 8, 0, -f2z * 8, .18, 1.4, .3, .5, .7, 1, 1); }
+    if (c.hp < c.stats.hp * .35 && R() < .4 * fr) fx.smokeP(c.x + f2x * 1.6, 1.2, c.z + f2z * 1.6, .5, c.hp < c.stats.hp * .15 ? .05 : .4);
     if (c.stats.regen && c.dead <= 0 && c.hp < c.stats.hp) c.hp = Math.min(c.stats.hp, c.hp + c.stats.regen * dt);
-    if (c.burn > 0) { c.burn -= dt; damage(c, 6 * dt, c.lastHit); if (R() < .6) fx.flame(c.x, 1.2, c.z, .9); }
+    if (c.burn > 0) { c.burn -= dt; damage(c, 6 * dt, c.lastHit); if (R() < .6 * fr) fx.flame(c.x, 1.2, c.z, .9); }
     // visuel
     c.roll += ((-vL * .012 - c.steer * spd * .004) - c.roll) * clamp(dt * 6, 0, 1);
     c.pitch += (((gas ? -1 : 0) * .03 + (I.brake ? .05 : 0)) - c.pitch) * clamp(dt * 5, 0, 1);
@@ -314,27 +348,44 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
 
   function collide() {
     for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
-      const A = cars[a], B = cars[b]; if (A.dead > 0 || B.dead > 0) continue;
-      const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d >= CAR_R * 2 || d < .001) continue;
-      if (A.remote && B.remote) continue;
-      const nx = dx / d, nz = dz / d, pen = CAR_R * 2 - d, ma = B.remote ? A.stats.mass : A.remote ? 1e6 : A.stats.mass, mb = A.remote ? B.stats.mass : B.remote ? 1e6 : B.stats.mass, ka = mb / (ma + mb), kb = ma / (ma + mb);
+      const A = cars[a], B = cars[b]; if (A.dead > 0 || B.dead > 0 || (A.remote && B.remote)) continue;
+      const cx = B.x - A.x, cz = B.z - A.z, rr = A.cr + B.cr; if (cx * cx + cz * cz > 81) continue;
+      const P = axe(A), Q = axe(B), k = proches(P[0], P[1], P[2], P[3], Q[0], Q[1], Q[2], Q[3]);
+      let dx = k[2] - k[0], dz = k[3] - k[1], d = Math.hypot(dx, dz); if (d >= rr) continue;
+      let pen = rr - d; if (d < .01) { dx = cx; dz = cz; d = Math.hypot(cx, cz); if (d < .001) continue; } // l'une dans l'autre : on les écarte par leurs centres
+      pen = Math.min(pen, .5); const nx = dx / d, nz = dz / d, ma = B.remote ? A.stats.mass : A.remote ? 1e6 : A.stats.mass, mb = A.remote ? B.stats.mass : B.remote ? 1e6 : B.stats.mass, ka = mb / (ma + mb), kb = ma / (ma + mb);
       if (!A.remote) { A.x -= nx * pen * ka; A.z -= nz * pen * ka; } if (!B.remote) { B.x += nx * pen * kb; B.z += nz * pen * kb; }
       const rv = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz;
       if (rv < 0) { const j = -1.4 * rv / (1 / ma + 1 / mb); if (!A.remote) { A.vx -= j * nx / ma; A.vz -= j * nz / ma; } if (!B.remote) { B.vx += j * nx / mb; B.vz += j * nz / mb; }
-        if (-rv > 9) { const dm = (-rv - 9) * .8; damage(A, dm * kb * 1.4, B); damage(B, dm * ka * 1.4, A); fx.sparks(A.x + nx * CAR_R, 1, A.z + nz * CAR_R, nx, nz, 8); if (A.local || B.local) { shake = Math.min(1, shake + -rv / 40); audio.crash(-rv / 22); } } }
+        if (-rv > 9) { const dm = (-rv - 9) * .8; damage(A, dm * kb * 1.4, B); damage(B, dm * ka * 1.4, A); fx.sparks(k[0] + nx * A.cr, 1, k[1] + nz * A.cr, nx, nz, 8); if (A.local || B.local) { shake = Math.min(1, shake + -rv / 40); audio.crash(-rv / 22); } } }
     }
   }
 
+  // zombie abattu (voiture, balle, explosion, feu, laser) : les morceaux volent ; la prime ne compte que pendant la course
+  function creve(z, by, vx, vz) {
+    if (z.dead > 0) return;
+    z.dead = 9; z.kx = vx; z.kz = vz; z.g.visible = false; fx.slime(z.x, z.g.position.y, z.z);
+    const m = me(); if (m && Math.hypot(m.x - z.x, m.z - z.z) < 70) audio.splat();
+    if (by && by.local && state === 'race' && !by.finished) { by.money += 25; opts.onZombie && opts.onZombie(); }
+  }
   function updZombies(dt) {
     for (const z of zombies) {
-      if (z.dead > 0) { z.dead -= dt; if (z.dead <= 0) { z.g.visible = true; z.i = (z.i + 40 + (R() * 80 | 0)) % n; z.off = -z.dir * (W / 2 + 2); } continue; }
-      z.off += z.dir * z.sp * dt; if (Math.abs(z.off) > W / 2 + 4) z.dir = -z.dir;
-      const i = z.i, x = T.px[i] + T.tz[i] * z.off, y = 0, zz = T.pz[i] - T.tx[i] * z.off;
+      if (z.dead > 0) { z.dead -= dt; if (z.dead > 0) continue; z.g.visible = true; z.i = (z.i + 40 + (R() * 80 | 0)) % n; z.off = -z.dir * (W / 2 + 3.6); }
+      // il enjambe le muret : il ralentit et monte dessus au lieu de passer au travers
+      const i = z.i, u = clamp(1 - Math.abs(Math.abs(z.off) - W / 2 - .9) / .95, 0, 1), y = T.mur(i, z.off < 0 ? -1 : 1) * u * u * (3 - 2 * u); z.haut = u;
+      z.off += z.dir * z.sp * dt * (1 - .5 * u); if (Math.abs(z.off) > W / 2 + 4) z.dir = -Math.sign(z.off);
+      const x = T.px[i] + T.tz[i] * z.off, zz = T.pz[i] - T.tx[i] * z.off; z.x = x; z.z = zz;
       z.g.position.set(x, y, zz); z.g.rotation.y = Math.atan2(T.tz[i] * z.dir, -T.tx[i] * z.dir);
       z.ph += dt * z.sp * 5; const s = Math.sin(z.ph);
-      z.legL.rotation.x = s * .6; z.legR.rotation.x = -s * .6; z.armL.rotation.x = -.15 + s * .15; z.armR.rotation.x = -.15 - s * .15; z.head.rotation.z = Math.sin(z.ph * .5) * .25;
-      for (const c of cars) { if (c.dead > 0) continue; if (Math.hypot(c.x - x, c.z - zz) < 2.3) { z.dead = 9; z.g.visible = false; fx.slime(x, 0, zz); audio.splat(); if (c.local) { c.money += 25; opts.onZombie && opts.onZombie(); } c.vx *= .93; c.vz *= .93; break; } }
+      if (!foule) { z.legL.rotation.x = s * .6; z.legR.rotation.x = -s * .6; z.armL.rotation.x = -.15 + s * .15; z.armR.rotation.x = -.15 - s * .15; z.head.rotation.z = Math.sin(z.ph * .5) * .25; }
+      if (Math.abs(z.off) < W / 2 + .4) for (const c of cars) {
+        if (c.dead > 0 || Math.abs(c.x - x) > 6 || Math.abs(c.z - zz) > 6) continue; const v = axe(c); if (dSeg(x, zz, v[0], v[1], v[2], v[3]) > (c.cr + .35) ** 2) continue;
+        if (Math.hypot(c.vx, c.vz) > 3.5) { creve(z, c, c.vx, c.vz); c.vx *= .93; c.vz *= .93; }
+        else z.dir = (x - c.x) * T.tz[i] - (zz - c.z) * T.tx[i] > 0 ? 1 : -1; // voiture à l'arrêt : il la contourne, il n'éclate pas dessus
+        break;
+      }
     }
+    if (foule) foule.maj(dt);
   }
 
   // ---------- réseau ----------
@@ -349,8 +400,8 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     if (!c.ai || c.remote) c.hp = s.hp;
     c.input.fire = s.f; c.input.brake = s.br; c.input.boost = s.b; c.input.gas = s.gs;
     c.spin += c.vF * dt / .55; c.roll += ((-c.vL * .012) - c.roll) * clamp(dt * 6, 0, 1);
-    if (s.b && R() < .9) fx.add.add(c.x - fx_ * 2.6, .7, c.z - fz_ * 2.6, -fx_ * 8, 0, -fz_ * 8, .18, 1.4, .3, .5, .7, 1, 1);
-    if (c.hp < c.stats.hp * .35 && R() < .4) fx.smokeP(c.x + fx_ * 1.6, 1.2, c.z + fz_ * 1.6, .5, .3);
+    if (s.b && R() < .9 * fr) fx.add.add(c.x - fx_ * 2.6, .7, c.z - fz_ * 2.6, -fx_ * 8, 0, -fz_ * 8, .18, 1.4, .3, .5, .7, 1, 1);
+    if (c.hp < c.stats.hp * .35 && R() < .4 * fr) fx.smokeP(c.x + fx_ * 1.6, 1.2, c.z + fz_ * 1.6, .5, .3);
   }
   const r2 = v => Math.round(v * 100) / 100;
   function netState(c) { return { x: r2(c.x), z: r2(c.z), h: r2(c.h), vx: r2(c.vx), vz: r2(c.vz), s: r2(c.steer), hp: Math.round(c.hp), l: c.lap, i: c.ti, p: Math.round(c.prog), g: c.gear, w: c.wi, f: c.input.fire ? 1 : 0, br: c.input.brake ? 1 : 0, b: c.input.boost && c.boost > 0 ? 1 : 0, gs: c.input.gas ? 1 : 0, d: c.dead > 0 ? 1 : 0 }; }
@@ -377,12 +428,16 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   // ---------- feux de décor ----------
   function updDecor(dt) {
     const c = me(); const cx = c ? c.x : 0, cz = c ? c.z : 0;
-    for (const f of world.fires) { const d = Math.hypot(f[0] - cx, f[2] - cz); if (d > 260) continue; const rate = d < 120 ? 1 : .4;
+    for (const f of world.fires) { const d = Math.hypot(f[0] - cx, f[2] - cz); if (d > 260) continue; const rate = (d < 120 ? 1 : .4) * fr;
       if (!f[4] && R() < .9 * rate) fx.flame(f[0], f[1], f[2], f[3]); if (R() < .22 * rate) fx.smokeP(f[0], f[1] + f[3], f[2], f[3] * .9, f[4] ? .3 : .1); }
-    for (const l of world.lamps) if (R() < .03) fx.add.add(l[0], l[1], l[2], 0, 0, 0, .6, 5, 5, 1, .75, .4, .35);
-    for (const tb of world.tumble) { tb.i = (tb.i + 1) % n; const i = tb.i; tb.m.position.set(T.px[i] + T.tz[i] * tb.off, .8 + Math.abs(Math.sin(t * 3 + i)) * .6, T.pz[i] - T.tx[i] * tb.off); tb.m.rotation.x += dt * 4; }
+    for (const l of world.lamps) if (R() < .03 * fr) fx.add.add(l[0], l[1], l[2], 0, 0, 0, .6, 4.6, 4.6, 1, .72, .42, .2);
+    for (const tb of world.tumble) { // virevoltants : quelques mètres par seconde, position entre deux points du tracé
+      tb.f = ((tb.f ?? tb.i) + tb.sp * dt / 2) % n; const i = tb.f | 0, j = (i + 1) % n, k = tb.f - i, x = T.px[i] + (T.px[j] - T.px[i]) * k, z = T.pz[i] + (T.pz[j] - T.pz[i]) * k;
+      tb.m.position.set(x + T.tz[i] * tb.off, .8 + Math.abs(Math.sin(t * 2.2 + tb.off)) * .6, z - T.tx[i] * tb.off); tb.m.rotation.x += dt * tb.sp / .8; }
+    if (world.anime) world.anime(dt, t, cx, cz, fx);
     const m = world.map;
     if (c && (m.ash || m.embers || m.dust || m.mist)) for (let k = 0; k < (m.mist ? 1 : 3); k++) {
+      if (R() > fr) continue;
       const x = cx + (R() - .5) * 90, z = cz + (R() - .5) * 90;
       if (m.ash) fx.smoke.add(x, 14 + R() * 10, z, (R() - .5) * 2, -1.5, (R() - .5) * 2, 6, .35, .35, .75, .72, .7, .7);
       if (m.embers) fx.spark.add(x, R() * 6, z, (R() - .5) * 2, 2 + R() * 3, (R() - .5) * 2, 3, .3, .1, 1, .5, .15, 1, -.2, .2);
@@ -393,6 +448,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
 
   // ---------- boucle ----------
   function step(dt) {
+    fr = dt * 60;
     if (!held) t += dt;
     if (state === 'count' && !held) {
       countT -= dt; const s = Math.ceil(countT);
@@ -407,7 +463,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (c.dead > 0) {
         c.dead -= dt; c.vy -= 22 * dt; c.y = Math.max(0, (c.y || 0) + c.vy * dt); c.x += c.vx * dt * .5; c.z += c.vz * dt * .5;
         if (c.dead < 1.2) c.g.visible = (t * 10 | 0) % 2 === 0;
-        if (R() < .6) fx.flame(c.x, (c.y || 0) + .8, c.z, 1.2);
+        if (R() < .6 * fr) fx.flame(c.x, (c.y || 0) + .8, c.z, 1.2);
         if (c.dead <= 0) respawn(c);
         continue;
       }
@@ -428,6 +484,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       if (c.dead > 0) { c.g.rotation.y += (c.spinV || 0) * dt; c.g.rotation.z += 3 * dt; }
       else { c.g.rotation.set(0, c.h, 0); c.m.rotation.set(c.pitch, 0, c.roll); }
       if (c.inv > 0 && c.dead <= 0) c.g.visible = (t * 12 | 0) % 2 === 0; else if (c.dead <= 0) c.g.visible = true;
+      if (c.arme) c.arme.maj(dt, c.wi);
       const w = c.wheels; for (const k in w) { w[k].rotation.x = c.spin; if (k.startsWith('front')) w[k].rotation.y = -c.steer * .45; }
       c.tail.material.color.setHex(c.input.brake ? 0xff2020 : 0x550000);
     }
