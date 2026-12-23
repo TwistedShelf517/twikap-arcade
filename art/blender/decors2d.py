@@ -219,13 +219,13 @@ def valentin(): # soir rose
     nappage('#ffb3cf', '#e0417f', '#3a0528', .85, 0, [f_plein(t_coeur, '#ffffff', '#ffe3ec'), f_plein(t_coeur, '#ff2f5d', '#c40f3d'), f_verm('#ffffff'), f_plein(t_coeur, '#ffd34d', '#f7a81b')], 17, (5.6, 7.4)); fin()
     P = [f_plein(t_petale, '#ffd0de', '#ff6f9f'), f_plein(t_petale, '#ff8fb3', '#e02a63')]; tuile('n1', P, 14, 7, 10, .7, .95, sd=2); tuile('n2', [f_plein(t_coeur, '#ff86ab', '#ff2f6d'), P[0], f_plein(t_coeur, '#ffe0ea', '#ff9dbd')], 7, 13, 19, .75, .95, .7, sd=3); tuile('n3', [f_plein(t_coeur, '#ff9dbd', '#ff3b74')], 3, 24, 34, .30, .5, .85, sd=6)
 def printemps(): # matin clair, arc-en-ciel
-    im = ciel([(0, '#0b3a73'), (.22, '#1668ad'), (.42, '#2f9bd8'), (.56, '#8ad8ea'), (.64, '#fff0bd'), (1, '#fff0bd')]); im = arc(im, .5, .66, 520, 96, .50); im = soleil(im, .84, .105, 50, '#ffe873', '#ffd95a', .75, 2.6)
+    im = ciel([(0, '#0b3a73'), (.22, '#1668ad'), (.42, '#2f9bd8'), (.56, '#8ad8ea'), (.64, '#fff0bd'), (1, '#fff0bd')]); im = arc(im, .5, .66, 520, 96, .50); im = soleil(im, .84, .105, 50, '#fff3b8', '#ffd95a', .75, 2.6)
     for a in ((0, .16, .215, .66, 1), (1, .78, .325, .74, 1), (2, .10, .430, .44, 1), (0, .92, .500, .46, .95)): im = nuage(im, *a[:4], '#ffffff', '#7fb6e6', a[4])
     im = collines(im, .628, 70, 5, '#8fd66a', '#3f9e57'); im = collines(im, .655, 50, 9, '#6cc257', '#2f8a4a'); im = scene(im, .4, .80, '#0d3b3a', 1); garde(im, 'fond', 80)
     gazon([f_fleur2('#ffffff', '#dfe9ff', '#ffc531'), f_fleur2('#ff9cc4', '#ff5f9d', '#ffe27a'), f_fleur2('#ffe066', '#ffb020', '#f0711c'), f_fleur2('#c3a8ff', '#8d63f2', '#ffe27a')]); fin()
     P = [f_plein(t_petale, '#fff0f6', '#ff9cc4'), f_plein(t_petale, '#ffffff', '#ffc9dd')]; tuile('n1', P, 14, 7, 10, .75, 1, sd=2); tuile('n2', P, 7, 12, 17, .75, .95, sd=5); tuile('n3', P, 3, 22, 30, .32, .5, sd=6)
 def paques(): # ciel lilas et nuages pastel
-    im = ciel([(0, '#2f2170'), (.22, '#5a43b0'), (.42, '#9a7be0'), (.55, '#f3b3dc'), (.64, '#ffe6bd'), (1, '#ffe6bd')]); im = soleil(im, .20, .115, 48, '#ffe58a', '#ffc27a', .7, 2.8)
+    im = ciel([(0, '#2f2170'), (.22, '#5a43b0'), (.42, '#9a7be0'), (.55, '#f3b3dc'), (.64, '#ffe6bd'), (1, '#ffe6bd')]); im = soleil(im, .20, .115, 48, '#fff0c2', '#ffc27a', .7, 2.8)
     for a in ((1, .74, .190, .74, 1), (0, .14, .300, .62, 1), (2, .84, .400, .48, 1), (1, .18, .480, .56, .95)): im = nuage(im, *a[:4], '#ffffff', '#a98be6', a[4])
     im = collines(im, .628, 70, 5, '#b7dd7a', '#6fae62'); im = collines(im, .655, 50, 9, '#94cb68', '#559a55'); im = scene(im, .4, .80, '#2b1f5c', 1); garde(im, 'fond', 80)
     nappage('#a5663a', '#4d2413', '#180a10', .75, 0, [f_verm(h) for h in ('#ff9cc4', '#8fe3f2', '#ffe27a', '#b9f0a0', '#c9b3ff', '#ffffff')], 26, (4.4, 5.6)); fin()

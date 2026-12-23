@@ -18,21 +18,21 @@ export function themeDe(j, moi, tz) {
   return ['printemps', 'ete', 'automne', 'hiver'][(s + (SUD.test(tz || '') ? 2 : 0)) % 4];
 }
 // sans réseau : v = ce qui vole (images ou couleurs de confettis), m = comment, n = combien, s = petit objet de l'écran de lancement ; o = les deux objets de la machine TwikapMaster
-// h : ce qui arrive au-dessus du logo au lancement, puis passe dans le ciel de temps en temps (6 images côte à côte, art/blender/decors_vol.py)
+// h : largeur / hauteur de vol.webp, ce qui arrive au-dessus du logo au lancement puis passe dans le ciel (traîneau, sorcière, avion… : 6 images côte à côte, art/blender/decors_vol.py)
 // d : grand décor (v = version des images, à augmenter si elles changent) ; u = couleurs de l'appli : fond, cartes, appuyé, bouton, texte du bouton, accent ; w = parts de la roue ; a = arche de la machine
 const T = {
-  noel: { n: 11, m: 'tombe', v: ['flocon'], o: ['sapin', 'cadeau'], s: 'bonnet', h: 'traineau', d: { v: 1, a: '#1f8a4d', u: ['#0b1a45', '#142a63', '#24468f', '#d3203a', '#ffffff', '#ffd166'], w: ['#d11f38', '#137a41', '#f0a91b', '#8e1230', '#1c7ed6'] } },
-  nouvelan: { n: 16, m: 'tombe', v: ['#ffd45e', '#ffffff', '#ff7eb6', '#7fc8ff'], o: ['etoile2', 'etoile'], s: 'etoile2', d: { v: 1, a: '#3f33a8', u: ['#0a0a24', '#1b1646', '#3a2a7c', '#e0a51b', '#2a1600', '#ffe08a'], w: ['#d9971a', '#2b2a8a', '#d63a7a', '#1a1450', '#1c8fc9'] } },
-  valentin: { n: 10, m: 'tombe', v: ['coeur', 'coeur2'], o: ['coeur', 'coeur2'], s: 'coeur', d: { v: 1, a: '#c42a68', u: ['#3a0d33', '#5d1a4d', '#8c2a6b', '#e8326e', '#ffffff', '#ffc2d6'], w: ['#e8326e', '#a3216b', '#f0719b', '#6b1040', '#e0912a'] } },
-  paques: { n: 10, m: 'tombe', v: ['oeuf', 'fleur', 'oeuf2'], o: ['oeuf', 'oeuf2'], s: 'oeuf', d: { v: 1, a: '#7a52d0', u: ['#2b1f5c', '#43328a', '#6a4fbf', '#f0568f', '#ffffff', '#ffe08a'], w: ['#ee6fa3', '#6a4fd0', '#e8a01b', '#432a9a', '#27a3b8'] } },
-  halloween: { n: 7, m: 'vole', v: ['chauve'], o: ['citrouille', 'fantome'], s: 'chauve', d: { v: 1, a: '#5a24a8', u: ['#170a2b', '#2b1450', '#47207f', '#ff7a1a', '#2a0f00', '#ffb14a'], w: ['#f06a10', '#6a2fc0', '#5aa314', '#2f1259', '#cf3575'] } },
-  printemps: { n: 10, m: 'tombe', v: ['fleur', 'fleur', 'papillon'], o: ['papillon', 'fleur'], s: 'fleur', d: { v: 1, a: '#2f9a4f', u: ['#0d3b3a', '#14564f', '#1f7d6c', '#e8568e', '#ffffff', '#ffe27a'], w: ['#e8649a', '#3fa64b', '#e0a01b', '#14665a', '#3a8fd8'] } },
-  ete: { n: 6, m: 'monte', v: ['ballon', 'soleil', 'glace'], o: ['glace', 'soleil'], s: 'soleil', d: { v: 1, a: '#1593b0', u: ['#0b2e4f', '#0f4a73', '#1877a5', '#f2583a', '#ffffff', '#ffd75e'], w: ['#f2603f', '#129bb0', '#e89f22', '#0d5c8a', '#d63f82'] } },
-  automne: { n: 11, m: 'tombe', v: ['feuille', 'feuille2'], o: ['champignon', 'feuille'], s: 'feuille', d: { v: 1, a: '#a8481c', u: ['#3a1a12', '#5a2a18', '#8a4322', '#d9661a', '#ffffff', '#ffd36b'], w: ['#d9691a', '#a83218', '#d99a1e', '#6b2a12', '#76872a'] } },
-  hiver: { n: 11, m: 'tombe', v: ['flocon'], o: ['bonhomme', 'flocon'], s: 'flocon', d: { v: 1, a: '#2f7fd0', u: ['#101f4d', '#1d3272', '#34519f', '#1f86d8', '#ffffff', '#bfe6ff'], w: ['#2f7fe0', '#0f93ae', '#7c5fe0', '#16418f', '#d64f78'] } },
-  joueur: { n: 16, m: 'tombe', v: ['#ff3d94', '#22d3ee', '#ffd43b', '#4ade80', '#a78bfa'], b: ['ballon'], o: ['gateau1', 'cadeau'], s: 'ballon', d: { v: 1, a: '#8a2fd0', u: ['#22104f', '#3b1a7a', '#5f2bb0', '#f02a85', '#ffffff', '#ffe066'], w: ['#f03a8c', '#1fa5c4', '#e0a51b', '#5a22b0', '#2aa85c'] } },
-  appli: { n: 16, m: 'tombe', v: ['#ff2eaa', '#00e5ff', '#ffffff'], b: ['ballon'], o: ['gateau2', 'cadeau2'], s: 'cadeau2', d: { v: 1, a: '#2a3fd0', u: ['#0a0b2a', '#161a52', '#2a2f8c', '#ee1f9a', '#ffffff', '#8ff2ff'], w: ['#ee2a9c', '#0098bd', '#6a4dff', '#1c2080', '#12a08a'] } },
-  deux: { n: 20, m: 'tombe', v: ['#ffd43b', '#ff2eaa', '#00e5ff', '#ffffff'], b: ['ballon', 'ballon'], o: ['gateau1', 'gateau2'], s: 'cadeau2', d: { v: 1, a: '#6a2fd0', u: ['#1b0b3f', '#36176b', '#5a27a3', '#ee1f9a', '#ffffff', '#ffe066'], w: ['#d9a022', '#ee2a9c', '#0098bd', '#45209a', '#8455f0'] } },
+  noel: { n: 11, m: 'tombe', v: ['flocon'], o: ['sapin', 'cadeau'], s: 'bonnet', h: 2, d: { v: 1, a: '#1f8a4d', u: ['#0b1a45', '#142a63', '#24468f', '#d3203a', '#ffffff', '#ffd166'], w: ['#d11f38', '#137a41', '#f0a91b', '#8e1230', '#1c7ed6'] } },
+  nouvelan: { n: 16, m: 'tombe', v: ['#ffd45e', '#ffffff', '#ff7eb6', '#7fc8ff'], o: ['etoile2', 'etoile'], s: 'etoile2', h: 1.7, d: { v: 1, a: '#3f33a8', u: ['#0a0a24', '#1b1646', '#3a2a7c', '#e0a51b', '#2a1600', '#ffe08a'], w: ['#d9971a', '#2b2a8a', '#d63a7a', '#1a1450', '#1c8fc9'] } },
+  valentin: { n: 10, m: 'tombe', v: ['coeur', 'coeur2'], o: ['coeur', 'coeur2'], s: 'coeur', h: 1.6, d: { v: 1, a: '#c42a68', u: ['#3a0d33', '#5d1a4d', '#8c2a6b', '#e8326e', '#ffffff', '#ffc2d6'], w: ['#e8326e', '#a3216b', '#f0719b', '#6b1040', '#e0912a'] } },
+  paques: { n: 10, m: 'tombe', v: ['oeuf', 'fleur', 'oeuf2'], o: ['oeuf', 'oeuf2'], s: 'oeuf', h: .74, d: { v: 1, a: '#7a52d0', u: ['#2b1f5c', '#43328a', '#6a4fbf', '#f0568f', '#ffffff', '#ffe08a'], w: ['#ee6fa3', '#6a4fd0', '#e8a01b', '#432a9a', '#27a3b8'] } },
+  halloween: { n: 7, m: 'vole', v: ['chauve'], o: ['citrouille', 'fantome'], s: 'chauve', h: 1.55, d: { v: 1, a: '#5a24a8', u: ['#170a2b', '#2b1450', '#47207f', '#ff7a1a', '#2a0f00', '#ffb14a'], w: ['#f06a10', '#6a2fc0', '#5aa314', '#2f1259', '#cf3575'] } },
+  printemps: { n: 10, m: 'tombe', v: ['fleur', 'fleur', 'papillon'], o: ['papillon', 'fleur'], s: 'fleur', h: 1.4, d: { v: 1, a: '#2f9a4f', u: ['#0d3b3a', '#14564f', '#1f7d6c', '#e8568e', '#ffffff', '#ffe27a'], w: ['#e8649a', '#3fa64b', '#e0a01b', '#14665a', '#3a8fd8'] } },
+  ete: { n: 6, m: 'monte', v: ['ballon', 'soleil', 'glace'], o: ['glace', 'soleil'], s: 'soleil', h: 3, d: { v: 1, a: '#1593b0', u: ['#0b2e4f', '#0f4a73', '#1877a5', '#f2583a', '#ffffff', '#ffd75e'], w: ['#f2603f', '#129bb0', '#e89f22', '#0d5c8a', '#d63f82'] } },
+  automne: { n: 11, m: 'tombe', v: ['feuille', 'feuille2'], o: ['champignon', 'feuille'], s: 'feuille', h: 1.4, d: { v: 1, a: '#a8481c', u: ['#3a1a12', '#5a2a18', '#8a4322', '#d9661a', '#ffffff', '#ffd36b'], w: ['#d9691a', '#a83218', '#d99a1e', '#6b2a12', '#76872a'] } },
+  hiver: { n: 11, m: 'tombe', v: ['flocon'], o: ['bonhomme', 'flocon'], s: 'flocon', h: 1.3, d: { v: 1, a: '#2f7fd0', u: ['#101f4d', '#1d3272', '#34519f', '#1f86d8', '#ffffff', '#bfe6ff'], w: ['#2f7fe0', '#0f93ae', '#7c5fe0', '#16418f', '#d64f78'] } },
+  joueur: { n: 16, m: 'tombe', v: ['#ff3d94', '#22d3ee', '#ffd43b', '#4ade80', '#a78bfa'], b: ['ballon'], o: ['gateau1', 'cadeau'], s: 'ballon', h: .72, d: { v: 1, a: '#8a2fd0', u: ['#22104f', '#3b1a7a', '#5f2bb0', '#f02a85', '#ffffff', '#ffe066'], w: ['#f03a8c', '#1fa5c4', '#e0a51b', '#5a22b0', '#2aa85c'] } },
+  appli: { n: 16, m: 'tombe', v: ['#ff2eaa', '#00e5ff', '#ffffff'], b: ['ballon'], o: ['gateau2', 'cadeau2'], s: 'cadeau2', h: 1.6, d: { v: 1, a: '#2a3fd0', u: ['#0a0b2a', '#161a52', '#2a2f8c', '#ee1f9a', '#ffffff', '#8ff2ff'], w: ['#ee2a9c', '#0098bd', '#6a4dff', '#1c2080', '#12a08a'] } },
+  deux: { n: 20, m: 'tombe', v: ['#ffd43b', '#ff2eaa', '#00e5ff', '#ffffff'], b: ['ballon', 'ballon'], o: ['gateau1', 'gateau2'], s: 'cadeau2', h: .72, d: { v: 1, a: '#6a2fd0', u: ['#1b0b3f', '#36176b', '#5a27a3', '#ee1f9a', '#ffffff', '#ffe066'], w: ['#d9a022', '#ee2a9c', '#0098bd', '#45209a', '#8455f0'] } },
 };
 export const NOMS = Object.keys(T), decor = k => T[k]; // decor : pour le site (site-src/page/page.js)
 const U = k => 'ui/fetes/' + k + '.webp', IMG = (k, c) => '<img class="' + c + '" src="' + U(k) + '" alt="" draggable="false">';
@@ -43,7 +43,7 @@ export function feteMake(c) {
     return '<div class="fvol" aria-hidden="true">' + Array.from({ length: G.n }, (_, i) => un(G.v[i % G.v.length], G.m, i, G.n)).join('') + (G.b || []).flatMap((b, k) => [0, 1, 2].map(i => un(b, 'monte', i, 3))).join('') + '</div>'; };
   // ----- grand décor : images de site/fetes/<thème>, téléchargées une fois puis gardées sur le téléphone (comme les villages) -----
   const H = document.documentElement, SITE = location.hostname.endsWith('github.io') ? new URL('../fetes/', location.href).href : 'https://twistedshelf517.github.io/twikap-arcade/fetes/';
-  const N = ['fond', 'haut', 'carte', 'barre', 'roue', 'n1', 'n2', 'n3'], C = ['--u0', '--u3', '--u2', '--u1', '--u1t', '--u4']; let pack = '', urls = [];
+  const N = ['fond', 'haut', 'carte', 'barre', 'roue', 'n1', 'n2', 'n3', 'vol'], C = ['--u0', '--u3', '--u2', '--u1', '--u1t', '--u4']; let pack = '', urls = [];
   async function image(k, n, v) {
     const u = SITE + k + '/' + n + '.webp?' + v; let c = null, r = null; try { c = await caches.open('fetes'); r = await c.match(u); } catch (e) {}
     if (!r) { r = await fetch(u); if (!r.ok) throw new Error('décor ' + r.status); if (c) c.put(u, r.clone()).catch(() => {}); }
@@ -59,15 +59,15 @@ export function feteMake(c) {
       try { const o = await caches.open('fetes'); for (const q of await o.keys()) if (!q.url.includes('/fetes/' + k + '/')) o.delete(q); } catch (e) {} // les images des autres thèmes ne prennent pas de place
     } catch (e) { if (pack === k) range(); } // pas de réseau : l'appli reste normale, on réessaie à la prochaine ouverture
   }
-  const vole = (k, cl, st) => '<div class="' + cl + '" aria-hidden="true" style="--vol:url(' + U(k) + ');' + (st || '') + '"><div class="ftl"></div><div class="fvl"><i></i></div></div>';
-  const neige = () => '<div class="ffd" aria-hidden="true"></div>' + (G.h ? vole(G.h, 'fsky') : '') + '<div class="fpl" aria-hidden="true"><i></i><i></i><i></i></div>';
+  const vole = (cl, st) => '<div class="' + cl + '" aria-hidden="true" style="--ra:' + G.h + ';--k:' + ((G.h / 2) ** .7).toFixed(2) + ';' + (st || '') + '"><div class="ftl"></div><div class="fvl"><i></i></div></div>';
+  const neige = () => '<div class="ffd" aria-hidden="true"></div>' + vole('fsky') + '<div class="fpl" aria-hidden="true"><i></i><i></i><i></i></div>';
   // au lancement : il arrive au-dessus du logo, y reste, puis repart quand l'appli s'ouvre (sans la faire attendre)
   let parti = false;
   function lance() {
-    const s = document.getElementById('splash'), l = s && s.querySelector('img'); if (parti || !G || !G.h || !l || s.classList.contains('hide') || matchMedia('(prefers-reduced-motion:reduce)').matches) return; parti = true; window.__vol = performance.now() + 1700; // l'écran de lancement attend son arrivée (3 s au plus en tout, voir endSplash)
-    const h = G.h, im = new Image(); im.src = U(h); Promise.all([im.decode(), l.complete || new Promise(r => { l.onload = l.onerror = r; })]).then(() => {
-      const r = l.getBoundingClientRect(), w = Math.min(innerWidth * .92, 440); if (!r.width) return;
-      document.body.insertAdjacentHTML('beforeend', vole(h, 'fvs', 'width:' + w + 'px;left:' + (r.left + r.width / 2 - w / 2) + 'px;top:' + (r.top + r.height * .03 - w * .5 * .83) + 'px')); const e = document.body.lastElementChild, t = performance.now();
+    const s = document.getElementById('splash'), l = s && s.querySelector('img'); if (parti || !l || s.classList.contains('hide') || matchMedia('(prefers-reduced-motion:reduce)').matches) return; parti = true; window.__vol = performance.now() + 1500; // l'écran de lancement attend son arrivée (3 s au plus en tout, voir endSplash)
+    const a = G.h, im = new Image(); im.src = urls[N.indexOf('vol')]; Promise.all([im.decode(), l.complete || new Promise(r => { l.onload = l.onerror = r; })]).then(() => {
+      const r = l.getBoundingClientRect(), w = Math.min(innerWidth * .92, 440) * Math.min(1, (a / 2) ** .8); if (!r.width) return;
+      document.body.insertAdjacentHTML('beforeend', vole('fvs', 'width:' + w + 'px;left:' + (r.left + r.width / 2 - w / 2) + 'px;top:' + Math.max(8, r.top + r.height * .03 - w / a * (a > 1.9 ? .83 : .93)) + 'px')); const e = document.body.lastElementChild, t = performance.now();
       const iv = setInterval(() => { const q = document.getElementById('splash'); if (performance.now() - t > 1350 && (!q || q.classList.contains('hide'))) { clearInterval(iv); e.classList.add('va'); setTimeout(() => e.remove(), 1200); } }, 100);
     }).catch(() => {});
   }
@@ -76,8 +76,7 @@ export function feteMake(c) {
     const av = document.getElementById('appv'), sc = document.getElementById(big ? 'screen' : 'launcher'), sp = document.querySelector('#splash img');
     if (av) av.insertAdjacentHTML('afterbegin', big ? neige() + '<div class="fht" aria-hidden="true"></div>' : vol());
     if (sc) sc.insertAdjacentHTML('afterbegin', big ? neige() : vol());
-    if (sp && big) document.getElementById('splash').insertAdjacentHTML('afterbegin', neige()); else if (sp && !G.h) sp.insertAdjacentHTML('afterend', IMG(G.s, 'fspl'));
-    lance();
+    if (sp && big) { document.getElementById('splash').insertAdjacentHTML('afterbegin', neige()); lance(); } else if (sp) sp.insertAdjacentHTML('afterend', IMG(G.s, 'fspl'));
   };
   function maj() {
     const d = new Date(), j = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); let tz = '', essai = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} try { essai = sessionStorage.getItem('twk_fete') || ''; } catch (e) {}

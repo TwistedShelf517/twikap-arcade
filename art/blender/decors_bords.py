@@ -42,7 +42,7 @@ def grille(f, nu, nv): V = [f(i / nu, j / nv) for j in range(nv + 1) for i in ra
 def boulef(ex=1, ey=1, ez=1, o=(0, 0, 0)): return lambda u, v: (o[0] + ex * math.sin(math.pi * (.002 + .996 * v)) * math.cos(6.2832 * u), o[1] + ey * math.sin(math.pi * (.002 + .996 * v)) * math.sin(6.2832 * u), o[2] + ez * math.cos(math.pi * (.002 + .996 * v)))
 def f_fleur(c, k='#ffd34d'): return multi([(*grille(boulef(.46, .20, .46, (.56 * math.cos(a), 0, .56 * math.sin(a))), 16, 10), c, dict(r=.45)) for a in (i * 1.2566 + .3 for i in range(5))] + [(*grille(boulef(.30, .30, .30, (0, -.16, 0)), 16, 10), k, dict(r=.4))])
 def f_coeur(c):
-    def f(u, v): t = 6.2832 * u; q = math.sin(math.pi * (.001 + .998 * v)) ** .55; return (q * .062 * 16 * math.sin(t) ** 3, -.48 * math.cos(math.pi * v), q * .062 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)))
+    def f(u, v): t = 6.2832 * u; q = math.sin(math.pi * (1e-6 + (1 - 2e-6) * v)) ** .55; return (q * .062 * 16 * math.sin(t) ** 3, -.48 * math.cos(math.pi * v), q * .062 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)))
     return multi([(*grille(f, 48, 14), c, dict(r=.2, coat=1))])
 def f_citr():
     def f(u, v): t = 6.2832 * u; p = math.pi * (.002 + .996 * v); r = 1.02 * math.sin(p) * (1 - .16 * abs(math.sin(5 * t)) ** .6); return (r * math.cos(t), r * math.sin(t), .80 * math.cos(p) * (1 - .14 * math.exp(-(p / .35) ** 2)))

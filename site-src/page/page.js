@@ -28,9 +28,9 @@ const vibre = m => { if (touche && navigator.vibrate) navigator.vibrate(m); };
 {
   const d = new Date(), q = new URLSearchParams(location.search).get('fete'), deux = n => String(n).padStart(2, '0'), k = q ? q : themeDe(d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate()), '', Intl.DateTimeFormat().resolvedOptions().timeZone), t = NOMS.includes(k) && decor(k), H = document.documentElement, abs = u => new URL(u, location.href).href;
   if (t) {
-    const [u0, u3, u2, u1, u1t, u4] = t.d.u; Object.entries({ u0, u1, u2, u3, u4, u1t }).forEach(([n, c]) => H.style.setProperty('--' + n, c)); for (const n of ['fond', 'haut', 'barre', 'n1', 'n2', 'n3']) H.style.setProperty('--f-' + n, 'url(' + abs('fetes/' + k + '/' + n + '.webp?' + t.d.v) + ')');
+    const [u0, u3, u2, u1, u1t, u4] = t.d.u; Object.entries({ u0, u1, u2, u3, u4, u1t }).forEach(([n, c]) => H.style.setProperty('--' + n, c)); for (const n of ['fond', 'haut', 'barre', 'n1', 'n2', 'n3', 'vol']) H.style.setProperty('--f-' + n, 'url(' + abs('fetes/' + k + '/' + n + '.webp?' + t.d.v) + ')');
     window.__fonds = { rose: [u1, u0, .5], prune: [u0, '#000000', .6], jaune: [u4, u0, .42] }; H.classList.add('fe'); document.querySelector('meta[name=theme-color]').content = u0;
-    $('machine').insertAdjacentHTML('afterbegin', '<div class="ffd" aria-hidden="true"></div>' + (t.h && !sobre ? '<div class="fsky" aria-hidden="true" style="--vol:url(' + abs('play/ui/fetes/' + t.h + '.webp') + ');--tr:url(' + abs('play/ui/fetes/trainee.webp') + ')"><div class="ftl"></div><div class="fvl"><i></i></div></div>' : '')); document.body.insertAdjacentHTML('beforeend', '<div class="fpl" aria-hidden="true"><i></i><i></i><i></i></div>');
+    $('machine').insertAdjacentHTML('afterbegin', '<div class="ffd" aria-hidden="true"></div>' + (!sobre ? '<div class="fsky" aria-hidden="true" style="--ra:' + t.h + ';--k:' + (t.h / 2) ** .7 + ';--tr:url(' + abs('play/ui/fetes/trainee.webp') + ')"><div class="ftl"></div><div class="fvl"><i></i></div></div>' : '')); document.body.insertAdjacentHTML('beforeend', '<div class="fpl" aria-hidden="true"><i></i><i></i><i></i></div>');
   }
 }
 
