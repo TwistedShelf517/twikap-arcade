@@ -10,7 +10,7 @@ const borne = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (
 const FONDS = { rose: ['#ff2eaa', '#7d0050', .5], prune: ['#2b0636', '#0b000f', .62], jaune: ['#ffd60a', '#9a4a00', .5] };
 // ry : angle de départ ; prise : hauteur de la pince au-dessus du sommet ; g : taille de la pince ; m : marge autour du jouet
 const JOUETS = {
-  voiture: { f: 'g-voiture', ry: -.68, prise: -.2, g: .66, haut: .62, m: 1 }, tong: { f: 'g-tong', ry: -.12, prise: -.24, g: .78 }, ile: { f: 'g-ile', ry: .35, prise: -.24, g: .74, vol: .34 },
+  voiture: { f: 'g-voiture', ry: innerHeight > innerWidth ? -.44 : -.68, prise: -.2, g: .66, haut: .55, m: 1 }, tong: { f: 'g-tong', ry: -.12, prise: -.24, g: .78 }, ile: { f: 'g-ile', ry: .35, prise: -.24, g: .74, vol: .34 },
   heros: { f: 'g-heros', ry: 0, prise: -.24, g: .74, m: .86 }, cochon: { f: 'g-cochon', ry: .22, prise: -.2, g: .6, boite: 'corps', fente: [.076, .007] },
 };
 
@@ -128,13 +128,14 @@ export async function grands({ sobre, leger, secoue, dossier = 'm/' }) {
   { const b = document.getElementById('kofi'), v = V.find(q => q.id === 'cochon'); if (b && v) for (const n of ['pointerenter', 'focus']) b.addEventListener(n, () => { v.lacher = true; v.repos = 0; reveille(); }); }
 
   new ResizeObserver(() => { for (const v of V) if (v.W && (v.sec.clientWidth !== v.W || v.vu)) taille(v); reveille(); }).observe(document.documentElement);
+  const places = new ResizeObserver(() => { for (const v of V) if (v.W && v.vu && v.id !== 'noms') taille(v); reveille(); }); V.forEach(v => places.observe(v.el));
   const vue = new IntersectionObserver(l => { for (const o of l) { const v = V.find(q => q.sec === o.target); v.vu = o.isIntersecting; if (v.vu && v.W) taille(v); } reveille(); }); V.forEach(v => vue.observe(v.sec));
   const noms = V.find(v => v.id === 'noms');
   return {
     V, touche,
     ici(sec) { const i = V.findIndex(v => v.sec === sec), v = V[i]; if (v && v.id !== 'noms' && !v.etat && v.veut !== v.id) { v.veut = v.id; amene(v); } const s = V[i < 0 ? 0 : i + 1]; if (s) prend(s.id === 'noms' ? 'snake' : s.id).catch(() => { }); },
     nom(id, a) { // le petit jouet du nom visité
-      const v = noms; if (!v) return; v.veut = id; if (!id) { v.etat = 0; v.c2.clearRect(0, 0, v.w || 0, v.hh || 0); return; } const S = v.sec.getBoundingClientRect(), r = a.getBoundingClientRect(), h = parseFloat(getComputedStyle(a).fontSize), t = innerHeight > innerWidth ? Math.min(h * 2.3, S.width * .36) : h * 1.35; Object.assign(v.el.style, { width: t + 'px', height: t + 'px', left: (innerHeight > innerWidth ? S.width - t * 1.12 : r.left - S.left + r.width / 2 - t / 2) + 'px', top: r.top - S.top + h * .74 - t + 'px' }); v.etat = 0; amene(v, id);
+      const v = noms; if (!v) return; v.veut = id; if (!id) { v.etat = 0; v.c2.clearRect(0, 0, v.w || 0, v.hh || 0); return; } const S = v.sec.getBoundingClientRect(), r = a.getBoundingClientRect(), h = parseFloat(getComputedStyle(a).fontSize), debout = innerHeight > innerWidth, t = debout ? Math.min(h * 1.9, S.width * .3) : h * 1.3; Object.assign(v.el.style, { width: t + 'px', height: t + 'px', left: (debout ? S.width - t * 1.04 : Math.min(S.width - t * 1.05, r.right - S.left - t * .6)) + 'px', top: r.top - S.top + h * .74 - t + 'px' }); v.etat = 0; amene(v, id);
     },
   };
 }

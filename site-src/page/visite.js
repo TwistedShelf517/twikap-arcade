@@ -45,18 +45,27 @@ export function visite({ PAR, sobre, leger }) {
       const a = A[i], j = PAR[a.dataset.j]; a.classList.add('ici'); P.textContent = j.nom + ' : ' + j.phrase.charAt(0).toLowerCase() + j.phrase.slice(1) + '.'; rangee(a.parentNode, W, s, [...a.parentNode.children].indexOf(a)); if (G) G.nom(a.dataset.j, a, main);
     }
     A.forEach((a, i) => { a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { sur = true; montre(i, true); } }); a.addEventListener('focus', () => { if (a.matches(':focus-visible')) { sur = true; montre(i, true); } }); a.addEventListener('blur', () => { sur = false; }); }); N.addEventListener('pointerleave', () => { sur = false; });
-    pose(); new ResizeObserver(() => { if (N.clientWidth !== W) pose(); }).observe(N); document.fonts && document.fonts.ready.then(pose);
+    const sec = N.closest('.ecran'), haute = () => getComputedStyle(sec).minHeight; let hs = haute(); pose(); addEventListener('resize', () => { if (N.clientWidth !== W || haute() !== hs) { hs = haute(); pose(); } }); document.fonts && document.fonts.ready.then(pose);
     // sans souris dessus, la pince visite les noms un par un
     return { pose, encore() { if (k >= 0) montre(k); }, actif(oui) { clearInterval(tour); if (!oui || sobre) { if (!oui && k >= 0) montre(-1); return; } let i = -1; const pas = () => { if (!sur && !document.hidden && !H.classList.contains('fige')) montre(i = (i + 1) % A.length); }; tour = setInterval(pas, 2300); setTimeout(() => { if (ici && ici.id === 'tickets' && k < 0) pas(); }, 450); } };
   })();
 
-  // ---------- répéter l'installation sur un faux téléphone ----------
+  // ---------- l'installation, pas à pas ----------
+  // Le premier bouton du faux téléphone est le vrai : il télécharge, et le guide passe à la suite en même temps que le téléphone du visiteur.
   {
-    const V = [...$('mobile').querySelectorAll('.vue')], L = [...$('etapes').children], O = [$('o-a'), $('o-i')], pil = $('pil'); let t = 'a', n = 0;
-    const suite = () => V.filter(v => v.dataset.e[0] === t || v.dataset.e === 'fin'), va = k => { const S = suite(); n = (k + S.length) % S.length; V.forEach(v => v.classList.toggle('on', v === S[n])); pil.classList.toggle('ici2', S[n].dataset.pil !== undefined); pil.textContent = t === 'a' ? 'Télécharger pour Android' : 'Jouer dans le navigateur'; const e = S[n].dataset.e; if (e !== 'fin') L.forEach(l => l.classList.toggle('on', l.dataset.e === e)); };
-    const choix = x => { t = x; O.forEach(o => { o.setAttribute('aria-selected', o.dataset.t === x); o.tabIndex = o.dataset.t === x ? 0 : -1; }); L.forEach(l => { l.hidden = l.dataset.e[0] !== x; }); va(0); };
-    O.forEach((o, i) => { o.addEventListener('click', () => choix(o.dataset.t)); o.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const p = O[1 - i]; p.focus(); choix(p.dataset.t); } }); });
-    $('mobile').addEventListener('click', () => va(n + 1)); L.forEach(l => l.addEventListener('click', () => va(suite().findIndex(v => v.dataset.e === l.dataset.e))));
+    const V = [...$('mobile').querySelectorAll('.vue')], L = [...$('etapes').children], O = [$('o-a'), $('o-i')], pil = $('pil'), dl = $('dl2'), note = $('note'), note0 = note.textContent, large = matchMedia('(hover:hover) and (pointer:fine) and (min-aspect-ratio:1/1)').matches, sansApk = () => H.dataset.sansapk; let t = 'a', n = 0;
+    const suite = () => V.filter(v => v.dataset.e[0] === t || v.dataset.e === 'fin'), pas = () => L.filter(l => l.dataset.e[0] === t);
+    const va = k => {
+      const S = suite(), P = pas(); n = (k + S.length) % S.length; const e = S[n].dataset.e, un = S[n].dataset.pil !== undefined, r = e === 'fin' ? P.length - 1 : P.findIndex(l => l.dataset.e === e); V.forEach(v => v.classList.toggle('on', v === S[n])); $('coque').classList.toggle('un', un); pil.classList.toggle('ici2', un);
+      L.forEach(l => l.classList.toggle('on', l === P[r])); $('rang4').lastChild.data = (r + 1) + '/' + P.length;
+    };
+    const choix = x => {
+      t = x; const a = x === 'a', lien = a && !sansApk(); O.forEach(o => o.setAttribute('aria-pressed', o.dataset.t === x)); L.forEach(l => { l.hidden = l.dataset.e[0] !== x; }); pil.textContent = large ? 'Scanne-moi avec ton téléphone' : a ? 'Télécharger pour Android' : 'Jouer dans le navigateur';
+      dl.textContent = !a ? 'Jouer dans le navigateur' : lien ? 'Télécharger pour Android' : 'APK bientôt disponible'; dl.toggleAttribute('download', lien); a && !lien ? dl.removeAttribute('href') : dl.setAttribute('href', a ? 'twikap-arcade.apk' : 'play/');
+      if (lien && !large) { pil.href = 'twikap-arcade.apk'; pil.setAttribute('download', ''); } else { pil.removeAttribute('href'); pil.removeAttribute('download'); } note.textContent = a ? note0 : 'Pas d’appli iPhone pour l’instant : TWIKAP Arcade s’ajoute à l’écran d’accueil depuis Safari.'; va(0);
+    };
+    O.forEach(o => o.addEventListener('click', () => choix(o.dataset.t))); $('mobile').addEventListener('click', () => va(n + 1)); $('suite').addEventListener('click', () => { const S = suite(), e = S[n].dataset.e; let k = n; do k = (k + 1) % S.length; while (S[k].dataset.e === e); va(S[k].dataset.e === 'fin' ? 0 : k); });
+    dl.addEventListener('click', () => { if (t === 'a' && !n) va(1); }); L.forEach(l => l.addEventListener('click', () => va(suite().findIndex(v => v.dataset.e === l.dataset.e))));
     choix(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'i' : 'a');
   }
 
