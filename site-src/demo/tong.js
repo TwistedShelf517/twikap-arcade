@@ -10,6 +10,8 @@ const CSS = `
 .tk.demo .tkjump{width:clamp(108px,min(32vw,20vh),200px);font-size:clamp(20px,4vw,32px)}
 .tk.demo .tkkick{width:clamp(58px,min(17vw,10vh),104px);right:50%;margin-right:clamp(-76px,-10vw,-36px);top:12px}
 .tkaide{position:absolute;left:50%;top:clamp(64px,11%,120px);transform:translateX(-50%);width:max-content;max-width:94%;padding:clamp(7px,1.4vw,11px) clamp(10px,2.4vw,18px);border-radius:16px;background:rgba(10,15,35,.82);color:#fff;font:800 clamp(14px,3vw,24px)/1.25 Rubik,system-ui,sans-serif;text-align:center;transition:opacity .3s;pointer-events:none}
+/* message sur deux lignes plutôt que coupé sur un petit écran */
+.tk.demo .tkban{width:94%;white-space:normal;font-size:clamp(20px,4.4vw,34px);line-height:1.15}
 @media (orientation:landscape){.tk.demo .tkpad{height:auto}.tk.demo .tkdpad{width:min(210px,42vh);min-width:150px}.tk.demo .tkjump{width:min(140px,30vh);font-size:22px}.tk.demo .tkkick{right:190px;margin:0;top:auto;bottom:26px;width:76px}}
 `;
 

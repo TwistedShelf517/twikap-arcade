@@ -1,0 +1,6 @@
+[
+ {"map": 2, "voiture": "gt", "arme": "rocket", "graine": 1, "de": 270, "n": 104},
+ {"map": 3, "voiture": "hatch", "arme": "mg", "graine": 1, "de": 420, "n": 104, "horde": 16, "cadre": {"y": 3.3, "d": 7.6}},
+ {"map": 1, "voiture": "coupe", "arme": "homing", "graine": 4, "de": 300, "n": 104},
+ {"map": 4, "voiture": "proto", "arme": "rocket", "graine": 7, "de": 281, "n": 104}
+]
