@@ -1453,7 +1453,8 @@ async function wheel(env, uid, b) {
     }
     return { error: 'Réessaie', status: 503 };
   }
-  if (act === 'delwallet') { await commit(env, await walletWipe(env, uid)); return { ok: true }; }
+  // un pays caché reste caché, même après avoir effacé ses objets
+  if (act === 'delwallet') { const ws = await walletWipe(env, uid); if (bval(await getDoc(env, 'cos/' + uid), 'ch')) ws[ws.length - 1] = { update: { name: DOCS + '/cos/' + uid, fields: { ch: bv(true) } } }; await commit(env, ws); return { ok: true }; }
   if (act === 'delacct') return await delAcct(env, uid, t);
   if (act === 'recharge') {
     if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement !', status: 429 };

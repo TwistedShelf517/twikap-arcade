@@ -31,5 +31,6 @@ const vu = async () => (await call(C, { type: 'lb', g: 'snake' })).l.map(x => (x
 tick(3e5); check('donateurs aussi', (await don(C)).l.map(x => [x.p, x.c.cc]), [['Luna', 'FR'], ['Max', 'BE']]);
 stats.pays = 'FR'; r = await call(A, { type: 'pays', v: 0 }); check('caché', [r.w.cc, r.w.ch], ['', true]); check('retiré tout de suite des classements', [await vu(), (await call(C, { type: 'lb', g: 'all' })).l.map(x => (x.c || {}).cc || ''), (await don(C)).l.map(x => x.c.cc || '')], [['', 'BE', ''], ['', 'BE', ''], ['', 'BE']]);
 check('ne revient pas tout seul', (await call(A, { type: 'wheel' })).w.cc, ''); r = await call(A, { type: 'pays', v: 1 }); check('montré à nouveau', [r.w.cc, r.w.ch, await vu()], ['FR', false, ['FR', 'BE', '']]);
+await call(A, { type: 'pays', v: 0 }); await call(A, { type: 'delwallet' }); check('objets effacés : le pays reste caché', (await call(A, { type: 'wheel' })).w.ch, true); await call(A, { type: 'pays', v: 1 });
 put('tm/' + A, { vl: I(4) }); put('tm/' + B, { vl: I(2) }); check('villages : pays de chacun', (await call(C, { type: 'tm', op: 'top' })).top.map(x => [x.p, x.lv, x.cc]), [['Luna', 4, 'FR'], ['Max', 2, 'BE']]);
 await call(A, { type: 'delacct' }); check('compte supprimé : ses points aussi', get('don/' + A) === undefined); end();

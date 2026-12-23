@@ -14,7 +14,7 @@ export function donsMake(c) {
   // appelé à chaque affichage : redemande au bout d'une minute, et charge les prix de Google une fois
   function besoin() {
     if (S && S.u !== c.uid()) S = null; if (!charge && c.uid() && (!S || Date.now() - S.at > 60e3)) charge = maj().finally(() => { charge = null; });
-    if (prix === null) { prix = 0; c.produits(IDS).then(l => { prix = l || []; c.change(); }).catch(() => { prix = []; c.change(); }); }
+    if (prix === null) { prix = 0; c.produits(IDS).catch(() => []).then(l => { prix = l || []; if (!prix.length) setTimeout(() => { prix = null; }, 6e4); c.change(); }); } // rien reçu : redemandé une minute plus tard
   }
   // sous le classement : mes points, qui dépasser, les boutons de don, et le choix d'apparaître
   function pied() {
