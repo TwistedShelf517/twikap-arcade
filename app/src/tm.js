@@ -568,6 +568,7 @@ export function tmMake(ctx) {
     root.innerHTML = DEFS + '<div class="t2sky">' + LAND + '<div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
       '<header class="t2top"><button class="t2pill" data-a="shop"><i>' + SYM.coin + '</i><b class="o" id="t2c">…</b><em>+</em></button><button class="t2pill" data-a="eclats"><i>💎</i><b class="o" id="t2e">…</b><em>+</em></button><div class="t2sh" id="t2sh"></div><button class="t2menu" data-a="menu" aria-label="Menu">☰</button></header>' +
       '<main class="t2main" id="t2m"></main><nav class="t2nav" id="t2nav"></nav>';
+    if (window.__fete) root.insertAdjacentHTML('afterbegin', window.__fete.tm()); // décor du jour (fetes.js)
     document.body.appendChild(root);
     root.addEventListener('click', onClick);
     root.addEventListener('pointerdown', onDown); root.addEventListener('pointerup', onUp); root.addEventListener('pointercancel', onUp); root.addEventListener('pointerleave', onUp);
@@ -626,7 +627,7 @@ export function tmMake(ctx) {
     const m = q('#t2m'); if (!m) return;
     if (tab === 'slot') {
       const strip = k => '<div class="t2strip" data-r="' + k + '"><div class="t2cell">' + SYM[SK[(k * 3 + 1) % SK.length]] + '</div></div>';
-      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><i class="t2glow"></i><img class="t2crown" src="tm/card-8.webp" alt="" draggable="false"><div class="t2arch"><span class="t2lights">' + '<i></i>'.repeat(13) + '</span><b class="o">TWIKAP</b></div><div class="t2lever"></div>' +
+      m.innerHTML = side() + banner() + '<div class="t2slot"><div class="t2mach" id="t2mc"><i class="t2glow"></i><img class="t2crown" src="tm/card-8.webp" alt="" draggable="false"><div class="t2arch"><span class="t2lights">' + '<i></i>'.repeat(13) + '</span><b class="o">TWIKAP</b></div><div class="t2lever"></div>' + (window.__fete ? window.__fete.tmObj() : '') +
         '<div class="t2win">' + [0, 1, 2].map(k => '<div class="t2reel" data-reel="' + k + '">' + strip(k) + '</div>').join('') + '<div class="t2pay"></div></div>' +
         '<div class="t2disp"><div class="t2msg o" id="t2msg">' + _T_('Aligne 3 symboles !') + '</div></div><div class="t2base"></div>' +
         '<img class="t2pile l" src="tm/ev-gold.webp" alt="" draggable="false"><img class="t2pile r" src="tm/ev-gold.webp" alt="" draggable="false"></div>' +
