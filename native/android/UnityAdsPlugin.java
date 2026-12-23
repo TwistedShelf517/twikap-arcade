@@ -155,10 +155,11 @@ public class UnityAdsPlugin extends Plugin {
             baseTop = wl instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) wl).topMargin : 0;
             ViewGroup parent = (ViewGroup) web.getParent();
             // la page est affichée bord à bord (elle commence derrière l'heure et la batterie) : le bandeau se met juste en dessous
+            // (hauteur lue même si la barre est encore cachée : retour d'un jeu en plein écran)
             WindowInsetsCompat in = ViewCompat.getRootWindowInsets(web);
             int[] pos = new int[2];
             web.getLocationInWindow(pos);
-            final int bar = in == null ? 0 : Math.max(0, in.getInsets(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout()).top - pos[1]);
+            final int bar = in == null ? 0 : Math.max(0, in.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout()).top - pos[1]);
             BannerView b = new BannerView(act, placement, new UnityBannerSize(320, 50));
             // la page est dans un CoordinatorLayout : avec des réglages d'un autre conteneur, il ne gardait que les marges et le bandeau partait à gauche
             CoordinatorLayout.LayoutParams lp = new CoordinatorLayout.LayoutParams(Math.round(320 * d), h);
