@@ -76,5 +76,6 @@ export const taille = (noms, W) => Math.min(...noms.map(M => { let a = 0; for (c
 export function titres() {
   const L = [...document.querySelectorAll('.t1')], tout = () => L.forEach(posee); tout(); document.documentElement.classList.add('pose'); let w = innerWidth, h = innerHeight; if (!sobre && scrollY < 50 && !document.hidden) document.fonts.load('900 40px Anybody').then(() => tombe(L[0])).catch(() => { });
   new ResizeObserver(() => { if (innerWidth !== w || Math.abs(innerHeight - h) > 90) { w = innerWidth; h = innerHeight; tout(); } }).observe(document.documentElement);
+  if (!sobre) for (const h1 of L) h1.addEventListener('click', e => secoue(h1, e.clientX, .8)); // on tape dessus : elles sautent
   if (fin && !sobre) for (const h1 of L) { h1.addEventListener('pointermove', e => { const t = T.find(q => q.h === h1), l = t && t.lignes.find(q => { const r = q.el.getBoundingClientRect(); return e.clientY < r.bottom; }) || t.lignes[t.lignes.length - 1]; for (const o of t.lignes) if (o !== l) for (const q of o.i) q.k = o.k; ecarte(t, l, e.clientX); }); h1.addEventListener('pointerleave', () => calme(T.find(q => q.h === h1))); }
 }

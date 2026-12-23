@@ -37,7 +37,7 @@ export function visite({ PAR, sobre, leger }) {
     A.forEach((a, i) => { a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { sur = true; montre(i, true); } }); a.addEventListener('focus', () => { if (a.matches(':focus-visible')) { sur = true; montre(i, true); } }); a.addEventListener('blur', () => { sur = false; }); }); N.addEventListener('pointerleave', () => { sur = false; });
     pose(); new ResizeObserver(() => { if (N.clientWidth !== W) pose(); }).observe(N); document.fonts && document.fonts.ready.then(pose);
     // sans souris dessus, la pince visite les noms un par un
-    return { pose, encore() { if (k >= 0) montre(k); }, actif(oui) { clearInterval(tour); if (!oui || sobre) { if (!oui && k >= 0) montre(-1); return; } let i = -1; const pas = () => { if (!sur && !document.hidden) montre(i = (i + 1) % A.length); }; tour = setInterval(pas, 2300); setTimeout(() => { if (ici && ici.id === 'tickets' && k < 0) pas(); }, 450); } };
+    return { pose, encore() { if (k >= 0) montre(k); }, actif(oui) { clearInterval(tour); if (!oui || sobre) { if (!oui && k >= 0) montre(-1); return; } let i = -1; const pas = () => { if (!sur && !document.hidden && !H.classList.contains('fige')) montre(i = (i + 1) % A.length); }; tour = setInterval(pas, 2300); setTimeout(() => { if (ici && ici.id === 'tickets' && k < 0) pas(); }, 450); } };
   })();
 
   // ---------- répéter l'installation sur un faux téléphone ----------
