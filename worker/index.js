@@ -1569,7 +1569,7 @@ const RAPPEL = rappelMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDo
 export default {
   // toutes les 5 minutes : rappels à envoyer ; chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
-    if (ev.cron === RAPPEL_CRON) { ctx.waitUntil(RAPPEL.essai(env).catch(e => console.log('essai', String(e))).then(() => RAPPEL.envoie(env)).catch(e => console.log('rappels', String(e)))); return; }
+    if (ev.cron === RAPPEL_CRON) { ctx.waitUntil(RAPPEL.envoie(env).catch(e => console.log('rappels', String(e)))); return; }
     if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'ligue', false, 21 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
     if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
   },
