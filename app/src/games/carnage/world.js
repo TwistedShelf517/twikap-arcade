@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { glb } from '../glb3d.js';
 import { buildCar, carFromGLB, PROC_CARS } from './cars3d.js';
 import { natureModel } from '../nature3d.js';
-import { decorVille } from './ville.js';
+import { DECORS } from './maps3d.js';
 import { rng, asphaltSet, kerbTex, groundTex, concreteTex, facadeTex, metalTex, checkerTex, bannerTex, EMI } from './fx.js';
 
 const cache = {};
@@ -33,7 +33,8 @@ function dimmed(model, k, tint) {
   return c;
 }
 
-export function buildWorld(scene, map, models, seed = 1) {
+// neuf : les modèles du décor Blender de cette map sont chargés ; sinon l'ancien décor sert de secours
+export function buildWorld(scene, map, models, seed = 1, neuf = false) {
   const r = rng(seed * 977 + map.id.length * 131);
   const night = !!map.night, W = map.w;
   // ---------- ciel ----------
@@ -112,13 +113,13 @@ export function buildWorld(scene, map, models, seed = 1) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); upFix(g);
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
   }
-  const as = asphaltSet(seed + 7, night);
-  const routeM = new THREE.MeshStandardMaterial({ map: as.map, roughnessMap: as.rough, normalMap: as.normal, normalScale: new THREE.Vector2(.9, .9).multiplyScalar(map.neuf ? .3 : 1), roughness: 1, metalness: 0, envMapIntensity: night ? 1.4 : 1, color: night ? 0x9aa0aa : 0xffffff });
-  if (map.neuf) routeM.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = max(roughnessFactor, .62);'); }; // flaques : reflet doux, plus de tache blanche éblouissante
+  const as = asphaltSet(seed + 7, night, neuf && map.sol || {});
+  const routeM = new THREE.MeshStandardMaterial({ map: as.map, roughnessMap: as.rough, normalMap: as.normal, normalScale: new THREE.Vector2(.9, .9).multiplyScalar(neuf ? .3 : 1), roughness: 1, metalness: 0, envMapIntensity: night ? 1.4 : 1, color: neuf && map.route ? map.route : night ? 0x9aa0aa : 0xffffff });
+  if (neuf) routeM.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = max(roughnessFactor, .62);'); }; // flaques : reflet doux, plus de tache blanche éblouissante
   ribbon(W / 2, -W / 2, .02, routeM, 28);
   // vibreurs dans les virages
   {
-    const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : map.neuf ? 0xb8b2aa : 0xffffff });
+    const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : neuf ? 0xb8b2aa : 0xffffff });
     const sm = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0; for (let k = -6; k <= 6; k++) a += Math.abs(curv[(i + k + n) % n]); sm[i] = a / 13; }
     const pos = [], uv = [], idx = [];
     for (const side of [1, -1]) {
@@ -135,8 +136,8 @@ export function buildWorld(scene, map, models, seed = 1) {
     }
     if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); upFix(g); const m = new THREE.Mesh(g, km); m.receiveShadow = true; scene.add(m); }
   }
-  const st = groundTex(seed + 9, '#3a332c');
-  const shoulderMat = new THREE.MeshStandardMaterial({ map: st, roughness: 1, color: 0x9a8f80 });
+  const st = groundTex(seed + 9, neuf && map.bord ? map.bord : '#3a332c');
+  const shoulderMat = new THREE.MeshStandardMaterial({ map: st, roughness: 1, color: neuf && map.bord ? 0xffffff : 0x9a8f80 });
   ribbon(W / 2 + 4, W / 2, .01, shoulderMat, 12); ribbon(-W / 2, -W / 2 - 4, .01, shoulderMat, 12);
   if (map.style !== 'town') {
     const pv = concreteTex(seed + 5, false); pv.repeat.set(1, 1);
@@ -192,9 +193,7 @@ export function buildWorld(scene, map, models, seed = 1) {
     }
     return null;
   };
-  // map refaite : décor Blender complet ; l'ancien décor sert encore aux autres maps, et de secours si les fichiers manquent
-  const props = { fumees: [] }, anime = map.neuf ? decorVille({ scene, map, T, W, r, spot, take, free, fires, lamps, props }) : null, vieux = !anime;
-  for (const f of props.fumees) fires.push([...f, 1.3, true]);
+  const anime = neuf && DECORS[map.id] ? DECORS[map.id].f({ scene, map, T, W, r, spot, take, free, fires, lamps, sunDir }) : null, vieux = !anime;
   const towers = [], houses = Object.keys(models).filter(k => k.startsWith('building-type'));
 
   // ---------- front de rue : bâtiments serrés le long du tracé ----------
@@ -221,8 +220,8 @@ export function buildWorld(scene, map, models, seed = 1) {
   }
   // gravats (instanciés)
   {
-    const rg = new THREE.DodecahedronGeometry(1, 0), rm = new THREE.MeshStandardMaterial({ color: night ? 0x4a4a50 : 0x8a8178, roughness: 1, flatShading: true });
-    const cnt = !vieux ? 150 : map.style === 'town' ? 120 : 420, ir = new THREE.InstancedMesh(rg, rm, cnt), o = new THREE.Object3D(); let k = 0;
+    const rg = new THREE.DodecahedronGeometry(1, 0), rm = new THREE.MeshStandardMaterial({ color: neuf && map.pierre ? map.pierre : night ? 0x4a4a50 : 0x8a8178, roughness: 1, flatShading: true });
+    const cnt = !vieux ? (map.style === 'city' ? 150 : 60) : map.style === 'town' ? 120 : 420, ir = new THREE.InstancedMesh(rg, rm, cnt), o = new THREE.Object3D(); let k = 0;
     while (k < cnt) {
       const i = r() * n | 0, s = r() < .5 ? -1 : 1, off = s * (W / 2 + 3.5 + r() * 9), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;
       for (let j = 0; j < 4 && k < cnt; j++) { const sc = .25 + r() * .9; o.position.set(x + (r() - .5) * 3, sc * .3, z + (r() - .5) * 3); o.rotation.set(r() * 3, r() * 3, r() * 3); o.scale.set(sc * (1 + r()), sc * (.5 + r() * .6), sc * (1 + r())); o.updateMatrix(); ir.setMatrixAt(k++, o.matrix); }
@@ -275,14 +274,14 @@ export function buildWorld(scene, map, models, seed = 1) {
   }
   // arbres morts / vivants
   const nTrees = map.style === 'suburb' ? 60 : map.style === 'town' ? 6 : 18;
-  for (let t = 0; t < nTrees; t++) {
+  for (let t = 0; vieux && t < nTrees; t++) {
     const p = spot(4, 60, 2.5); if (!p) continue;
     const live = map.style === 'suburb', kind = live ? (r() < .35 ? 'pine' : 'leaf') : (r() < .75 ? 'dead' : 'dry');
     const tr = natureModel(kind, t); tr.scale.setScalar((live ? 3.6 : 3.2) + r() * 2); tr.position.set(p.x, 0, p.z); tr.rotation.y = r() * 6; scene.add(tr);
   }
   // cactus et virevoltants (désert)
   const tumble = [];
-  if (map.style === 'town') {
+  if (vieux && map.style === 'town') {
     const cm = new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: .9 });
     for (let t = 0; t < 40; t++) { const p = spot(3, 80, 2); if (!p) continue; const g = new THREE.Group(), h = 3 + r() * 4; const tr = new THREE.Mesh(new THREE.CylinderGeometry(.45, .55, h, 8), cm); tr.position.y = h / 2; g.add(tr);
       for (const s of [-1, 1]) if (r() < .8) { const a = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1.8, 7), cm); a.position.set(s * .9, h * .55 + .8, 0); g.add(a); const b = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1, 7), cm); b.rotation.z = Math.PI / 2; b.position.set(s * .5, h * .55, 0); g.add(b); }
@@ -291,7 +290,7 @@ export function buildWorld(scene, map, models, seed = 1) {
     for (let t = 0; t < 10; t++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.8, 1), tm); const i = r() * n | 0; m.position.set(px[i], .8, pz[i]); scene.add(m); tumble.push({ m, i, off: (r() - .5) * W * 1.6, sp: 2 + r() * 3 }); }
   }
   // zone industrielle : containers, citernes, hangars, cheminées
-  if (map.style === 'industry' || map.style === 'city') {
+  if (vieux && (map.style === 'industry' || map.style === 'city')) {
     const cols = ['#9a3b2b', '#2d5d8a', '#3f7a3a', '#a8862a', '#5b5b5b'];
     const cMats = cols.map((c, k) => new THREE.MeshStandardMaterial({ map: metalTex(seed + k, c), roughness: .8, metalness: .3 }));
     const cg = new THREE.BoxGeometry(6, 2.6, 2.5);
@@ -312,25 +311,25 @@ export function buildWorld(scene, map, models, seed = 1) {
   }
   // épaves de voitures brûlées + débris
   const wreckNames = ['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance'].filter(k => models[k]);
-  for (let t = 0; t < (vieux ? 26 : 16) && wreckNames.length; t++) {
+  for (let t = 0; vieux && t < 26 && wreckNames.length; t++) {
     const p = spot(1.5, 14, 3); if (!p) continue;
     const w = dimmed(models[wreckNames[r() * wreckNames.length | 0]], .22 + r() * .12, '#1a120c'); w.scale.setScalar(1.8);
     w.position.set(p.x, 0, p.z); w.rotation.y = r() * 6.28; if (r() < .3) { w.rotation.z = Math.PI; w.position.y = 2.1; } else if (r() < .3) { w.rotation.z = Math.PI / 2 * (r() < .5 ? 1 : -1); w.position.y = 1.2; }
     scene.add(w); if (r() < .45) fires.push([p.x, 1.4, p.z, 1.4]);
   }
   const deb = ['debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', 'cone', 'box'].filter(k => models[k]);
-  for (let t = 0; t < (vieux ? 90 : 40) && deb.length; t++) {
+  for (let t = 0; vieux && t < 90 && deb.length; t++) {
     const i = r() * n | 0, s = r() < .5 ? -1 : 1, off = s * (W / 2 + 1.8 + r() * 3.5), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;
     const d = dimmed(models[deb[r() * deb.length | 0]], .5 + r() * .3, null); d.scale.setScalar(1.6 + r()); d.position.set(x, 0, z); d.rotation.set(r() < .4 ? Math.PI / 2 : 0, r() * 6.28, 0); scene.add(d);
   }
   // fûts en feu le long du tracé
   const barrelM = new THREE.MeshStandardMaterial({ map: metalTex(seed + 21, '#5a3420'), roughness: .8 }), barrelG = new THREE.CylinderGeometry(.6, .6, 1.4, 12);
-  for (let t = 0; t < map.fires; t++) {
+  for (let t = 0; vieux && t < map.fires; t++) {
     const i = r() * n | 0, s = r() < .5 ? -1 : 1, off = s * (W / 2 + 2.6), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;
     const b = new THREE.Mesh(barrelG, barrelM); b.position.set(x, .7, z); b.castShadow = true; scene.add(b); fires.push([x, 1.4, z, .8]);
   }
   // lampadaires (nuit / zone industrielle) : halo lumineux
-  if (night || map.style === 'industry') {
+  if (vieux && (night || map.style === 'industry')) {
     const pm = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: .6, metalness: .6 }), bm = new THREE.MeshBasicMaterial({ color: 0xffc26b });
     for (let i = 0; i < n; i += 22) for (const s of [-1, 1]) {
       if ((i / 22 + (s > 0 ? 1 : 0)) % 2) continue;
@@ -344,8 +343,8 @@ export function buildWorld(scene, map, models, seed = 1) {
   // points d'apparition des zombies
   for (let k = 0; k < map.zombies; k++) zSpots.push(r() * n | 0);
 
-  // ---------- horizon : silhouettes lointaines (profondeur) ----------
-  {
+  // ---------- horizon : silhouettes lointaines (profondeur) ; le désert et la banlieue ont le leur ----------
+  if (vieux || map.style === 'city' || map.style === 'industry') {
     let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += px[i]; cz += pz[i]; } cx /= n; cz /= n;
     const far = map.style === 'town' ? 60 : 150, sil = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(map.fog).lerp(new THREE.Color(night ? '#02030a' : '#1a1410'), night ? .55 : .3), fog: false }), far);
     const o = new THREE.Object3D();

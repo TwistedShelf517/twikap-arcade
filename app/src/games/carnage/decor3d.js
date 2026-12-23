@@ -23,23 +23,23 @@ const BRUIT = 'float h_(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 const FUMEE = 'uniform float t;uniform vec3 c;varying vec2 u;' + BRUIT + 'void main(){float w=.07+u.y*.34,x=(u.x-.5-(u.y*u.y)*.16+sin(u.y*7.-t*.25)*.03*u.y)/w;float d=n_(vec2(u.x*7.,u.y*9.-t*.22))*.6+n_(vec2(u.x*17.,u.y*21.-t*.38))*.4;float a=smoothstep(1.,.15,abs(x)+d*.55)*smoothstep(1.,.55,u.y)*smoothstep(0.,.04,u.y);gl_FragColor=vec4(mix(c*.45,c*1.05,d*.7+u.y*.4),a*.82);}';
 // voiles dressés face à la caméra : flammes (addition) ou vapeur et poussière (mélange), tous en un seul appel
 const VOILE_V = 'attribute vec4 a;attribute vec4 b;uniform float t,br;varying vec2 u;varying float p,z,f;void main(){u=uv;p=a.w;z=b.z;vec3 d=cameraPosition-a.xyz;d.y=0.;vec3 r=normalize(vec3(d.z,0.,-d.x));vec3 w=a.xyz+r*position.x*b.x+vec3(0.,position.y*b.y,0.);vec4 m=viewMatrix*vec4(w,1.);float q=m.z*br;f=exp(-q*q)*b.w;gl_Position=projectionMatrix*m;}';
-const FLAMME = 'uniform float t;varying vec2 u;varying float p,z,f;' + BRUIT + 'void main(){float x=u.x*2.-1.,y=u.y;float n=n_(vec2(x*2.1+p*7.,y*2.4-t*1.7+p*13.))*.62+n_(vec2(x*5.3-p*3.,y*5.6-t*3.1))*.38;float w=(1.-y)*.9+.06;float e=1.-abs(x+(n-.5)*.9*y)/w-(1.-n)*y*1.25;float a=smoothstep(0.,.5,e)*smoothstep(0.,.05,y);if(a<.02)discard;vec3 c=mix(vec3(.95,.16,.03),vec3(1.,.62,.16),smoothstep(.1,.6,e));c=mix(c,vec3(1.,.93,.62),smoothstep(.55,1.,e));gl_FragColor=vec4(c*a*f*1.15,a*f);}';
+const FLAMME = 'uniform float t;varying vec2 u;varying float p,z,f;' + BRUIT + 'void main(){float x=u.x*2.-1.,y=u.y;float n=n_(vec2(x*1.9+p*7.,y*2.1-t*1.5+p*13.))*.6+n_(vec2(x*4.7-p*3.,y*4.9-t*2.9))*.4;float X=x+(n-.5)*1.1*y+sin(t*2.3+p*6.+y*4.)*.10*y;float w=.86*smoothstep(-.12,.2,y)*(1.-y*.62);float e=1.-abs(X)/w-(1.-n)*y*1.7;float a=smoothstep(0.,.42,e)*smoothstep(0.,.07,y)*smoothstep(1.,.72,y);if(a<.02)discard;vec3 c=mix(vec3(.78,.09,.02),vec3(1.,.42,.07),smoothstep(.05,.5,e));c=mix(c,vec3(1.,.78,.34),smoothstep(.45,1.,e-y*.25));gl_FragColor=vec4(c*a*f*.95,a*f);}';
 const VAPEUR = 'uniform float t;uniform vec3 c;varying vec2 u;varying float p,z,f;' + BRUIT + 'void main(){float x=u.x*2.-1.,y=u.y;float n=n_(vec2(x*1.7+p*9.,y*2.1-t*.7*z+p*5.))*.6+n_(vec2(x*4.1-p,y*4.7-t*1.2*z))*.4;float w=.16+y*.8;float a=smoothstep(1.,.1,abs(x+(n-.5)*.5*y)/w+(1.-n)*.7)*smoothstep(1.,.35,y+(1.-n)*.3)*smoothstep(0.,.06,y)*f;if(a<.01)discard;gl_FragColor=vec4(c*(.75+n*.45),a);}';
 const TOURBILLON = 'uniform float t;uniform vec3 c;varying vec2 u;varying float p,z,f;' + BRUIT + 'void main(){float x=u.x*2.-1.,y=u.y;float s=sin(y*9.-t*2.2+p*6.)*.10+sin(y*3.7+t*1.1+p)*.12;float w=.13+y*y*.62;float X=(x-s*(.4+y))/w;float n=n_(vec2(X*1.3+t*2.4+p*3.,y*11.-t*1.4))*.65+n_(vec2(X*3.1+t*4.,y*26.))*.35;float a=smoothstep(1.,.35,abs(X))*(.25+n)*smoothstep(1.,.5,y)*smoothstep(0.,.03,y)*f*.62;if(a<.01)discard;gl_FragColor=vec4(c*(.7+n*.5),a);}';
 
-export function creeDecor({ scene, map, T, W, r, spot, take, free, fires, lamps }, { gros = {}, vent = [], loin = {} } = {}) {
+export function creeDecor({ scene, map, T, W, r, spot, take, free, fires, lamps, sunDir }, { gros = {}, vent = [], loin = {} } = {}) {
   const { n, px, pz, tx, tz, curv } = T, vit = [], file = [], VENT = new Set(vent), D = { V, vit, W, T, r, scene, map, spot, take, free, fires, lamps, n };
   const uT = { value: 0 }, brume = { value: map.fogD * .85 };
   // ---------- repères le long de la piste ----------
   D.at = (i, off) => { i = ((Math.round(i) % n) + n) % n; return [px[i] + tz[i] * off, pz[i] - tx[i] * off, i]; };
   D.versRue = (i, s) => Math.atan2(-tz[i] * s, tx[i] * s); // la façade (+z) regarde la piste
   D.cap = i => Math.atan2(tx[i], tz[i]);
-  D.droit = (i, k = 8) => { let m = 0; for (let q = -k; q <= k; q++) m = Math.max(m, Math.abs(curv[(i + q + n) % n])); return m < .006; };
+  D.droit = (i, k = 8, lim = .006) => { let m = 0; for (let q = -k; q <= k; q++) m = Math.max(m, Math.abs(curv[(i + q + n) % n])); return m < lim; };
   D.teinte = (a = .72, b = .3) => { const v = a + r() * b; return new THREE.Color(v * (.96 + r() * .1), v * (.95 + r() * .06), v * (.9 + r() * .12)); };
   D.entre = (a, b) => a + (b - a) * r();
   D.un = L => L[r() * L.length | 0];
   // premier endroit bien droit à partir d'une fraction du tour
-  D.cherche = (f, k = 7) => { for (let q = 0; q < 70; q++) { const i = (Math.round(f * n) + q) % n; if (D.droit(i, k)) return i; } return -1; };
+  D.cherche = (f, k = 7) => { for (const lim of [.006, .01, .016]) for (let q = 0; q < 60; q++) { const i = (Math.round(f * n) + q) % n; if (D.droit(i, k, lim)) return i; } return -1; };
   let mx0 = 0, mz0 = 0; for (let i = 0; i < n; i++) { mx0 += px[i] / n; mz0 += pz[i] / n; } D.centre = [mx0, mz0];
 
   // ---------- objets fixes ----------
@@ -122,6 +122,15 @@ export function creeDecor({ scene, map, T, W, r, spot, take, free, fires, lamps 
   D.helico = ({ rayon = [120, 105], haut = 52, vitesse = .13, couleur = '#ffebb3' } = {}) => {
     if (!V.helico) return; const h = D.piece('helico', false), p = D.piece('pale', false); p.scale.setScalar(1); h.add(p); scene.add(h); h.rotation.order = 'YXZ'; const c = D.cone(60, 9, couleur); scene.add(c);
     vit.push((dt, t) => { const a = t * vitesse; h.position.set(mx0 + Math.cos(a) * rayon[0], haut + Math.sin(t * .5) * 3, mz0 + Math.sin(a) * rayon[1]); h.rotation.set(.16, Math.atan2(-Math.sin(a) * rayon[0], Math.cos(a) * rayon[1]), -.12); p.rotation.y += dt * 26; c.position.set(h.position.x, h.position.y - 1.6, h.position.z); c.rotation.set(Math.sin(t * .6) * .32, 0, Math.cos(t * .43) * .32); });
+  };
+  // flaques de lumière au sol sous les lampes : L = [[x, y, z, rayon, couleur]…]
+  let rond = null; const degrade = () => { if (rond) return rond; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return rond = new THREE.CanvasTexture(c); };
+  D.halos = (L, force = .5) => { if (!L.length) return null; const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: degrade(), transparent: true, opacity: force, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), L.length), o = new THREE.Object3D(), c = new THREE.Color(); L.forEach((e, k) => { o.position.set(e[0], e[1], e[2]); o.scale.set(e[3], 1, e[3]); o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, c.set(e[4])); }); im.frustumCulled = false; im.renderOrder = .5; scene.add(im); return im; };
+  // pleine lune, là d'où vient la lumière
+  D.lune = (taille = 62, couleur = '#eef6d8') => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.beginPath(); x.arc(128, 128, 124, 0, 7); x.clip(); const g = x.createRadialGradient(100, 96, 20, 128, 128, 130); g.addColorStop(0, '#ffffff'); g.addColorStop(.75, '#d8dccb'); g.addColorStop(1, '#a9b09c'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); let q = 5; const h = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 34; k++) { const R = 5 + h() * h() * 34, X = h() * 256, Y = h() * 256; x.fillStyle = `rgba(120,128,112,${.10 + h() * .22})`; x.beginPath(); x.arc(X, Y, R, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,240,.18)'; x.lineWidth = 2; x.beginPath(); x.arc(X + 1, Y + 1, R, .4, 2.6); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.CircleGeometry(taille, 40), new THREE.MeshBasicMaterial({ map: t, color: couleur, fog: false, depthWrite: false })), a = new THREE.Sprite(new THREE.SpriteMaterial({ map: degrade(), color: couleur, opacity: .34, blending: THREE.AdditiveBlending, fog: false, depthWrite: false })); a.scale.setScalar(taille * 6.5); m.renderOrder = a.renderOrder = -.8; scene.add(m, a);
+    vit.push((dt, tt, mx, mz) => { m.position.copy(sunDir).multiplyScalar(900); m.position.x += mx; m.position.z += mz; a.position.copy(m.position); m.lookAt(mx, 0, mz); });
   };
   // une seule fonction à appeler à chaque image
   D.anime = (dt, t, mx, mz, fx) => { uT.value = t; for (const f of vit) f(dt, t, mx, mz, fx); };

@@ -63,7 +63,8 @@ function normalFrom(hc, W, H, k) {
   x.putImageData(o, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 // Bitume HD : granulat, rustines, fissures en relief, flaques brillantes, lignes usées
-export function asphaltSet(seed, night) {
+// flaques : combien ; voile : poussière, cendre ou mousse posée surtout sur les bords, 'r,v,b'
+export function asphaltSet(seed, night, { flaques = 7, voile = null, force = .3 } = {}) {
   const r = rng(seed), W = 512, H = 1024, [c, x] = cv(W, H), [hc, hx] = cv(W, H), [rc, rx] = cv(W, H);
   const base = night ? [38, 40, 46] : [54, 53, 52];
   { const d = x.createImageData(W, H), a = d.data, hd = hx.createImageData(W, H), b = hd.data;
@@ -87,10 +88,14 @@ export function asphaltSet(seed, night) {
     x.fillStyle = 'rgba(12,12,14,.8)'; x.beginPath(); x.ellipse(X, Y, rw, rh, a, 0, 7); x.fill();
     hx.fillStyle = '#202020'; hx.beginPath(); hx.ellipse(X, Y, rw, rh, a, 0, 7); hx.fill();
   }
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < flaques; i++) {
     const X = r() * W, Y = r() * H, rw = 30 + r() * 70, rh = 20 + r() * 60, g = rx.createRadialGradient(X, Y, 0, X, Y, Math.max(rw, rh));
     g.addColorStop(0, 'rgba(25,25,25,1)'); g.addColorStop(.7, 'rgba(25,25,25,.9)'); g.addColorStop(1, 'rgba(25,25,25,0)'); rx.fillStyle = g; rx.beginPath(); rx.ellipse(X, Y, rw, rh, r() * 3, 0, 7); rx.fill();
     const g2 = x.createRadialGradient(X, Y, 0, X, Y, Math.max(rw, rh)); g2.addColorStop(0, 'rgba(0,0,0,.35)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g2; x.beginPath(); x.ellipse(X, Y, rw, rh, 0, 0, 7); x.fill();
+  }
+  if (voile) for (let i = 0; i < 110; i++) {
+    const bord = r() < .72, X = (bord ? (r() < .5 ? r() * .2 : 1 - r() * .2) : r()) * W, Y = r() * H, rr = 14 + r() * (bord ? 46 : 70); x.save(); x.translate(X, Y); x.scale(bord ? .7 : .45, 1.9);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, rr); g.addColorStop(0, `rgba(${voile},${(bord ? 1.5 : .7) * force * (.6 + r() * .6)})`); g.addColorStop(1, `rgba(${voile},0)`); x.fillStyle = g; x.fillRect(-rr, -rr, rr * 2, rr * 2); x.restore();
   }
   // lignes de bord continues + pointillés centraux, peinture usée en relief
   const line = (lx, w, col, dash) => { for (let y = 0; y < H; y += 3) { if (dash && (y % 256) > 140) continue; if (r() < .12) continue; const al = .5 + r() * .45; x.fillStyle = col.replace('A', al.toFixed(2)); x.fillRect(lx + (r() - .5), y, w, 3); hx.fillStyle = 'rgba(200,200,200,.6)'; hx.fillRect(lx, y, w, 3); rx.fillStyle = 'rgba(150,150,150,.8)'; rx.fillRect(lx, y, w, 3); } };

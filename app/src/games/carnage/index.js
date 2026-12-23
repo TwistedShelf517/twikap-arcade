@@ -3,7 +3,8 @@ import { t as _T_, LANG } from '../../i18n.js';
 import * as THREE from 'three';
 import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
 import { buildWorld, loadModels, loadModel } from './world.js';
-import { chargeVille } from './ville.js';
+import { DECORS } from './maps3d.js';
+import { charge } from './decor3d.js';
 import { chargeZombies } from './zombies.js';
 import { chargeArmes, monteArmes } from './armes3d.js';
 import { monteAtelier } from './garage3d.js';
@@ -199,16 +200,16 @@ export function launch(ctx = {}) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + _T_('</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>');
     const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', ...AI_MODELS, ...CARS.map(c => c.model)]);
-    await Promise.all([chargeZombies(), chargeArmes()]);
-    if (!(map.neuf && await chargeVille())) for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
+    const dec = DECORS[map.id], [neuf] = await Promise.all([dec ? charge(dec.lots, dec.autos) : false, chargeZombies(), chargeArmes()]);
+    if (!neuf) for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
     models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
     if (!alive) return;
     await new Promise(r => setTimeout(r, 30));
     disposeScene();
     scene = new THREE.Scene(); fx = makeFX(scene);
-    world = buildWorld(scene, map, models, mi + 1);
+    world = buildWorld(scene, map, models, mi + 1, neuf);
     { const pm = new THREE.PMREMGenerator(renderer); refl = pm.fromScene(new RoomEnvironment(), .04); scene.environment = refl.texture; scene.environmentIntensity = map.night ? .25 : .6; pm.dispose(); }
-    if (!map.night && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); L.position.copy(world.sunDir).multiplyScalar(1000); scene.add(L); }
+    if (!map.night && !(neuf && map.lune) && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); L.position.copy(world.sunDir).multiplyScalar(1000); scene.add(L); }
     { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
     // participants : moi + 6 IA
     const me = { id: 'me', name: ctx.name || _T_('Moi'), local: true, ai: !!window.__c3dAuto, skill: .8, stats: carStats(save.car, save.cars[save.car]), weapons: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) };

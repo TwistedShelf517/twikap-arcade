@@ -48,24 +48,24 @@ export const MAPS = [
     id: 'ruines', name: _T_('Ville en ruines'), desc: _T_('Avenues effondrées sous un ciel de poussière'), mult: 1,
     pts: [[0, 0], [120, -10], [210, 30], [240, 120], [180, 190], [90, 170], [40, 230], [-60, 240], [-150, 190], [-170, 90], [-110, 40]],
     w: 17, sky: ['#5f86b8', '#ffb673'], fog: '#e3a878', fogD: .0036, sun: '#ffcf9e', sunI: 2.5, hemi: ['#b5ccff', '#7a5238'], ground: '#7b6248',
-    style: 'city', neuf: true, fires: 12, ruin: .6, towers: 18, zombies: 6, ash: true,
+    style: 'city', fires: 12, ruin: .6, towers: 18, zombies: 6, ash: true,
   },
   {
     id: 'fantome', name: _T_('Ville fantôme'), desc: _T_('Désert brûlant et maisons abandonnées'), mult: 1.15,
     pts: [[0, 0], [150, 0], [230, -60], [300, 10], [270, 120], [160, 140], [110, 230], [0, 250], [-90, 170], [-40, 90], [-110, 40], [-80, -30]],
-    w: 18, sky: ['#9fd3ff', '#f4d9a8'], fog: '#e8cf9f', fogD: .0035, sun: '#fff1d6', sunI: 2.8, hemi: ['#fff3dc', '#8a6a40'], ground: '#c9a46b',
+    w: 18, sky: ['#4a90d9', '#f8e6c0'], fog: '#ecd5aa', fogD: .0026, sun: '#fff0cf', sunI: 2.6, hemi: ['#cfe6ff', '#b88d5a'], ground: '#d2a86c', route: '#efe2cb', bord: '#c79c62', pierre: '#b0683f', sol: { flaques: 0, voile: '205,166,106', force: .5 },
     style: 'town', fires: 4, ruin: .5, towers: 0, zombies: 4, dust: true,
   },
   {
     id: 'flammes', name: _T_('Centre en flammes'), desc: _T_('Le centre-ville brûle, attention aux tours'), mult: 1.3,
     pts: [[0, 0], [100, 0], [140, 60], [100, 120], [150, 180], [250, 170], [260, 260], [140, 300], [20, 260], [-40, 180], [-120, 150], [-130, 60], [-60, 40]],
-    w: 16, sky: ['#ff6a3d', '#2a0d0a'], fog: '#5a1d12', fogD: .0058, sun: '#ff9a5c', sunI: 1.9, hemi: ['#ff9566', '#1b0b08'], ground: '#3b2a24',
+    w: 16, sky: ['#2c121f', '#ff7a35'], fog: '#8a3318', fogD: .0048, sun: '#ff9d63', sunI: 1.8, hemi: ['#ffa37c', '#54261a'], ground: '#3b2a24', sol: { flaques: 4, voile: '20,15,14', force: .55 },
     style: 'city', fires: 30, ruin: .8, towers: 30, zombies: 3, embers: true,
   },
   {
     id: 'banlieue', name: _T_('Banlieue zombie'), desc: _T_('Pavillons envahis, les zombies traversent'), mult: 1.45,
     pts: [[0, 0], [90, -40], [190, -20], [230, 70], [170, 120], [220, 200], [130, 260], [30, 210], [-30, 270], [-130, 230], [-120, 130], [-170, 60], [-90, -20]],
-    w: 16, sky: ['#9fb39a', '#3c4a3e'], fog: '#7f9480', fogD: .0062, sun: '#e3f0d6', sunI: 1.5, hemi: ['#dcead0', '#2c3a2c'], ground: '#4d5a3a',
+    w: 16, sky: ['#14223c', '#93b277'], fog: '#6d8a72', fogD: .0056, sun: '#e4f5d2', sunI: 1.5, hemi: ['#b4d2c6', '#3c4a30'], ground: '#4c5c36', bord: '#46502f', lune: true, sol: { flaques: 5, voile: '66,78,44', force: .3 },
     style: 'suburb', fires: 8, ruin: .45, towers: 0, zombies: 26, mist: true,
   },
   {
