@@ -106,7 +106,7 @@ export function creeDecor({ scene, map, T, W, r, spot, take, free, fires, lamps,
   // papiers, feuilles ou cendres portés par le vent autour du joueur
   D.envol = (nb, couleur, { taille = [.42, .56], haut = 7, vent: ve = 1, lum = false } = {}) => {
     const M = lum ? new THREE.MeshBasicMaterial({ color: couleur, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: couleur, roughness: 1, side: THREE.DoubleSide }), im = new THREE.InstancedMesh(new THREE.PlaneGeometry(taille[0], taille[1]), M, nb), L = Array.from({ length: nb }, () => ({ x: (r() - .5) * 80, y: r() * haut * .7, z: (r() - .5) * 80, a: r() * 6, v: (3 + r() * 4) * ve })); im.frustumCulled = false; scene.add(im); const w = v => ((v % 80) + 120) % 80 - 40;
-    vit.push((dt, t, mx, mz) => { for (let k = 0; k < nb; k++) { const p = L[k]; p.x += p.v * dt; p.z += p.v * .5 * dt; p.y = Math.min(haut, Math.max(.1, p.y + Math.sin(t * 1.3 + k * 1.7) * dt * 1.6)); rot.position.set(mx + w(p.x - mx), p.y, mz + w(p.z - mz)); rot.rotation.set(t * 2.3 + k, t * 1.1 + p.a, k); rot.scale.setScalar(1); rot.updateMatrix(); im.setMatrixAt(k, rot.matrix); } im.instanceMatrix.needsUpdate = true; });
+    vit.push((dt, t, mx, mz, fx, oeil) => { for (let k = 0; k < nb; k++) { const p = L[k]; p.x += p.v * dt; p.z += p.v * .5 * dt; p.y = Math.min(haut, Math.max(.1, p.y + Math.sin(t * 1.3 + k * 1.7) * dt * 1.6)); rot.position.set(mx + w(p.x - mx), p.y, mz + w(p.z - mz)); rot.rotation.set(t * 2.3 + k, t * 1.1 + p.a, k); rot.scale.setScalar(oeil ? Math.min(1, Math.max(0, (rot.position.distanceTo(oeil) - 2.5) / 3)) : 1); /* sinon une feuille contre la caméra cache la route */ rot.updateMatrix(); im.setMatrixAt(k, rot.matrix); } im.instanceMatrix.needsUpdate = true; });
   };
   // colonnes de fumée à l'horizon
   D.colonnes = (nb, couleur, { rayon = [330, 160], taille = [190, 260] } = {}) => { const u = { t: uT, c: { value: new THREE.Color(couleur) } }, L = []; for (let k = 0; k < nb; k++) { const a = k / nb * 6.283 + r() * .6, d = rayon[0] + r() * rayon[1], m = new THREE.Mesh(new THREE.PlaneGeometry(taille[0], taille[1]).translate(0, taille[1] / 2 - 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: FUMEE })); m.position.set(mx0 + Math.cos(a) * d, 0, mz0 + Math.sin(a) * d); m.renderOrder = -.5; scene.add(m); L.push(m); } vit.push((dt, t, mx, mz) => { for (const m of L) m.rotation.y = Math.atan2(mx - m.position.x, mz - m.position.z); }); };
@@ -136,6 +136,6 @@ export function creeDecor({ scene, map, T, W, r, spot, take, free, fires, lamps,
     vit.push((dt, tt, mx, mz) => { m.position.copy(sunDir).multiplyScalar(900); m.position.x += mx; m.position.z += mz; a.position.copy(m.position); m.lookAt(mx, 0, mz); });
   };
   // une seule fonction à appeler à chaque image
-  D.anime = (dt, t, mx, mz, fx) => { uT.value = t; for (const f of vit) f(dt, t, mx, mz, fx); };
+  D.anime = (dt, t, mx, mz, fx, oeil) => { uT.value = t; for (const f of vit) f(dt, t, mx, mz, fx, oeil); };
   return D;
 }
