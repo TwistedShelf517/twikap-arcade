@@ -3,7 +3,9 @@ import { t as _T_ } from './i18n.js';
 // Sans pub disponible (site web, ancienne APK, aucune régie n'a de pub) : la roue marche quand même, gains ÷3.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import CFG from './admob.json';
-import UCFG from './unityads.json';
+import UA from './unityads.json';
+// chaque appli a ses identifiants Unity ; pas encore créés pour TwikapMaster (gameId vide) : aucune pub, la roue marche en « sans pub »
+const UCFG = __MASTER__ ? UA.master : UA;
 // iPhone : identifiants à part (pubs de test tant que l'appli iOS n'est pas créée dans AdMob)
 const IOS = Capacitor.getPlatform() === 'ios', REWARD = IOS ? CFG.iosReward : CFG.reward, TEST = IOS ? !!CFG.iosTest : !!CFG.test;
 const Unity = registerPlugin('UnityAds');
@@ -16,7 +18,7 @@ export const adError = () => lastErr;
 export const adProvider = () => usedProv;
 
 const hasAdMob = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AdMob') && !(CFG.androidOff && Capacitor.getPlatform() === 'android');
-const hasUnity = () => Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('UnityAds');
+const hasUnity = () => !!UCFG.gameId && Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('UnityAds');
 export const adsSupported = () => hasAdMob() || hasUnity();
 export const privacyNeeded = () => privacy;
 

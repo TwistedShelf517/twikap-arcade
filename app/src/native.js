@@ -37,12 +37,13 @@ async function deltaList(v) {
   try {
     const key = await crypto.subtle.importKey('spki', unb64(SIGN_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
     if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unb64(v.msig), new TextEncoder().encode(['liste', v.web, v.mf, v.ms, v.bt].join('|'))))) return null;
-    const t = await (await fetch(SITE + v.mf, { cache: 'no-store' })).text(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
-    return h === v.ms ? JSON.parse(t).map(([f, x, s]) => ({ file_name: f, file_hash: x, download_url: SITE + 'play/' + f.split('/').map(encodeURIComponent).join('/') + '?h=' + x.slice(0, 8), s })) : null;
+    const t = await (await fetch(BASE + v.mf, { cache: 'no-store' })).text(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+    return h === v.ms ? JSON.parse(t).map(([f, x, s]) => ({ file_name: f, file_hash: x, download_url: BASE + 'play/' + f.split('/').map(encodeURIComponent).join('/') + '?h=' + x.slice(0, 8), s })) : null;
   } catch (e) { return null; }
 }
 
 export const SITE = 'https://twistedshelf517.github.io/twikap-arcade/';
+const BASE = SITE + (__MASTER__ ? 'master/' : ''); // chaque appli a ses propres mises à jour
 
 // Ouvre un lien externe (navigateur intégré sur Android, nouvel onglet sur le web)
 export async function openUrl(url) {
@@ -78,18 +79,18 @@ export async function initNative(api) {
     if (checking) return; checking = true;
     const startup = first; first = false;
     try {
-      const r = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+      const r = await fetch(BASE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
       if (!r.ok) return;
       let v = await r.json();
       const info = await App.getInfo();
       const build = parseInt(info.build, 10) || 0;
       window.__nb = info.version + " (" + build + ")";
-      const apkUrl = SITE + (v.apk || 'twikap-arcade.apk');
+      const apkUrl = BASE + (v.apk || 'twikap-arcade.apk');
       // version Play Store : c'est le Store qui met à jour l'appli, on ne propose pas d'APK
       const store = !Capacitor.isPluginAvailable('ApkUpdater');
       // Play Store : le Store met à jour l'appli, mais on peut demander (playNew) ou exiger (playMin) la version native voulue : la page Play s'ouvre
       if (store) {
-        const PLAY = 'https://play.google.com/store/apps/details?id=com.twikap.arcade', go = () => { try { window.open(PLAY, '_system'); } catch (e) { Browser.open({ url: PLAY }); } };
+        const PLAY = 'https://play.google.com/store/apps/details?id=com.twikap.' + (__MASTER__ ? 'master' : 'arcade'), go = () => { try { window.open(PLAY, '_system'); } catch (e) { Browser.open({ url: PLAY }); } };
         if (build < (v.playMin || 0)) { api.updateBanner(true, v.nativeName, go); if (startup && !playOpened) { playOpened = true; setTimeout(go, 1500); } return; }
         if (build < (v.playNew || 0)) { api.updateBanner(false, v.nativeName, go); }
       }
@@ -114,7 +115,7 @@ export async function initNative(api) {
         const L = await deltaList(v);
         if (L) try {
           let info = ''; try { const m = (await CapacitorUpdater.getMissingBundleFiles({ manifest: L })).missing || [], o = new Map(L.map(x => [x.file_name, x.s])); info = m.length + ' fichiers, ' + (m.reduce((a, x) => a + (o.get(x.file_name) || 0), 0) / 1e6).toFixed(1).replace('.', ',') + ' Mo'; } catch (e) {}
-          b = await CapacitorUpdater.download({ url: SITE + v.zip, version: v.web, manifest: L.map(({ s, ...x }) => x) });
+          b = await CapacitorUpdater.download({ url: BASE + v.zip, version: v.web, manifest: L.map(({ s, ...x }) => x) });
           try { localStorage.setItem('twk_delta', JSON.stringify({ v: v.web, info })); } catch (e) {}
         } catch (e) {
           b = null; if (window.__twkReport) window.__twkReport('mise à jour rapide ratée, paquet complet utilisé : ' + String((e && e.message) || e).slice(0, 120));
@@ -124,10 +125,10 @@ export async function initNative(api) {
           if (i) {
             // le site vient peut-être d'être republié : on relit version.json pour avoir le bon fichier
             await new Promise(r => setTimeout(r, i * 4000));
-            try { const r2 = await fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' }); if (r2.ok) { const v2 = await r2.json(); if (v2.zip && !(v2.bt && v2.bt <= BUILD_T) && await signedOk(v2)) v = v2; } } catch (e) {}
+            try { const r2 = await fetch(BASE + 'version.json?t=' + Date.now(), { cache: 'no-store' }); if (r2.ok) { const v2 = await r2.json(); if (v2.zip && !(v2.bt && v2.bt <= BUILD_T) && await signedOk(v2)) v = v2; } } catch (e) {}
             if (v.web === api.webVersion) { api.updating(false); return; }
           }
-          try { b = await CapacitorUpdater.download({ url: SITE + v.zip + '?t=' + Date.now(), version: v.web + (i ? '-' + Date.now() % 100000 : ''), checksum: v.cs || '' }); }
+          try { b = await CapacitorUpdater.download({ url: BASE + v.zip + '?t=' + Date.now(), version: v.web + (i ? '-' + Date.now() % 100000 : ''), checksum: v.cs || '' }); }
           catch (e) { lastErr = e; }
         }
         if (!b) { api.updating(false); if (told !== 'err') { told = 'err'; api.notify(_T_('Mise à jour'), _T_('Téléchargement impossible (') + String((lastErr && (lastErr.message || lastErr.code)) || lastErr).slice(0, 80) + _T_('). Si ça continue, réinstalle l’appli depuis le site.')); } return; }

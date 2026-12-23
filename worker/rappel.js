@@ -1,13 +1,13 @@
 // Rappel « reviens jouer » : une notif toutes les 5 h aux joueurs de l'appli Android, +5 Éclats quand ils la touchent. Rien la nuit (22 h à 9 h, heure du joueur).
 // Pas de liste à tenir : « up » dans tokens/{joueur} est l'heure à partir de laquelle on compte les 5 h. L'appli l'écrit à chaque ouverture, le serveur à chaque rappel.
-// « o » = dernière vraie ouverture, gardée quand le serveur change « up » (l'appli l'efface en réécrivant sa fiche). « z » = fuseau horaire, écrit par les versions de l'appli qui savent donner les Éclats.
+// « o » = dernière vraie ouverture, gardée quand le serveur change « up » (l'appli l'efface en réécrivant sa fiche). « z » = fuseau horaire, écrit par les versions de l'appli qui savent donner les Éclats. « a » = 'jeux' : appli sans TwikapMaster (textes rapA).
 import { nt } from './notif-i18n.js';
 export const RAPPEL_CRON = '*/5 * * * *'; // aussi dans wrangler.toml
 const PAUSE = 5 * 3600e3, LOIN = 30 * 864e5, GAIN = 5, MATIN = 9 * 60, SOIR = 22 * 60;
 const LOT = 15; // par passage, pour rester sous les 50 demandes et les 10 ms de calcul de l'offre gratuite de Cloudflare : 180 rappels par heure, assez pour environ 700 joueurs
 // Essai du 23/12/2026 à 18 h 30 (heure de Paris), demandé par Luca : un rappel pour le compte admin seulement, une fois, sans attendre 5 h. À retirer ensuite avec essai().
 export const ESSAI = Date.UTC(2026, 11, 23, 17, 30);
-const TITRES = ['rap1', 'rap2', 'rap3'], PARIS = 'Europe/Paris', heures = new Map();
+const PARIS = 'Europe/Paris', heures = new Map();
 // minutes depuis minuit chez le joueur (fuseau absent ou inconnu : Paris)
 function minutes(z, t) {
   if (!heures.has(z)) { const f = x => new Intl.DateTimeFormat('en-GB', { timeZone: x, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); let v; try { v = f(z || PARIS); } catch (e) { v = f(PARIS); } heures.set(z, v); }
@@ -52,10 +52,10 @@ export function rappelMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getD
   }
 
   async function pousse(env, envois, t) {
-    const tok = await googleToken(env), cle = await hmacKey(env), titre = TITRES[Math.floor(t / PAUSE) % TITRES.length], partis = [];
+    const tok = await googleToken(env), cle = await hmacKey(env), num = Math.floor(t / PAUSE) % 3 + 1, partis = [];
     await Promise.all(envois.map(async x => {
       const lg = str(x.f, 'l'), neuf = !!str(x.f, 'z'), p = str(x.f, 'p');
-      const message = { token: x.j, notification: { title: nt(lg, titre), body: nt(lg, neuf ? 'rapB' : 'rapV', { k: GAIN }) }, data: { type: 'rappel', k: t + '.' + b64u(await crypto.subtle.sign('HMAC', cle, texte(x.uid, t))) },
+      const message = { token: x.j, notification: { title: nt(lg, (str(x.f, 'a') === 'jeux' ? 'rapA' : 'rap') + num), body: nt(lg, neuf ? 'rapB' : 'rapV', { k: GAIN }) }, data: { type: 'rappel', k: t + '.' + b64u(await crypto.subtle.sign('HMAC', cle, texte(x.uid, t))) },
         android: { priority: 'HIGH', ttl: Math.max(600, Math.min(PAUSE / 1e3, (SOIR - x.mn) * 60)) + 's', notification: { channel_id: neuf ? 'rappels' : /3$/.test(p) ? 'social3' : p === 'android2' ? 'social2' : 'social', sound: 'default', tag: 'rappel' } } };
       const r = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ message }) });
       if (r.status === 404) partis.push(x.uid); // appli désinstallée

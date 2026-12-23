@@ -1,7 +1,7 @@
 // TwikapMaster v2 : machine à sous, 200 villages à construire, collection de cartes, coffres, événements.
 // Tout l'argent (pièces, tours, cartes, Éclats) est calculé par le serveur (worker/index.js, tmAct) : ici, seulement l'affichage.
 import { tmHorsLigne } from './tm-horsligne.js';
-import { t as _T_, tr as _TR_ } from './i18n.js';
+import { t as _T_, tr as _TR_, LOC } from './i18n.js';
 import '@fontsource/lilita-one/400.css';
 
 const O = '#3b1f0b';
@@ -562,7 +562,7 @@ export function tmMake(ctx) {
   }
 
   // ---------- ouverture / fermeture ----------
-  function open() {
+  function open(t) {
     if (root) return; css();
     root = document.createElement('div'); root.className = 'tm2 art';
     root.innerHTML = DEFS + '<div class="t2sky">' + LAND + '<div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
@@ -572,7 +572,7 @@ export function tmMake(ctx) {
     root.addEventListener('click', onClick);
     root.addEventListener('pointerdown', onDown); root.addEventListener('pointerup', onUp); root.addEventListener('pointercancel', onUp); root.addEventListener('pointerleave', onUp);
     tick = setInterval(clock, 1000);
-    tab = 'slot'; drawAll(); msg(_T_('Chargement…'));
+    tab = t || 'slot'; drawAll(); msg(_T_('Chargement…'));
     ctx.walletGet(true).then(() => drawTop());
     api('state').then(r => {
       if (!root) return;
@@ -669,16 +669,22 @@ export function tmMake(ctx) {
       m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CLASSEMENT') + '</h3><div class="t2box" id="t2tp"><p class="t2note">' + _T_('Chargement…') + '</p></div><p class="t2note">' + _T_('Les plus grands bâtisseurs de TwikapMaster.') + '</p></div>';
       topLoad();
     } else if (tab === 'shop') {
-      const w = ctx.wal();
+      const w = ctx.wal(), A = __MASTER__ ? ctx.argent() : { packs: [], subs: [] }, paye = (x, abo) => '<button class="t2buy" data-eur="' + x.id + '"' + (abo ? ' data-abo="1"' : '') + (A.occupe ? ' disabled' : '') + '>' + esc(x.prix) + '</button>';
       m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('BOUTIQUE') + '</h3>' +
-        '<div class="t2box"><div class="t2row" style="align-items:center"><div style="font-size:18px">💎 ' + (w ? nfr(w.e) : '…') + _T_(' Éclats') + '</div><button class="t2wbtn p o" data-a="eclats">' + _T_('💳 Acheter des Éclats') + '</button></div></div>' +
+        '<div class="t2box"><div class="t2row" style="align-items:center"><div style="font-size:18px">💎 ' + (w ? nfr(w.e) : '…') + _T_(' Éclats') + '</div>' + (__MASTER__ ? '<button class="t2wbtn p o" data-a="roue">' + _T_('🎡 Roue') + '</button></div>' + (w && w.lk ? '<p class="t2note">🔒 ' + nfr(w.lk) + _T_(' Éclats achetés dans TWIKAP\u00a0Arcade, à dépenser là-bas.') + '</p>' : '') : '<button class="t2wbtn p o" data-a="eclats">' + _T_('💳 Acheter des Éclats') + '</button></div>') + '</div>' +
+        // appli TwikapMaster : packs payés avec Google Play, chances des coffres juste à côté
+        (A.packs.length ? '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Packs') + '</div><div class="t2chs" style="grid-template-columns:1fr 1fr">' + A.packs.map((p, i) =>
+          '<div class="t2ch' + (i === 2 ? ' top' : '') + '"><div class="ic">' + (p.ch ? CHIMG('magie') : SYM.bolt) + '</div><b>' + _T_(p.n) + '</b><small>+' + nfr(p.s) + _T_(' tours') + Object.entries(p.ch || {}).map(([k, n]) => '<br>' + n + ' × ' + _T_(CHEST[k][0])).join('') + '</small>' + paye(p) + '</div>').join('') +
+          '</div><div class="t2qty"><span>' + _T_('Paiement sécurisé par Google Play.') + '</span><button class="t2rt" data-a="rates">📊 ' + _T_('Taux') + '</button></div></div>' : '') +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Coffres de cartes') + '</div><div class="t2chs">' + ['bois', 'or', 'magie'].map(k => {
           const c = D ? D.chests[k] : { e: '…', n: '…' };
           return '<div class="t2ch' + (k === 'magie' ? ' top' : '') + '"><div class="ic">' + CHIMG(k) + (nq > 1 ? '<em class="t2xn o">×' + nq + '</em>' : '') + '</div><b>' + _T_(CHEST[k][0]) + '</b><small>' + c.n + _T_(' cartes') + ' · ' + _T_(CHEST[k][1]) + '</small><button class="t2buy" data-buy="chest:' + k + '">💎 ' + (typeof c.e === 'number' ? nfr(c.e * nq) : c.e) + '</button></div>';
         }).join('') + '</div><div class="t2qty"><span>' + _T_('Quantité') + '</span><button class="o" data-a="nq-">−</button><b class="o">×' + nq + '</b><button class="o" data-a="nq+">+</button><button class="t2rt" data-a="rates">📊 ' + _T_('Taux') + '</button></div>' + (D && D.ev.id === 'cards' ? '<p class="t2note">🃏 ' + _T_('Pluie de cartes : une carte en plus par coffre !') + '</p>' : '') + '</div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Tours') + '</div><div class="t2chs">' + (D ? D.packs : [[25, 30], [80, 80], [250, 200]]).map((p, i) =>
           '<div class="t2ch"><div class="ic">' + SYM.bolt + '</div><b>+' + p[0] + _T_(' tours') + '</b><small>' + (i === 2 ? _T_('Le meilleur prix') : i === 1 ? _T_('Populaire') : '') + '</small><button class="t2buy" data-buy="pack:' + i + '">💎 ' + p[1] + '</button></div>').join('') + '</div></div>' +
-        '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Pièces') + '</div><div class="t2row"><button class="t2wbtn o" data-a="buyc">' + _T_('💎 → 🪙 Acheter') + '</button><button class="t2wbtn g o" data-a="conv">' + _T_('🪙 → 💎 Convertir') + '</button></div><p class="t2note">' + (D ? nfr(D.cpp) + _T_(' pièces = ') + D.rate + _T_(' Éclats · encore ') + nfr(D.xleft) + _T_(' 💎 convertibles aujourd’hui') : '') + '</p></div></div>';
+        '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Pièces') + '</div><div class="t2row"><button class="t2wbtn o" data-a="buyc">' + _T_('💎 → 🪙 Acheter') + '</button><button class="t2wbtn g o" data-a="conv">' + _T_('🪙 → 💎 Convertir') + '</button></div><p class="t2note">' + (D ? nfr(D.cpp) + _T_(' pièces = ') + D.rate + _T_(' Éclats · encore ') + nfr(D.xleft) + _T_(' 💎 convertibles aujourd’hui') : '') + '</p></div>' +
+        (A.subs.length || A.fin ? '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('🚫 Sans pub') + '</div>' + (A.fin ? '<p class="t2note">' + (A.fin > 2e14 ? _T_('✅ Pubs retirées à vie 🏆 (lot « Stop pub à vie » de la roue). Les pubs de la roue restent : elles te donnent des Éclats.') : _T_('✅ Bandeaux retirés jusqu’au ') + new Date(A.fin).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' })) + '</p>' :
+          '<div class="t2chs" style="grid-template-columns:1fr 1fr">' + A.subs.map(x => '<div class="t2ch"><b>' + x.n + '</b>' + paye(x, 1) + '</div>').join('') + '</div><p class="t2note">' + _T_('Retire les bandeaux. Renouvelé automatiquement, annulable à tout moment dans Google Play.') + '</p>') + '</div>' : '') + '</div>';
     }
   }
   async function topLoad() {
@@ -724,11 +730,13 @@ export function tmMake(ctx) {
     const c = t.closest('[data-card]'); if (c && D) { cardTap(+c.dataset.card); return; }
     const sr = t.closest('[data-ser]'); if (sr && D) { const k = +sr.dataset.ser; if (k >= D.unl) { toast(_T_('Série débloquée au village ') + serLv(k)); return; } ser = k; snd(500, .04, 'triangle', .03); drawMain(); return; }
     const by = t.closest('[data-buy]'); if (by && D) { buy(by); return; }
+    const eu = t.closest('[data-eur]'); if (eu) { if (eu.dataset.abo) ctx.abonner(eu.dataset.eur); else ctx.payer(eu.dataset.eur); return; }
     const a = t.closest('[data-a]'); if (!a) return;
     const k = a.dataset.a;
     if (k === 'menu') menu();
     else if (k === 'shop' || k === 'toshop') { tab = 'shop'; drawAll(); }
-    else if (k === 'eclats') { close(); ctx.buyEclats(); }
+    else if (k === 'eclats') { if (__MASTER__) { tab = 'shop'; drawAll(); } else { close(); ctx.buyEclats(); } }
+    else if (k === 'roue') { close(); ctx.aller('roue'); }
     else if (k === 'bet' && D && !busy) { const B = D.bets; bet = B[(B.indexOf(bet) + 1) % B.length]; snd(500, .04, 'triangle', .03); drawEnergy(); }
     else if (k === 'ev' || k === 'evn') evPop(k === 'ev');
     else if (k === 'daily') daily();
@@ -970,9 +978,17 @@ export function tmMake(ctx) {
       '<p style="text-align:left">' + _T_('🃏 <b>Cartes</b> : 20 séries de 9 cartes, débloquées au fil des villages. Chaque série complète rapporte des tours. Les ★★★★★ ne sortent que du coffre magique. Envoie tes doubles à tes amis.') + '</p>' +
       '<p style="text-align:left">' + _T_('⏱️ <b>Événements</b> : un bonus différent toutes les 6 heures, et un cadeau de tours chaque jour.') + '</p>' +
       '<p style="text-align:left">' + _T_('⚡ 1 tour revient toutes les 12 minutes (50 max).') + '</p>' +
-      '<div class="t2row"><button class="t2wbtn o" data-p="ok">' + _T_('Compris') + '</button><button class="t2wbtn o" style="border-color:#7f1d1d;background:linear-gradient(#f87171,#dc2626)" data-p="quit">' + _T_('Quitter') + '</button></div>').then(v => { if (v === 'quit') close(); });
+      (__MASTER__ ? '<div class="t2row"><button class="t2wbtn o" data-p="amis">👥 ' + _T_('Amis') + '</button><button class="t2wbtn o" data-p="reglages">⚙️ ' + _T_('Paramètres') + '</button><button class="t2wbtn g o" data-p="arcade">🎮 Arcade</button></div>' :
+      '<div class="t2row"><button class="t2wbtn o" data-p="ok">' + _T_('Compris') + '</button><button class="t2wbtn o" style="border-color:#7f1d1d;background:linear-gradient(#f87171,#dc2626)" data-p="quit">' + _T_('Quitter') + '</button></div>')).then(v => { if (v === 'quit') close(); else if (__MASTER__ && v) { if (v !== 'arcade') close(); ctx.aller(v); } });
   }
   // bouton retour d'Android : ferme la fenêtre du dessus, puis le jeu (jamais pendant une attaque, un pillage ou un coffre)
-  function back() { if (!root) return false; if (layer) { if (!layer._lock) layer._done(null); return true; } if (busy) return true; close(); return true; }
-  return { open, close, back, isOpen: () => !!root, sync: HL.sync, attente: HL.attente };
+  function back() { if (!root) return false; if (layer) { if (!layer._lock) layer._done(null); return true; } if (busy) return true; if (__MASTER__) return false; close(); return true; }
+  const onglet = t => { if (root && !busy) { tab = t; drawAll(); } }, maj = () => { if (root && tab === 'shop' && !busy && !layer) drawMain(); };
+  // pack payé : le serveur a déjà tout ajouté à la partie, on le montre
+  async function recu(r) {
+    const av = D; D = r.tm; if (!root) return; lastCd = (av || D).cd.slice(); drawAll();
+    toast('⚡ +' + nfr(r.tours) + _T_(' tours !')); chord([523, 659, 784, 1047, 1319], 70, .1); confetti(60);
+    if (r.opens && r.opens.length) await openChests(r.opens, r.series); drawAll();
+  }
+  return { open, close, back, onglet, maj, recu, isOpen: () => !!root, sync: HL.sync, attente: HL.attente };
 }

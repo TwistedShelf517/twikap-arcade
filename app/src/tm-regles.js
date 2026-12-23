@@ -38,6 +38,8 @@ export const TM = {
   daily: 15,                // tours offerts chaque jour
   cap: 1000,                // tours max (achats et récompenses)
 };
+// ajoute n tours sans dépasser le plafond, et sans jamais retirer ceux qui sont déjà là (tours achetés au-dessus du plafond)
+export const tmPlus = (s, n) => Math.max(s, Math.min(TM.cap, s + n));
 export const tmUnl = lv => Math.min(TM.ser, 1 + Math.ceil(lv / 2)); // séries débloquées : 2 au village 1, puis 1 de plus tous les 2 villages
 export const tmNC = () => TM.ser * 9;
 const tmVBox = (done, u32) => done % 10 === 0 ? 'magie' : u32() % 100 < TM.vbox ? 'bois' : 'or';
@@ -112,7 +114,7 @@ export function tmPlay(op, b, f, v, t, c, u32) {
     else if (three && r[0] === 'shield') { if (sh < 3) sh++; else gain = 300 * sc * bet; kind = 'bouclier'; }
     else if (three && r[0] === 'bolt') { spins += 5 * bet; kind = 'tours'; }
     else for (const x of r) gain += (TM.small[x] || 0) * bet * gm;
-    const s2 = Math.min(TM.cap, v.s - bet + spins);
+    const s2 = tmPlus(v.s - bet, spins);
     Object.assign(up, { s: iv(s2), c: iv(v.c + gain), sh: iv(sh), ts: iv(v.spins + 1) });
     if (!ival(f, 'la')) up.la = ivL(t);
     Object.assign(res, { reels: r, gain, spins, ev: kind, bet });
@@ -132,11 +134,11 @@ export function tmPlay(op, b, f, v, t, c, u32) {
       // coffre de fin de village (bois ou or au hasard, magique tous les 10 villages), tiré dans les séries du nouveau village
       const k = tmVBox(v.lv, u32), ch = TM.chests[k], ids = tmDraw(ch.n + (v.ev.id === 'cards' ? 1 : 0), ch, tmUnl(lv), u32);
       res.vchest = { k, cards: ids }; res.cards = ids; if (tmUnl(lv) > v.unl) res.newser = tmUnl(lv);
-      up.s = iv(Math.min(TM.cap, v.s + 10 + addCards(ids)));
+      up.s = iv(tmPlus(v.s, 10 + addCards(ids)));
     }
   } else if (op === 'daily') {
     if (!v.daily) return { error: 'Cadeau déjà récupéré aujourd’hui' };
-    Object.assign(up, { s: iv(Math.min(TM.cap, v.s + TM.daily)), dk: sv(c.day) }); res.daily = TM.daily;
+    Object.assign(up, { s: iv(tmPlus(v.s, TM.daily)), dk: sv(c.day) }); res.daily = TM.daily;
   }
   return { up, res };
 }

@@ -5,6 +5,11 @@ name: Empreintes Firebase (connexion Google)
 on:
   workflow_dispatch:
     inputs:
+      appli:
+        description: "Appli (master : l'enregistre dans Firebase la première fois et range google-services-master.json)"
+        type: choice
+        options: [arcade, master]
+        default: arcade
       add_sha:
         description: "Empreintes à ajouter (séparées par des virgules)"
         required: false
@@ -12,6 +17,9 @@ on:
   push:
     branches: [main]
     paths: ['scripts/firebase-sha.mjs', '.github/workflows/firebase-sha.yml']
+
+permissions:
+  contents: write
 
 jobs:
   sha:
@@ -25,3 +33,11 @@ jobs:
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           ADD_SHA: ${{ github.event.inputs.add_sha }}
+          APPLI: ${{ github.event.inputs.appli }}
+      - name: Ranger google-services-master.json (public, comme celui de l'Arcade)
+        if: github.event.inputs.appli == 'master'
+        run: |
+          git add google-services-master.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "TwikapMaster enregistrée dans Firebase"
+          git push

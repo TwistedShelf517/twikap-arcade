@@ -20,6 +20,13 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # les deux applis : TWIKAP Arcade et TwikapMaster (scripts/appli.mjs)
+    strategy:
+      fail-fast: false
+      matrix:
+        appli: [arcade, master]
+    env:
+      APPLI: ${{ matrix.appli }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,13 +47,20 @@ jobs:
           restore-keys: gradle-${{ runner.os }}-
       - run: npm ci
       - name: Serveur et règles de la base
+        if: matrix.appli == 'arcade'
         run: node tests/lance.mjs
       - name: Connexion Google native
         if: hashFiles('google-services.json') != ''
         run: npm i @capacitor-firebase/authentication@8.6.0
+      - name: Dossier de l'appli TwikapMaster (rien à faire pour l'Arcade)
+        run: node scripts/appli.mjs
       - name: Construction web
         run: npm run build
+      - name: L'Arcade sans TwikapMaster se construit, sans une ligne ni une image du jeu
+        if: matrix.appli == 'arcade'
+        run: SEPARE=1 npx vite build --outDir "$RUNNER_TEMP/separe" && node scripts/verif-split.mjs "$RUNNER_TEMP/separe"
       - name: Page d'accueil (cage 3D et mini-démos tirées du code des jeux)
+        if: matrix.appli == 'arcade'
         run: node site-src/construit.mjs "$RUNNER_TEMP/site"
       - name: Construction Android (sans signature)
         run: |

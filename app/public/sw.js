@@ -12,7 +12,7 @@ async function menage() {
   for (const r of await c.keys()) { const p = chemin(r.url); if (p === '' || p === LISTE || p.endsWith('.html')) continue; if (!(p in F ? F0[p] === F[p] : code.has(p))) await c.delete(r); }
   await c.put(LISTE, new Response(JSON.stringify({ F, A })));
 }
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && !k.startsWith('tmb')).map(k => caches.delete(k)))).then(() => menage().catch(() => {})).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.delete('twikap-v1').then(() => menage().catch(() => {})).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('.bin')) return; // .bin : bâtiments de TwikapMaster, gardés par le jeu lui-même

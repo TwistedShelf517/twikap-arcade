@@ -2,6 +2,8 @@
 import fs from 'fs';
 
 const nv = JSON.parse(fs.readFileSync('native-version.json', 'utf8'));
+// deux applis avec le même code : com.twikap.arcade, ou com.twikap.master (dossier préparé par scripts/appli.mjs)
+const id = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8')).appId, MASTER = id === 'com.twikap.master';
 // PLAY=1 : version Google Play (pas d'auto-installation d'APK, le Play Store gère les mises à jour)
 const PLAY = process.env.PLAY === '1';
 const gradle = 'android/app/build.gradle';
@@ -26,8 +28,14 @@ if (!g.includes('firebase-messaging')) g = g.replace(/dependencies\s*\{/, 'depen
 if (!g.includes('unity-ads')) g = g.replace(/dependencies\s*\{/, 'dependencies {\n    implementation "com.unity3d.ads:unity-ads:4.22.0"');
 fs.writeFileSync(gradle, g);
 
-if (fs.existsSync('google-services.json')) {
-  fs.copyFileSync('google-services.json', 'android/app/google-services.json');
+let gs = MASTER ? 'google-services-master.json' : 'google-services.json';
+if (MASTER && !fs.existsSync(gs)) {
+  if (PLAY) throw new Error('google-services-master.json absent : lance d’abord Actions › « Empreintes Firebase » avec l’appli « master »');
+  // simple essai de construction : celui de l'Arcade, au nom de TwikapMaster (connexion Google et notifs ne marcheraient pas)
+  gs = 'android/gs-essai.json'; fs.writeFileSync(gs, fs.readFileSync('google-services.json', 'utf8').replaceAll('com.twikap.arcade', id)); console.log('google-services-master.json absent : construction d’essai seulement');
+}
+if (fs.existsSync(gs)) {
+  fs.copyFileSync(gs, 'android/app/google-services.json');
   const vf = 'android/variables.gradle';
   let v = fs.readFileSync(vf, 'utf8');
   if (!v.includes('rgcfaIncludeGoogle')) v = v.replace(/ext\s*\{/, 'ext {\n    rgcfaIncludeGoogle = true');
@@ -37,8 +45,8 @@ if (fs.existsSync('google-services.json')) {
   console.log('Pas de google-services.json : connexion par e-mail seulement dans l’APK');
 }
 // Mises à jour de l'APK depuis l'appli : plugin maison + permission d'installer
-const javaDir = 'android/app/src/main/java/com/twikap/arcade';
-for (const f of fs.readdirSync('native/android')) if (f.endsWith('.java') && !(PLAY && f === 'ApkUpdaterPlugin.java')) fs.copyFileSync('native/android/' + f, javaDir + '/' + f);
+const javaDir = 'android/app/src/main/java/' + id.replaceAll('.', '/');
+for (const f of fs.readdirSync('native/android')) if (f.endsWith('.java') && !(PLAY && f === 'ApkUpdaterPlugin.java')) fs.writeFileSync(javaDir + '/' + f, fs.readFileSync('native/android/' + f, 'utf8').replace('package com.twikap.arcade;', 'package ' + id + ';'));
 if (PLAY) { const ma = javaDir + '/MainActivity.java'; fs.writeFileSync(ma, fs.readFileSync(ma, 'utf8').replace(/\s*registerPlugin\(ApkUpdaterPlugin\.class\);/, '')); console.log('Version Google Play : sans mise à jour d’APK intégrée'); }
 // Son unique TWIKAP pour les notifications
 fs.mkdirSync('android/app/src/main/res/raw', { recursive: true });
@@ -57,6 +65,8 @@ if (!m.includes('TwikapMessagingService')) m = m.replace('</application>', `    
         </service>
         <receiver android:name=".NotifActionReceiver" android:exported="false" />
     </application>`);
+// Android ne dit pas si une appli est installée sans cette déclaration (bouton qui ouvre l'autre appli TWIKAP)
+if (!m.includes('com.twikap.' + (MASTER ? 'arcade' : 'master'))) m = m.replace('</manifest>', '    <queries><package android:name="com.twikap.' + (MASTER ? 'arcade' : 'master') + '" /></queries>\n</manifest>');
 // Pubs récompensées (AdMob) : identifiant de l'appli obligatoire, sinon l'appli se ferme au démarrage
 const admob = JSON.parse(fs.readFileSync('app/src/admob.json', 'utf8'));
 if (!m.includes('com.google.android.gms.ads.APPLICATION_ID')) m = m.replace('</application>', `    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admob.appId}" />

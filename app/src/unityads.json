@@ -4,5 +4,6 @@
   "reward": "BP_Rewarded_Android",
   "banner": "BP_Banner_Android",
   "interstitial": "BP_Interstitial_Android",
-  "test": false
+  "test": false,
+  "master": { "gameId": "", "reward": "BP_Rewarded_Android", "banner": "BP_Banner_Android", "interstitial": "", "test": false }
 }

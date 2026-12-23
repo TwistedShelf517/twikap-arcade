@@ -54,6 +54,17 @@ public class TwikapNativePlugin extends Plugin {
         call.resolve(o);
     }
 
+    // L'autre appli TWIKAP (Arcade ou TwikapMaster) : est-elle installée ? Avec « ouvrir » : la lance
+    @PluginMethod
+    public void autreAppli(PluginCall call) {
+        String autre = getContext().getPackageName().endsWith(".master") ? "com.twikap.arcade" : "com.twikap.master";
+        Intent i = getContext().getPackageManager().getLaunchIntentForPackage(autre);
+        if (i != null && Boolean.TRUE.equals(call.getBoolean("ouvrir", false))) getContext().startActivity(i);
+        JSObject o = new JSObject();
+        o.put("value", i != null);
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void getPendingAction(PluginCall call) {
         JSObject o = pending != null ? pending : new JSObject();

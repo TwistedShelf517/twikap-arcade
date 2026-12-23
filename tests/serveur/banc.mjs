@@ -14,7 +14,7 @@ const ut = () => new Date(1700000000000 + (++rev) * 1000).toISOString();
 const put = (path, fields) => DB.set(P + path, { fields, updateTime: ut(), createTime: new Date(NOW).toISOString() });
 const get = path => (DB.get(P + path) || {}).fields;
 const S = s => ({ stringValue: String(s) }), I = n => ({ integerValue: String(n) }), B = b => ({ booleanValue: b }), A = a => ({ arrayValue: { values: a.map(S) } });
-const stats = { reads: 0, writes: 0, fcm: [], cld: [], docs: 0, turn: [], voided: null, mails: [], auth: [], authKo: 0, pres: [], morts: new Set() };
+const stats = { reads: 0, writes: 0, fcm: [], cld: [], docs: 0, turn: [], voided: null, mails: [], auth: [], authKo: 0, pres: [], morts: new Set(), achats: {}, consommes: [], annulesDe: [] };
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SA = JSON.stringify({ client_email: 'test@example.test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
@@ -63,7 +63,8 @@ globalThis.fetch = async (u, o = {}) => {
   if (u === 'https://api.brevo.com/v3/account') return J({ email: 'admin@example.test' });
   if (u === 'https://api.brevo.com/v3/smtp/email') { stats.mails.push(JSON.parse(o.body)); return J({ messageId: 'x' }, 201); }
   if (u.includes('identitytoolkit.googleapis.com')) { if (stats.authKo) return J({ error: 403 }, 403); stats.auth.push([u.split(':').pop(), JSON.parse(o.body)]); return J({}); }
-  if (u.includes('/purchases/voidedpurchases')) { if (stats.voided === 403) return J({ error: { code: 403 } }, 403); const p = +(new URL(u).searchParams.get('token') || 0), l = stats.voided || []; return J({ voidedPurchases: l.slice(p, p + 2), ...(l.length > p + 2 ? { tokenPagination: { nextPageToken: String(p + 2) } } : {}) }); }
+  { const a = /\/applications\/([\w.]+)\/purchases\/products\/(\w+)\/tokens\/([^:/?]+)(:consume)?$/.exec(u); if (a) { const x = stats.achats[a[3]]; if (!x || x.app !== a[1] || x.p !== a[2]) return J({ error: 404 }, 404); if (a[4]) stats.consommes.push(a[3]); return J({ purchaseState: 0, orderId: 'GPA.1' }); } }
+  if (u.includes('/purchases/voidedpurchases')) { stats.annulesDe.push(/applications\/([\w.]+)/.exec(u)[1]); if (stats.voided === 403) return J({ error: { code: 403 } }, 403); const p = +(new URL(u).searchParams.get('token') || 0), l = stats.voided || []; return J({ voidedPurchases: l.slice(p, p + 2), ...(l.length > p + 2 ? { tokenPagination: { nextPageToken: String(p + 2) } } : {}) }); }
   if (u.startsWith('https://rtc.live.cloudflare.com/')) { stats.turn.push({ u, a: o.headers.Authorization, b: JSON.parse(o.body) }); return J({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'u', credential: 'c' }] }, 201); }
   if (u.startsWith('https://api.cloudinary.com/')) { stats.cld.push({ u, b: Object.fromEntries(new URLSearchParams(o.body instanceof URLSearchParams ? o.body : String(o.body))) }); return J({ result: 'ok' }); }
   throw new Error('appel réseau inattendu : ' + u);

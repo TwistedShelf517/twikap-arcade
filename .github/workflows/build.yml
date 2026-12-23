@@ -69,8 +69,8 @@ jobs:
         if: hashFiles('google-services.json') != ''
         run: npm i @capacitor-firebase/authentication@8.6.0 && grep capacitor-firebase package.json
 
-      - name: Construire la version web
-        run: npm run build
+      - name: Construire la version web (TWIKAP Arcade, puis TwikapMaster)
+        run: npm run build && APPLI=master npm run build
 
       - name: Nouveautés à annoncer ?
         id: news
@@ -165,7 +165,7 @@ jobs:
         run: |
           gh release view fichiers >/dev/null 2>&1 || gh release create fichiers --title "Fichiers de TWIKAP Arcade" --notes "Dernières versions à télécharger : Android (APK), iPhone (IPA non signée) et site web (ZIP). Mis à jour automatiquement à chaque construction." || true
           cp public/twikap-arcade.apk TWIKAP-Arcade-Android.apk
-          (cd public && zip -qr ../TWIKAP-Arcade-site-web.zip . -x 'twikap-arcade.apk' -x 'app-*.zip')
+          (cd public && zip -qr ../TWIKAP-Arcade-site-web.zip . -x 'twikap-arcade.apk' -x 'app-*.zip' -x 'master/app-*.zip')
           gh release upload fichiers TWIKAP-Arcade-Android.apk TWIKAP-Arcade-site-web.zip --clobber
 
       - uses: actions/upload-pages-artifact@v3

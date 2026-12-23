@@ -1,5 +1,6 @@
 // Assemble le site publié sur GitHub Pages : page d'accueil, APK, version web jouable, fichiers de mise à jour
 import fs from 'fs';
+import path from 'path';
 import { execSync } from 'child_process';
 import crypto from 'crypto';
 
@@ -8,10 +9,8 @@ const nv = JSON.parse(fs.readFileSync('native-version.json', 'utf8'));
 fs.rmSync('public', { recursive: true, force: true });
 fs.mkdirSync('public', { recursive: true });
 fs.cpSync('site', 'public', { recursive: true });
-fs.cpSync('dist', 'public/play', { recursive: true });
 // machine à pince 3D et mini-démos de la page d'accueil : si elles ne se construisent plus, l'appli sort quand même (la page garde alors ses images et ses liens)
 try { execSync('node site-src/construit.mjs public', { stdio: 'inherit' }); } catch (e) { console.log('::warning::Page d’accueil : cage 3D ou démos non construites'); }
-execSync('node scripts/sw-files.mjs public/play', { stdio: 'inherit' }); // cache web et iPhone
 fs.copyFileSync('app/src/stats.js', 'public/stats.js'); // même bandeau « statistiques anonymes » sur les pages du site
 for (const f of ['rubik-latin.woff2', 'rubik-latin-ext.woff2', 'OFL.txt']) fs.copyFileSync('app/src/polices/' + f, 'public/' + f); // police de la page d'accueil, sans passer par Google
 fs.copyFileSync('app/src/news.json', 'public/news.json'); // lu par la CI pour savoir s'il faut prévenir tout le monde
@@ -22,25 +21,28 @@ const hasApk = fs.existsSync(apk);
 if (hasApk) fs.copyFileSync(apk, 'public/' + apkName);
 const apkSha256 = hasApk ? crypto.createHash('sha256').update(fs.readFileSync('public/' + apkName)).digest('hex') : '';
 
-const zip = 'app-' + web + '.zip';
-execSync('cd dist && zip -qr ../public/' + zip + ' .');
-
 let sha1 = '', sha256 = '';
 if (fs.existsSync('fingerprints.txt')) {
   const t = fs.readFileSync('fingerprints.txt', 'utf8');
   sha1 = (t.match(/SHA1:\s*([0-9A-F:]+)/) || [])[1] || '';
   sha256 = (t.match(/SHA256:\s*([0-9A-F:]+)/) || [])[1] || '';
 }
+// Une appli = son dossier (jeu dans le navigateur, mises à jour, version.json) : TWIKAP Arcade à la racine du site, TwikapMaster dans master/
+function publie(dist, out, nv, hasApk) {
+fs.cpSync(dist, out + 'play', { recursive: true });
+execSync('node scripts/sw-files.mjs ' + out + 'play', { stdio: 'inherit' }); // cache web et iPhone
+const zip = 'app-' + web + '.zip';
+execSync('zip -qr ' + path.resolve(out + zip) + ' .', { cwd: dist });
 // Intégrité des mises à jour : empreinte SHA-256 du paquet (vérifiée par l'appli au téléchargement),
 // date de construction (pas de retour à une ancienne version) et signature avec la clé privée (secret GitHub UPDATE_SIGN_KEY)
-const cs = crypto.createHash('sha256').update(fs.readFileSync('public/' + zip)).digest('hex');
+const cs = crypto.createHash('sha256').update(fs.readFileSync(out + zip)).digest('hex');
 const bt = Date.now();
 let sig = '', asig = '', msig = '';
 // Mise à jour rapide : liste des fichiers de l'appli avec leur empreinte. L'appli ne télécharge que ceux qui ont changé ; cette liste est signée elle aussi.
 const liste = [], tour = (d, r) => { for (const n of fs.readdirSync(d).sort()) { const p = d + '/' + n; if (fs.statSync(p).isDirectory()) tour(p, r + n + '/'); else { const b = fs.readFileSync(p); liste.push([r + n, crypto.createHash('sha256').update(b).digest('hex'), b.length]); } } };
-tour('public/play', '');
+tour(out + 'play', '');
 const mf = 'app-' + web + '.json', mt = JSON.stringify(liste), ms = crypto.createHash('sha256').update(mt).digest('hex');
-fs.writeFileSync('public/' + mf, mt);
+fs.writeFileSync(out + mf, mt);
 if (process.env.UPDATE_SIGN_KEY) {
   const key = crypto.createPrivateKey(process.env.UPDATE_SIGN_KEY);
   // Signature OTA historique : ne pas la modifier, les anciennes APK doivent continuer à la vérifier.
@@ -69,7 +71,14 @@ const version = {
   native: nv.code, nativeName: nv.name, minNative: nv.min, playNew: nv.playNew || 0, playMin: nv.playMin || 0,
   date: new Date().toISOString()
 };
-fs.writeFileSync('public/version.json', JSON.stringify(version, null, 2));
+fs.writeFileSync(out + 'version.json', JSON.stringify(version, null, 2));
+console.log(JSON.stringify(version));
+return version;
+}
+const version = publie('dist', 'public/', nv, hasApk);
+if (fs.existsSync('dist-master')) {
+  publie('dist-master', 'public/master/', JSON.parse(fs.readFileSync('native-version-master.json', 'utf8')), false);
+  fs.writeFileSync('public/master/index.html', '<!DOCTYPE html><meta charset="utf-8"><title>TwikapMaster</title><meta http-equiv="refresh" content="0;url=../#twikapmaster">');
+}
 fs.writeFileSync('public/build-info.json', JSON.stringify({ ...version, sha1, sha256, googleSignIn: fs.existsSync('google-services.json') }, null, 2));
 fs.writeFileSync('public/.nojekyll', '');
-console.log(JSON.stringify(version));

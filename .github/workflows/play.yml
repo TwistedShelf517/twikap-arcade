@@ -15,6 +15,10 @@ on:
       - 'capacitor.config.json'
       - 'scripts/patch-android.mjs'
       - 'native-version.json'
+      - 'native-version-master.json'
+      - 'google-services-master.json'
+      - 'assets-master/**'
+      - 'scripts/appli.mjs'
       - 'native/android/ApkUpdaterPlugin.java'
       - 'native/android/MainActivity.java'
       - 'native/android/Notif.java'
@@ -35,9 +39,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  aab:
+  # TwikapMaster n'est fabriquée qu'une fois enregistrée dans Firebase (Actions › « Empreintes Firebase », appli « master »)
+  applis:
     runs-on: ubuntu-latest
+    outputs:
+      liste: ${{ steps.l.outputs.liste }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: |
+          if [ -f google-services-master.json ]; then echo 'liste=["arcade","master"]' >> $GITHUB_OUTPUT
+          else echo 'liste=["arcade"]' >> $GITHUB_OUTPUT; echo "::notice::TwikapMaster pas encore enregistrée dans Firebase : seule l'Arcade est fabriquée."; fi
+
+  aab:
+    needs: applis
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        appli: ${{ fromJSON(needs.applis.outputs.liste) }}
     env:
+      APPLI: ${{ matrix.appli }}
+      NOM: twikap-${{ matrix.appli }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       # clé d'importation Google Play : seulement dans les secrets GitHub, jamais dans le dépôt
       PLAY_UPLOAD_KEY_B64: ${{ secrets.PLAY_UPLOAD_KEY_B64 }}
@@ -67,7 +90,7 @@ jobs:
       - name: Connexion Google native
         if: hashFiles('google-services.json') != ''
         run: npm i @capacitor-firebase/authentication@8.6.0
-      - run: npm run build
+      - run: node scripts/appli.mjs && npm run build
       - name: Projet Android (version Play)
         run: |
           npx cap add android
@@ -87,25 +110,25 @@ jobs:
         if: env.PLAY_UPLOAD_KEY_B64 != '' && env.PLAY_UPLOAD_PASS != ''
         run: |
           K="$RUNNER_TEMP/upload.p12"; printf '%s' "$PLAY_UPLOAD_KEY_B64" | base64 -d > "$K"
-          cp android/app/build/outputs/bundle/release/app-release.aab twikap-arcade-play.aab
+          cp android/app/build/outputs/bundle/release/app-release.aab $NOM-play.aab
           # retire l'ancienne signature, puis signe avec la clé d'importation (l'APK Amazon garde sa clé habituelle)
-          zip -q -d twikap-arcade-play.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
-          jarsigner -keystore "$K" -storetype pkcs12 -storepass "$PLAY_UPLOAD_PASS" -sigalg SHA256withRSA -digestalg SHA-256 twikap-arcade-play.aab upload
-          jarsigner -verify twikap-arcade-play.aab | tail -1
+          zip -q -d $NOM-play.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          jarsigner -keystore "$K" -storetype pkcs12 -storepass "$PLAY_UPLOAD_PASS" -sigalg SHA256withRSA -digestalg SHA-256 $NOM-play.aab upload
+          jarsigner -verify $NOM-play.aab | tail -1
           echo "Empreintes de la clé d'importation (publiques) :"; keytool -list -v -keystore "$K" -storepass "$PLAY_UPLOAD_PASS" | grep -E "SHA1:|SHA256:"
           rm -f "$K"
       - name: Publier dans la release « store »
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/bundle/release/app-release.aab twikap-arcade-store.aab
-          cp android/app/build/outputs/apk/release/app-release.apk twikap-arcade-store.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab $NOM-store.aab
+          cp android/app/build/outputs/apk/release/app-release.apk $NOM-store.apk
           gh release view store >/dev/null 2>&1 || gh release create store --title "Version store" --notes "Version pour l'Amazon Appstore et Google Play (sans mise à jour d'APK intégrée)."
-          gh release upload store twikap-arcade-store.apk twikap-arcade-store.aab --clobber
-          if [ -f twikap-arcade-play.aab ]; then gh release upload store twikap-arcade-play.aab --clobber; fi
+          gh release upload store $NOM-store.apk $NOM-store.aab --clobber
+          if [ -f $NOM-play.aab ]; then gh release upload store $NOM-play.aab --clobber; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: twikap-arcade-play
+          name: ${{ env.NOM }}-play
           path: |
-            twikap-arcade-play.aab
+            ${{ env.NOM }}-play.aab
             android/app/build/outputs/bundle/release/app-release.aab

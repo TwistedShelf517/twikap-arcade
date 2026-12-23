@@ -1,8 +1,9 @@
 {
-  "code": 25,
-  "name": "3.0",
+  "code": 26,
+  "name": "3.1",
   "min": 1,
   "playNew": 0,
   "playMin": 24,
-  "delta": 0
+  "delta": 0,
+  "separe": 0
 }

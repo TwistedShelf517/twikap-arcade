@@ -149,9 +149,9 @@ export function callCands(id, me, cb) {
 }
 
 // --- Notifications push (appli fermée) ---
-// l : langue de l'appli, pour que le serveur envoie les notifs dans la bonne langue ; z : fuseau horaire, pour ne pas envoyer de rappel la nuit ; up : dernière ouverture (rappel 5 h après, voir worker/rappel.js)
+// a : 'jeux' = appli sans TwikapMaster (les rappels n'en parlent pas) ; l : langue de l'appli, pour que le serveur envoie les notifs dans la bonne langue ; z : fuseau horaire, pour ne pas envoyer de rappel la nuit ; up : dernière ouverture (rappel 5 h après, voir worker/rappel.js)
 const fuseau = () => { try { return String(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris').slice(0, 60); } catch (e) { return 'Europe/Paris'; } };
-export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p || 'web', l: LANG, z: fuseau(), up: serverTimestamp() });
+export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p || 'web', l: LANG, z: fuseau(), up: serverTimestamp(), ...(__TM__ ? {} : { a: 'jeux' }) });
 export const getPushUrl = () => pushUrl || '';
 let pushUrl = null, pushState = native ? 'inconnu' : (typeof Notification !== 'undefined' ? 'web-' + Notification.permission : 'web-absent');
 export const pushStatus = () => pushState;
@@ -176,7 +176,7 @@ export async function api(type, extra = {}) {
     if (!(await pushBase())) return { error: navigator.onLine ? _T_('serveur introuvable') : _T_('pas de connexion internet'), net: true };
     if (!auth.currentUser) return { error: _T_('pas connecté') };
     const tok = await auth.currentUser.getIdToken();
-    const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type }, extra)) });
+    const r = await fetch(pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ type }, __MASTER__ ? { app: 'master' } : {}, extra)) });
     const j = await r.json().catch(() => ({ error: _T_('réponse ') + r.status }));
     if (j && j.w && window.__walKeep) window.__walKeep(j);
     return j;
