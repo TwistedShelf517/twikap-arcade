@@ -16,6 +16,8 @@ Rendus sans fenêtre avec le module Python `bpy` (Blender 5.0) : `rendu.sh <doss
 
 ### Tongkitong et Carnage (branche `tong-carnage`, 22/12/2026)
 - `jeux3d/glb.sh <module.py> <nom,…>` : fabrique et compresse un lot (module `bpy` 5.2 dans `/home/claude/work/trois/py`, gltfpack dans `gltf/`). Les fichiers de `art/blender/*.py` vont dans `/home/claude/work/lib`.
-- `trois_basket.py` (tong-basket), `trois_ville.py` (c-imm, c-rue, c-vie : map 1), `trois_zombies.py` (c-zombies), `trois_armes.py` (c-armes), `trois_garage.py` (c-garage).
+- `trois_basket.py` (tong-basket), `trois_zombies.py` (c-zombies), `trois_armes.py` (c-armes), `trois_garage.py` (c-garage).
+- Décors de Carnage, en mètres réduits au 1/10 : `trois_commun.py` (c-com : débris de toutes les maps), `trois_ville.py` (c-imm, c-rue, c-vie : ville en ruines), `trois_fantome.py` (c-fant, c-dese), `trois_flammes.py` (c-tours, c-flam), `trois_banlieue.py` (c-pav, c-banl), `trois_usine.py` (c-usi, c-zone). Un nœud `xxx_l` est la version légère affichée au-delà de 95 m.
+- Dans le jeu : `carnage/decor3d.js` (moteur commun : pose, rangées, clignotants, voiles de feu et de vapeur, lune, halos) et `carnage/maps3d.js` (une recette par map).
 - `planche.py`, `icone.py` : photos d'une pièce dans le moteur du jeu. Banc d'essai : `scripts/ui-preview/banc.config.js`, page `/banc.html?jeu=tong|carnage`.
-- Mesures : `tests/tong/` (parties simulées), `tests/carnage/` (appels de dessin, temps d'une image, preuves des bugs).
+- Mesures : `tests/tong/` (parties simulées), `tests/carnage/` (`cpu.py` appels de dessin, `fps.py` temps d'une image, `oeil.py` et `jeu.py` photos, `bugs.py` preuves des bugs, `courses.py` IA, `fuite5.py` mémoire).
