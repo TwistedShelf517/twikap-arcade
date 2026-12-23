@@ -980,6 +980,51 @@ html[dir=rtl] .pad,html[dir=rtl] #screen,html[dir=rtl] #astage,html[dir=rtl] .tm
 @media (prefers-reduced-motion:reduce){.fvol i{animation:none;top:calc(var(--x)*.9);opacity:.5}.fgui i{animation:none}}
 [data-fete=deux] .fobj img+img{max-width:92px}[data-fete=deux] .ftm.b{width:86px}
 /* cagnotte d'anniversaire (src/anniv.js) */
+/* ----- Grands décors (html.fe) : tout l'écran change, images chargées par fetes.js ; html.fnuit = décor de nuit, l'appli passe en couleurs sombres (--u0 à --u4) ----- */
+.fpl,.fht{pointer-events:none;user-select:none}
+.fpl{position:absolute;inset:0;overflow:hidden;z-index:-1;contain:strict}.fpl i{position:absolute;inset:-260px -10px 0 -260px;will-change:transform;background:var(--f-n1) 0 0/150px;animation:fNeige 17s linear infinite;--t:150px}.fpl i:nth-child(2){background:var(--f-n2) 40px 30px/200px;animation-duration:14s;--t:200px}.fpl i:nth-child(3){background:var(--f-n3) 10px 80px/250px;animation-duration:11s;--t:250px}
+@keyframes fNeige{to{transform:translate3d(var(--t),var(--t),0)}}
+@media (prefers-reduced-motion:reduce){.fpl i{animation:none}}
+html.fe #appv:is([data-app=social],[data-app=settings]){background:var(--f-fond) 50% 100%/cover no-repeat,var(--u0)}
+html.fe #appv:not([data-app=social]):not([data-app=settings])>:is(.fpl,.fht){display:none}
+.fht{position:absolute;left:0;right:0;top:calc(var(--sat,0px) - 9px);height:72px;z-index:0;background:var(--f-haut) 50% 0/auto 72px repeat-x;filter:drop-shadow(0 3px 5px #0006)}
+html.fe #appv:is([data-app=social],[data-app=settings]) .abar{padding-top:44px}
+@media (max-height:700px){.fht{height:52px;background-size:auto 52px}html.fe #appv:is([data-app=social],[data-app=settings]) .abar{padding-top:32px}}
+/* bord posé sur les cartes et sur la barre du bas */
+html.fe :is(.row,.srow,.pcard,.sbox,.xpc,.wme,.donp,.anc,.rlist li,.fsh){position:relative;isolation:isolate;overflow:visible}
+html.fe :is(.row,.srow,.pcard,.sbox,.xpc,.wme,.donp,.anc,.rlist li:nth-child(-n+14))::before{content:'';position:absolute;z-index:-1;pointer-events:none;left:-3px;right:-3px;top:-10px;height:32px;border:0 solid #0000;border-width:32px 40px 0;border-image:var(--f-carte) 96 120 0/32px 40px 0 round}
+html.fe :is(.row,.srow){margin-bottom:12px}html.fe .rlist li{margin-bottom:10px}
+html.fe .stabs{position:relative;isolation:isolate;overflow:visible}html.fe .stabs::before{content:'';position:absolute;z-index:-1;pointer-events:none;left:0;right:0;top:-13px;height:40px;background:var(--f-barre) 50% 0/auto 40px repeat-x}
+html.fnuit :is(.row,.srow,.pcard,.sbox,.rlist li,.seg,.chips button:not(.on)){background:linear-gradient(#ffffff17,#ffffff05),color-mix(in srgb,var(--u3) 91%,#0000);box-shadow:inset 0 0 0 1.5px #ffffff26,0 5px 14px #0005;color:#fff}
+html.fnuit .rlist li.me{background:linear-gradient(#ffffff17,#ffffff05),var(--u2);outline:2px solid var(--u4)}
+html.fnuit .stabs{background:linear-gradient(color-mix(in srgb,var(--u3) 96%,#fff),var(--u3));box-shadow:0 -6px 20px #0006}
+html.fnuit .stabs button.play svg{background:radial-gradient(circle at 34% 26%,#ff9aa2,var(--u1) 46%,color-mix(in srgb,var(--u1) 55%,#000));color:#fff;box-shadow:0 0 0 4px var(--u4),0 6px 18px #000a,inset 0 -6px 10px #0005}
+html.fnuit :is(.mut,.nm small,.srow small,.stabs button:not(.on),.seg button:not(.on)){color:#c9d8f7}html.fe .wlogo{color:#ffe08a}html.fe .tm2.sl :is(.t2nx,.t2note){text-shadow:0 1px 2px #000c,0 0 6px #0009}html.fnuit .soc h4,html.fnuit .setp h4{color:var(--u4)}html.fnuit .fplus,html.fnuit .sbig:not(.alt){box-shadow:0 0 0 2px color-mix(in srgb,var(--u4) 80%,#0000),0 5px 12px #0006}
+html.fnuit .tg.on{background:var(--u1)}html.fnuit :is(.fsh,.fadd,.pc,.bugc){background:linear-gradient(#ffffff12,#0000),var(--u3)}html.fnuit :is(.cam,.cic){background:var(--u2);color:var(--u4)}html.fnuit .send input{background:color-mix(in srgb,var(--u0) 85%,#0000)}html.fnuit .bub:not(.mine):not(.del){background:color-mix(in srgb,var(--u3) 94%,#fff)}html.fnuit .chips button.on{background:linear-gradient(#ffe9a8,var(--u4));color:#3a2000;box-shadow:0 0 0 2px #fff6,0 4px 12px #0006}
+/* la roue : couronne autour, couleurs du thème (une roue achetée dans la boutique garde les siennes) */
+html.fe .whl.wh2{background:linear-gradient(#0a1436c9,#0a143699 45%,#0a1436e0),var(--f-fond) 50% 100%/cover,var(--u0);border-color:var(--u4);box-shadow:0 0 0 2px color-mix(in srgb,var(--u4) 55%,#0000),0 0 40px #0008}
+html.fe .whl h3{text-shadow:0 0 14px var(--u1)}
+html.fe .wwrap{--w0:var(--fw0);--w1:var(--fw1);--w2:var(--fw2);--w3:var(--fw3);--w4:var(--fw4);--wsep:#fff6dd;--wrim:#fff6dd;--wcen:var(--fw3);--wcs:#ffe08a;--wglow:#ffcf6b66;--wptr:#ffe08a}
+html.fe .wodds{--w0:var(--fw0);--w1:var(--fw1);--w2:var(--fw2);--w3:var(--fw3);--w4:var(--fw4)}
+html.fe .wwrap:not(.wpv)::after{content:'';position:absolute;inset:-13.5% -12% -10.5%;background:var(--f-roue) 50%/100% no-repeat;pointer-events:none;z-index:1;filter:drop-shadow(0 4px 8px #0008)}html.fe .wwrap .wptr{z-index:3}
+html.fe .wbig{background:linear-gradient(90deg,var(--u1),color-mix(in srgb,var(--u1) 60%,var(--u4)));box-shadow:0 0 0 2px var(--u4),0 6px 18px #0007}
+html.fe .bubp{background:linear-gradient(#0a1436eb,#0a1436d9),var(--f-fond) 50% 100%/cover,var(--u0)}html.fe .bubh{background:color-mix(in srgb,var(--u0) 92%,#fff)}html.fe .shp .whl{background:linear-gradient(#0a1436e6,#0a1436d9),var(--f-fond) 50% 100%/cover,var(--u0);border-color:var(--u4)}
+/* TwikapMaster */
+html.fe .tm2.sl{background:var(--f-fond) 50% 100%/cover no-repeat,var(--u0)}html.fe .tm2.sl .t2main:before{background:none}html.fe .tm2.sl .t2main:after{background:none}
+html.fe .tm2 .t2nav::before{content:'';position:absolute;left:0;right:0;top:-15px;height:36px;background:var(--f-barre) 50% 0/auto 36px repeat-x;pointer-events:none;z-index:-1}html.fe .tm2 .t2nav{isolation:isolate}
+html.fe .tm2.sl .t2arch::before{content:'';position:absolute;left:5%;right:5%;top:-17px;height:36px;border:0 solid #0000;border-width:36px 44px 0;border-image:var(--f-carte) 96 120 0/36px 44px 0 round;pointer-events:none}
+html.fe .tm2.sl .t2mach::after{content:none}
+html.fe .tm2.sl .t2arch::after{content:'';position:absolute;left:-12%;right:-12%;bottom:-39px;height:50px;background:var(--f-haut) 50% 0/auto 50px repeat-x;z-index:3;pointer-events:none;filter:drop-shadow(0 4px 4px #0007)}
+html.fe .tm2 :is(.t2box,.t2pays,.t2spin,.t2pop)::before{content:'';position:absolute;pointer-events:none;left:2px;right:2px;top:-13px;height:32px;border:0 solid #0000;border-width:32px 40px 0;border-image:var(--f-carte) 96 120 0/32px 40px 0 round}html.fe .tm2 :is(.t2box,.t2pays,.t2pop){position:relative;overflow:visible}
+html.fnuit .tm2.sl .t2spin:not(.auto){background:linear-gradient(#ff8a94,var(--u1) 42%,#9b1023 74%,#6d0a18);box-shadow:inset 0 4px 0 #ffd6da,0 7px 0 #4a0610,0 0 26px #ff5a6e80,0 0 0 3px #7a4a05}html.fnuit .tm2.sl .t2spin b{-webkit-text-stroke-color:#5c0713;text-shadow:0 3px 0 #5c0713}
+html.fnuit .tm2.sl .t2arch{background:radial-gradient(120% 100% at 50% 100%,#1f8a4d,#0f5a33 60%,#0a3f24)}html.fnuit .tm2.sl .t2arch b{-webkit-text-stroke-color:#0a3f24;text-shadow:0 0 12px #9dffc4,0 0 4px #fde047}
+html[data-fete=noel].fe .t2crown{content:url(ui/fetes/bonnet.webp)}
+/* console : le décor derrière et dans l'écran, neige sur le dessus */
+html.fe{background:var(--f-fond) 50% 100%/cover no-repeat fixed,var(--u0)}html.fe body{background:none}
+html.fe .homeM .screen{background:linear-gradient(#0a143666,#0a14368c),var(--f-fond) 50% 100%/cover no-repeat,var(--u0)}
+html.fe .homeM .shell{isolation:isolate}html.fe .homeM .bezel::before{content:'';position:absolute;z-index:4;left:-6px;right:-6px;top:-13px;height:36px;border:0 solid #0000;border-width:36px 44px 0;border-image:var(--f-carte) 96 120 0/36px 44px 0 round;pointer-events:none}html.fe .homeM .bezel{overflow:visible}
+#launcher{position:relative;isolation:isolate}.bezel{position:relative}
+html.fe #splash{background:linear-gradient(#0a143666,#0a143640),var(--f-fond) 50% 100%/cover no-repeat,var(--u0)}
 /* dons : la même carte sous le classement de l'Arcade et dans TwikapMaster */
 .donp{margin:14px 0 4px;padding:14px;border-radius:20px;background:linear-gradient(135deg,#4c1d95,#be185d);color:#fff;text-align:center;font:500 13.5px/1.4 Rubik,sans-serif;box-shadow:inset 0 0 0 1.5px #ffffff2e}.donp h4{margin:0 0 10px;font:800 18px/1.2 Rubik,sans-serif;color:#fff!important}.donp p{margin:9px 0 0}.donp small{display:block;margin-top:6px;font-size:12px;color:#f5d9ff}
 .donb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.donb button{border:0;border-radius:16px;min-height:56px;padding:6px 4px;background:#ffd43b!important;color:#3b0a4a!important;font:800 16px/1.2 Rubik,sans-serif}.donb b{display:block;color:inherit}.donb small{margin:0;color:#6b3a05;font-weight:700}.donv{margin-top:12px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#ffffff2e!important;color:#fff!important;font:700 14px Rubik,sans-serif}.donp button:disabled{opacity:.5}
