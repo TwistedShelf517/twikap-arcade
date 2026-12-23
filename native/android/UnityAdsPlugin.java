@@ -7,7 +7,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
-import android.widget.FrameLayout;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.unity3d.services.banners.BannerErrorInfo;
 import com.unity3d.services.banners.BannerView;
 import com.unity3d.services.banners.UnityBannerSize;
@@ -123,7 +125,7 @@ public class UnityAdsPlugin extends Plugin {
     // ----- Bandeau en haut de l'écran, sous la barre d'état : l'appli (webview) est décalée vers le bas de la hauteur du bandeau -----
     private BannerView banner = null;
     private ViewGroup bannerParent = null;
-    private FrameLayout.LayoutParams bannerParams = null;
+    private CoordinatorLayout.LayoutParams bannerParams = null;
     private int baseTop = 0;
 
     private void status(String state, String msg) {
@@ -152,9 +154,16 @@ public class UnityAdsPlugin extends Plugin {
             ViewGroup.LayoutParams wl = web.getLayoutParams();
             baseTop = wl instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) wl).topMargin : 0;
             ViewGroup parent = (ViewGroup) web.getParent();
+            // la page est affichée bord à bord (elle commence derrière l'heure et la batterie) : le bandeau se met juste en dessous
+            WindowInsetsCompat in = ViewCompat.getRootWindowInsets(web);
+            int[] pos = new int[2];
+            web.getLocationInWindow(pos);
+            final int bar = in == null ? 0 : Math.max(0, in.getInsets(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout()).top - pos[1]);
             BannerView b = new BannerView(act, placement, new UnityBannerSize(320, 50));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(320 * d), h, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            lp.topMargin = baseTop;
+            // la page est dans un CoordinatorLayout : avec des réglages d'un autre conteneur, il ne gardait que les marges et le bandeau partait à gauche
+            CoordinatorLayout.LayoutParams lp = new CoordinatorLayout.LayoutParams(Math.round(320 * d), h);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = baseTop + bar;
             banner = b;
             bannerParent = parent;
             bannerParams = lp;
@@ -172,7 +181,7 @@ public class UnityAdsPlugin extends Plugin {
                             v.setVisibility(View.VISIBLE);
                             v.bringToFront();
                             bannerParent.invalidate();
-                            moveWeb(h);
+                            moveWeb(bar + h);
                             status("loaded", "");
                         } catch (Exception e) {
                             moveWeb(0);
