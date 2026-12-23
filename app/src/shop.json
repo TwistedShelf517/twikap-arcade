@@ -763,6 +763,8 @@
   "deal": 40,
   "exSpins": 1500,
   "xchg": {"cap": 100, "g": {"tong": {"n": "Tongkitong", "u": "$", "r": 500, "e": 10, "key": "arc_tong"}, "c3d": {"n": "Carnage", "u": "$", "r": 1000, "e": 10, "key": "arc_c3d"}}},
+  "dons": ["don_1", "don_5", "don_10"],
+  "pts": {"don_1": 100, "don_5": 500, "don_10": 1000, "eclats_500": 99, "eclats_1200": 199, "eclats_3500": 499, "eclats_8000": 999, "ecran_ouverture": 50, "hebdo": 50, "mensuel": 99, "semestriel": 299, "annuel": 499, "tm_tours": 99, "tm_coffres": 199, "tm_batisseur": 399, "tm_legende": 799},
   "iap": [{"id": "eclats_500", "e": 500}, {"id": "eclats_1200", "e": 1200}, {"id": "eclats_3500", "e": 3500}, {"id": "eclats_8000", "e": 8000}],
   "iapm": [{"id": "tm_tours", "n": "Réserve de tours", "s": 500}, {"id": "tm_coffres", "n": "Lot de coffres", "s": 100, "ch": {"or": 5, "magie": 5}}, {"id": "tm_batisseur", "n": "Pack Bâtisseur", "s": 1000, "ch": {"magie": 10}}, {"id": "tm_legende", "n": "Pack Légende", "s": 2500, "ch": {"magie": 25}}],
   "unlock": [{"id": "ecran_ouverture", "f": "sc", "n": "🚪 Écran d’ouverture"}],

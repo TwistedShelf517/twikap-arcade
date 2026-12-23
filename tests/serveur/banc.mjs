@@ -14,7 +14,7 @@ const ut = () => new Date(1700000000000 + (++rev) * 1000).toISOString();
 const put = (path, fields) => DB.set(P + path, { fields, updateTime: ut(), createTime: new Date(NOW).toISOString() });
 const get = path => (DB.get(P + path) || {}).fields;
 const S = s => ({ stringValue: String(s) }), I = n => ({ integerValue: String(n) }), B = b => ({ booleanValue: b }), A = a => ({ arrayValue: { values: a.map(S) } });
-const stats = { reads: 0, writes: 0, fcm: [], cld: [], docs: 0, turn: [], voided: null, mails: [], auth: [], authKo: 0, pres: [], morts: new Set(), achats: {}, consommes: [], annulesDe: [] };
+const stats = { reads: 0, writes: 0, fcm: [], cld: [], docs: 0, turn: [], voided: null, mails: [], auth: [], authKo: 0, pres: [], morts: new Set(), achats: {}, abos: {}, pays: '', consommes: [], annulesDe: [] };
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SA = JSON.stringify({ client_email: 'test@example.test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
@@ -63,7 +63,9 @@ globalThis.fetch = async (u, o = {}) => {
   if (u === 'https://api.brevo.com/v3/account') return J({ email: 'admin@example.test' });
   if (u === 'https://api.brevo.com/v3/smtp/email') { stats.mails.push(JSON.parse(o.body)); return J({ messageId: 'x' }, 201); }
   if (u.includes('identitytoolkit.googleapis.com')) { if (stats.authKo) return J({ error: 403 }, 403); stats.auth.push([u.split(':').pop(), JSON.parse(o.body)]); return J({}); }
-  { const a = /\/applications\/([\w.]+)\/purchases\/products\/(\w+)\/tokens\/([^:/?]+)(:consume)?$/.exec(u); if (a) { const x = stats.achats[a[3]]; if (!x || x.app !== a[1] || x.p !== a[2]) return J({ error: 404 }, 404); if (a[4]) stats.consommes.push(a[3]); return J({ purchaseState: 0, orderId: 'GPA.1' }); } }
+  { const a = /\/applications\/([\w.]+)\/purchases\/products\/(\w+)\/tokens\/([^:/?]+)(:consume)?$/.exec(u); if (a) { const x = stats.achats[a[3]]; if (!x || x.app !== a[1] || x.p !== a[2]) return J({ error: 404 }, 404); if (a[4]) stats.consommes.push(a[3]); return J({ purchaseState: 0, orderId: 'GPA.1', ...(x.essai ? { purchaseType: 0 } : {}), ...(x.q ? { quantity: x.q } : {}) }); } }
+  // abonnements : stats.abos[jeton] = { fin (ms), plan, etat, essai }
+  { const a = /\/purchases\/subscriptionsv2\/tokens\/([^/?]+)$/.exec(u); if (a) { const x = stats.abos[a[1]]; return x ? J({ subscriptionState: 'SUBSCRIPTION_STATE_' + (x.etat || 'ACTIVE'), lineItems: [{ productId: 'sans_pub', expiryTime: new Date(x.fin).toISOString(), offerDetails: { basePlanId: x.plan } }], ...(x.essai ? { testPurchase: {} } : {}) }) : J({ error: 404 }, 404); } }
   if (u.includes('/purchases/voidedpurchases')) { stats.annulesDe.push(/applications\/([\w.]+)/.exec(u)[1]); if (stats.voided === 403) return J({ error: { code: 403 } }, 403); const p = +(new URL(u).searchParams.get('token') || 0), l = stats.voided || []; return J({ voidedPurchases: l.slice(p, p + 2), ...(l.length > p + 2 ? { tokenPagination: { nextPageToken: String(p + 2) } } : {}) }); }
   if (u.startsWith('https://rtc.live.cloudflare.com/')) { stats.turn.push({ u, a: o.headers.Authorization, b: JSON.parse(o.body) }); return J({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'u', credential: 'c' }] }, 201); }
   if (u.startsWith('https://api.cloudinary.com/')) { stats.cld.push({ u, b: Object.fromEntries(new URLSearchParams(o.body instanceof URLSearchParams ? o.body : String(o.body))) }); return J({ result: 'ok' }); }
@@ -73,7 +75,7 @@ globalThis.fetch = async (u, o = {}) => {
 const W = await import(process.env.WORKER || './worker.mjs'), srv = W.default;
 const env = { FIREBASE_SA: SA, SSV: '1', UNITY_S2S: 'cle-de-test', CLOUDINARY_SECRET: 'secret-de-test' };
 const ctx = { waitUntil() {} };
-const call = async (uid, body, e = env, ev) => { const r = await srv.fetch(new Request('https://x.test/', { method: 'POST', headers: { 'content-type': 'application/json', ...(uid ? { Authorization: 'Bearer ' + tok(uid, ev) } : {}) }, body: JSON.stringify(body) }), e, ctx); return { s: r.status, ...(await r.json()) }; };
+const call = async (uid, body, e = env, ev) => { const q = new Request('https://x.test/', { method: 'POST', headers: { 'content-type': 'application/json', ...(uid ? { Authorization: 'Bearer ' + tok(uid, ev) } : {}) }, body: JSON.stringify(body) }); if (stats.pays) Object.defineProperty(q, 'cf', { value: { country: stats.pays } }); const r = await srv.fetch(q, e, ctx); return { s: r.status, ...(await r.json()) }; };
 const n = (path, k) => +(((get(path) || {})[k] || {}).integerValue || 0);
 const user = (id, pseudo, out = []) => put('users/' + id, { pseudo: S(pseudo), code: S('ABC' + id.slice(-3)), out: A(out), sc: { mapValue: {} } });
 let ok = 0, ko = 0;

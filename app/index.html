@@ -166,7 +166,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .sbig{width:100%;min-height:50px;border:0;border-radius:25px;background:#14b8a6;color:#04201e;font:800 16px Rubik,sans-serif;margin-top:8px;cursor:pointer}
 .sav{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:800;flex:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.chips button{flex:none;border:0;border-radius:16px;background:#102a29;color:#cde;font:600 13px Rubik,sans-serif;padding:8px 12px;min-height:36px;cursor:pointer}.chips button.on{background:#5eead4;color:#04201e}
-.rkt{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}.rkt button{min-height:44px;padding:4px 3px;line-height:1.15}
+.rkt{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;overflow:visible}.rkt button{min-height:46px;padding:4px 1px;font-size:12px;line-height:1.2;overflow-wrap:anywhere}
 .rkj{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible;padding-bottom:10px}.rkj button{display:grid;justify-items:center;align-content:start;gap:3px;padding:7px 2px;font-size:12px;line-height:1.15}.rkj img{width:36px;height:36px;object-fit:contain}
 @media(min-width:560px){.rkj{grid-template-columns:repeat(6,1fr)}}
 .seg{display:flex;background:#102a29;border-radius:14px;padding:4px;margin:6px 0 10px}.seg button{flex:1;border:0;background:none;color:#9fb8b5;font:600 14px Rubik,sans-serif;min-height:38px;border-radius:10px;cursor:pointer}.seg button.on{background:#134e4a;color:#fff}
@@ -980,6 +980,9 @@ html[dir=rtl] .pad,html[dir=rtl] #screen,html[dir=rtl] #astage,html[dir=rtl] .tm
 @media (prefers-reduced-motion:reduce){.fvol i{animation:none;top:calc(var(--x)*.9);opacity:.5}.fgui i{animation:none}}
 [data-fete=deux] .fobj img+img{max-width:92px}[data-fete=deux] .ftm.b{width:86px}
 /* cagnotte d'anniversaire (src/anniv.js) */
+/* dons : la même carte sous le classement de l'Arcade et dans TwikapMaster */
+.donp{margin:14px 0 4px;padding:14px;border-radius:20px;background:linear-gradient(135deg,#4c1d95,#be185d);color:#fff;text-align:center;font:500 13.5px/1.4 Rubik,sans-serif;box-shadow:inset 0 0 0 1.5px #ffffff2e}.donp h4{margin:0 0 10px;font:800 18px/1.2 Rubik,sans-serif;color:#fff!important}.donp p{margin:9px 0 0}.donp small{display:block;margin-top:6px;font-size:12px;color:#f5d9ff}
+.donb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.donb button{border:0;border-radius:16px;min-height:56px;padding:6px 4px;background:#ffd43b!important;color:#3b0a4a!important;font:800 16px/1.2 Rubik,sans-serif}.donb b{display:block;color:inherit}.donb small{margin:0;color:#6b3a05;font-weight:700}.donv{margin-top:12px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#ffffff2e!important;color:#fff!important;font:700 14px Rubik,sans-serif}.donp button:disabled{opacity:.5}
 .anc{display:grid;grid-template-columns:auto 1fr;gap:12px 14px;align-items:center;margin:12px 0;padding:14px;border-radius:20px;background:linear-gradient(135deg,#4c1d95,#be185d);color:#fff;box-shadow:inset 0 0 0 1.5px #ffffff2e}
 .anj{width:92px;height:92px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,#2a0b4f 79%,#0000 80%),conic-gradient(#ffd43b calc(var(--p)*1%),#ffffff2b 0)}.anj b{font:800 24px/1 Rubik,sans-serif}.anj small{font:600 13px Rubik,sans-serif;color:#ffe9a8;margin-top:4px}
 .anc .ant h4{margin:0 0 2px;font:700 14px/1.25 Rubik,sans-serif;color:#fff!important}.ant small,.ant em{display:block;font:500 12.5px/1.35 Rubik,sans-serif;color:#f5d9ff}.ant em{color:#ffe066;font-weight:700}.ane{font:800 27px/1.15 Rubik,sans-serif}

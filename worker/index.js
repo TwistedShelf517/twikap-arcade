@@ -9,6 +9,7 @@ import { plusMake } from './plus.js';
 import { TM, TM_JEU, paris, clockNow, tmNC, tmList, tmLog, tmView, tmDraw, tmSeries, tmAdd, tmPlus, tmPlay, tmStep, TM_LOT } from '../app/src/tm-regles.js';
 import { ideesMake } from './idees.js';
 import { annivMake } from './anniv.js';
+import { donsMake } from './dons.js';
 import { rappelMake, RAPPEL_CRON } from './rappel.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
@@ -280,7 +281,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: solde(env, f), lk: env.MASTER ? bloque(f) : undefined, tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), af: ival(f, 'af'), fx: bval(f, 'fx'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), cc: str(cos, 'cc'), ch: bval(cos, 'ch'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), af: ival(f, 'af'), fx: bval(f, 'fx'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
 }
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
@@ -465,20 +466,20 @@ async function usersByPseudo(env, pseudo) {
 // ===== TwikapMaster : machine à sous + village à construire, pour tous les joueurs connectés. Les règles sont dans app/src/tm-regles.js ; tout est calculé ici (rien ne vient du téléphone)
 const u32 = () => crypto.getRandomValues(new Uint32Array(1))[0], rnd = n => u32() % n; // hasard du serveur
 const tmSpinLast = new Map();
-// classement des villages, gardé 2 minutes en mémoire
+// classement des villages, gardé 5 minutes en mémoire : les 60 premiers, pour en trouver aussi dans le pays du joueur (l'appli en montre 20)
 let tmTopC = null;
 async function tmTop(env, uid) {
   const t = Date.now();
-  if (!tmTopC || t - tmTopC.t > 120e3) {
+  if (!tmTopC || t - tmTopC.t > 300e3) {
     const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'tm' }], orderBy: [{ field: { fieldPath: 'vl' }, direction: 'DESCENDING' }], limit: 20 } }) });
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'tm' }], orderBy: [{ field: { fieldPath: 'vl' }, direction: 'DESCENDING' }], limit: 60 } }) });
     if (!r.ok) throw new Error('classement ' + r.status);
     const rows = (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
-    const us = await Promise.all(rows.map(x => getDoc(env, 'users/' + x.uid)));
-    tmTopC = { t, rows: rows.map((x, i) => ({ uid: x.uid, p: str(us[i], 'pseudo') || 'Joueur', lv: ival(x.f, 'vl') || 1, st: tmList(x.f, 'b', 5).reduce((a, k) => a + k, 0) })) };
+    const F = {}; if (rows.length) for (const { found } of await fsPost(env, ':batchGet', { documents: rows.flatMap(x => [DOCS + '/users/' + x.uid, DOCS + '/cos/' + x.uid]), mask: { fieldPaths: ['pseudo', 'cc'] } })) if (found) F[found.name.split('/').slice(-2).join('/')] = found.fields;
+    tmTopC = { t, rows: rows.map(x => ({ uid: x.uid, p: str(F['users/' + x.uid], 'pseudo') || 'Joueur', cc: str(F['cos/' + x.uid], 'cc'), lv: ival(x.f, 'vl') || 1, st: tmList(x.f, 'b', 5).reduce((a, k) => a + k, 0) })) };
   }
   const rows = tmTopC.rows.slice().sort((a, b) => b.lv - a.lv || b.st - a.st);
-  return { ok: true, top: rows.map(x => ({ p: x.p, lv: x.lv, st: x.st, me: x.uid === uid })) };
+  return { ok: true, top: rows.map(x => ({ p: x.p, lv: x.lv, st: x.st, me: x.uid === uid, ...(x.cc ? { cc: x.cc } : {}) })) };
 }
 // Parties sans réseau : le téléphone reçoit de quoi continuer (tmOff), note ses actions, puis les envoie (tmSync). Le serveur les rejoue sur ses propres
 // données avec les règles de tm-regles.js. oa = actions déjà comptées (un envoi reçu deux fois ne compte qu'une fois), os = tours joués sans réseau par mise, lt = dernière heure connue.
@@ -601,10 +602,12 @@ async function subAct(env, uid, b, t) {
   const live = /ACTIVE|GRACE|CANCELED/.test(String(p.subscriptionState || ''));
   const exp = li && live ? Date.parse(li.expiryTime) : 0;
   for (let tries = 0; tries < 4; tries++) {
-    const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {};
+    const [w, vu] = await Promise.all([getRaw(env, 'wallet/' + uid), getRaw(env, 'iap/' + hid)]), f = w.fields || {}, vf = vu.fields || {};
+    // nouvelle période payée (fin repoussée d'au moins 5 jours, pas un simple délai de paiement) : elle compte dans le classement des donateurs
+    const pt = exp > t && exp - ival(vf, 'x') > 5 * 864e5 && !/GRACE/.test(p.subscriptionState) ? DONS.vaut((li.offerDetails || {}).basePlanId, 1, p) : 0;
     const af = Math.max(ival(f, 'af'), exp > t ? exp : 0), up = { af: ivL(af) };
     const res = await commitRaw(env, [
-      { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), x: iv(exp || 0) } } },
+      { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), x: ivL(Math.max(exp || 0, ival(vf, 'x'))), pt: iv(ival(vf, 'pt') + pt) } }, updateMask: { fieldPaths: ['uid', 'p', 'x', 'pt'] }, currentDocument: vu.updateTime ? { updateTime: vu.updateTime } : { exists: false } }, ...DONS.note(uid, pt),
       { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['af'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
     if (res.ok) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, active: exp > t, w: walletView(env, { ...f, ...up }, cos, t) }; }
     if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
@@ -620,10 +623,11 @@ const UNL = Object.fromEntries((SHOP.unlock || []).map(p => [p.id, p.f]));
 const PACKS = Object.fromEntries((SHOP.iapm || []).map(p => [p.id, p]));
 const pkg = env => env.MASTER ? 'com.twikap.master' : 'com.twikap.arcade';
 const acctOf = async uid => (await sha256hex('twikap:' + uid)).slice(0, 40);
+const DON = Object.fromEntries((SHOP.dons || []).map(d => [d, 1])); // dons : rien à donner en échange, juste des points au classement
 async function iapAct(env, uid, b, t) {
   const product = String(b.product || ''), token = String(b.token || '');
-  if (![IAP, UNL, PACKS].some(o => Object.hasOwn(o, product))) return { error: 'Produit inconnu', status: 400 };
-  const unl = UNL[product] || '', pack = PACKS[product];
+  if (![IAP, UNL, PACKS, DON].some(o => Object.hasOwn(o, product))) return { error: 'Produit inconnu', status: 400 };
+  const unl = UNL[product] || '', pack = PACKS[product], don = Object.hasOwn(DON, product);
   if (token.length < 20 || token.length > 4000) return { error: 'Jeton d’achat invalide', status: 400 };
   const hid = (await sha256hex(token)).slice(0, 40), seen = await getDoc(env, 'iap/' + hid);
   if (seen) { if (str(seen, 'uid') !== uid) return { error: 'Cet achat appartient à un autre compte', status: 403 }; const w = await getRaw(env, 'wallet/' + uid), cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, got: 0, unlock: unl || undefined, w: walletView(env, w.fields, cos, t) }; }
@@ -635,17 +639,17 @@ async function iapAct(env, uid, b, t) {
   if (p.purchaseState === 2) return { ok: false, pending: true, error: 'Paiement en attente : les Éclats arriveront quand Google l’aura validé' };
   if (p.purchaseState !== 0) return { error: 'Achat annulé ou remboursé', status: 400 };
   if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== await acctOf(uid)) return { error: 'Cet achat appartient à un autre compte', status: 403 };
-  const qn = Math.max(1, Math.min(10, p.quantity || 1)), n = unl || pack ? 0 : IAP[product] * qn;
+  const qn = Math.max(1, Math.min(10, p.quantity || 1)), n = unl || pack || don ? 0 : IAP[product] * qn, pt = DONS.vaut(product, qn, p);
   for (let tries = 0; tries < 4; tries++) {
     const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, tm = pack ? await packDonne(env, uid, pack, qn, t) : null;
-    const up = tm ? {} : unl ? { [unl]: iv(ival(f, unl) + qn) } : { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n), bs: iv(depense(f) + bloque(f) + n) };
+    const up = tm || don ? {} : unl ? { [unl]: iv(ival(f, unl) + qn) } : { e: iv(ival(f, 'e') + n), pd: iv(ival(f, 'pd') + n), bs: iv(depense(f) + bloque(f) + n) };
     const res = await commitRaw(env, [
-      { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), n: iv(n), o: sv(String(p.orderId || '')) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
-      tm ? tm.write : { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+      { update: { name: DOCS + '/iap/' + hid, fields: { uid: sv(uid), p: sv(product), n: iv(n), pt: iv(pt), o: sv(String(p.orderId || '')) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } },
+      ...DONS.note(uid, pt), ...(don ? [] : [tm ? tm.write : { update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }])]);
     if (res.ok) {
-      let consumed = false;
+      let consumed = false; DONS.oublie();
       try { consumed = (await fetch(base + ':consume', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })).ok; } catch (e) {}
-      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, unlock: unl || undefined, ...(tm ? tm.res : {}), w: walletView(env, { ...f, ...up }, cos, t) };
+      const cos = await getDoc(env, 'cos/' + uid); return { ok: true, got: n, consumed, unlock: unl || undefined, don: don || undefined, ...(tm ? tm.res : {}), w: walletView(env, { ...f, ...up }, cos, t) };
     }
     if (await getDoc(env, 'iap/' + hid)) return { ok: true, already: true, got: 0, unlock: unl || undefined };
     if (res.status !== 400 && res.status !== 409) throw new Error('écriture ' + res.status);
@@ -664,23 +668,26 @@ async function packDonne(env, uid, pack, qn, t) {
 async function refunds(env) {
   const tok = await saToken(env, 'https://www.googleapis.com/auth/androidpublisher'); let page = '';
   do {
-    const r = await fetch('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + pkg(env) + '/purchases/voidedpurchases?maxResults=1000' + (page ? '&token=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + tok } });
+    const r = await fetch('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + pkg(env) + '/purchases/voidedpurchases?type=1&maxResults=1000' + (page ? '&token=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + tok } });
     if (!r.ok) throw new Error('remboursements ' + r.status);
     const d = await r.json();
-    for (const v of d.voidedPurchases || []) if (v.purchaseToken) await refundOne(env, v.purchaseToken);
+    for (const v of d.voidedPurchases || []) if (v.purchaseToken) await refundOne(env, v.purchaseToken, +v.voidedTimeMillis || 1);
     page = (d.tokenPagination && d.tokenPagination.nextPageToken) || '';
   } while (page);
 }
-async function refundOne(env, token) {
-  const path = 'iap/' + (await sha256hex(token)).slice(0, 40);
+async function refundOne(env, token, quand) {
+  const h = await sha256hex(token), path = 'iap/' + h.slice(0, 40);
   for (let tries = 0; tries < 4; tries++) {
-    const a = await getRaw(env, path), f = a.fields; if (!f || ival(f, 'vd')) return; // achat inconnu ici, ou déjà repris
+    const a = await getRaw(env, path), f = a.fields;
+    // abonnement : ses points repartent. shortcut: toutes ses périodes d'un coup, même si une seule est remboursée ; à affiner si ça arrive souvent
+    if (!f) { const s = await getRaw(env, 'iap/s' + h.slice(0, 39)), g = s.fields, n = ival(g, 'pt'); if (!n || ival(g, 'vd') >= quand) return; if ((await commitRaw(env, [{ update: { name: DOCS + '/iap/s' + h.slice(0, 39), fields: { pt: iv(0), vd: ivL(quand) } }, updateMask: { fieldPaths: ['pt', 'vd'] }, currentDocument: { updateTime: s.updateTime } }, ...DONS.note(str(g, 'uid'), -n)])).ok) return; continue; }
+    if (ival(f, 'vd')) return; // déjà repris
     const uid = str(f, 'uid'), p = str(f, 'p'), n = ival(f, 'n'), unl = UNL[p], [w, us] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'users/' + uid)]), wf = w.fields || {};
-    const less = (k, x) => iv(Math.max(0, ival(wf, k) - x)), up = unl ? { [unl]: less(unl, 1) } : { e: less('e', n), pd: less('pd', n), ...(wf.bs ? { bs: less('bs', n) } : {}) };
-    const writes = [{ update: { name: DOCS + '/' + path, fields: { vd: ivL(Date.now()) } }, updateMask: { fieldPaths: ['vd'] }, currentDocument: { updateTime: a.updateTime } }, admLog(uid, str(us, 'code'), str(us, 'pseudo') || 'Compte supprimé', 'achat remboursé par Google : ' + (unl || PACKS[p] ? p : '−' + n + ' Éclats'), 'google')];
+    const don = Object.hasOwn(DON, p), less = (k, x) => iv(Math.max(0, ival(wf, k) - x)), up = don ? {} : unl ? { [unl]: less(unl, 1) } : { e: less('e', n), pd: less('pd', n), ...(wf.bs ? { bs: less('bs', n) } : {}) };
+    const writes = [{ update: { name: DOCS + '/' + path, fields: { vd: ivL(Date.now()) } }, updateMask: { fieldPaths: ['vd'] }, currentDocument: { updateTime: a.updateTime } }, admLog(uid, str(us, 'code'), str(us, 'pseudo') || 'Compte supprimé', 'achat remboursé par Google : ' + (unl || don || PACKS[p] ? p : '−' + n + ' Éclats'), 'google'), ...DONS.note(uid, -ival(f, 'pt'))];
     // pack TwikapMaster : les tours pas encore joués sont repris (les cartes déjà tirées restent)
     if (PACKS[p]) { const d = await getRaw(env, 'tm/' + uid), v = d.updateTime && tmView(d.fields || {}, Date.now(), clockNow(Date.now())); if (v) writes.push({ update: { name: DOCS + '/tm/' + uid, fields: { s: iv(Math.max(0, v.s - PACKS[p].s)), st: ivL(v.st) } }, updateMask: { fieldPaths: ['s', 'st'] }, currentDocument: { updateTime: d.updateTime } }); }
-    else if (w.updateTime) writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: { updateTime: w.updateTime } });
+    else if (w.updateTime && !don) writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: { updateTime: w.updateTime } });
     const r = await commitRaw(env, writes); if (r.ok) return; if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
   }
 }
@@ -1037,7 +1044,7 @@ const LBT = 6 * 3600e3, LBA = 10 * 60e3; // durée de garde : un jeu, le génér
 const fsPost = async (env, path, body) => { const r = await fetch(FS + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) }, body: JSON.stringify(body) }); if (!r.ok) throw new Error('base ' + r.status); return r.json(); };
 const lbRead = f => { try { return f ? { t: ival(f, 't'), l: JSON.parse(str(f, 'j')) } : null; } catch (e) { return null; } };
 const lbSave = (env, g, t, l, n) => commit(env, [{ update: { name: DOCS + '/lb/' + g, fields: { t: ivL(t), j: sv(JSON.stringify(l)), ...(n ? { n: iv(n) } : {}) } } }]);
-const lbVal = v => (v ? Math.floor(+(v.integerValue || v.doubleValue) || 0) : 0), lbCos = f => Object.fromEntries(['f', 'n', 'g', 't'].filter(k => str(f, k)).map(k => [k, str(f, k)]));
+const lbVal = v => (v ? Math.floor(+(v.integerValue || v.doubleValue) || 0) : 0), lbCos = f => Object.fromEntries(['f', 'n', 'g', 't', 'cc'].filter(k => str(f, k)).map(k => [k, str(f, k)]));
 const lbRow = (u, f, g, cos) => { const sc = (f.sc && f.sc.mapValue && f.sc.mapValue.fields) || {}, c = lbCos(cos); return { u, p: str(f, 'pseudo'), a: ival(f, 'av'), v: lbVal(sc[g]), n: LBG.filter(k => lbVal(sc[k]) > 0).length, ...(Object.keys(c).length ? { c } : {}) }; };
 // remet un joueur à sa place dans les listes déjà faites (f : son profil, ou null pour l'en retirer)
 async function lbPut(env, uid, ks, f, cos) {
@@ -1045,8 +1052,8 @@ async function lbPut(env, uid, ks, f, cos) {
     const ws = [];
     for (const { found } of await fsPost(env, ':batchGet', { documents: ks.map(k => DOCS + '/lb/' + k) })) if (found) {
       const g = found.name.split('/').pop(), c = lbRead(found.fields); if (!c) continue;
-      const r = f && g !== 'all' ? lbRow(uid, f, g, cos) : null, l = c.l.filter(x => x.u !== uid); if (r && r.v > 0 && (c.l.length < 50 || r.v >= l[l.length - 1].v)) l.push(r);
-      const j = JSON.stringify(l.sort((x, y) => y.v - x.v).slice(0, 50));
+      const r = f && g !== 'all' ? lbRow(uid, f, g, cos) : null, l = c.l.filter(x => x.u !== uid); if (r && r.v > 0 && (c.l.length < 100 || r.v >= l[l.length - 1].v)) l.push(r);
+      const j = JSON.stringify(l.sort((x, y) => y.v - x.v).slice(0, 100));
       if (j !== str(found.fields, 'j')) ws.push({ update: { name: found.name, fields: { j: sv(j) } }, updateMask: { fieldPaths: ['j'] }, currentDocument: { updateTime: found.updateTime } });
     }
     if (!ws.length || (await commitRaw(env, ws)).ok) return;
@@ -1083,12 +1090,12 @@ async function lbOk(env, uid, f, g, x, d) {
   if (!vieux || str(vieux, 'st') !== 'new') await mailAdmin(env, '🏆 Record à vérifier : ' + str(f, 'pseudo'), '<h2>Record inhabituel</h2><p><b>' + escH(str(f, 'pseudo')) + '</b> #' + escH(str(f, 'code')) + '</p><p>' + escH(txt) + '</p><p>Il n’apparaît pas dans les classements. À accepter ou à effacer dans l’appli : Paramètres › Admin › Signalements.</p>');
   return false;
 }
-// les 50 premiers d'un jeu, avec leurs effets de pseudo ; n = nombre de jeux où le joueur a un score (pour le général)
+// les 100 premiers d'un jeu (l'appli en montre 50, ou ceux du pays du joueur), avec leurs effets de pseudo et leur pays ; n = nombre de jeux où le joueur a un score (pour le général)
 async function lbFill(env, g, t) {
-  const brut = (await fsPost(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'users' }], select: { fields: ['pseudo', 'av', 'sc', 'code'].map(f => ({ fieldPath: f })) }, orderBy: [{ field: { fieldPath: 'sc.' + g }, direction: 'DESCENDING' }], limit: 50 } })).filter(x => x.document)
+  const brut = (await fsPost(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'users' }], select: { fields: ['pseudo', 'av', 'sc', 'code'].map(f => ({ fieldPath: f })) }, orderBy: [{ field: { fieldPath: 'sc.' + g }, direction: 'DESCENDING' }], limit: 100 } })).filter(x => x.document)
     .map(({ document: { name, fields } }) => ({ u: name.split('/').pop(), f: fields })), X = await lbX(env), rows = [];
   for (const { u, f } of brut) { const r = lbRow(u, f, g); if (r.v > 0 && (await lbOk(env, u, f, g, X))) rows.push(r); }
-  if (rows.length) for (const { found } of await fsPost(env, ':batchGet', { documents: rows.map(x => DOCS + '/cos/' + x.u), mask: { fieldPaths: ['f', 'n', 'g', 't'] } })) if (found) {
+  if (rows.length) for (const { found } of await fsPost(env, ':batchGet', { documents: rows.map(x => DOCS + '/cos/' + x.u), mask: { fieldPaths: ['f', 'n', 'g', 't', 'cc'] } })) if (found) {
     const c = lbCos(found.fields); if (Object.keys(c).length) rows.find(x => x.u === found.name.split('/').pop()).c = c;
   }
   await lbSave(env, g, t, rows); return rows;
@@ -1099,7 +1106,7 @@ async function lbAct(env, uid, b, t) {
   const d = await getDoc(env, 'lb/' + g), c = lbRead(d);
   if (g !== 'all') {
     const bon = c && t - c.t < LBT, l = bon ? c.l : await lbFill(env, g, t), r = vue(bon ? c.t : t, l), v = Math.min(1e12, Math.floor(+b.v) || 0);
-    // pas dans les 50 premiers : sa place exacte = le nombre de joueurs qui ont mieux que son score
+    // pas dans les 100 premiers : sa place exacte = le nombre de joueurs qui ont mieux que son score
     if (v > 0 && !l.some(x => x.u === uid)) r.me = 1 + await countQ(env, 'users', { fieldFilter: { field: { fieldPath: 'sc.' + g }, op: 'GREATER_THAN', value: { integerValue: String(v) } } });
     return r;
   }
@@ -1109,7 +1116,7 @@ async function lbAct(env, uid, b, t) {
   const vieux = LBG.filter(k => !B[k] || t - B[k].t >= LBT).sort((x, y) => (B[x] ? B[x].t : 0) - (B[y] ? B[y].t : 0));
   for (const k of vieux.slice(0, 4)) B[k] = { t, l: await lbFill(env, k, t) };
   const T = new Map(); for (const k of LBG) if (B[k]) B[k].l.forEach((x, i) => { const o = T.get(x.u) || { ...x, v: 10 * x.n }; if (i < 9) o.v += 90 - 10 * i; if (x.c) o.c = x.c; T.set(x.u, o); });
-  const l = [...T.values()].sort((x, y) => y.v - x.v).slice(0, 50), more = LBG.some(k => !B[k]);
+  const l = [...T.values()].sort((x, y) => y.v - x.v).slice(0, 100), more = LBG.some(k => !B[k]);
   if (more) return vue(t, l, more);
   const nb = await countQ(env, 'users').catch(() => 0); // nombre de joueurs inscrits, affiché dans le profil
   await lbSave(env, 'all', t, l, nb); return vue(t, l, false, nb);
@@ -1156,7 +1163,7 @@ async function delAcct(env, uid, t) {
   }
   for (const d of [jour(t), jour(t - 864e5)]) if (await getDoc(env, 'daily/' + d)) ws.push({ update: { name: DOCS + '/daily/' + d, fields: {} }, updateMask: { fieldPaths: ['t.`' + uid + '`'] } });
   const pt = await getDoc(env, 'pt/' + uid); if (pt && str(pt, 'gid')) ws.push({ update: { name: DOCS + '/ligue/' + str(pt, 'gid'), fields: {} }, updateMask: { fieldPaths: ['m.`' + uid + '`'] } });
-  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'anniv', 'users']) ws.push(D(c + '/' + uid));
+  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'anniv', 'don', 'users']) ws.push(D(c + '/' + uid));
   for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
   await lbPut(env, uid, ['all', ...LBG], null); await IDEES.jourOte(env, uid);
   if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
@@ -1369,10 +1376,30 @@ async function p4Move(env, uid, b) {
   return { error: 'Réessaie', status: 503 };
 }
 const PLUS = plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, commitRaw, listQ, fsPost: (env, p, b) => fsPost(env, p, b), usersByCode, clockNow, weekOf, isAdmin, sanctioned, reserve: n => /twikap|twist|admin|mod[eé]rat|fondateur|officiel/i.test(n) });
+// ----- Pays du joueur : donné par Cloudflare d'après l'adresse de connexion, jamais par l'appli. Seul le code (FR) est gardé, dans cos/{joueur}.cc ; ch = le joueur le cache -----
+const paysOk = c => (/^[A-Z]{2}$/.test(c || '') && c !== 'XX' ? c : '');
+async function paysVu(env, uid, cos, pays) {
+  const cc = paysOk(pays); if (!cc || bval(cos, 'ch') || str(cos, 'cc') === cc) return cos;
+  await commit(env, [{ update: { name: DOCS + '/cos/' + uid, fields: { cc: sv(cc) } }, updateMask: { fieldPaths: ['cc'] } }]); return { ...(cos || {}), cc: sv(cc) };
+}
+async function paysAct(env, uid, b, t) { // v : 1 = montrer, 0 = cacher ; les classements déjà faits changent tout de suite
+  const cc = b.v === 1 ? paysOk(b.pays) : '';
+  await commit(env, [{ update: { name: DOCS + '/cos/' + uid, fields: { ch: bv(b.v !== 1), ...(cc ? { cc: sv(cc) } : {}) } }, updateMask: { fieldPaths: ['ch', 'cc'] } }]);
+  for (let tour = 0; tour < 3; tour++) {
+    const ws = []; for (const { found } of await fsPost(env, ':batchGet', { documents: ['all', ...LBG].map(k => DOCS + '/lb/' + k) })) if (found) {
+      const c = lbRead(found.fields), r = c && c.l.find(x => x.u === uid); if (!r) continue; r.c = { ...r.c }; if (cc) r.c.cc = cc; else delete r.c.cc;
+      ws.push({ update: { name: found.name, fields: { j: sv(JSON.stringify(c.l)) } }, updateMask: { fieldPaths: ['j'] }, currentDocument: { updateTime: found.updateTime } });
+    }
+    if (!ws.length || (await commitRaw(env, ws)).ok) break;
+  }
+  tmTopC = null; DONS.oublie(); const [w, cos] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]); return { ok: true, w: walletView(env, w.fields, cos, t) };
+}
 async function wheel(env, uid, b) {
   const act = String(b.type), t = Date.now();
+  if (act === 'don') return await DONS.act(env, uid, b, t);
+  if (act === 'pays') return await paysAct(env, uid, b, t);
   if (act === 'wheel') {
-    const [w, cos] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]);
+    const [w, cos0] = await Promise.all([getRaw(env, 'wallet/' + uid), getDoc(env, 'cos/' + uid)]), cos = await paysVu(env, uid, cos0, b.pays);
     return { ok: true, w: walletView(env, w.fields, cos, t), of: await offList(env, uid, t) };
   }
   if (act === 'spinoff') return await spinOff(env, uid, b, t);
@@ -1446,7 +1473,8 @@ async function wheel(env, uid, b) {
     }
     return { error: 'Réessaie', status: 503 };
   }
-  if (act === 'delwallet') { await commit(env, await walletWipe(env, uid)); return { ok: true }; }
+  // un pays caché reste caché, même après avoir effacé ses objets
+  if (act === 'delwallet') { const ws = await walletWipe(env, uid); if (bval(await getDoc(env, 'cos/' + uid), 'ch')) ws[ws.length - 1] = { update: { name: DOCS + '/cos/' + uid, fields: { ch: bv(true) } } }; await commit(env, ws); return { ok: true }; }
   if (act === 'delacct') return await delAcct(env, uid, t);
   if (act === 'recharge') {
     if (spinLast.has(uid) && t - spinLast.get(uid) < 2500) return { error: 'Doucement !', status: 429 };
@@ -1591,6 +1619,7 @@ async function unityCallback(env, url) {
 const IDEES = ideesMake({ DOCS, sv, iv, str, ival, bval, arr, tval, lbVal, getRaw, getDoc, commitRaw, sanctioned, clockNow, prevDay, deliver, sha256hex, LBV, LBN, ID_RE, MAIL_CUT, MAIL_NON });
 
 const RAPPEL = rappelMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDoc, commitRaw, fsPost, googleToken, hmacKey, b64u, ub64u, enc, clockNow, walletView });
+const DONS = donsMake({ DOCS, PTS: SHOP.pts || {}, iv, bv, str, ival, bval, getDoc, commit, fsPost, lbCos });
 const ANNIV = annivMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDoc, commitRaw, fsPost, googleToken, walletView });
 
 export default {
@@ -1667,8 +1696,8 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|anniv|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof|rappel)$/.test(type)) {
-        const r = /^(pts|ligue|saison|club|parrain)$/.test(type) ? await PLUS.act(env, uid, b, ev) : await wheel(env, uid, b);
+      if (/^(wheel|spin|spinoff|recharge|tm|anniv|don|pays|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof|rappel)$/.test(type)) {
+        const r = /^(pts|ligue|saison|club|parrain)$/.test(type) ? await PLUS.act(env, uid, b, ev) : await wheel(env, uid, { ...b, pays: (req.cf && req.cf.country) || '' }); // le pays vient de Cloudflare, jamais du téléphone
         ctx.waitUntil(PLUS.apres(env, uid, type, b, r, ev).catch(() => {})); return json(r, r.status || 200); // points de jeu, après la réponse
       }
       const to = String(b.to || '');
