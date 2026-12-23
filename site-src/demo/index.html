@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<script>
+// ISOLATION : la démo partage son adresse avec la vraie appli (/play/). Avant tout le reste, localStorage et sessionStorage
+// sont remplacés par une mémoire temporaire : rien n'est lu ni écrit dans les vraies données du joueur.
+(function () {
+  function memoire() {
+    var m = new Map(), f = {
+      getItem: function (k) { k = String(k); return m.has(k) ? m.get(k) : null; }, setItem: function (k, v) { m.set(String(k), String(v)); },
+      removeItem: function (k) { m.delete(String(k)); }, clear: function () { m.clear(); }, key: function (i) { return Array.from(m.keys())[i] || null; }
+    };
+    return new Proxy(f, {
+      get: function (t, k) { return k === 'length' ? m.size : k in t ? t[k] : typeof k === 'string' && m.has(k) ? m.get(k) : undefined; },
+      set: function (t, k, v) { m.set(String(k), String(v)); return true; }, deleteProperty: function (t, k) { m.delete(k); return true; },
+      has: function (t, k) { return k in t || m.has(k); }, ownKeys: function () { return Array.from(m.keys()); },
+      getOwnPropertyDescriptor: function (t, k) { return m.has(k) ? { value: m.get(k), writable: true, enumerable: true, configurable: true } : undefined; }
+    });
+  }
+  window.__isole = true;
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    var v = memoire(); try { Object.defineProperty(window, n, { value: v, configurable: false }); } catch (e) {}
+    if (window[n] !== v) window.__isole = false; // remplacement refusé : la démo ne démarre pas (main.js envoie « erreur »)
+  });
+  if (window.__isole) { localStorage.setItem('twk_lang', 'fr'); localStorage.setItem('arc_mute', '1'); }
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>Démo TWIKAP Arcade</title>
+</head><body><div id="hote"></div><script type="module" src="./main.js"></script></body></html>
