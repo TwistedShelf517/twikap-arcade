@@ -4,9 +4,10 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import demos from './greffon.js';
+import { greffons3d } from './greffons3d.js';
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)), base: './', publicDir: false,
   define: { __WEB_VERSION__: '"demo"', __BUILD_T__: '0' },
   build: { target: 'es2020', chunkSizeWarningLimit: 1200, assetsInlineLimit: 0 },
-  plugins: [demos()],
+  plugins: [demos(), greffons3d()],
 });
