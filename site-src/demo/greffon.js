@@ -34,7 +34,7 @@ const RETOUCHES = {
   ],
   space: [['Math.random()<.1)drop(e)', 'Math.random()<.3)drop(e)']], // plus de bonus d'armes
   race: [['crashT>1300', 'crashT>550'], ['fuel-1/60/26', 'fuel-1/60/60'], ['Math.min(1,X/9000)', 'Math.min(1,X/40000)']],
-  plat: [['lives = 3', 'lives = 5']],
+  plat: [['lives = 3', 'lives = 5'], ["_T_('Niv. ') + lvl + ' · '", "_T_('Niv. ') + Math.max(1, lvl - 3) + ' · '"]], // la démo part du niveau 4 : pour le visiteur, c'est le premier
   p4: [['win.length && Math.random() < .6', 'win.length && Math.random() < .12'], ['block.length && Math.random() < .35', 'block.length && Math.random() < .2']],
   bblast: [["x.fillText('🏆 ' + _T_('RECORD') + ' ' + fmt(best), CW / 2, 30);", '']],
 };

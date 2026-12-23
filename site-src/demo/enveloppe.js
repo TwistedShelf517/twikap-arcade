@@ -13,7 +13,8 @@
 //  geste                        'pointe' (pd/pm/pu du jeu), 'balaie' (4 directions), 'blocs', 'vise' (2048), 'saute'
 //  aide, montre(g)              phrase et geste d'exemple : { de:[x,y], a:[x,y] } en points du jeu, ou { sur: 'sélecteur' }
 //  bouton                       ['ordre', 'Texte'] : un seul bouton en bas à droite
-//  aideBas                      hauteur de la pastille au-dessus du bas
+//  aideBas                      hauteur de la pastille au-dessus du bas (jeux « plein » : calculée, au-dessus des touches)
+//  recale(g)                    l'iframe change de taille avant le « go »
 import VUES from 'demo:vues';
 import { fondPage } from '../../app/src/games/fond.js';
 
@@ -29,7 +30,7 @@ export async function ouvre({ hote, score, progres, son }, J) {
   if (J.cadre) { vue.classList.add('cadre'); vue.style.setProperty('--cadre', J.cadre); }
 
   // hauteur des jeux « plein écran », en points du jeu, pour remplir l'iframe
-  window.__demoH = (w, h0) => Math.max(h0, Math.min(Math.round(w * 2.1), Math.round(w * hote.clientHeight / Math.max(1, hote.clientWidth))));
+  window.__demoH = (w, h0) => Math.max(h0, Math.min(Math.round(w * 2.5), Math.round(w * hote.clientHeight / Math.max(1, hote.clientWidth))));
   // messages de l'appli (fin de partie, menus) : jamais affichés, la partie suivante part toute seule
   window.__demoShow = (id, titre) => {
     const f = etat !== 'arret' && !apres && J.fin && J.fin(String(titre), g); if (!f) return;
@@ -41,13 +42,16 @@ export async function ouvre({ hote, score, progres, son }, J) {
   o.regleSon(!!son); o.ouvre(J.id);
 
   // ---------- taille : le jeu entier, jamais coupé ni déformé, à la finesse de l'écran ----------
+  let tCale = 0, pretes = false;
+  // Aventure et Bolide : la pastille d'aide se pose toujours au-dessus des touches, où qu'elles soient
+  const aideAuDessus = () => { const b = J.plein && vue.querySelector('.tcb'); if (b) hote.style.setProperty('--ab', hote.getBoundingClientRect().bottom - b.getBoundingClientRect().top + 16 + 'px'); };
   function cale() {
     const L = hote.clientWidth, H = hote.clientHeight; if (!L || !H) return;
     const dpr = window.devicePixelRatio || 1, haut = val(J.haut, L, H), bas = val(J.bas, L, H);
     hote.style.setProperty('--haut', haut + 'px'); hote.style.setProperty('--ab', val(J.aideBas, L, H) + 'px');
     if (J.plein) {
       const p = vue.querySelector('.pwrap'), w0 = +cv.getAttribute('data-l'), h = window.__demoH(w0, +cv.getAttribute('data-h')), l = Math.min(L, H * w0 / h);
-      p.style.width = l + 'px'; p.style.left = (L - l) / 2 + 'px'; p.style.top = Math.max(0, (H - l * h / w0) / 2) + 'px'; vue.style.setProperty('--ray', '0px');
+      p.style.width = l + 'px'; p.style.height = l * h / w0 + 'px'; /* la hauteur aussi : le jeu se recale même si seule la hauteur de l'iframe change */ p.style.left = (L - l) / 2 + 'px'; p.style.top = Math.max(0, (H - l * h / w0) / 2) + 'px'; vue.style.setProperty('--ray', '0px');
     } else {
       const m = val(J.marge ?? 8, L, H), s = Math.min((L - 2 * m) / bw, (H - haut - bas - (haut ? 0 : m)) / bh), l = bw * s, h = bh * s;
       plan = { s, x: (L - l) / 2, y: haut + Math.max(haut ? 0 : m, (H - haut - bas - h) / 2) };
@@ -57,7 +61,8 @@ export async function ouvre({ hote, score, progres, son }, J) {
     }
     if (J.decor === 'app') fondPage(J.id, $('screen'));
     else if (J.decor) { const d = $('decor'), k = Math.min(2, dpr); d.width = Math.round(L * k); d.height = Math.round(H * k); const x = d.getContext('2d'); x.scale(k, k); J.decor(x, L, H, plan); }
-    if (etat === 'image' || pause) requestAnimationFrame(() => { if (g.score !== undefined && etat !== 'arret') g.draw(0); });
+    aideAuDessus();
+    if (etat === 'image' || pause) { clearTimeout(tCale); tCale = setTimeout(() => { if (etat === 'arret' || !pretes) return; if (etat === 'image' && J.recale) J.recale(g); aideAuDessus(); g.draw(0); bougeAide(0); }, 60); }
   }
   cv = g.cv || vue.querySelector('canvas'); bw = cv._lw || +cv.getAttribute('width'); bh = cv._lh || +cv.getAttribute('height');
   if (J.plein) { const m = /<canvas[^>]*width="(\d+)" height="(\d+)"/.exec(VUES[J.id]); cv.setAttribute('data-l', m[1]); cv.setAttribute('data-h', m[2]); } else { cv._lw = bw; cv._lh = bh; }
@@ -117,9 +122,10 @@ export async function ouvre({ hote, score, progres, son }, J) {
   }
 
   // ---------- boucle ----------
-  const compte = () => { const v = Math.round(J.score ? J.score(g) : g.score) || 0; if (v !== sc) score(sc = v); };
+  let base = 0; const brut = () => Math.round(J.score ? J.score(g) : g.score) || 0; // le score envoyé ne redescend jamais : les parties s'ajoutent
+  const compte = () => { const v = base + brut(); if (v !== sc) score(sc = v); };
   function tour(dt) {
-    if (apres && (apres.t -= dt) <= 0) { const f = apres.f; apres = null; try { localStorage.removeItem('arc_' + g.key); } catch (_) {} f(); }
+    if (apres && (apres.t -= dt) <= 0) { const f = apres.f; apres = null; try { localStorage.removeItem('arc_' + g.key); } catch (_) {} const v = brut(); f(); if (brut() < v) base += v; }
     g.tick(dt * (J.vitesse || 1)); if (J.chaque) J.chaque(g, dt); g.draw(dt); compte(); bougeAide(dt);
   }
   function boucle(t) { raf = requestAnimationFrame(boucle); const dt = Math.min(100, Math.max(0, t - dern)); dern = t; tour(dt); }
@@ -130,10 +136,10 @@ export async function ouvre({ hote, score, progres, son }, J) {
   const police = document.fonts.load('800 16px Rubik').catch(() => {}); const t1 = performance.now(); let ok = false;
   while (performance.now() - t1 < 9000) { g.draw(0); if (!J.pret || J.pret(g)) { ok = true; break; } progres(Math.min(.95, .5 + (performance.now() - t1) / 9000)); await dodo(50); }
   await Promise.race([police, dodo(2500)]); cale(); g.draw(0); if (!ok) console.warn('démo ' + J.id + ' : images absentes, dessin de secours');
-  ta = 0; bougeAide(0);
+  pretes = true; ta = 0; bougeAide(0);
 
   return {
-    go() { if (etat !== 'image') return; etat = 'joue'; sc = null; if (J.depart) J.depart(g); compte(); file(); },
+    go() { if (etat !== 'image') return; etat = 'joue'; clearTimeout(tCale); if (J.plein) cale(); sc = null; if (J.depart) J.depart(g); compte(); file(); },
     pause(b) { pause = b; if (b && joue() === false && etat === 'joue' && g.bg && J.plein) g.bg(); file(); },
     son(b) { if (etat !== 'arret') o.regleSon(b); },
     stop() {
