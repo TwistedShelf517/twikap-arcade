@@ -8,10 +8,10 @@ const JEUX = [ // identifiant, nom, phrase, image, couleur du volet, 'j' jouable
   ['g2048', '2048', 'Lâche les tuiles et fusionne', 'cube2048', '#8a5200', 'j', 'pts'],
   ['plat', 'Aventure', 'Saute, cours, bats les niveaux', 'monstre', '#2a6d8f', 'j', 'pts'],
   ['p4', 'Puissance 4', 'Aligne 4 jetons, contre l’ordi ou un ami', 'jeton', '#23408f', 'j', 'vic'],
-  ['potions', 'Fioles', 'Trie les couleurs', 'fiole', '#5a2a86', 'j', 'niv'],
-  ['lizard', 'Lézard', 'Mange les mouches, file au terrier', 'lezard', '#3a6b1c', 'j', 'niv'],
+  ['potions', 'Fioles', 'Trie les couleurs', 'fiole', '#5a2a86', 'j', 'fio'],
+  ['lizard', 'Lézard', 'Mange les mouches, file au terrier', 'lezard', '#3a6b1c', 'j', 'mou'],
   ['blocs', 'Blocs', 'Complète les lignes', 'tetris', '#43217f', 'j', 'pts'],
-  ['arrows', 'Flèches', 'Libère la grille', 'fleche', '#0d6283', 'j', 'niv'],
+  ['arrows', 'Flèches', 'Libère la grille', 'fleche', '#0d6283', 'j', 'fle'],
   ['race', 'Bolide', 'Grimpe les collines', 'jeep', '#3c5a22', 'j', 'm'],
   ['bblast', 'Block Blast', 'Place les pièces, vide les lignes', 'blast', '#8f1f4b', 'j', 'pts'],
 ].map(([id, nom, phrase, im, fond, type, u], n) => ({ id, nom, phrase, im, fond, type, u, n })), PAR = Object.fromEntries(JEUX.map(j => [j.id, j]));
@@ -40,22 +40,25 @@ const volet = (() => {
   const dis = m => { if (c && c.f && c.f.contentWindow) c.f.contentWindow.postMessage(m, ICI); };
   addEventListener('message', e => {
     if (!c || !c.f || e.source !== c.f.contentWindow || !e.data) return; const m = e.data;
-    if (m.twk === 'progres') c.v = Math.max(c.v, Math.min(.95, +m.v || 0)); else if (m.twk === 'pret') pret(); else if (m.twk === 'score') { c.score = +m.v || 0; affiche(); } else if (m.twk === 'erreur') secours();
+    if (m.twk === 'progres') { c.v = Math.max(c.v, Math.min(.95, +m.v || 0)); if (!c.pret) arme(20000); } else if (m.twk === 'pret') pret(); else if (m.twk === 'score') { c.score = +m.v || 0; affiche(); } else if (m.twk === 'erreur') secours();
   });
-  const TX = { pts: n => n + (n > 1 ? ' points' : ' point'), niv: n => 'niveau ' + n, m: n => n + ' m', vic: n => n + (n > 1 ? ' victoires' : ' victoire') };
+  const TX = { pts: n => n + (n > 1 ? ' points' : ' point'), fio: n => n + (n > 1 ? ' fioles triées' : ' fiole triée'), mou: n => n + (n > 1 ? ' mouches' : ' mouche'), fle: n => n + (n > 1 ? ' flèches libérées' : ' flèche libérée'), m: n => n + ' m', vic: n => n + (n > 1 ? ' victoires' : ' victoire') };
   const ouvert = () => D.classList.contains('ouvert'), reste = [...document.body.children].filter(e => e !== D && !/^(SCRIPT|STYLE)$/.test(e.tagName));
   const affiche = () => { sc.textContent = c.score > 0 && c.j.u ? TX[c.j.u](c.score) : ''; };
-  function pret() { if (c.pret) return; c.pret = true; c.v = 1; clearTimeout(c.garde); try { c.f.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); }); } catch (_) { } c.okPret(); }
-  function secours() { if (!c || c.type === 'v' || c.pret) return; if (c.f) c.f.remove(); c.f = null; if (['tong', 'race'].includes(c.j.id)) film(); else { c.panne = true; pret(); } }
+  const arme = ms => { const moi = c; clearTimeout(moi.garde); moi.garde = setTimeout(() => { if (c === moi) secours(); }, ms); };
+  function pret(moi = c) { if (!moi || moi !== c || c.pret) return; c.pret = true; c.v = 1; clearTimeout(c.garde); try { c.f.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); }); } catch (_) { } c.okPret(); }
+  // la démo n'arrive pas : une vidéo à la place, sinon un lien vers le jeu ; une vidéo lente laisse voir son image fixe
+  function secours() { if (!c || c.pret) return; if (c.type === 'v') { if (c.vid.error) c.panne = true; return pret(); } if (c.f) c.f.remove(); c.f = null; if (['tong', 'race'].includes(c.j.id)) film(); else { c.panne = true; pret(); } }
   function film() {
-    c.type = 'v'; const v = document.createElement('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', poster: 'demo-video/' + c.j.id + '.webp', src: 'demo-video/' + c.j.id + '.mp4' }); v.setAttribute('playsinline', ''); v.setAttribute('aria-label', 'Vidéo de ' + c.j.nom);
-    v.addEventListener('canplay', () => pret(), { once: true }); v.addEventListener('error', () => { if (c && !c.pret) { c.panne = true; pret(); } }); zone.prepend(v); c.vid = v; v.load();
+    const moi = c; c.type = 'v'; const v = document.createElement('video'); Object.assign(v, { muted: true, autoplay: true, loop: true, playsInline: true, preload: 'auto', poster: 'demo-video/' + c.j.id + '.webp', src: 'demo-video/' + c.j.id + '.mp4' }); v.setAttribute('playsinline', ''); v.setAttribute('aria-label', 'Vidéo de ' + c.j.nom);
+    v.addEventListener('canplay', () => pret(moi), { once: true }); v.addEventListener('error', () => { if (c === moi && !c.pret) { c.panne = true; pret(); } }); zone.prepend(v); c.vid = v; v.load(); arme(9000);
   }
   function prepare(j) {
     c = { j, type: j.type, v: 0, score: 0, t: 60 }; c.quandPret = new Promise(r => { c.okPret = r; }); zone.querySelectorAll('iframe,video').forEach(e => e.remove());
     D.style.setProperty('--fond', j.fond); $('vnom').textContent = j.nom; $('vim').src = 'm/' + j.im + '.webp'; $('vjouet').src = 'm/' + j.im + '.webp'; fin.hidden = true; bs.setAttribute('aria-pressed', 'false'); sc.textContent = ''; sec.textContent = 60; rond.style.setProperty('--k', 1); rond.classList.remove('vite'); D.classList.remove('pret', 'film'); D.classList.add('charge'); bulbes(0);
-    if (j.type === 'v') film(); else { const f = document.createElement('iframe'); f.title = 'Démo de ' + j.nom; f.allow = 'autoplay'; f.src = 'demo/index.html?jeu=' + j.id; zone.prepend(f); c.f = f; }
-    c.garde = setTimeout(() => { if (c && !c.pret) secours(); }, 20000); return c;
+    if (j.type === 'v') film(); else { arme(20000); const moi = c, f = document.createElement('iframe'); f.addEventListener('load', () => setTimeout(() => { if (c === moi && !moi.v) secours(); }, 5000)); // page absente : aucun message reçu
+      f.title = 'Démo de ' + j.nom; f.allow = 'autoplay'; f.src = 'demo/index.html?jeu=' + j.id; zone.prepend(f); c.f = f; }
+    return c;
   }
   const bulbes = k => { const n = Math.round(k * 16); [...$('vload').querySelectorAll('i')].forEach((b, i) => b.classList.toggle('on', i < n)); };
   function minuteur() {
@@ -63,7 +66,7 @@ const volet = (() => {
   }
   function termine() {
     if (c.fini) return; c.fini = true; dis({ twk: 'pause', v: true }); $('vtitre').textContent = c.panne ? 'Démo indisponible ici' : c.type === 'v' ? c.j.nom + ', c’est ça !' : 'La minute est finie !';
-    $('vtexte').textContent = c.panne ? 'Joue directement à ' + c.j.nom + ' dans ton navigateur.' : c.score > 0 && c.j.u ? 'Tu as fait ' + TX[c.j.u](c.score) + '. La suite est dans l’appli, gratuite.' : 'La suite est dans l’appli, gratuite.'; $('vrejoue').hidden = c.type === 'v'; fin.hidden = false; if (!sobre) fin.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1)' }); $('vplus').focus({ preventScroll: true });
+    $('vtexte').textContent = c.panne ? 'Joue directement à ' + c.j.nom + ' dans ton navigateur.' : c.score > 0 && c.j.u ? 'Ton score : ' + TX[c.j.u](c.score) + '. La suite est dans l’appli, gratuite.' : 'La suite est dans l’appli, gratuite.'; $('vrejoue').hidden = c.type === 'v'; fin.hidden = false; if (!sobre) fin.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1)' }); $('vplus').focus({ preventScroll: true });
   }
   // ouvre le volet en cercle, à partir d'un point de l'écran
   async function ouvre(x, y, r) {
@@ -71,18 +74,18 @@ const volet = (() => {
     if (!sobre) await D.animate([{ clipPath: 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)' }, { clipPath: 'circle(' + Math.hypot(innerWidth, innerHeight) + 'px at ' + x + 'px ' + y + 'px)' }], { duration: 620, easing: 'cubic-bezier(.45,0,.25,1)' }).finished;
   }
   async function lance() {
-    const moi = c; const f = setInterval(() => { if (c === moi) bulbes(moi.montre = Math.max(moi.montre || 0, moi.v || Math.min(.8, (moi.montre || 0) + .03))); }, 90); await moi.quandPret; clearInterval(f); if (c !== moi) return; bulbes(1); D.classList.add('pret');
+    const moi = c; if (!moi) return; moi.compteur = setInterval(() => bulbes(moi.montre = Math.max(moi.montre || 0, moi.v || Math.min(.8, (moi.montre || 0) + .03))), 90); await moi.quandPret; clearInterval(moi.compteur); if (c !== moi) return; bulbes(1); D.classList.add('pret');
     D.classList.toggle('film', moi.type === 'v'); if (moi.panne) return termine(); if (moi.type === 'v') { moi.vid.play().catch(() => { }); moi.fv = setTimeout(() => { if (c === moi) termine(); }, 15500); } else { sec.textContent = 60; dis({ twk: 'go' }); if (moi.f) moi.f.focus({ preventScroll: true }); minuteur(); }
   }
   async function ferme(retour) {
-    if (!c) return; const k = c; c = null; clearInterval(k.tour); clearTimeout(k.garde); clearTimeout(k.fv); if (k.f && k.f.contentWindow) k.f.contentWindow.postMessage({ twk: 'stop' }, ICI); if (k.vid) k.vid.pause();
+    if (!c) return; const k = c; c = null; clearInterval(k.tour); clearInterval(k.compteur); clearTimeout(k.garde); clearTimeout(k.fv); if (k.f && k.f.contentWindow) k.f.contentWindow.postMessage({ twk: 'stop' }, ICI); if (k.vid) k.vid.pause();
     if (ouvert()) { if (!sobre) await D.animate([{ clipPath: 'circle(' + Math.hypot(innerWidth, innerHeight) + 'px at ' + k.x + 'px ' + k.y + 'px)' }, { clipPath: 'circle(' + k.r + 'px at ' + k.x + 'px ' + k.y + 'px)' }], { duration: 420, easing: 'cubic-bezier(.5,0,.4,1)' }).finished; D.classList.remove('ouvert'); D.setAttribute('inert', ''); reste.forEach(e => { e.inert = false; }); if (k.avant && k.avant.focus) k.avant.focus({ preventScroll: true }); if (!retour && history.state && history.state.demo) history.back(); }
     D.classList.remove('charge', 'pret'); document.documentElement.classList.remove('fige'); zone.querySelectorAll('iframe,video').forEach(e => e.remove()); k.okFerme && k.okFerme();
   }
   addEventListener('popstate', () => { if (c && ouvert()) ferme(true); }); addEventListener('keydown', e => { if (e.key === 'Escape' && c && ouvert()) ferme(); });
   document.addEventListener('visibilitychange', () => { if (c) { dis({ twk: 'pause', v: document.hidden || !!c.fini }); if (c.vid) document.hidden ? c.vid.pause() : c.vid.play().catch(() => { }); } });
   $('vx').addEventListener('click', () => ferme()); $('vretour').addEventListener('click', () => ferme());
-  $('vrejoue').addEventListener('click', async () => { const o = c, f = o.okFerme; clearInterval(o.tour); prepare(o.j); Object.assign(c, { x: o.x, y: o.y, r: o.r, okFerme: f }); lance(); });
+  $('vrejoue').addEventListener('click', async () => { const o = c, f = o.okFerme; clearInterval(o.tour); prepare(o.j); Object.assign(c, { x: o.x, y: o.y, r: o.r, avant: o.avant, okFerme: f }); lance(); });
   bs.addEventListener('click', () => { const on = bs.getAttribute('aria-pressed') !== 'true'; bs.setAttribute('aria-pressed', on); dis({ twk: 'son', v: on }); });
   if (ios) { const b = $('vplus'); b.textContent = 'Installer sur iPhone'; b.href = 'play/'; b.removeAttribute('download'); }
   $('vload').insertAdjacentHTML('beforeend', Array.from({ length: 16 }, (_, i) => '<i style="--a:' + i * 22.5 + 'deg"></i>').join(''));
@@ -98,17 +101,25 @@ async function essaie(id, e) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b && !e.ctrlKey && !e.metaKey) { e.preventDefault(); touche = true; essaie(b.dataset.j, { currentTarget: b, target: b, clientX: e.clientX, clientY: e.clientY }); } });
 
 // ---------- la partie : attraper, revenir au-dessus du trou, lâcher, charger, jouer ----------
+let relache = () => { };
 async function attrape() {
-  if (!S || S.occupe || enCours) return; enCours = true; GO.classList.add('bas'); setTimeout(() => GO.classList.remove('bas'), 160); vibre(14); GO.disabled = true; dit('Et hop !', 'La pince descend.');
-  const r = await S.attrape(id => { dit('Attrapé !', 'La pince ramène ' + PAR[id].nom + ' au-dessus du trou.'); vibre([20, 40, 30]); }); if (!r || r.rate) { dit('Raté !', 'Place la pince sur un jouet : les points deviennent jaunes.'); GO.disabled = false; enCours = false; return; }
-  const j = PAR[r.id], c = volet.prepare(j), f = volet.fermeture(); try { if (window.TWKStats) TWKStats.track('demo', { jeu: j.nom }); } catch (_) { }
+  if (!S && !V.classList.contains('simple')) return dit('Une seconde !', 'La cage finit de charger.');
+  if (!S || S.occupe || enCours) return; enCours = true; const foyer = GO === document.activeElement || $('manche') === document.activeElement ? document.activeElement : null; GO.classList.add('bas'); setTimeout(() => GO.classList.remove('bas'), 160); vibre(14); GO.disabled = true; dit('Et hop !', 'La pince descend.');
+  const r = await S.attrape(id => { dit('Attrapé !', 'La pince ramène ' + PAR[id].nom + ' au-dessus du trou.'); vibre([20, 40, 30]); }); if (!r || r.rate) { dit('Raté !', 'Place la pince sur un jouet : les points deviennent jaunes.'); GO.disabled = false; enCours = false; if (foyer) foyer.focus({ preventScroll: true }); return; }
+  relache(); const j = PAR[r.id], c = volet.prepare(j), f = volet.fermeture(); try { if (window.TWKStats) TWKStats.track('demo', { jeu: j.nom }); } catch (_) { }
   S.couleur(j.fond); const chute = S.lache(); await attends(sobre ? 0 : 260); S.approche(true, .95); await chute; dit('Ça charge !', j.nom + ' arrive quand toutes les ampoules sont allumées.');
   // l'anneau suit le vrai chargement, sans aller plus vite qu'une seconde par tour
   let k = 0, t = performance.now(); await new Promise(ok => { const tour = n => { const dt = Math.min(.1, (n - t) / 1000); t = n; const but = c.pret ? 1 : Math.max(c.v, Math.min(.86, k + .02)); k = Math.min(but, k + dt / (sobre ? .1 : 1.15)); S.charge(k); if (k >= 1 || volet.c !== c) ok(); else requestAnimationFrame(tour); }; requestAnimationFrame(tour); });
   await attends(sobre ? 0 : 160); const v = V.getBoundingClientRect(), p = S.ecran(S.TROU.x, .15, S.TROU.z), q = S.ecran(S.TROU.x + S.TROU.r, .15, S.TROU.z); await volet.ouvre(v.left + p.x, v.top + p.y, Math.max(20, Math.hypot(q.x - p.x, q.y - p.y))); volet.lance(); S.charge(0);
-  await f; gagne(j); S.approche(false, .7); GO.disabled = false; enCours = false; await S.rend(j.id);
+  await f; gagne(j); S.approche(false, .7); GO.disabled = false; enCours = false; if (foyer && (document.activeElement === document.body || $('volet').contains(document.activeElement))) foyer.focus({ preventScroll: true }); await S.rend(j.id);
 }
-GO.addEventListener('click', () => { touche = true; attrape(); });
+// au lever du doigt plutôt qu'au clic : marche aussi avec un autre doigt sur le joystick ; le clic reste pour le clavier
+{
+  let doigt = null, t = -1e4; const annule = () => { doigt = null; GO.classList.remove('bas'); };
+  GO.addEventListener('pointerdown', e => { if (!e.button) { doigt = e.pointerId; GO.classList.add('bas'); } }); GO.addEventListener('pointercancel', annule); GO.addEventListener('pointerleave', annule);
+  GO.addEventListener('pointerup', e => { if (e.pointerId !== doigt) return; annule(); t = performance.now(); touche = true; attrape(); });
+  GO.addEventListener('click', () => { if (performance.now() - t < 700) return; touche = true; attrape(); });
+}
 
 // ---------- joystick ----------
 {
@@ -116,6 +127,7 @@ GO.addEventListener('click', () => { touche = true; attrape(); });
   const pose = (x, z) => { M.style.setProperty('--x', x); M.style.setProperty('--y', z); if (S) S.pousse(Math.abs(x) < .12 ? 0 : x, Math.abs(z) < .12 ? 0 : z); };
   const suit = e => { const r = M.getBoundingClientRect(), R = r.width * .33; let x = (e.clientX - r.left - r.width / 2) / R, z = (e.clientY - r.top - r.height / 2) / R; const d = Math.hypot(x, z); if (d > 1) { x /= d; z /= d; } pose(x, z); };
   const lache = () => { id = null; M.classList.remove('tenu'); pose(0, 0); };
+  relache = lache;
   M.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; touche = true; M.classList.add('tenu'); try { M.setPointerCapture(id); } catch (_) { } suit(e); });
   M.addEventListener('pointermove', e => { if (e.pointerId === id) suit(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) M.addEventListener(n, e => { if (e.pointerId === id) lache(); }); M.addEventListener('contextmenu', e => e.preventDefault());
   const F = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, clavier = () => { let x = 0, z = 0; for (const k of T) { x += F[k][0]; z += F[k][1]; } const d = Math.hypot(x, z) || 1; pose(x / d, z / d); };
@@ -133,9 +145,10 @@ async function cage() {
   try {
     const { creeScene } = await import('./scene.js'); let vu = null;
     S = await creeScene({ toile: $('toile'), vitre: V, sobre, leger: /[?&]leger/.test(location.search), surCible: id => { vu = id; const j = PAR[id]; NOM.hidden = !j; if (j) { NOM.textContent = j.nom; if (!enCours) dit(j.nom, j.phrase + '.'); } else if (!enCours && touche) accueil(); GO.classList.toggle('vise', !!j && !enCours); },
+      surPerte: b => V.classList.toggle('pret', !b),
       surImage: s => { if (vu) { const j = s.J[vu], p = s.ecran(j.x, j.h + .32, j.z); NOM.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-100%)'; } } });
     V.classList.add('pret'); new ResizeObserver(() => S.taille()).observe(V); new IntersectionObserver(l => S.voit(l[0].isIntersecting), { rootMargin: '80px' }).observe(V);
-    window.__cage = S; // démonstration : la pince fait un petit tour, puis revient au-dessus du trou
+    if (!enCours) accueil(); window.__cage = S; // démonstration : la pince fait un petit tour, puis revient au-dessus du trou
     if (!sobre && scrollY < 200) { await attends(500); for (const id of ['tm', 'carnage']) { if (touche || S.occupe) break; await S.va(S.J[id].x, S.J[id].z); await attends(650); } if (!touche && !S.occupe) await S.va(S.TROU.x, S.TROU.z); if (!touche) accueil(); }
   } catch (e) { console.warn('cage 3D indisponible', e); simple(); }
 }

@@ -16,12 +16,14 @@ const PLACES = {
 const doux2 = k => k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k), borne = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 
 // leger : petite image sans ombres, pour les essais sur une machine sans carte graphique (?leger dans l'adresse)
-export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', surCible, surImage }) {
+export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', surCible, surImage, surPerte }) {
   const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: !leger, powerPreference: 'high-performance' });
   rendu.toneMapping = THREE.NeutralToneMapping; rendu.toneMappingExposure = 1;
   rendu.shadowMap.enabled = !leger; rendu.shadowMap.type = THREE.PCFShadowMap; rendu.shadowMap.autoUpdate = false;
   const monde = new THREE.Scene(); monde.background = new THREE.Color('#1fb8ec');
-  { const g = new THREE.PMREMGenerator(rendu); monde.environment = g.fromScene(new RoomEnvironment(), .03).texture; monde.environmentIntensity = .5; g.dispose(); }
+  const ambiance = () => { const g = new THREE.PMREMGenerator(rendu); monde.environment = g.fromScene(new RoomEnvironment(), .03).texture; g.dispose(); }; ambiance(); monde.environmentIntensity = .5;
+  // carte graphique perdue puis rendue par le téléphone : image fixe en attendant, et on refait l'éclairage
+  toile.addEventListener('webglcontextlost', () => surPerte && surPerte(true)); toile.addEventListener('webglcontextrestored', () => setTimeout(() => { ambiance(); reveille(); surPerte && surPerte(false); }));
   const oeil = new THREE.PerspectiveCamera(FOV, 1, 2, 60);
   const soleil = new THREE.DirectionalLight('#fff4e0', 2.35); soleil.position.set(-3.2, 9, 5.2); soleil.target.position.set(0, 0, 0); soleil.castShadow = true;
   { const o = soleil.shadow; o.mapSize.set(1024, 1024); Object.assign(o.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 2, far: 18 }); o.bias = -.0006; o.normalBias = .03; o.radius = 5; }
@@ -102,10 +104,10 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
     pas(dt); if (flotte) { flotte.t += dt; tourbillon.rotation.y += dt * (1.2 + lum * 4); } tours = tours.filter(f => f(dt)); trouveCible(); place(); boules.vit(dt);
     rendu.shadowMap.needsUpdate = true; rendu.render(monde, oeil); surImage && surImage(API);
     const bouge = tours.length || but || flotte || manche.x || manche.z || Math.hypot(v.x, v.z) > .004 || Math.abs(bal.x) + Math.abs(bal.z) + Math.abs(bal.vx) + Math.abs(bal.vz) > .004 || boules.vivant();
-    sale = bouge ? 4 : sale - 1; if (sale > 0 && visible) requestAnimationFrame(image); else marche = false;
+    sale = bouge ? 4 : sale - 1; if (sale > 0 && (visible || occupe)) requestAnimationFrame(image); else marche = false;
   }
   let mou = 0;
-  function reveille() { sale = 4; if (!marche && visible) { marche = true; tPrec = performance.now(); requestAnimationFrame(image); } }
+  function reveille() { sale = 4; if (!marche && (visible || occupe)) { marche = true; tPrec = performance.now(); requestAnimationFrame(image); } }
   // anime(durée en s, f(k)) : rend une promesse
   const anime = (s, f, e = doux2) => new Promise(ok => { let k = 0; if (sobre) s = Math.min(s, .12); tours.push(dt => { k = Math.min(1, k + dt / s); f(e(k), k); if (k >= 1) { ok(); return false; } return true; }); reveille(); });
   const attends = s => anime(s, () => {}), va = (x, z) => new Promise(f => { but = { x: borne(x, X0, X1), z: borne(z, Z0, Z1), f }; reveille(); });

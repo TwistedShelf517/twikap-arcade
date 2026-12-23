@@ -51,7 +51,7 @@ export async function ouvre({ hote, score, progres, son }, J) {
     hote.style.setProperty('--haut', haut + 'px'); hote.style.setProperty('--ab', val(J.aideBas, L, H) + 'px');
     if (J.plein) {
       const p = vue.querySelector('.pwrap'), w0 = +cv.getAttribute('data-l'), h = window.__demoH(w0, +cv.getAttribute('data-h')), l = Math.min(L, H * w0 / h);
-      p.style.width = l + 'px'; p.style.height = l * h / w0 + 'px'; /* la hauteur aussi : le jeu se recale même si seule la hauteur de l'iframe change */ p.style.left = (L - l) / 2 + 'px'; p.style.top = Math.max(0, (H - l * h / w0) / 2) + 'px'; vue.style.setProperty('--ray', '0px');
+      p.style.width = l + 'px'; p.style.height = l * h / w0 + 'px'; /* la hauteur aussi : le jeu se recale même si seule la hauteur de l'iframe change */ p.style.left = (L - l) / 2 + 'px'; p.style.top = Math.max(0, (H - l * h / w0) / 2) + 'px'; vue.style.setProperty('--ray', '0px'); vue.style.setProperty('--larg', l + 'px');
     } else {
       const m = val(J.marge ?? 8, L, H), s = Math.min((L - 2 * m) / bw, (H - haut - bas - (haut ? 0 : m)) / bh), l = bw * s, h = bh * s;
       plan = { s, x: (L - l) / 2, y: haut + Math.max(haut ? 0 : m, (H - haut - bas - h) / 2) };

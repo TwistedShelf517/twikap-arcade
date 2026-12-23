@@ -21,10 +21,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0e1020;color:#fff;fon
 .pwrap canvas:not(.b3d){width:100%;aspect-ratio:var(--pa);display:block}
 .pwrap .tc{position:absolute;inset:0;z-index:2;pointer-events:none}
 .tcx{display:none}
-.tcb{--t:clamp(74px,20vw,124px);pointer-events:auto;position:absolute;bottom:clamp(12px,3vw,24px);width:var(--t);height:var(--t);border-radius:50%;border:2px solid #fff9;background:#0b17303d;color:#fff;font:800 calc(var(--t)*.36)/1 Rubik,sans-serif;touch-action:none;text-shadow:0 1px 3px #0008;cursor:pointer}
+/* --larg : largeur du jeu (enveloppe.js) ; téléphone à l’horizontale, les touches rapetissent au lieu de se chevaucher */
+.tcb{--t:min(clamp(74px,20vw,124px),calc(var(--larg,1000px)*.27));pointer-events:auto;position:absolute;bottom:clamp(12px,3vw,24px);width:var(--t);height:var(--t);border-radius:50%;border:2px solid #fff9;background:#0b17303d;color:#fff;font:800 calc(var(--t)*.36)/1 Rubik,sans-serif;touch-action:none;text-shadow:0 1px 3px #0008;cursor:pointer}
 .tcb.on{background:#ffffff70;transform:scale(.94)}
 .tl{left:clamp(10px,3vw,24px)}.tr{left:calc(clamp(10px,3vw,24px)*1.8 + var(--t))}.tj{right:clamp(10px,3vw,24px)}
-.tcb.tw{width:clamp(130px,40vw,270px);height:clamp(76px,19vw,118px);border-radius:24px;font-size:clamp(20px,5vw,32px);letter-spacing:1px}
+.tcb.tw{width:min(clamp(130px,40vw,270px),calc(var(--larg,1000px)*.44));height:min(clamp(76px,19vw,118px),calc(var(--larg,1000px)*.3));border-radius:24px;font-size:clamp(20px,5vw,32px);letter-spacing:1px}
 .tcb.tw.tj{background:#2fae6bb0}.tcb.tw.tl{background:#d4483fa0}.tcb.tw.on{filter:brightness(1.35)}
 
 /* bandeau du haut : pièce ou tuile suivante (Blocs, 2048) */
