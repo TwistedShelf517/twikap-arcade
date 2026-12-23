@@ -28,7 +28,14 @@ let G = []; try { const l = JSON.parse(localStorage.getItem('twk_lots')); if (Ar
 L.innerHTML = JEUX.map(j => '<li><button type="button" data-j="' + j.id + '" aria-label="' + j.nom + '" title="' + j.nom + '"><img src="m/' + j.im + '.webp" alt=""></button></li>').join('');
 function vitrine() { [...L.children].forEach((l, i) => l.classList.toggle('ok', G.includes(i))); L.setAttribute('aria-label', 'Ta vitrine : ' + G.length + ' jeux sur ' + JEUX.length); }
 function dit(t, p) { E.children[0].textContent = t; E.children[1].textContent = p; }
-const accueil = () => G.length === JEUX.length ? dit('Vitrine complète !', 'Tu as attrapé les 14 jeux. Les vrais t’attendent dans l’appli.') : dit('Attrape un jeu', 'Vise avec le joystick, puis appuie.');
+// l'écran du pupitre garde la hauteur de son texte le plus long : sinon le panneau grandit, la vitre rétrécit et l'image 3D saute
+function cale() {
+  const c = E.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('role'); c.style.cssText = 'position:absolute;visibility:hidden;min-height:0;width:' + E.offsetWidth + 'px'; E.parentNode.appendChild(c); let h = 0;
+  for (const [t, p] of [...JEUX.flatMap(j => [[j.nom, j.phrase + '.'], ['Ça charge !', j.nom + ' ' + CHARGE], ['Attrapé !', 'La pince ramène ' + j.nom + ' au-dessus du trou.']]), ['Raté !', RATE], ['Vitrine complète !', COMPLET]]) { c.children[0].textContent = t; c.children[1].textContent = p; h = Math.max(h, c.offsetHeight); }
+  c.remove(); E.style.minHeight = h + 'px';
+}
+const CHARGE = 'arrive dès que les ampoules brillent.', RATE = 'Vise un jouet : les points deviennent jaunes.', COMPLET = 'Les 14 jeux sont à toi. Les vrais sont dans l’appli.';
+const accueil = () => G.length === JEUX.length ? dit('Vitrine complète !', COMPLET) : dit('Attrape un jeu', 'Vise avec le joystick, puis appuie.');
 function gagne(j) {
   const neuf = !G.includes(j.n); if (neuf) { G.push(j.n); try { localStorage.setItem('twk_lots', JSON.stringify(G)); } catch (e) { } } vitrine();
   if (!sobre) { L.children[j.n].firstChild.animate([{ transform: 'translateY(-22px) scale(1.7)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,1.5,.4,1)' }); CADRE.classList.add('fete'); setTimeout(() => CADRE.classList.remove('fete'), 1200); }
@@ -107,9 +114,9 @@ let relache = () => { };
 async function attrape() {
   if (!S && !V.classList.contains('simple')) return dit('Une seconde !', 'La cage finit de charger.');
   if (!S || S.occupe || enCours) return; enCours = true; const foyer = GO === document.activeElement || $('manche') === document.activeElement ? document.activeElement : null; GO.classList.add('bas'); setTimeout(() => GO.classList.remove('bas'), 160); vibre(14); GO.disabled = true; dit('Et hop !', 'La pince descend.');
-  const r = await S.attrape(id => { dit('Attrapé !', 'La pince ramène ' + PAR[id].nom + ' au-dessus du trou.'); vibre([20, 40, 30]); }); if (!r || r.rate) { dit('Raté !', 'Place la pince sur un jouet : les points deviennent jaunes.'); GO.disabled = false; enCours = false; if (foyer) foyer.focus({ preventScroll: true }); return; }
+  const r = await S.attrape(id => { dit('Attrapé !', 'La pince ramène ' + PAR[id].nom + ' au-dessus du trou.'); vibre([20, 40, 30]); }); if (!r || r.rate) { dit('Raté !', RATE); GO.disabled = false; enCours = false; if (foyer) foyer.focus({ preventScroll: true }); return; }
   relache(); const j = PAR[r.id], c = volet.prepare(j), f = volet.fermeture(); try { if (window.TWKStats) TWKStats.track('demo', { jeu: j.nom }); } catch (_) { }
-  S.couleur(j.fond); const chute = S.lache(); await attends(sobre ? 0 : 260); S.approche(true, .95); await chute; dit('Ça charge !', j.nom + ' arrive quand toutes les ampoules sont allumées.');
+  S.couleur(j.fond); const chute = S.lache(); await attends(sobre ? 0 : 260); S.approche(true, .95); await chute; dit('Ça charge !', j.nom + ' ' + CHARGE);
   // l'anneau suit le vrai chargement, sans aller plus vite qu'une seconde par tour
   let k = 0, t = performance.now(); await new Promise(ok => { const tour = n => { const dt = Math.min(.1, (n - t) / 1000); t = n; const but = c.pret ? 1 : Math.max(c.v, Math.min(.86, k + .02)); k = Math.min(but, k + dt / (sobre ? .1 : 1.15)); S.charge(k); if (k >= 1 || volet.c !== c) ok(); else requestAnimationFrame(tour); }; requestAnimationFrame(tour); });
   await attends(sobre ? 0 : 160); const v = V.getBoundingClientRect(), p = S.ecran(S.TROU.x, .15, S.TROU.z), q = S.ecran(S.TROU.x + S.TROU.r, .15, S.TROU.z); await volet.ouvre(v.left + p.x, v.top + p.y, Math.max(20, Math.hypot(q.x - p.x, q.y - p.y))); volet.lance(); S.charge(0);
@@ -140,7 +147,7 @@ async function attrape() {
 // ---------- toucher la vitre : un jouet pour l'attraper, un endroit pour y aller ----------
 V.addEventListener('click', async e => { if (!S || S.occupe || enCours || e.target.closest('button')) return; touche = true; const r = V.getBoundingClientRect(), q = S.touche((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (!q) return; await S.va(q.x, q.z); if (q.id && S.cible === q.id) attrape(); });
 
-vitrine(); accueil();
+vitrine(); accueil(); cale(); document.fonts.ready.then(cale); addEventListener('resize', cale);
 // ---------- chargement de la cage ----------
 function simple() { V.classList.add('simple'); V.insertAdjacentHTML('beforeend', '<div class="etal">' + JEUX.map(j => '<button type="button" data-j="' + j.id + '" aria-label="Essayer ' + j.nom + '"><img src="m/' + j.im + '.webp" alt=""></button>').join('') + '</div>'); dit('Choisis un jeu', 'Touche un jouet pour l’essayer.'); $('pup').classList.add('sansmanche'); }
 async function cage() {
