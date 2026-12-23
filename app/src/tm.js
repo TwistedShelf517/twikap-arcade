@@ -369,6 +369,7 @@ function css() {
 .t2top3{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:6px 0 10px}
 .t2top3 div{flex:1;max-width:110px;border-radius:12px 12px 0 0;border:3px solid ${O};border-bottom:0;text-align:center;padding:6px 4px;color:#fff;font-size:13px;overflow:hidden}
 .t2top3 div i{display:block;font-style:normal;font-size:28px}.t2top3 div b{display:block;font-weight:400;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2sg{display:flex;justify-content:center;gap:6px;margin:0 0 8px}.t2sg button{flex:1;max-width:180px;min-height:42px;padding:4px 6px;border:3px solid #4c1d95;border-radius:14px;background:linear-gradient(#8b5cf6,#5b21b6);color:#fff;font:inherit;font-size:14px;line-height:1.1}.t2sg button.on{border-color:#92400e;background:linear-gradient(#fde047,#f59e0b);color:#431407}
 .t2trow{display:flex;align-items:center;gap:8px;padding:7px 8px;margin:4px 0;border-radius:10px;background:#fff8;font-size:15px}
 .t2trow.me{background:linear-gradient(#fde68a,#fbbf24)}.t2trow em{font-style:normal;width:28px;text-align:center}.t2trow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.t2trow small{font-family:Rubik,sans-serif;font-size:12px;color:#7c5a3a}
 /* ---- refonte v4 : composition plus équilibrée (île pleine largeur, machine plus grande, contrôles regroupés) ---- */
@@ -537,7 +538,7 @@ function css() {
 
 export function tmMake(ctx) {
   const { esc, nfr, snd, chord, buzz } = ctx;
-  let root = null, D = null, tab = 'slot', bet = 1, busy = false, auto = false, autoAt = 0, tick = null, holdT = null, layer = null, lastCd = null, ser = -1, nq = 1;
+  let root = null, D = null, tab = 'slot', bet = 1, busy = false, auto = false, autoAt = 0, tick = null, holdT = null, layer = null, lastCd = null, ser = -1, nq = 1, tv = '', tp = false; // tv, tp : onglet Classement (villages ou dons, monde ou mon pays)
   const q = s => root && root.querySelector(s);
   const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(n < 1e10 ? 1 : 0).replace('.', ',') + _T_(' Md') : n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : nfr(n);
   const th = () => TH[(D ? D.vi : 0) % TH.length];
@@ -667,7 +668,8 @@ export function tmMake(ctx) {
         '<div class="t2row" style="margin-top:10px"><button class="t2wbtn o" data-a="dups">' + _T_('🔁 Mes doubles') + ' (' + dup + ')</button><button class="t2wbtn g o" data-a="toshop">' + _T_('🎁 Obtenir des cartes') + '</button></div>' +
         '<p class="t2note">' + unl + '/' + SER.length + _T_(' séries débloquées · une nouvelle tous les 2 villages') + '</p></div></div>';
     } else if (tab === 'top') {
-      m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CLASSEMENT') + '</h3><div class="t2box" id="t2tp"><p class="t2note">' + _T_('Chargement…') + '</p></div><p class="t2note">' + _T_('Les plus grands bâtisseurs de TwikapMaster.') + '</p></div>';
+      const B = (k, v, on, l) => '<button class="' + (on ? 'on' : '') + '" data-' + k + '="' + v + '">' + l + '</button>';
+      m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CLASSEMENT') + '</h3><div class="t2sg">' + B('tv', '', !tv, '🏘️ ' + _T_('Village')) + B('tv', 'don', tv, '💛 ' + _T_('Dons')) + '</div><div class="t2sg">' + B('tp', '', !tp, '🌍 ' + _T_('Monde')) + B('tp', '1', tp, (ctx.drapeau((ctx.wal() || {}).cc) || '🏳️') + ' ' + _T_('Mon pays')) + '</div><div class="t2box" id="t2tp"><p class="t2note">' + _T_('Chargement…') + '</p></div>' + (tv ? '<div id="t2dp"></div>' : '<p class="t2note">' + _T_('Les plus grands bâtisseurs de TwikapMaster.') + '</p>') + '</div>';
       topLoad();
     } else if (tab === 'shop') {
       const w = ctx.wal();
@@ -682,15 +684,23 @@ export function tmMake(ctx) {
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Pièces') + '</div><div class="t2row"><button class="t2wbtn o" data-a="buyc">' + _T_('💎 → 🪙 Acheter') + '</button><button class="t2wbtn g o" data-a="conv">' + _T_('🪙 → 💎 Convertir') + '</button></div><p class="t2note">' + (D ? nfr(D.cpp) + _T_(' pièces = ') + D.rate + _T_(' Éclats · encore ') + nfr(D.xleft) + _T_(' 💎 convertibles aujourd’hui') : '') + '</p></div></div>';
     }
   }
+  // podium et lignes ; val(x) = ce qui est écrit à droite
+  function rangs(T, val, det) {
+    const med = ['🥇', '🥈', '🥉'], col = ['#f59e0b', '#94a3b8', '#c2763a'], pod = [1, 0, 2].filter(i => T[i]), nom = x => esc(x.p) + (x.cc ? ' ' + ctx.drapeau(x.cc) : '');
+    return '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');min-height:' + [128, 110, 98][i] + 'px"><i>' + med[i] + '</i><b>' + nom(T[i]) + '</b>' + val(T[i]) + '</div>').join('') + '</div>' +
+      T.map((x, i) => '<div class="t2trow' + (x.me ? ' me' : '') + '"><em>' + (med[i] || i + 1) + '</em><span>' + nom(x) + '</span><small>' + val(x) + (det ? det(x) : '') + '</small></div>').join('');
+  }
+  function donsVue() { const box = q('#t2tp'), p = q('#t2dp'), N = ctx.dons(); if (!box || !p || !tv) return; const T = N.liste(tp).map(x => ({ ...x, me: x.id === ctx.uid() })); box.innerHTML = T.length ? rangs(T, x => nfr(x.v) + ' ' + _T_('pts')) : '<p class="t2note">' + N.vide(tp) + '</p>'; p.innerHTML = N.pied(); }
+  document.addEventListener('twk-dons', () => { if (root && tab === 'top') donsVue(); });
   async function topLoad() {
-    let r = await api('top'), vieux = false; const box = q('#t2tp'); if (!box || tab !== 'top') return;
+    if (tv) { donsVue(); ctx.dons().besoin(); return; }
+    let r = await api('top'), vieux = false; const box = q('#t2tp'); if (!box || tab !== 'top' || tv) return;
     // sans réseau : le dernier classement vu
     try { if (r && r.ok) localStorage.setItem('t2top', JSON.stringify(r.top)); else if (!r || r.net) { const T = JSON.parse(localStorage.getItem('t2top') || 'null'); if (T) { r = { ok: true, top: T }; vieux = true; } } } catch (_) {}
     if (!r || !r.ok) { box.innerHTML = '<p class="t2note">' + esc((r && _TR_(r.error)) || _T_('Erreur de chargement')) + '</p>'; return; }
-    const T = r.top || []; if (!T.length) { box.innerHTML = '<p class="t2note">' + _T_('Personne n’a encore construit : sois le premier !') + '</p>'; return; }
-    const med = ['🥇', '🥈', '🥉'], col = ['#f59e0b', '#94a3b8', '#c2763a'], pod = [1, 0, 2].filter(i => T[i]);
-    box.innerHTML = (vieux ? '<p class="t2note">' + _T_('Hors ligne : dernier classement vu.') + '</p>' : '') + '<div class="t2top3">' + pod.map(i => '<div class="o" style="background:linear-gradient(#fff6,' + col[i] + ');min-height:' + [128, 110, 98][i] + 'px"><i>' + med[i] + '</i><b>' + esc(T[i].p) + '</b>' + _T_('Village') + ' ' + T[i].lv + '</div>').join('') + '</div>' +
-      T.map((x, i) => '<div class="t2trow' + (x.me ? ' me' : '') + '"><em>' + (med[i] || i + 1) + '</em><span>' + esc(x.p) + '</span><small>' + _T_('Village') + ' ' + x.lv + ' · ' + x.st + '★</small></div>').join('');
+    const cc = (ctx.wal() || {}).cc, T = (r.top || []).filter(x => !tp || (cc && (x.me || x.cc === cc))).slice(0, 20); if (tp && !T.length) { box.innerHTML = '<p class="t2note">' + (cc ? _T_('Personne de ton pays pour l’instant.') : ctx.dons().caché()) + '</p>'; return; }
+    if (!T.length) { box.innerHTML = '<p class="t2note">' + _T_('Personne n’a encore construit : sois le premier !') + '</p>'; return; }
+    box.innerHTML = (vieux ? '<p class="t2note">' + _T_('Hors ligne : dernier classement vu.') + '</p>' : '') + rangs(T, x => _T_('Village') + ' ' + x.lv, x => ' · ' + x.st + '★');
   }
   function card(i, cls) {
     const n = D ? D.cd[i] : 0, s = D ? D.cs[i % 9] : 1, c = CARDS[i];
@@ -721,6 +731,7 @@ export function tmMake(ctx) {
     const g = t.closest('#t2go');
     if (g) { if (auto && Date.now() - autoAt < 900) return; if (auto) { auto = false; drawEnergy(); toast(_T_('Tours auto arrêtés')); return; } if (D && D.s < bet && !D.s) { tab = 'shop'; drawAll(); return; } spin(); return; }
     const tb = t.closest('[data-tab]'); if (tb) { if (busy && !auto) return; tab = tb.dataset.tab; snd(500, .04, 'triangle', .03); drawAll(); return; }
+    const vb = t.closest('[data-tv],[data-tp]'); if (vb) { if (vb.dataset.tv !== undefined) tv = vb.dataset.tv; else tp = !!vb.dataset.tp; snd(500, .04, 'triangle', .03); drawMain(); return; }
     const b = t.closest('[data-b]'); if (b && D) { build(+b.dataset.b); return; }
     const c = t.closest('[data-card]'); if (c && D) { cardTap(+c.dataset.card); return; }
     const sr = t.closest('[data-ser]'); if (sr && D) { const k = +sr.dataset.ser; if (k >= D.unl) { toast(_T_('Série débloquée au village ') + serLv(k)); return; } ser = k; snd(500, .04, 'triangle', .03); drawMain(); return; }

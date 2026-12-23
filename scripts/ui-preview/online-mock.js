@@ -7,7 +7,7 @@ const TMV = { c: 1040, s: 50, st: now, next: 0, max: 50, sh: 0, lv: 1+ +(localSt
   chests: { bois: { e: 20, n: 2, min: 0 }, or: { e: 60, n: 3, min: 3 }, magie: { e: 150, n: 4, min: 4 } }, packs: [[25, 30], [80, 80], [250, 200]],
   daily: true, dnext: now + 3e6, dgift: 15, log: [] };
 const W = { e: 608650, tot: 9000, left: 4, per: 5, next: now + 5e6, ads: 1, need: 3, superReady: false, superUsed: false, rc: false, ra: 0, rn: 3, own: ['f_neon', 'b_gold'],
-  b: '', f: '', n: '', t: '', m: '', s: '', o: '', g: '', c: '', r: '', u: '', deal: '', dp: 0, cr: 0, ssv: false, gm: 0, ns: 0, fx: false, tma: true, exn: 0, gd: false, gs: 3, gn: 70, ga: 20, sc: (() => { try { return +localStorage.getItem('mock_sc') || 0; } catch (e) { return 0; } })(), st: (() => { try { return localStorage.getItem('mock_st') || ''; } catch (e) { return ''; } })() };
+  b: '', f: '', n: '', t: '', m: '', s: '', o: '', g: '', c: '', r: '', u: '', deal: '', cc: (() => { try { const c = localStorage.getItem('mock_cc'); return c === null ? 'FR' : c; } catch (e) { return 'FR'; } })(), ch: (() => { try { return localStorage.getItem('mock_cc') === ''; } catch (e) { return false; } })(), dp: 0, cr: 0, ssv: false, gm: 0, ns: 0, fx: false, tma: true, exn: 0, gd: false, gs: 3, gn: 70, ga: 20, sc: (() => { try { return +localStorage.getItem('mock_sc') || 0; } catch (e) { return 0; } })(), st: (() => { try { return localStorage.getItem('mock_st') || ''; } catch (e) { return ''; } })() };
 const WEEK = { wk: '2026-12-14', next: '2026-12-21', contest: null, list: [
   { label: 'Joue 10 parties', n: 10, r: 50, v: 4, ok: false, got: false }, { label: 'Ouvre 1 coffre', n: 1, r: 40, v: 1, ok: true, got: false },
   { label: 'Tourne la roue 25 fois', n: 25, r: 100, v: 0, ok: false, got: false }, { label: 'Échange 2 fois la monnaie d’un jeu', n: 2, r: 50, v: 2, ok: true, got: true }],
@@ -33,7 +33,10 @@ export async function api(op, b = {}) {
   if (op === 'startset') { if (W.st === b.v) return { ok: true, same: true, w: W }; if (W.sc < 1) return { error: 'Il faut acheter un changement d’écran d’ouverture', w: W }; W.sc--; W.st = b.v; return { ok: true, w: W }; }
   if (op === 'admunl') return b.dry ? { ok: true, pseudo: 'Luna', code: 'XYZ987', has: true, n: b.f === 'af' ? 0 : 1, st: 'rank', end: b.f === 'af' ? now + 5 * 864e5 : 0 } : { ok: true, pseudo: 'Luna', code: 'XYZ987', on: !b.off, n: b.off ? 0 : 1 + (b.n | 0), end: b.f === 'af' && !b.off ? now + (5 + (b.n | 0)) * 864e5 : 0 };
   if (op === 'spin') return { ok: true, w: W, idx: 3, win: 60, mode: b.mode };
-  if (op === 'lb') return { ok: true, t: now, n: 2, l: [['u1', 200], ['u2', 90]].map(([u, v]) => ({ u, p: PROF[u].pseudo, a: PROF[u].av, v })) };
+  if (op === 'lb') return { ok: true, t: now, n: 2, l: [['u1', 200, 'FR'], ['u2', 90, 'BE']].map(([u, v, cc]) => ({ u, p: PROF[u].pseudo, a: PROF[u].av, v, c: { cc } })) };
+  // donateurs : « mock_don » = mes points ; pays : « mock_cc »
+  if (op === 'don') { const o = window.__don = window.__don || { p: +(localStorage.getItem('mock_don') || 0), on: !!localStorage.getItem('mock_don') }; if (b.v !== undefined) o.on = !!b.v; return { ok: true, ...o, l: localStorage.getItem('mock_vide') ? [] : [['u2', 'Luna', 1500, 'BE'], ['u3', 'Maxence', 1099, 'FR'], ['u4', 'Zoé', 600, 'FR'], ['u5', 'KarimLePilote', 199, 'MA']].map(([u, p, v, cc]) => ({ u, p, a: v % 7, v, c: { cc } })) }; }
+  if (op === 'pays') { W.ch = !b.v; W.cc = b.v ? 'FR' : ''; return { ok: true, w: { ...W } }; }
   if (op === 'find') return { ok: true, l: /^#?(l|xyz)/i.test(b.q) ? [{ u: 'u2', p: 'Luna', a: 4 }] : [] };
   if (op === 'jour') return { ok: true, t: Date.now(), d: new Date().toISOString().slice(0, 10), n: 2, l: [{ u: 'u2', p: 'Luna', a: 4, v: 420 }, { u: 'u1', p: 'Twist', a: 2, v: b.v || 340 }], me: { r: 2, v: b.v || 340 }, ...(b.op === 'put' ? { jour: 1 } : {}) };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
@@ -48,7 +51,7 @@ export async function api(op, b = {}) {
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };
   if (op === 'tm') {
     if (b.op === 'state') return { ok: true, tm: TMV };
-    if (b.op === 'top') return { ok: true, top: [{ p: 'Twist', lv: 3, st: 12, me: true }, { p: 'Luna', lv: 2, st: 7 }, { p: 'Max', lv: 1+ +(localStorage.getItem('mock_vi')||0), st: 4 }] };
+    if (b.op === 'top') return { ok: true, top: [{ p: 'Twist', lv: 3, st: 12, me: true }, { p: 'Luna', lv: 2, st: 7 }, { p: 'Max', lv: 1+ +(localStorage.getItem('mock_vi')||0), st: 4, cc: 'BE' }] };
     if (b.op === 'spin') return { ok: true, tm: TMV, r: ['coin', 'bag', 'coin'], win: { c: 25 } };
     return { ok: true, tm: TMV };
   }
