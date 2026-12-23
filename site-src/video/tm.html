@@ -1,0 +1,94 @@
+<!doctype html><meta charset="utf-8"><title>Vidéo TwikapMaster</title>
+<style>@font-face{font-family:Lilita;src:url(/node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2)}html,body{margin:0;background:#000}</style><canvas id="c" width="540" height="960"></canvas>
+<script type="module">
+// Vidéo de TwikapMaster composée avec les vraies images du jeu : __img(n) dessine l'image n (30 par seconde). Jamais de machine à sous, de mise ni de gain.
+const W = 540, H = 960, N = 399, x = document.getElementById('c').getContext('2d'); x.imageSmoothingQuality = 'high';
+const im = u => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error(u)); i.src = u; });
+const ISL = { 0: [[50,37],[25,49],[50,49],[75,49],[50,61]], 1: [[50,37],[23,50],[50,50],[77,50],[50,62]], 4: [[33,41],[67,41],[50,50],[33,58],[67,58]], 6: [[33,42],[67,42],[50,50],[33,58],[67,58]], 7: [[32,42],[68,42],[50,50],[32,58],[68,58]], 10: [[35,43],[67,43],[50,50],[35,57],[67,57]], 14: [[32,40],[68,40],[50,49],[32,58],[68,58]] };
+const V = {};
+async function village(v) {
+  const isl = await im(`/app/public/tm/isl-${String(v).padStart(2, '0')}.webp`), b = [];
+  if (!v) for (let i = 0; i < 5; i++) for (let k = 1; k < 4; k++) b.push(await im(`/app/public/tm/b/00-${i}-${k}.webp`));
+  else { const r = await (await fetch(`/site/tm/b/${String(v).padStart(2, '0')}.bin`)).arrayBuffer(), d = new DataView(r); let o = 120; for (let j = 0; j < 30; j++) { const n = d.getUint32(j * 4, true); if (!(j & 1)) b.push(await im(URL.createObjectURL(new Blob([new Uint8Array(r, o, n)], { type: 'image/webp' })))); o += n; } }
+  const f = document.createElement('canvas'); f.width = W; f.height = H; const y = f.getContext('2d'), w = 1.25 * H * .75; y.filter = 'blur(14px) saturate(1.1)'; y.drawImage(isl, (W - w) / 2, -H * .125, w, H * 1.25); // fond flou, comme dans le jeu
+  V[v] = { isl, b, f };
+}
+await Promise.all(Object.keys(ISL).map(v => village(+v)));
+const C = await Promise.all([0, 5, 6, 7, 8].map(i => im(`/app/public/tm/card-${i}.webp`))), CN = ['Crabe farceur', 'Pingouin', 'Dino', 'Licorne', 'Couronne TWIKAP'], CS = [1, 3, 4, 4, 5], RAR = ['#60a5fa', '#34d399', '#a78bfa', '#f59e0b', '#f43f5e'];
+const coffre = await im('/app/public/tm/ch-or.webp'), marteau = await im('/app/public/tm/sym-hammer.webp'); await document.fonts.load('40px Lilita');
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), se = u => { u = cl(u); return u * u * (3 - 2 * u); }, dos = u => { u = cl(u); const c = 1.9, k = u - 1; return 1 + (c + 1) * k * k * k + c * k * k; };
+const al = i => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+function txt(s, X, Y, t, c = '#fff', o = 7) { x.font = t + 'px Lilita'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = o; x.strokeStyle = '#3b1f0b'; x.strokeText(s, X, Y + 2); x.fillStyle = c; x.fillText(s, X, Y); }
+function bandeau(h1, h2, X, Y, k = 1) { // le ruban rouge du jeu
+  x.save(); x.translate(X, Y); x.scale(k, k); const w = 300, h = h2 ? 76 : 56; x.lineWidth = 4; x.strokeStyle = '#7f1d1d'; x.fillStyle = '#991b1b';
+  for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * (w / 2 - 14), -h / 2 + 12); x.lineTo(s * (w / 2 + 30), -h / 2 + 12); x.lineTo(s * (w / 2 + 14), 10); x.lineTo(s * (w / 2 + 30), h / 2 + 10); x.lineTo(s * (w / 2 - 14), h / 2 + 10); x.closePath(); x.fill(); x.stroke(); }
+  const g = x.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, '#ef4444'); g.addColorStop(1, '#b91c1c'); x.fillStyle = '#3b1f0b'; x.beginPath(); x.roundRect(-w / 2, -h / 2 + 5, w, h, 11); x.fill(); x.fillStyle = g; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, 11); x.fill(); x.stroke();
+  if (h2) { txt(h1, 0, -12, 32); txt(h2, 0, 19, 20, '#ffe9a8', 5); } else txt(h1, 0, 0, 31); x.restore();
+}
+function barre(p, Y) { const w = 280, X = W / 2 - w / 2; x.fillStyle = '#3b1f0b'; x.beginPath(); x.roundRect(X - 4, Y - 4, w + 8, 30, 15); x.fill(); x.fillStyle = '#6b4a2b'; x.beginPath(); x.roundRect(X, Y, w, 22, 11); x.fill(); const g = x.createLinearGradient(0, Y, 0, Y + 22); g.addColorStop(0, '#a3e635'); g.addColorStop(1, '#4d9a12'); x.fillStyle = g; if (p > .04) { x.beginPath(); x.roundRect(X, Y, w * p, 22, 11); x.fill(); } txt(Math.round(p * 15) + '/15', W / 2, Y + 11, 18, '#fff', 4); }
+// une île ; niv(i) = niveau du bâtiment (0 à 3) et rebond en cours : [k, u]
+function ile(v, t, niv, { z = 1, dx = 0, dy = 0, fond = 1 } = {}) {
+  const O = V[v]; if (fond) x.drawImage(O.f, dx, 0);
+  x.save(); if (fond && dx) { x.beginPath(); x.rect(dx, 0, W, H); x.clip(); }
+  const w = W * 1.1 * z, h = w / .75, X = W / 2 - w / 2 + dx, Y = H * .54 - h / 2 + dy + Math.sin(t * 1.25) * 5; x.save(); // bords fondus dans le fond flou
+  x.drawImage(O.fo || (O.fo = fondu(O.isl)), X, Y, w, h); x.restore();
+  ISL[v].map((p, i) => [p, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([p, i]) => { const [k, u] = niv(i); if (!k) return; const s = w * .27 * (u < 1 ? .55 + .45 * dos(u) : 1), e = u < 1 ? 1 + Math.sin(cl(u) * Math.PI) * .12 : 1, bx = X + w * p[0] / 100, by = Y + h * p[1] / 100;
+    x.drawImage(O.b[i * 3 + k - 1], bx - s / e / 2, by - s * e * .786, s / e, s * e); });
+  x.restore(); return i => [X + w * ISL[v][i][0] / 100, Y + h * ISL[v][i][1] / 100, w];
+}
+function fondu(i) { const c = document.createElement('canvas'); c.width = 720; c.height = 960; const y = c.getContext('2d'); y.drawImage(i, 0, 0, 720, 960); y.globalCompositeOperation = 'destination-in'; let g = y.createLinearGradient(0, 0, 0, 960); g.addColorStop(0, '#0000'); g.addColorStop(.13, '#000'); g.addColorStop(.87, '#000'); g.addColorStop(1, '#0000'); y.fillStyle = g; y.fillRect(0, 0, 720, 960); return c; }
+function poussiere(X, Y, u, g) { if (u <= 0 || u >= 1) return; for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28 + g, r = 40 + 44 * se(u); x.globalAlpha = (1 - u) * .7; x.fillStyle = '#fff6dc'; x.beginPath(); x.arc(X + Math.cos(a) * r, Y - 14 + Math.sin(a) * r * .42 - u * 14, 13 * (1 - u * .6), 0, 7); x.fill(); } for (let k = 0; k < 6; k++) { const a = -Math.PI * (k + .5) / 6, r = 40 + 80 * u; x.globalAlpha = 1 - u; x.fillStyle = '#ffd93d'; etoile(X + Math.cos(a) * r, Y - 50 + Math.sin(a) * r, 9 * (1 - u * .5), a + u * 4); } x.globalAlpha = 1; }
+function etoile(X, Y, r, a = 0) { x.beginPath(); for (let k = 0; k < 10; k++) { const q = a + k * Math.PI / 5 - Math.PI / 2, s = k % 2 ? r * .45 : r; x.lineTo(X + Math.cos(q) * s, Y + Math.sin(q) * s); } x.closePath(); x.fill(); }
+function confettis(t, n = 90) { if (t < 0 || t > 2.6) return; const cols = ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#fb923c', '#c084fc']; for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (al(k) - .5) * 2.4, v = 420 + al(k + 200) * 620, X = W / 2 + Math.cos(a) * v * t * .55, Y = H * .5 + Math.sin(a) * v * t + 560 * t * t; x.save(); x.globalAlpha = cl(2.6 - t); x.translate(X + Math.sin(t * 6 + k) * 8, Y); x.rotate(t * (3 + al(k) * 6) + k); x.scale(1, Math.cos(t * 9 + k)); x.fillStyle = cols[k % 6]; x.fillRect(-7, -4, 14, 9); x.restore(); } }
+function frappe(X, Y, u) { if (u <= 0 || u >= 1) return; const a = u < .5 ? -1 + 1.25 * se(u / .5) : .25 - .5 * se((u - .5) / .5); x.save(); x.globalAlpha = cl(u * 6) * cl((1 - u) * 5); x.translate(X + 62, Y - 34); x.rotate(a); x.drawImage(marteau, -86, -100, 118, 118); x.restore(); }
+function carte(i, X, Y, k, r, f) { // f : retournement 0 (dos) → 1 (face)
+  x.save(); x.translate(X, Y); x.rotate(r); const c = Math.cos((1 - f) * Math.PI), w = 156, h = 208; x.scale(k * Math.max(.03, Math.abs(c)), k);
+  x.fillStyle = '#3b1f0b'; x.beginPath(); x.roundRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 16, 21); x.fill();
+  const g = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); if (c < 0) { g.addColorStop(0, '#7c3aed'); g.addColorStop(1, '#3b1277'); } else { g.addColorStop(0, '#fff'); g.addColorStop(1, RAR[CS[i] - 1]); } x.fillStyle = g; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, 17); x.fill();
+  if (c < 0) { x.strokeStyle = '#fbbf24'; x.lineWidth = 4; x.beginPath(); x.roundRect(-w / 2 + 11, -h / 2 + 11, w - 22, h - 22, 11); x.stroke(); x.fillStyle = '#fbbf24'; etoile(0, 0, 40); }
+  else { x.drawImage(C[i], -62, -74, 124, 124); x.fillStyle = '#0007'; x.beginPath(); x.roundRect(-w / 2, h / 2 - 36, w, 36, [0, 0, 17, 17]); x.fill(); txt(CN[i], 0, h / 2 - 18, i === 4 ? 17 : 21, '#fff', 4); x.fillStyle = '#fde047'; x.strokeStyle = '#3b1f0b'; x.lineWidth = 3; for (let s = 0; s < CS[i]; s++) { etoile((s - (CS[i] - 1) / 2) * 25, -h / 2 + 2, 14); x.stroke(); } }
+  x.restore();
+}
+// déroulé (secondes)
+const A = 5.1, B = 6.9, P = 9.1, Z = N / 30, ETAPES = [];
+for (let k = 1; k < 4; k++) for (let i = 0; i < 5; i++) ETAPES.push([.35 + (k - 1) * 1.36 + i * .25, i, k]); // bâtiment i passe au niveau k
+function scene1(t) {
+  const niv = i => { let r = [0, 1]; for (const [a, j, k] of ETAPES) if (j === i && t >= a) r = [k, (t - a) / .36]; return r; };
+  const pos = ile(0, t, niv, { z: 1 + .07 * se(t / A) }); for (const [a, i] of ETAPES) { const [X, Y] = pos(i); poussiere(X, Y, (t - a) / .55, a); } for (const [a, i] of ETAPES) { const [X, Y] = pos(i); frappe(X, Y, (t - a + .19) / .38); }
+  const f = ETAPES.filter(e => t >= e[0]).length; bandeau('Village 1', '', W / 2, 92); barre(f / 15, 136);
+}
+function gros(s, u, Y = 236) { if (u <= 0) return; x.save(); x.translate(W / 2, Y); x.scale(dos(u), dos(u)); txt(s, 0, 0, 52, '#fde047', 11); x.restore(); }
+function scene2(t) { // l'île suivante arrive, déjà en chantier
+  const u = t - A, niv = i => { const a = .35 + i * .12; let r = [0, 1]; for (let k = 1; k < 4; k++) { const d = a + (k - 1) * .36; if (u >= d) r = [k, (u - d) / .3]; } return r; };
+  const pos = ile(1, t, niv, { z: 1.02 }); for (let i = 0; i < 5; i++) { const [X, Y] = pos(i); poussiere(X, Y, (u - .35 - i * .12) / .5, i); poussiere(X, Y, (u - 1.07 - i * .12) / .5, i); }
+}
+const SUITE = [1, 4, 6, 7, 10];
+function scene3(t) { // défilé des villages terminés
+  const n = SUITE.length - 1, u = cl((t - B) / (P - B)) * n, k = Math.min(n - 1, Math.floor(u)), f = se(cl((u - k - .25) / .75)); const plein = () => [3, 1];
+  ile(SUITE[k], t, plein, { z: 1.02, dx: -f * W }); if (f > 0) ile(SUITE[k + 1], t, plein, { z: 1.02, dx: (1 - f) * W });
+}
+function scene4(t) {
+  const u = t - P; ile(10, t, () => [3, 1], { z: 1.02 }); x.fillStyle = `rgba(24,8,52,${.74 * se(u / .3)})`; x.fillRect(0, 0, W, H);
+  const Y = 600, ouv = u - 1.05; // rayons
+  x.save(); x.translate(W / 2, Y - 60); x.rotate(t * .5); x.globalAlpha = se(u / .4) * (ouv > 0 ? .5 : .25); const R = ouv > 0 ? 620 : 330, g = x.createRadialGradient(0, 0, 30, 0, 0, R); g.addColorStop(0, '#fde047'); g.addColorStop(1, '#fde04700'); x.fillStyle = g; for (let k = 0; k < 14; k++) { x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R, k * .4488, k * .4488 + .2); x.fill(); } x.restore();
+  const s = 300 * (.3 + .7 * dos(u / .4)), q = u > .45 && ouv < 0 ? Math.sin(u * 62) * .07 * se((u - .45) / .3) : 0, sau = ouv > 0 ? Math.max(0, 1 - ouv / .35) : 0, bas = se((ouv - .1) / .5) * 190;
+  x.save(); x.translate(W / 2, Y + 110 + bas); x.rotate(q); x.scale(1 + sau * .16, 1 - sau * .14 + (ouv < 0 ? Math.abs(q) * .6 : 0)); x.drawImage(coffre, -s / 2, -s * .92, s, s); x.restore();
+  if (ouv > 0 && ouv < .4) { x.fillStyle = `rgba(255,248,205,${.85 * (1 - ouv / .4)})`; x.fillRect(0, 0, W, H); }
+  const F = [[104, 372, -.05], [270, 356, 0], [436, 372, .05], [186, 598, -.04], [354, 598, .04]];
+  if (ouv > 0) F.forEach(([X, y, r], i) => { const a = ouv - .06 - i * .13; if (a < 0) return; const m = se(a / .42), h = Math.sin(m * Math.PI) * 70; carte(i, W / 2 + (X - W / 2) * m, Y + (y - Y) * m - h + Math.sin(t * 2.2 + i) * 4 * m, .25 + .69 * m, r * m + (1 - m) * (i - 2) * .5, se((a - .3) / .32)); });
+  confettis(ouv, 80); gros('Collectionne', cl((u - .05) / .35), 116); gros('les cartes !', cl((u - .12) / .35), 176);
+}
+function volet(u, f) { // nuages qui passent devant pour changer de décor ; f : dessine le nouveau décor
+  x.fillStyle = '#fff'; const p = se(u) * (H + 760) - 380; for (let k = 0; k < 26; k++) { const X = (k % 7) * 92 - 6 + al(k) * 30, Y = H + 190 - p + (Math.floor(k / 7) - 1.5) * 118 + al(k + 9) * 40; x.globalAlpha = 1; x.fillStyle = k % 3 ? '#fff' : '#eaf6ff'; x.beginPath(); x.arc(X, Y, 96 + al(k + 5) * 34, 0, 7); x.fill(); }
+}
+window.__N = N; window.__img = n => {
+  const t = n / 30; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
+  const D = .8, va = (t - (A - .32)) / D; // passage de nuages village 1 → 2 : le décor change derrière eux
+  const un = () => { scene1(t); confettis(t - 3.95, 100); if (t > 4) gros('Village terminé !', (t - 4) / .35, 222); }, deux = () => { scene2(t); bandeau('Village 2', '', W / 2, 96); };
+  if (va <= 0) un(); else if (va < 1) { deux(); x.save(); x.beginPath(); x.rect(0, 0, W, Math.max(0, H + 190 - se(va) * (H + 760) + 380)); x.clip(); un(); x.restore(); } // l'ancien village au-dessus des nuages, le nouveau dessous
+  else if (t < B) deux(); else if (t < P) { scene3(t); bandeau('40 villages', 'à construire', W / 2, 96, .8 + .3 * dos((t - B) / .3)); } else scene4(t);
+  if (va > 0 && va < 1) volet(va);
+  const fin = (t - (Z - .45)) / .45; if (fin > 0) { x.save(); const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(x.canvas, 0, 0); scene1(fin * .45 - .45); x.globalAlpha = 1 - se(fin); x.drawImage(c, 0, 0); x.restore(); } // fondu vers la première image : la boucle ne saute pas
+  return 1;
+}; window.__pret = 1; __img(+(new URLSearchParams(location.search).get('n') || 0));
+</script>

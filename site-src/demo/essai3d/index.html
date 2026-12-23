@@ -1,0 +1,9 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Essai 3D</title>
+<script>// même isolation que la démo : la vraie sauvegarde du joueur n'est jamais touchée
+for (const n of ['localStorage', 'sessionStorage']) { const m = new Map([['twk_lang', 'fr']]); Object.defineProperty(window, n, { value: { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } } }); }
+window.__msg = [];</script>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#hote{position:fixed;inset:0}button{font:inherit;color:inherit;border:0;background:none}</style></head><body><div id="hote"></div>
+<script type="module">import { lance } from '../tong.js';
+const dit = (twk, v) => window.__msg.push([twk, v]);
+try { window.__demo = await lance({ hote: document.getElementById('hote'), score: v => dit('score', v), progres: v => dit('progres', v), son: false }); dit('pret'); if (/go/.test(location.search)) window.__demo.go(); } catch (e) { dit('erreur', String(e)); console.error(e); }
+</script></body></html>
