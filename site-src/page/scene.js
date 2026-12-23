@@ -73,7 +73,7 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
     const w = vitre.clientWidth, h = vitre.clientHeight; if (!w || !h) return; const d = leger ? .45 : Math.min(devicePixelRatio || 1, 2) * (lent > 1 ? .6 : lent ? .78 : 1);
     if (w !== W || h !== H || d !== dpr) { W = w; H = h; dpr = d; rendu.setPixelRatio(d); rendu.setSize(w, h, false); }
     // recul : le trou et les jouets des bords restent toujours dans l'image, quelle que soit la forme de la vitre
-    const a = w / h, q = Math.tan(FOV * Math.PI / 360), D = Math.max(5.6 / 2 / q, 3.4 / (q * a) + 1.2); oeil.aspect = a; T0.set(0, 1.2, 0); C0.set(0, T0.y + Math.sin(ELEV) * D, Math.cos(ELEV) * D); oeil.updateProjectionMatrix(); reveille();
+    const a = w / h, q = Math.tan(FOV * Math.PI / 360), D = Math.max(5.6 / 2 / q, 3.4 / (q * a) + 1.2); oeil.aspect = a; T0.set(0, 1.2 + Math.max(0, q * D - 2.8) * .92, 0); C0.set(0, T0.y + Math.sin(ELEV) * D, Math.cos(ELEV) * D); oeil.updateProjectionMatrix(); reveille();
   }
   function place() {
     const px = (p.x / 3) * .32, pz = p.z * .08; oeil.position.lerpVectors(C0, C1, zoom); oeil.position.x += px * (1 - zoom); oeil.position.y += pz * (1 - zoom); tv.lerpVectors(T0, T1, zoom); oeil.lookAt(tv);
@@ -160,11 +160,11 @@ function spirale() {
 }
 
 // Matières : les modèles ne portent que des noms et une couleur par sommet
-function matieres() {
+export function matieres() {
   const P = o => new THREE.MeshPhysicalMaterial({ vertexColors: true, ...o });
-  return { plastique: P({ roughness: .3, clearcoat: .55, clearcoatRoughness: .18 }), mat: P({ roughness: .78 }), metal: P({ metalness: .92, roughness: .24 }), verre: P({ roughness: .06, transparent: true, opacity: .22, clearcoat: 1, depthWrite: false }), emis: new THREE.MeshBasicMaterial({ vertexColors: true }) };
+  return { plastique: P({ roughness: .3, clearcoat: .55, clearcoatRoughness: .18 }), laque: P({ roughness: .3, clearcoat: .9, clearcoatRoughness: .08 }), mat: P({ roughness: .78 }), metal: P({ metalness: .92, roughness: .24 }), verre: P({ roughness: .06, transparent: true, opacity: .22, clearcoat: 1, depthWrite: false }), emis: new THREE.MeshBasicMaterial({ vertexColors: true }) };
 }
-function habille(racine, MAT) {
+export function habille(racine, MAT) {
   racine.traverse(o => { if (!o.isMesh) return; const k = (o.material.name || '').replace(/^T3_/, '').replace(/\.\d+$/, ''); o.material = MAT[k] || MAT.plastique; });
 }
 

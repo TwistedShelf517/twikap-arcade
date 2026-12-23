@@ -1,4 +1,6 @@
 // Page d'accueil : joystick, pupitre, vitrine et volet des démos. La cage 3D (scene.js) arrive après le premier affichage.
+import { titres } from './titres.js';
+import { visite } from './visite.js';
 const JEUX = [ // identifiant, nom, phrase, image, couleur du volet, 'j' jouable ou 'v' vidéo, unité du score
   ['carnage', 'Carnage', 'Combat en voiture, jusqu’à 7 en ligne', 'coupe', '#c2430a', 'v'],
   ['tong', 'Tongkitong', 'Plateformes 3D contre une tong géante', 'boss', '#a3246a', 'j', 'pts'],
@@ -24,7 +26,7 @@ const vibre = m => { if (touche && navigator.vibrate) navigator.vibrate(m); };
 // ---------- vitrine : jeux déjà attrapés, gardés sur cet appareil ----------
 let G = []; try { const l = JSON.parse(localStorage.getItem('twk_lots')); if (Array.isArray(l)) G = [...new Set(l)].filter(i => JEUX[i]); } catch (e) { }
 L.innerHTML = JEUX.map(j => '<li><button type="button" data-j="' + j.id + '" aria-label="' + j.nom + '" title="' + j.nom + '"><img src="m/' + j.im + '.webp" alt=""></button></li>').join('');
-function vitrine() { [...L.children].forEach((l, i) => l.classList.toggle('ok', G.includes(i))); $('compte').textContent = G.length + ' sur ' + JEUX.length; }
+function vitrine() { [...L.children].forEach((l, i) => l.classList.toggle('ok', G.includes(i))); L.setAttribute('aria-label', 'Ta vitrine : ' + G.length + ' jeux sur ' + JEUX.length); }
 function dit(t, p) { E.children[0].textContent = t; E.children[1].textContent = p; }
 const accueil = () => G.length === JEUX.length ? dit('Vitrine complète !', 'Tu as attrapé les 14 jeux. Les vrais t’attendent dans l’appli.') : dit('Attrape un jeu', 'Vise avec le joystick, puis appuie.');
 function gagne(j) {
@@ -152,4 +154,6 @@ async function cage() {
     if (!sobre && scrollY < 200) { await attends(500); for (const id of ['tm', 'carnage']) { if (touche || S.occupe) break; await S.va(S.J[id].x, S.J[id].z); await attends(650); } if (!touche && !S.occupe) await S.va(S.TROU.x, S.TROU.z); if (!touche) accueil(); }
   } catch (e) { console.warn('cage 3D indisponible', e); simple(); }
 }
-if (document.readyState === 'complete') cage(); else addEventListener('load', () => cage());
+titres();
+const suite = visite({ PAR, sobre, leger: /[?&]leger/.test(location.search) });
+if (document.readyState === 'complete') cage().then(suite); else addEventListener('load', () => cage().then(suite));
