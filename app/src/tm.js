@@ -665,7 +665,7 @@ export function tmMake(ctx) {
         '<div class="t2row" style="margin-top:10px"><button class="t2wbtn o" data-a="dups">' + _T_('🔁 Mes doubles') + ' (' + dup + ')</button><button class="t2wbtn g o" data-a="toshop">' + _T_('🎁 Obtenir des cartes') + '</button></div>' +
         '<p class="t2note">' + unl + '/' + SER.length + _T_(' séries débloquées · une nouvelle tous les 2 villages') + '</p></div></div>';
     } else if (tab === 'top') {
-      m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CLASSEMENT') + '</h3><div class="t2box" id="t2tp"><p class="t2note">' + _T_('Chargement…') + '</p></div><p class="t2note">' + _T_('Les plus grands bâtisseurs parmi les testeurs de TwikapMaster.') + '</p></div>';
+      m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('CLASSEMENT') + '</h3><div class="t2box" id="t2tp"><p class="t2note">' + _T_('Chargement…') + '</p></div><p class="t2note">' + _T_('Les plus grands bâtisseurs de TwikapMaster.') + '</p></div>';
       topLoad();
     } else if (tab === 'shop') {
       const w = ctx.wal();

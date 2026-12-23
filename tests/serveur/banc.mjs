@@ -14,7 +14,7 @@ const ut = () => new Date(1700000000000 + (++rev) * 1000).toISOString();
 const put = (path, fields) => DB.set(P + path, { fields, updateTime: ut(), createTime: new Date(NOW).toISOString() });
 const get = path => (DB.get(P + path) || {}).fields;
 const S = s => ({ stringValue: String(s) }), I = n => ({ integerValue: String(n) }), B = b => ({ booleanValue: b }), A = a => ({ arrayValue: { values: a.map(S) } });
-const stats = { reads: 0, writes: 0, fcm: [], cld: [], docs: 0, turn: [], voided: null, mails: [], auth: [], authKo: 0, pres: [] };
+const stats = { reads: 0, writes: 0, fcm: [], cld: [], docs: 0, turn: [], voided: null, mails: [], auth: [], authKo: 0, pres: [], morts: new Set() };
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SA = JSON.stringify({ client_email: 'test@example.test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
@@ -40,12 +40,12 @@ function commit(writes) {
   return J({});
 }
 const val = (d, p) => p.split('.').reduce((a, x) => a && (a.mapValue ? (a.mapValue.fields || {})[x] : a[x]), d.fields), num = v => v === undefined ? undefined : 'integerValue' in v ? +v.integerValue : 'timestampValue' in v ? v.timestampValue : 'stringValue' in v ? v.stringValue : JSON.stringify(v);
-const bon = (d, w) => { if (!w) return true; if (w.compositeFilter) return w.compositeFilter.filters.every(x => bon(d, x)); const { field, op, value } = w.fieldFilter, v = val(d, field.fieldPath); if (v === undefined) return false; if (op === 'EQUAL') return JSON.stringify(v) === JSON.stringify(value); if (op === 'ARRAY_CONTAINS') return ((v.arrayValue || {}).values || []).some(x => JSON.stringify(x) === JSON.stringify(value)); if (op === 'LESS_THAN') return num(v) < num(value); if (op === 'GREATER_THAN') return num(v) > num(value); if (op === 'GREATER_THAN_OR_EQUAL') return num(v) >= num(value); throw new Error('filtre ' + op); };
+const bon = (d, w) => { if (!w) return true; if (w.compositeFilter) return w.compositeFilter.filters.every(x => bon(d, x)); const { field, op, value } = w.fieldFilter, v = val(d, field.fieldPath); if (v === undefined) return false; if (op === 'EQUAL') return JSON.stringify(v) === JSON.stringify(value); if (op === 'ARRAY_CONTAINS') return ((v.arrayValue || {}).values || []).some(x => JSON.stringify(x) === JSON.stringify(value)); if (op === 'LESS_THAN') return num(v) < num(value); if (op === 'LESS_THAN_OR_EQUAL') return num(v) <= num(value); if (op === 'IN') return value.arrayValue.values.some(x => JSON.stringify(x) === JSON.stringify(v)); if (op === 'GREATER_THAN') return num(v) > num(value); if (op === 'GREATER_THAN_OR_EQUAL') return num(v) >= num(value); throw new Error('filtre ' + op); };
 globalThis.fetch = async (u, o = {}) => {
   u = String(u);
   if (u.includes('/jwk/')) return J({ keys: [jwk] });
   if (u.includes('oauth2.googleapis.com')) return J({ access_token: 't' });
-  if (u.includes('fcm.googleapis.com')) { stats.fcm.push(JSON.parse(o.body).message); return J({}); }
+  if (u.includes('fcm.googleapis.com')) { const m = JSON.parse(o.body).message; if (stats.morts.has(m.token)) return J({ error: { status: 'NOT_FOUND' } }, 404); stats.fcm.push(m); return J({}); }
   if (u.includes('firestore.googleapis.com')) {
     if (u.endsWith(':commit')) return commit(JSON.parse(o.body).writes);
     if (u.endsWith(':batchGet')) { const q = JSON.parse(o.body); stats.reads++; stats.docs += q.documents.length; return J(q.documents.map(n => { const d = DB.get(n); return d ? { found: { name: n, ...d, fields: q.mask ? Object.fromEntries(Object.entries(d.fields).filter(([k]) => q.mask.fieldPaths.includes(k))) : d.fields } } : { missing: n }; })); }

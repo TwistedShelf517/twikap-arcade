@@ -37,6 +37,8 @@ export async function api(op, b = {}) {
   if (op === 'find') return { ok: true, l: /^#?(l|xyz)/i.test(b.q) ? [{ u: 'u2', p: 'Luna', a: 4 }] : [] };
   if (op === 'jour') return { ok: true, t: Date.now(), d: new Date().toISOString().slice(0, 10), n: 2, l: [{ u: 'u2', p: 'Luna', a: 4, v: 420 }, { u: 'u1', p: 'Twist', a: 2, v: b.v || 340 }], me: { r: 2, v: b.v || 340 }, ...(b.op === 'put' ? { jour: 1 } : {}) };
   if (op === 'modme') return { ok: true, m: 0, b: false, cgu: 99 };
+  // rappel touché : payé une fois par clé ; « 1 » dans mock_panne = pas de réseau
+  if (op === 'rappel') { (window.__rap = window.__rap || []).push(b.k); if (localStorage.getItem('mock_panne')) return { error: 'pas de connexion internet', net: true }; const neuf = window.__rap.filter(k => k === b.k).length === 1 || localStorage.getItem('mock_reprise'); if (neuf) W.e += 5; return { ok: true, ...(neuf ? { win: 5 } : { already: true }), w: { ...W } }; }
   if (op === 'week') return { ok: true, week: WEEK, e: W.e };
   if (op === 'tm') {
     if (b.op === 'state') return { ok: true, tm: TMV };
@@ -77,7 +79,7 @@ export const sendCallLog = async () => {}, delMsg = async () => {}, newGroup = a
 export const newDuel = async () => {}, watchDuel = noop, myDuels = async () => [], playDuel = async () => {}, delDuel = async () => {}, getDaily = async () => null, putDaily = async () => {};
 export const sendVideo = async (...a) => { (window.__sv = window.__sv || []).push(a); }, sendVoice = async () => {}, reactMsg = async () => {}, sendInvite = async () => {}, sendMsg = async (...a) => { (window.__sm = window.__sm || []).push(a); }, markChat = async () => {};
 export const savePhoto = async () => {}, delPhoto = async () => {}, callCreate = async () => ({}), callUpdate = async () => {}, callWatch = noop, callIncoming = noop, callCand = async () => {}, callCands = noop;
-export const saveToken = async () => {}, getPushUrl = () => '', pushStatus = async () => ({}), idToken = async () => '', pushBase = async () => '', push = async () => ({}), enablePush = async () => {}, enableWebPush = async () => {}, reportBug = async () => {};
+export const saveToken = async () => {}, getPushUrl = () => '', pushStatus = async () => ({}), idToken = async () => '', pushBase = async () => '', push = async () => ({}), enablePush = async (u, touche, recue) => { window.__recue = recue; const k = localStorage.getItem('mock_notif'); if (k) setTimeout(() => touche({ type: 'rappel', k }), 200); }, enableWebPush = async () => {}, reportBug = async () => {};
 export const search = async () => [], lock = async () => {}, unlock = async () => {}, reload = async () => {}, protocol = '', png = async () => '';
 
 let mailOk = !(() => { try { return localStorage.getItem('mock_mail'); } catch (e) { return ''; } })();

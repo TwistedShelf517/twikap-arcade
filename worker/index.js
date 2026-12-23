@@ -8,6 +8,7 @@ import { nt } from './notif-i18n.js';
 import { plusMake } from './plus.js';
 import { TM, TM_JEU, paris, clockNow, tmNC, tmList, tmLog, tmView, tmDraw, tmSeries, tmAdd, tmPlay, tmStep, TM_LOT } from '../app/src/tm-regles.js';
 import { ideesMake } from './idees.js';
+import { rappelMake, RAPPEL_CRON } from './rappel.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -266,7 +267,7 @@ function walletView(env, f, cos, t) {
   const c = clockNow(t), sameHalf = f && f.hk && f.hk.stringValue === c.half, sameDay = f && f.dk && f.dk.stringValue === c.day;
   const used = sameHalf ? ival(f, 'hn') : 0, ads = sameDay ? ival(f, 'da') : 0, sup = !!sameDay && bval(f, 'sd');
   return { e: ival(f, 'e'), tot: ival(f, 'tot'), left: Math.max(0, W.perHalf - used), per: W.perHalf, next: c.next, ads, need: W.superAds,
-    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), af: ival(f, 'af'), fx: bval(f, 'fx'), tma: bval(f, 'tma'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
+    superReady: ads >= W.superAds && !sup, superUsed: sup, rc: str(f, 'rk') === c.half, ra: str(f, 'rak') === c.half ? ival(f, 'ra') : 0, rn: RCH, own: arr(f, 'own'), b: str(cos, 'b'), f: str(cos, 'f'), n: str(cos, 'n'), t: str(cos, 't'), m: str(cos, 'm'), s: str(cos, 's'), o: str(cos, 'o'), g: str(cos, 'g'), c: str(cos, 'c'), r: str(cos, 'r'), u: str(cos, 'u'), deal: dealOf(c.day).id, dp: dealOf(c.day).p, cr: ival(f, 'cr'), ssv: env.SSV === '1', gm: ival(f, 'gm'), gr: str(f, 'gr'), ns: ival(f, 'ns'), af: ival(f, 'af'), fx: bval(f, 'fx'), sc: ival(f, 'sc') + (bval(f, 'ss') ? 1 : 0), st: str(f, 'st'), exn: EXN, ...giftView(f, c) };
 }
 // Recharge : plus de tours avant la fin des 12 h → 3 pubs regardées redonnent les 5 tours, une seule fois par période de 12 h
 // (chaque tour rechargé demande quand même sa pub, comme d'habitude)
@@ -448,17 +449,10 @@ async function usersByPseudo(env, pseudo) {
   if (!r.ok) throw new Error('recherche ' + r.status);
   return (await r.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), f: x.document.fields || {} }));
 }
-// ===== TwikapMaster : machine à sous + village à construire. Les règles sont dans app/src/tm-regles.js ; tout est calculé ici (rien ne vient du téléphone)
-// réservé au Fondateur (clé admin) et aux Co-fondateurs (collection Co-fondateur offerte par l'admin)
+// ===== TwikapMaster : machine à sous + village à construire, pour tous les joueurs connectés. Les règles sont dans app/src/tm-regles.js ; tout est calculé ici (rien ne vient du téléphone)
 const u32 = () => crypto.getRandomValues(new Uint32Array(1))[0], rnd = n => u32() % n; // hasard du serveur
-const TM_PUBLIC = true; // TwikapMaster ouvert à tous les joueurs connectés (false = sur invitation)
-async function tmRole(env, uid, b) {
-  if (b.admin && (await isAdmin(uid, b.admin))) return 'fondateur';
-  const w = await getDoc(env, 'wallet/' + uid), own = arr(w, 'own');
-  return COFO.some(id => own.includes(id)) ? 'co-fondateur' : bval(w, 'tma') ? 'invité' : TM_PUBLIC ? 'joueur' : '';
-}
 const tmSpinLast = new Map();
-// classement des villages (les testeurs de TwikapMaster), gardé 2 minutes en mémoire
+// classement des villages, gardé 2 minutes en mémoire
 let tmTopC = null;
 async function tmTop(env, uid) {
   const t = Date.now();
@@ -476,7 +470,7 @@ async function tmTop(env, uid) {
 // Parties sans réseau : le téléphone reçoit de quoi continuer (tmOff), note ses actions, puis les envoie (tmSync). Le serveur les rejoue sur ses propres
 // données avec les règles de tm-regles.js. oa = actions déjà comptées (un envoi reçu deux fois ne compte qu'une fois), os = tours joués sans réseau par mise, lt = dernière heure connue.
 const tmOff = async (env, uid, f) => ({ a: ival(f, 'oa'), s: tmList(f, 'os', TM.bets.length), k: [...new Uint32Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('tm|' + uid)), 0, 4)] });
-async function tmSync(env, uid, b, t, role) {
+async function tmSync(env, uid, b, t) {
   const l = (Array.isArray(b.l) ? b.l : []).slice(0, TM_LOT), p = Math.max(0, b.p | 0);
   for (let tries = 0; tries < 4; tries++) {
     const d = await getRaw(env, 'tm/' + uid), f = d.fields || {}, o = await tmOff(env, uid, f), todo = l.slice(Math.max(0, o.a - p)), g = { f, os: o.s.slice(), k: o.k }, up = {};
@@ -494,16 +488,14 @@ async function tmSync(env, uid, b, t, role) {
       if (!r.ok) { if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status); continue; }
     }
     const nf = { ...f, ...up };
-    return Object.assign({ ok: true, role, t, n, tm: tmView(nf, t, clockNow(t)), of: { a: ival(nf, 'oa'), s: g.os, k: o.k } }, eOut === null ? {} : { e: eOut });
+    return Object.assign({ ok: true, t, n, tm: tmView(nf, t, clockNow(t)), of: { a: ival(nf, 'oa'), s: g.os, k: o.k } }, eOut === null ? {} : { e: eOut });
   }
   return { error: 'Réessaie', status: 503 };
 }
 async function tmAct(env, uid, b, t) {
-  const role = await tmRole(env, uid, b);
-  if (!role) return { error: 'TwikapMaster est en test : sur invitation seulement', status: 403 };
   const op = String(b.op || 'state');
   if (op === 'top') return await tmTop(env, uid);
-  if (op === 'sync') return await tmSync(env, uid, b, t, role);
+  if (op === 'sync') return await tmSync(env, uid, b, t);
   if (op === 'spin') { if (tmSpinLast.has(uid) && t - tmSpinLast.get(uid) < 700) return { error: 'Doucement !', status: 429 }; tmSpinLast.set(uid, t); }
   for (let tries = 0; tries < 4; tries++) {
     const needW = op === 'conv' || op === 'buyc' || op === 'chest' || op === 'pack';
@@ -571,7 +563,7 @@ async function tmAct(env, uid, b, t) {
     if (other) writes.push(other);
     if (res.village) { const wl2 = await getRaw(env, 'wallet/' + uid), wf2 = wl2.fields || {}; writes.push({ update: { name: DOCS + '/wallet/' + uid, fields: { e: iv(ival(wf2, 'e') + 100), tot: iv(ival(wf2, 'tot') + 100) } }, updateMask: { fieldPaths: ['e', 'tot'] }, currentDocument: wl2.updateTime ? { updateTime: wl2.updateTime } : { exists: false } }); res.bonus = 100; eOut = ival(wf2, 'e') + 100; }
     const r = await commitRaw(env, writes);
-    if (r.ok) return Object.assign({ ok: true, role, t, tm: tmView({ ...f, ...up }, t, c) }, res, eOut === null ? {} : { e: eOut }, op === 'state' ? { of: await tmOff(env, uid, f) } : {});
+    if (r.ok) return Object.assign({ ok: true, t, tm: tmView({ ...f, ...up }, t, c) }, res, eOut === null ? {} : { e: eOut }, op === 'state' ? { of: await tmOff(env, uid, f) } : {});
     if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
   }
   return { error: 'Réessaie', status: 503 };
@@ -745,39 +737,6 @@ async function admCofo(env, uid, b) {
   }
   return { error: 'Réessaie', status: 503 };
 }
-// Accès à TwikapMaster sur invitation : l'admin le donne (ou le retire) avec le code ami ou le pseudo ; champ « tma » du portefeuille
-async function admTm(env, uid, b) {
-  if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
-  if (b.list) {
-    const r = await fetch(FS + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await googleToken(env) },
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'wallet' }], where: { fieldFilter: { field: { fieldPath: 'tma' }, op: 'EQUAL', value: { booleanValue: true } } }, limit: 100 } }) });
-    if (!r.ok) throw new Error('recherche ' + r.status);
-    const ids = (await r.json()).filter(x => x.document).map(x => x.document.name.split('/').pop());
-    const us = await Promise.all(ids.map(id => getDoc(env, 'users/' + id)));
-    return { ok: true, list: ids.map((id, i) => ({ pseudo: str(us[i], 'pseudo') || 'Joueur', code: str(us[i], 'code') })) };
-  }
-  const q = String(b.q || b.code || '').trim().slice(0, 30), cq = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (q.length < 2) return { error: 'Écris son pseudo ou son code ami', status: 400 };
-  let found = cq.length === 6 ? await usersByCode(env, cq) : [];
-  if (!found.length) found = await usersByPseudo(env, q);
-  if (!found.length) return { error: 'Aucun joueur avec le pseudo « ' + q + ' » (vérifie les majuscules) ni ce code', status: 404 };
-  if (found.length > 1) return { error: 'Plusieurs joueurs correspondent : utilise son code ami', status: 409 };
-  const to = found[0].uid, pseudo = str(found[0].f, 'pseudo') || 'Joueur', code = str(found[0].f, 'code');
-  for (let tries = 0; tries < 4; tries++) {
-    const w = await getRaw(env, 'wallet/' + to), has = bval(w.fields || {}, 'tma');
-    if (b.dry) return { ok: true, pseudo, code, has };
-    const on = !b.off;
-    const r = await commitRaw(env, [
-      { update: { name: DOCS + '/wallet/' + to, fields: { tma: bv(on) } }, updateMask: { fieldPaths: ['tma'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } },
-      { update: { name: DOCS + '/admlog/' + rid(), fields: { to: sv(to), code: sv(code), pseudo: sv(pseudo), tma: bv(on), by: sv(uid) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }]);
-    if (r.ok) {
-      let push = {}; if (on) try { push = await pushOne(env, to, ['tm'], ['tmB'], { tm: '1' }); } catch (e) {}
-      return { ok: true, pseudo, code, on, push };
-    }
-    if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
-  }
-  return { error: 'Réessaie', status: 503 };
-}
 async function admFx(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
   const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), on = b.off ? false : true;
@@ -877,7 +836,7 @@ async function countQ(env, collectionId, where) {
   return row ? +((row.result.aggregateFields.n || {}).integerValue || 0) : 0;
 }
 const since = (f, ms) => ({ fieldFilter: { field: { fieldPath: f }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(Math.floor(ms)) } } });
-// Par jour : « stat/<jour> » compte les joueurs venus (a) et, pour les comptes créés ce jour-là, ceux qui sont revenus le lendemain (r1) et le 7e jour (r7)
+// Par jour : « stat/<jour> » compte les joueurs venus (a) et, pour les comptes créés ce jour-là, ceux qui sont revenus le lendemain (r1) et le 7e jour (r7) ; rs, rc : rappels envoyés, touchés (rappel.js)
 const dnum = d => Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5), visVu = new Map();
 async function visite(env, uid) {
   const day = clockNow(Date.now()).day; if (visVu.get(uid) === day) return;
@@ -894,7 +853,7 @@ async function admJours(env, day0, nb) {
     fsPost(env, ':batchGet', { documents: L.map(x => DOCS + '/stat/' + x.d) }).catch(() => []), listQ(env, 'iap', { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: new Date(L[nb - 1].a).toISOString() } } }, 500).catch(() => [])]);
   for (const { found } of st) if (found) D[found.name.split('/').pop()] = found.fields;
   for (const x of ven) { if (ival(x.f, 'vd')) continue; const d = clockNow(Date.parse(tval(x.f, 'at'))).day; V[d] = (V[d] || 0) + 1; }
-  return L.map((x, i) => ({ d: x.d, n: cre[i], a: ival(D[x.d], 'a'), r1: ival(D[x.d], 'r1'), r7: ival(D[x.d], 'r7'), p: pub[i], v: V[x.d] || 0 }));
+  return L.map((x, i) => ({ d: x.d, n: cre[i], a: ival(D[x.d], 'a'), r1: ival(D[x.d], 'r1'), r7: ival(D[x.d], 'r7'), p: pub[i], v: V[x.d] || 0, rs: ival(D[x.d], 'rs'), rc: ival(D[x.d], 'rc') }));
 }
 async function admStats(env, uid, b) {
   if (!(await isAdmin(uid, b.admin))) return { error: 'Clé admin refusée', status: 403 };
@@ -1156,7 +1115,7 @@ async function findAct(env, uid, b) {
 // sinon effacer son portefeuille remettait les tours à zéro et permettait de les rejouer à l'infini
 async function walletWipe(env, uid) {
   const w = await getRaw(env, 'wallet/' + uid), keep = {};
-  for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra', 'rau', 'xk', 'xn', 'wk', 'wc', 'wb']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
+  for (const k of ['hk', 'hn', 'dk', 'da', 'sd', 'gk', 'gs', 'rk', 'rak', 'ra', 'rau', 'xk', 'xn', 'wk', 'wc', 'wb', 'rp']) if (w.fields && w.fields[k]) keep[k] = w.fields[k];
   return [Object.keys(keep).length ? { update: { name: DOCS + '/wallet/' + uid, fields: keep }, currentDocument: { updateTime: w.updateTime } } : { delete: DOCS + '/wallet/' + uid }, { delete: DOCS + '/cos/' + uid }];
 }
 // Compte : tout ce qui porte le joueur est effacé. Restent les messages déjà envoyés (ils appartiennent aussi à ses amis), la preuve des achats, les sanctions et les compteurs ci-dessus.
@@ -1406,6 +1365,7 @@ async function wheel(env, uid, b) {
   }
   if (/^(week|wclaim|xchg|admcontest)$/.test(act)) return await weekAct(env, uid, b, t);
   if (act === 'tm') return await tmAct(env, uid, b, t);
+  if (act === 'rappel') return await RAPPEL.pris(env, uid, b, t);
   if (act === 'iap') return await iapAct(env, uid, b, t);
   if (act === 'iapsub') return await subAct(env, uid, b, t);
   if (act === 'iapacct') return { ok: true, acct: await acctOf(uid) };
@@ -1423,7 +1383,6 @@ async function wheel(env, uid, b) {
   if (act === 'admcofo') return await admCofo(env, uid, b);
   if (act === 'admunl') return await admUnl(env, uid, b);
   if (act === 'startset') return await startSet(env, uid, b, t);
-  if (act === 'admtm') return await admTm(env, uid, b);
   if (act === 'vote') return await voteAct(env, uid, b);
   if (act === 'admvote') return await admVote(env, uid, b);
   if (act === 'admreset') {
@@ -1605,9 +1564,12 @@ async function unityCallback(env, url) {
 // Défis entre amis, partie du jour : voir idees.js
 const IDEES = ideesMake({ DOCS, sv, iv, str, ival, bval, arr, tval, lbVal, getRaw, getDoc, commitRaw, sanctioned, clockNow, prevDay, deliver, sha256hex, LBV, LBN, ID_RE, MAIL_CUT, MAIL_NON });
 
+const RAPPEL = rappelMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDoc, commitRaw, fsPost, googleToken, hmacKey, b64u, ub64u, enc, clockNow, walletView });
+
 export default {
-  // chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
+  // toutes les 5 minutes : rappels à envoyer ; chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
+    if (ev.cron === RAPPEL_CRON) { ctx.waitUntil(RAPPEL.envoie(env).catch(e => console.log('rappels', String(e)))); return; }
     if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'ligue', false, 21 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
     if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
   },
@@ -1677,7 +1639,7 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|admtm|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof)$/.test(type)) {
+      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof|rappel)$/.test(type)) {
         const r = /^(pts|ligue|saison|club|parrain)$/.test(type) ? await PLUS.act(env, uid, b, ev) : await wheel(env, uid, b);
         ctx.waitUntil(PLUS.apres(env, uid, type, b, r, ev).catch(() => {})); return json(r, r.status || 200); // points de jeu, après la réponse
       }
@@ -1763,6 +1725,8 @@ export class Presence {
       for (const [k, v] of await this.state.storage.list({ prefix: 's:' })) { if (on.has(k.slice(2))) continue; if (v >= d0) today++; if (v >= w0) week++; }
       return new Response(JSON.stringify({ online: on.size, acts, today: today + on.size, week: week + on.size }), { headers: { 'Content-Type': 'application/json' } });
     }
+    // rappels : dernier passage de ces joueurs (en ligne : maintenant)
+    if (u0.pathname === '/vus') { const ids = await req.json(), on = new Set(this.socks().map(x => x.a.uid)), s = await this.many('s:', ids); return new Response(JSON.stringify(Object.fromEntries(ids.map(u => [u, on.has(u) ? Date.now() : s.get(u) || 0])))); }
     const uid = req.headers.get('X-Uid') || '', hide = u0.searchParams.get('h') === '1';
     if (u0.pathname === '/forget') { await this.state.storage.delete('s:' + uid); await this.state.storage.delete('f:' + uid); this.out.delete(uid); return new Response('ok'); } // compte supprimé
     await this.outOf(uid, true);

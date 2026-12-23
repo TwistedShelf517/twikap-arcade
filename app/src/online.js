@@ -149,8 +149,9 @@ export function callCands(id, me, cb) {
 }
 
 // --- Notifications push (appli fermée) ---
-// l : langue de l'appli, pour que le serveur envoie les notifs dans la bonne langue
-export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p || 'web', l: LANG, up: serverTimestamp() });
+// l : langue de l'appli, pour que le serveur envoie les notifs dans la bonne langue ; z : fuseau horaire, pour ne pas envoyer de rappel la nuit ; up : dernière ouverture (rappel 5 h après, voir worker/rappel.js)
+const fuseau = () => { try { return String(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris').slice(0, 60); } catch (e) { return 'Europe/Paris'; } };
+export const saveToken = (uid, t, p) => setDoc(doc(db, 'tokens', uid), { t, p: p || 'web', l: LANG, z: fuseau(), up: serverTimestamp() });
 export const getPushUrl = () => pushUrl || '';
 let pushUrl = null, pushState = native ? 'inconnu' : (typeof Notification !== 'undefined' ? 'web-' + Notification.permission : 'web-absent');
 export const pushStatus = () => pushState;
@@ -202,6 +203,8 @@ export async function enablePush(uid, onTap, onFg) {
       { id: 'calls', name: _T_('Appels'), description: _T_('Appels audio et vidéo de tes amis'), importance: 5, visibility: 1, vibration: true },
       { id: 'msgs', name: _T_('Messages'), description: _T_('Nouveaux messages de tes amis'), importance: 4, visibility: 0, vibration: true },
       { id: 'social', name: _T_('Amis'), description: _T_('Demandes d’ami'), importance: 3, visibility: 0 },
+      // à part, pour que chacun puisse couper les rappels sans couper le reste (réglages Android)
+      { id: 'rappels', name: _T_('Rappels'), description: _T_('Un rappel pour revenir jouer, avec des Éclats offerts'), importance: 4, visibility: 0, vibration: true, sound: 'twikap.wav' },
       { id: 'social3', name: _T_('Amis et défis'), description: _T_('Demandes d’ami, records battus, Puissance 4, nouveautés'), importance: 4, visibility: 0, vibration: true, sound: 'twikap.wav' }
     ]) await PushNotifications.createChannel(ch).catch(() => {});
     let perm = await PushNotifications.checkPermissions();

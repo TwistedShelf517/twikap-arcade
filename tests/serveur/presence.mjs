@@ -37,4 +37,8 @@ user(AA, 'A', [BB]); user(BB, 'B', [AA]); user(CC, 'C', [AA]); user(DD, 'D', [])
 { // premier ami : ajouté pendant la connexion, avant la première liste demandée
   const N1 = id('N'), M1 = id('M'); user(N1, 'N', []); user(M1, 'M', [N1]); const x = await entre(N1), y = await entre(M1); user(N1, 'N', [M1]); await dit(x, { t: 'sub', ids: [M1] }); await dit(y, { t: 'sub', ids: [N1] }); await dit(x, { t: 'act', g: 'Snake' }); check('premier ami : il voit le nouveau en ligne', !!(tout(y)[N1] || {}).on, true);
   const r0 = stats.reads; for (let i = 0; i < 6; i++) await dit(y, { t: 'sub', ids: [N1] }); await dit(x, { t: 'sub', ids: [M1] }); check('la liste d’amis n’est pas relue sans raison', stats.reads - r0 <= 7, true); }
+{ // rappels : dernier passage demandé par le serveur, même pour un statut masqué ; ne réveille ni ne prévient personne
+  const V = [id('V'), id('W'), id('X')], v = await entre(V[0]), h = await entre(V[1], true), n = sockets.map(x => x.recu.length); const p = await entre(V[2]); await sort(p); const t = getNow(); tick(9e5);
+  const r = await (await P.fetch(new Request('https://presence/vus', { method: 'POST', body: JSON.stringify([...V, id('inconnu'), ...Array.from({ length: 150 }, (_, i) => id('Q' + i))]) }))).json();
+  check('dernier passage : en ligne, masqué, parti, jamais vu', [r[V[0]], r[V[1]], r[V[2]], r[id('inconnu')]], [getNow(), getNow(), t, 0]); check('sans connexion ni message en plus', [sockets.length, sockets.map(x => x.recu.length)], [n.length, n]); await sort(v); await sort(h); }
 end();

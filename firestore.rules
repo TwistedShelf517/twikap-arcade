@@ -242,9 +242,10 @@ service cloud.firestore {
     // --- Jetons de notification (lus seulement par le serveur de notifs) ---
     match /tokens/{uid} {
       allow read: if isMe(uid);
-      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['t','up','p','l'])
+      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['t','up','p','l','z'])
         && request.resource.data.t is string && request.resource.data.t.size() < 4096
-        && (!('l' in request.resource.data) || (request.resource.data.l is string && request.resource.data.l.size() < 8));
+        && (!('l' in request.resource.data) || (request.resource.data.l is string && request.resource.data.l.size() < 8))
+        && (!('z' in request.resource.data) || (request.resource.data.z is string && request.resource.data.z.size() < 64));
       allow delete: if isMe(uid);
     }
 
