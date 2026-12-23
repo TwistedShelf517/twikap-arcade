@@ -208,7 +208,7 @@ export function launch(ctx = {}) {
     scene = new THREE.Scene(); fx = makeFX(scene);
     world = buildWorld(scene, map, models, mi + 1, neuf);
     { const pm = new THREE.PMREMGenerator(renderer); refl = pm.fromScene(new RoomEnvironment(), .04); scene.environment = refl.texture; scene.environmentIntensity = map.night ? .25 : neuf && map.lune ? .42 : .6; pm.dispose(); }
-    if (!map.night && !(neuf && map.lune) && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); L.position.copy(world.sunDir).multiplyScalar(1000); scene.add(L); }
+    if (!map.night && !(neuf && map.lune) && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); scene.add(L); scene.onBeforeRender = (R, S, cam) => { L.position.copy(world.sunDir).multiplyScalar(1000).add(cam.position); L.updateMatrixWorld(true); }; } // le reflet reste sur le soleil, qui suit la caméra
     { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
     // participants : moi + 6 IA
     const me = { id: 'me', name: ctx.name || _T_('Moi'), local: true, ai: !!window.__c3dAuto, skill: .8, stats: carStats(save.car, save.cars[save.car]), weapons: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) };
