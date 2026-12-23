@@ -199,9 +199,8 @@ export function launch(ctx = {}) {
   async function startRace(mi, spec) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + _T_('</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>');
-    const need = new Set(['sedan', 'taxi', 'van', 'police', 'suv', 'delivery', 'truck', 'ambulance', 'cone', 'box', 'debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', ...AI_MODELS, ...CARS.map(c => c.model)]);
+    const need = new Set([...AI_MODELS, ...CARS.map(c => c.model)]); // que les voitures : le décor a ses propres fichiers
     const dec = DECORS[map.id], [neuf] = await Promise.all([dec ? charge(dec.lots, dec.autos) : false, chargeZombies(), chargeArmes()]);
-    if (!neuf) for (const ch of 'abcdefghijklmnopqrstu') need.add('building-type-' + ch);
     models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
     if (!alive) return;
     await new Promise(r => setTimeout(r, 30));

@@ -194,7 +194,7 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
     return null;
   };
   const anime = neuf && DECORS[map.id] ? DECORS[map.id].f({ scene, map, T, W, r, spot, take, free, fires, lamps, sunDir }) : null, vieux = !anime;
-  const towers = [], houses = Object.keys(models).filter(k => k.startsWith('building-type'));
+  const towers = [];
 
   // ---------- front de rue : bâtiments serrés le long du tracé ----------
   const facMat = (sd, lit) => { const t = facadeTex(sd, lit, map.ruin), m = new THREE.MeshStandardMaterial({ map: t, roughness: .9 }); if (night) { m.emissiveMap = EMI.get(t); m.emissive = new THREE.Color(1.6, 1.25, .9); } return m; };
@@ -262,16 +262,6 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
     g.position.set(p.x, 0, p.z); g.rotation.y = p.face + (r() - .5) * .3; scene.add(g); towers.push(g);
     if (r() < .45) fires.push([p.x + (r() - .5) * fw * .5, h + 1, p.z + (r() - .5) * fd * .5, 2.2 + r() * 2]);
   }
-  // maisons Kenney (abîmées)
-  const nHouses = map.style === 'suburb' ? 70 : map.style === 'town' ? 55 : map.style === 'city' ? 22 : 8;
-  for (let t = 0; vieux && t < nHouses && houses.length; t++) {
-    const name = houses[r() * houses.length | 0], sc = 10 + r() * 3, p = spot(6, map.style === 'suburb' ? 34 : 50, sc * .75 + 1); if (!p) continue;
-    const burnt = r() < map.ruin * .6, h = dimmed(models[name], burnt ? .35 + r() * .2 : .62 + r() * .25, map.style === 'town' ? '#c8a070' : burnt ? '#2a1a10' : null);
-    h.scale.setScalar(sc); h.position.set(p.x, 0, p.z); h.rotation.y = p.face + Math.PI + (r() < .3 ? (r() - .5) * .5 : 0);
-    if (r() < map.ruin * .25) { h.rotation.z = (r() - .5) * .18; h.position.y = -.6; }
-    scene.add(h);
-    if (burnt && r() < .6) fires.push([p.x, sc * .55, p.z, 2 + r() * 1.5]);
-  }
   // arbres morts / vivants
   const nTrees = map.style === 'suburb' ? 60 : map.style === 'town' ? 6 : 18;
   for (let t = 0; vieux && t < nTrees; t++) {
@@ -316,11 +306,6 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
     const w = dimmed(models[wreckNames[r() * wreckNames.length | 0]], .22 + r() * .12, '#1a120c'); w.scale.setScalar(1.8);
     w.position.set(p.x, 0, p.z); w.rotation.y = r() * 6.28; if (r() < .3) { w.rotation.z = Math.PI; w.position.y = 2.1; } else if (r() < .3) { w.rotation.z = Math.PI / 2 * (r() < .5 ? 1 : -1); w.position.y = 1.2; }
     scene.add(w); if (r() < .45) fires.push([p.x, 1.4, p.z, 1.4]);
-  }
-  const deb = ['debris-tire', 'debris-door', 'debris-bumper', 'debris-plate-a', 'debris-spoiler-a', 'cone', 'box'].filter(k => models[k]);
-  for (let t = 0; vieux && t < 90 && deb.length; t++) {
-    const i = r() * n | 0, s = r() < .5 ? -1 : 1, off = s * (W / 2 + 1.8 + r() * 3.5), x = px[i] + tz[i] * off, z = pz[i] - tx[i] * off;
-    const d = dimmed(models[deb[r() * deb.length | 0]], .5 + r() * .3, null); d.scale.setScalar(1.6 + r()); d.position.set(x, 0, z); d.rotation.set(r() < .4 ? Math.PI / 2 : 0, r() * 6.28, 0); scene.add(d);
   }
   // fûts en feu le long du tracé
   const barrelM = new THREE.MeshStandardMaterial({ map: metalTex(seed + 21, '#5a3420'), roughness: .8 }), barrelG = new THREE.CylinderGeometry(.6, .6, 1.4, 12);
