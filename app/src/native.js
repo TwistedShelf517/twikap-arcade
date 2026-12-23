@@ -90,9 +90,11 @@ export async function initNative(api) {
       const store = !Capacitor.isPluginAvailable('ApkUpdater');
       // Play Store : le Store met à jour l'appli, mais on peut demander (playNew) ou exiger (playMin) la version native voulue : la page Play s'ouvre
       if (store) {
+        // 3.1 et plus : c'est le Play Store lui-même qui dit s'il a plus récent pour ce téléphone, et Google affiche sa mise à jour plein écran (refusée : redemandée au retour dans l'appli)
+        const play = await registerPlugin('TwikapNative').majPlay().catch(() => null); if (play && play.value) return;
         const PLAY = 'https://play.google.com/store/apps/details?id=com.twikap.' + (__MASTER__ ? 'master' : 'arcade'), go = () => { try { window.open(PLAY, '_system'); } catch (e) { Browser.open({ url: PLAY }); } };
-        if (build < (v.playMin || 0)) { api.updateBanner(true, v.nativeName, go); if (startup && !playOpened) { playOpened = true; setTimeout(go, 1500); } return; }
-        if (build < (v.playNew || 0)) { api.updateBanner(false, v.nativeName, go); }
+        if (!play && build < (v.playMin || 0)) { api.updateBanner(true, v.nativeName, go); if (startup && !playOpened) { playOpened = true; setTimeout(go, 1500); } return; }
+        if (!play && build < (v.playNew || 0)) { api.updateBanner(false, v.nativeName, go); }
       }
       const installApk = async () => {
         if (!(await apkSignedOk(v))) { api.notify(_T_('Mise à jour'), _T_('APK refusé : signature ou empreinte absente/invalide.')); return; }

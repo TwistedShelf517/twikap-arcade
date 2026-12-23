@@ -75,9 +75,13 @@ fs.writeFileSync(out + 'version.json', JSON.stringify(version, null, 2));
 console.log(JSON.stringify(version));
 return version;
 }
+// Arcade séparée de TwikapMaster : les pages prennent leur deuxième texte (âge, noms des applis). Dans le HTML : <!--ens-->aujourd'hui<!--sep:après la séparation-->
+if (nv.separe) for (const f of fs.readdirSync('public').filter(x => x.endsWith('.html'))) fs.writeFileSync('public/' + f, fs.readFileSync('public/' + f, 'utf8').replace(/<!--ens-->[^]*?<!--sep:([^]*?)-->/g, '$1'));
 const version = publie('dist', 'public/', nv, hasApk);
 if (fs.existsSync('dist-master')) {
   publie('dist-master', 'public/master/', JSON.parse(fs.readFileSync('native-version-master.json', 'utf8')), false);
+  fs.copyFileSync('app/master/icon.png', 'public/master/icon.png'); // sa page pour devenir testeur : la même que l'Arcade, à son nom
+  fs.writeFileSync('public/master/testeur.html', fs.readFileSync('site/testeur.html', 'utf8').replaceAll('TWIKAP Arcade', 'TwikapMaster').replaceAll('com.twikap.arcade', 'com.twikap.master'));
   fs.writeFileSync('public/master/index.html', '<!DOCTYPE html><meta charset="utf-8"><title>TwikapMaster</title><meta http-equiv="refresh" content="0;url=../#twikapmaster">');
 }
 fs.writeFileSync('public/build-info.json', JSON.stringify({ ...version, sha1, sha256, googleSignIn: fs.existsSync('google-services.json') }, null, 2));

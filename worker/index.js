@@ -8,6 +8,7 @@ import { nt } from './notif-i18n.js';
 import { plusMake } from './plus.js';
 import { TM, TM_JEU, paris, clockNow, tmNC, tmList, tmLog, tmView, tmDraw, tmSeries, tmAdd, tmPlus, tmPlay, tmStep, TM_LOT } from '../app/src/tm-regles.js';
 import { ideesMake } from './idees.js';
+import { annivMake } from './anniv.js';
 import { rappelMake, RAPPEL_CRON } from './rappel.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
@@ -256,11 +257,15 @@ async function commitRaw(env, writes) {
 function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0; const pool = SHOP.items.filter(i => !i.ex && !i.adm && !i.sz), it = pool[h % pool.length]; return { id: it.id, p: Math.max(10, Math.round(it.price * (100 - (SHOP.deal || 40)) / 1000) * 10) }; }
 // Cadeau du jour : des Éclats une fois par jour (heure de Paris), de plus en plus si on revient chaque jour (gros cadeau tous les 7 jours)
 const GIFT = [30, 40, 50, 60, 75, 90, 200];
+// Avant la sortie officielle : un bonus par jour de connexion, en plus du cadeau. « bl » = cadeaux déjà payés avec leur bonus ; le premier paie d'un coup tous les jours joués depuis le 29/11/2026.
+// SORTIE = jour de la sortie (« AAAA-MM-JJ »), pas encore connu : à remplir pour arrêter le bonus ce jour-là.
+const SORTIE = '', AVANT = 20;
+const avant = (f, day) => (!SORTIE || day < SORTIE ? AVANT * Math.max(1, ival(f, 'gt') + 1 - ival(f, 'bl')) : 0);
 const giftOf = s => GIFT[(Math.max(1, s) - 1) % 7] + 10 * Math.min(5, Math.floor((Math.max(1, s) - 1) / 7));
 function prevDay(day) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
 function giftView(f, c) {
   const gk = str(f, 'gk'), gs = ival(f, 'gs'), done = gk === c.day, streak = done ? gs : gk === prevDay(c.day) ? gs + 1 : 1;
-  return { gd: done, gs: Math.max(1, streak), gn: giftOf(done ? streak + 1 : streak) };
+  const av = avant(f, c.day); return { gd: done, gs: Math.max(1, streak), gn: giftOf(done ? streak + 1 : streak) + av, ga: av };
 }
 const priceOf = (it, t) => { const d = dealOf(clockNow(t).day); return d.id === it.id ? d.p : it.price; };
 // Deux applis, un seul portefeuille. Règle de Google Play : ce qui est acheté dans une appli reste dans cette appli. Les Éclats gagnés marchent partout ; ceux achetés dans
@@ -1151,7 +1156,7 @@ async function delAcct(env, uid, t) {
   }
   for (const d of [jour(t), jour(t - 864e5)]) if (await getDoc(env, 'daily/' + d)) ws.push({ update: { name: DOCS + '/daily/' + d, fields: {} }, updateMask: { fieldPaths: ['t.`' + uid + '`'] } });
   const pt = await getDoc(env, 'pt/' + uid); if (pt && str(pt, 'gid')) ws.push({ update: { name: DOCS + '/ligue/' + str(pt, 'gid'), fields: {} }, updateMask: { fieldPaths: ['m.`' + uid + '`'] } });
-  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'users']) ws.push(D(c + '/' + uid));
+  for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'anniv', 'users']) ws.push(D(c + '/' + uid));
   for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
   await lbPut(env, uid, ['all', ...LBG], null); await IDEES.jourOte(env, uid);
   if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
@@ -1375,9 +1380,9 @@ async function wheel(env, uid, b) {
     for (let tries = 0; tries < 4; tries++) {
       const w = await getRaw(env, 'wallet/' + uid), f = w.fields || {}, c = clockNow(t);
       if (str(f, 'gk') === c.day) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, already: true, w: walletView(env, f, cos, t) }; }
-      const s = str(f, 'gk') === prevDay(c.day) ? ival(f, 'gs') + 1 : 1, win = giftOf(s);
-      const up = { e: iv(ival(f, 'e') + win), tot: iv(ival(f, 'tot') + win), gk: sv(c.day), gs: iv(s), gt: iv(ival(f, 'gt') + 1) };
-      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: ['e', 'tot', 'gk', 'gs', 'gt'] }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
+      const s = str(f, 'gk') === prevDay(c.day) ? ival(f, 'gs') + 1 : 1, av = avant(f, c.day), win = giftOf(s) + av;
+      const up = { e: iv(ival(f, 'e') + win), tot: iv(ival(f, 'tot') + win), gk: sv(c.day), gs: iv(s), gt: iv(ival(f, 'gt') + 1), ...(av ? { bl: iv(ival(f, 'gt') + 1) } : {}) };
+      const r = await commitRaw(env, [{ update: { name: DOCS + '/wallet/' + uid, fields: up }, updateMask: { fieldPaths: Object.keys(up) }, currentDocument: w.updateTime ? { updateTime: w.updateTime } : { exists: false } }]);
       if (r.ok) { const cos = await getDoc(env, 'cos/' + uid); return { ok: true, win, streak: s, w: walletView(env, { ...f, ...up }, cos, t) }; }
       if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status);
     }
@@ -1386,6 +1391,7 @@ async function wheel(env, uid, b) {
   if (/^(week|wclaim|xchg|admcontest)$/.test(act)) return await weekAct(env, uid, b, t);
   if (act === 'tm') return await tmAct(env, uid, b, t);
   if (act === 'rappel') return await RAPPEL.pris(env, uid, b, t);
+  if (act === 'anniv') return await ANNIV.act(env, uid, b, t);
   if (act === 'iap') return await iapAct(env, uid, b, t);
   if (act === 'iapsub') return await subAct(env, uid, b, t);
   if (act === 'iapacct') return { ok: true, acct: await acctOf(uid) };
@@ -1585,11 +1591,12 @@ async function unityCallback(env, url) {
 const IDEES = ideesMake({ DOCS, sv, iv, str, ival, bval, arr, tval, lbVal, getRaw, getDoc, commitRaw, sanctioned, clockNow, prevDay, deliver, sha256hex, LBV, LBN, ID_RE, MAIL_CUT, MAIL_NON });
 
 const RAPPEL = rappelMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDoc, commitRaw, fsPost, googleToken, hmacKey, b64u, ub64u, enc, clockNow, walletView });
+const ANNIV = annivMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDoc, commitRaw, fsPost, googleToken, walletView });
 
 export default {
   // toutes les 5 minutes : rappels à envoyer ; chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
-    if (ev.cron === RAPPEL_CRON) { ctx.waitUntil(RAPPEL.essai(env).catch(e => console.log('essai', String(e))).then(() => RAPPEL.envoie(env)).catch(e => console.log('rappels', String(e)))); return; }
+    if (ev.cron === RAPPEL_CRON) { ctx.waitUntil(RAPPEL.envoie(env).catch(e => console.log('rappels', String(e))).then(() => Math.floor(Date.now() / 3e5) % 12 === 6 && ANNIV.matin(env)).catch(e => console.log('anniversaires', String(e)))); return; } // anniversaires : à la demie de chaque heure
     if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'ligue', false, 21 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env), () => refunds({ ...env, MASTER: 1 })]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
     if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
   },
@@ -1660,7 +1667,7 @@ export default {
         await commit(env, [{ update: { name: DOCS + '/vq/' + uid, fields: { d: { stringValue: day }, n: { integerValue: String(n + 1) } } }, updateMask: { fieldPaths: ['d', 'n'] } }]);
         return json({ ok: true, cloud: CLD, key: CLD_KEY, ...(await cldSign(env, { public_id: 'twikap/chats/' + rid(), overwrite: 'false', ...CLD_V })) });
       }
-      if (/^(wheel|spin|spinoff|recharge|tm|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof|rappel)$/.test(type)) {
+      if (/^(wheel|spin|spinoff|recharge|tm|anniv|iap|iapsub|iapacct|week|wclaim|xchg|admcontest|shop|gift|delwallet|delacct|admgift|admfx|admcofo|admunl|startset|vote|admvote|admreset|admitem|admstats|admcheck|gmack|flag|modme|cgu|pts|ligue|saison|club|parrain|admflags|admcrash|perks|admmedia|admmod|admbans|admrec|grp|p4|ice|calldel|lb|lbme|find|prof|rappel)$/.test(type)) {
         const r = /^(pts|ligue|saison|club|parrain)$/.test(type) ? await PLUS.act(env, uid, b, ev) : await wheel(env, uid, b);
         ctx.waitUntil(PLUS.apres(env, uid, type, b, r, ev).catch(() => {})); return json(r, r.status || 200); // points de jeu, après la réponse
       }

@@ -958,6 +958,38 @@ html.th-light .clog.dfm{background:linear-gradient(135deg,#6d28d9,#be185d);color
 .admqs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0}.admqs button{flex:1 1 0;min-width:60px;border:0;border-radius:10px;padding:7px 4px;background:#ffffff14;color:#fde68a;font:800 12.5px Rubik,sans-serif;cursor:pointer}
 /* langues de droite à gauche (arabe, ourdou) : l'interface est en miroir, mais la console (croix, A/B), l'écran des jeux et TwikapMaster gardent leur sens gauche-droite */
 html[dir=rtl] .pad,html[dir=rtl] #screen,html[dir=rtl] #astage,html[dir=rtl] .tm2{direction:ltr}
+/* décors selon la date (src/fetes.js) : derrière le contenu, jamais touchables */
+.fvol,.fgui,.fobj,.fspl,.ftm{pointer-events:none;user-select:none}
+.fvol{position:absolute;inset:0;overflow:hidden;z-index:-1;contain:strict}
+.fvol i{position:absolute;left:var(--x);top:-60px;width:var(--w);height:var(--w);background-size:contain;background-repeat:no-repeat;background-position:50%;opacity:.85;will-change:transform;animation:fTombe var(--d) linear var(--a) infinite}
+.fvol i.cf{height:calc(var(--w)*1.6);border-radius:2px;opacity:.9}
+.fvol i.monte{top:auto;bottom:-70px;width:calc(var(--w)*1.5);height:calc(var(--w)*1.5);filter:hue-rotate(var(--h));animation-name:fMonte}.fvol i.monte:nth-child(3n){filter:hue-rotate(200deg)}.fvol i.monte:nth-child(3n+1){filter:hue-rotate(95deg)}
+[data-fete=ete] .fvol i.monte{filter:none!important}
+.fvol i.vole{left:-70px;top:calc(var(--x)*.8 + 2%);animation-name:fVole}
+@keyframes fTombe{25%{transform:translate3d(var(--s),28vh,0) rotate(calc(var(--r)*.25))}50%{transform:translate3d(0,56vh,0) rotate(calc(var(--r)*.5))}75%{transform:translate3d(var(--s),84vh,0) rotate(calc(var(--r)*.75))}100%{transform:translate3d(0,115vh,0) rotate(var(--r))}}
+@keyframes fMonte{25%{transform:translate3d(var(--s),-30vh,0) rotate(6deg)}50%{transform:translate3d(0,-60vh,0) rotate(-5deg)}75%{transform:translate3d(var(--s),-90vh,0) rotate(6deg)}100%{transform:translate3d(0,-125vh,0)}}
+@keyframes fVole{20%{transform:translate3d(24vw,-26px,0) scaleX(.8)}40%{transform:translate3d(50vw,22px,0) scaleX(1)}60%{transform:translate3d(76vw,-22px,0) scaleX(.8)}80%{transform:translate3d(102vw,18px,0)}100%{transform:translate3d(130vw,-10px,0)}}
+.fgui{position:absolute;left:0;right:0;top:var(--sat,0px);height:15px;z-index:-1}.fgui svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fgui i{position:absolute;width:18px;height:18px;margin:-3px 0 0 -9px;background-size:contain;background-repeat:no-repeat;transform-origin:50% 0;animation:fBal 2.8s ease-in-out var(--a) infinite alternate}
+.fgui i.fn{width:14px;height:15px;margin:0 0 0 -7px;background:var(--c);clip-path:polygon(0 0,100% 0,50% 100%)}
+@keyframes fBal{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+#launcher,.bezel{position:relative;isolation:isolate}.bezel>.fgui{z-index:3;top:27px;left:6px;right:6px;height:20px}.bezel>.fgui i{width:24px;height:24px;margin:-4px 0 0 -12px}.bezel>.fgui i.fn{width:17px;height:19px;margin:0 0 0 -8px}
+.ftm{position:absolute;z-index:4;width:86px;bottom:-30px;filter:drop-shadow(0 5px 5px #0009)}.ftm.a{left:-40px}.ftm.b{right:-38px;width:72px;bottom:-26px}
+.fobj{grid-column:3/5;display:flex;align-items:flex-end;justify-content:center;gap:2px}.fobj img{width:50%;max-width:92px;height:auto;filter:drop-shadow(0 6px 8px #0007)}.fobj img+img{max-width:74px;margin-left:-12px}
+#splash .fspl{position:absolute;width:min(24vw,112px);animation:none;border-radius:0;transform:translate(min(25vw,118px),calc(max(-13vh,-34vw) - 34px)) rotate(14deg);filter:drop-shadow(0 6px 10px #0009)}
+@media (prefers-reduced-motion:reduce){.fvol i{animation:none;top:calc(var(--x)*.9);opacity:.5}.fgui i{animation:none}}
+[data-fete=deux] .fobj img+img{max-width:92px}[data-fete=deux] .ftm.b{width:86px}
+/* cagnotte d'anniversaire (src/anniv.js) */
+.anc{display:grid;grid-template-columns:auto 1fr;gap:12px 14px;align-items:center;margin:12px 0;padding:14px;border-radius:20px;background:linear-gradient(135deg,#4c1d95,#be185d);color:#fff;box-shadow:inset 0 0 0 1.5px #ffffff2e}
+.anj{width:92px;height:92px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,#2a0b4f 79%,#0000 80%),conic-gradient(#ffd43b calc(var(--p)*1%),#ffffff2b 0)}.anj b{font:800 24px/1 Rubik,sans-serif}.anj small{font:600 13px Rubik,sans-serif;color:#ffe9a8;margin-top:4px}
+.anc .ant h4{margin:0 0 2px;font:700 14px/1.25 Rubik,sans-serif;color:#fff!important}.ant small,.ant em{display:block;font:500 12.5px/1.35 Rubik,sans-serif;color:#f5d9ff}.ant em{color:#ffe066;font-weight:700}.ane{font:800 27px/1.15 Rubik,sans-serif}
+.anp,.anc>p,.and{grid-column:1/-1;margin:0}.anp{display:flex;gap:6px}.anp i{flex:1;font:600 11.5px/1.3 Rubik,sans-serif;text-align:center;padding:6px 2px;border-radius:12px;background:#ffffff1c;color:#f0dcff}.anp b{display:block;font-size:14px}.anp i.on{background:#ffd43b;color:#3b0a4a}
+.anc>p.mut{color:#f5d9ff}.and{display:flex;align-items:center;justify-content:space-between;gap:10px;font:500 14px Rubik,sans-serif}.and button{min-height:44px;border:0;border-radius:22px;padding:0 18px;font:700 14px Rubik,sans-serif;background:#ffffff26;color:#fff}.and button.go{width:100%;background:#ffd43b;color:#3b0a4a;font-weight:800;font-size:16px}
+.ansel{display:flex;gap:10px;margin:14px 0 8px}.ansel select{flex:1;min-height:52px;border-radius:16px;border:2px solid #ffffff2e;background:#1f2937;color:#fff;font:700 17px Rubik,sans-serif;padding:0 12px}#appv .sbig.alt,.bugc .sbig.alt{background:#ffffff24;color:#fff}.bugc p.antx{margin:8px 0;font:500 15px/1.45 Rubik,sans-serif;color:#cbd5e1}.bugc p.antx.c{text-align:center;font-size:13px}html.th-light .ansel select{background:#fff;color:#111827;border-color:#0f172a2e}
+.annc{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 34%,#a21caf 0,#3b0764 45%,#150327 80%)}.annc>img{width:min(46vw,200px);filter:drop-shadow(0 14px 18px #0008);animation:nfade .5s}.annc h2{margin:4px 0 0;font:800 30px/1.12 Rubik,sans-serif;overflow-wrap:anywhere}.annc p{margin:0;max-width:22em;font:500 16px/1.45 Rubik,sans-serif;color:#f5d9ff}
+.anng{border:0;background:none;color:#fff;font:800 18px Rubik,sans-serif;display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px}.anng img{width:120px;animation:fBal .5s ease-in-out infinite alternate}.anng span{background:#ffd43b;color:#3b0a4a;border-radius:26px;padding:14px 26px}.anng.ouv img{animation-duration:.12s}
+.annw b{display:block;font:800 46px/1.1 Rubik,sans-serif;color:#ffe066;animation:nfade .4s}.annw small{font:600 15px Rubik,sans-serif;color:#f5d9ff}.annx{max-width:280px}
+.annf{position:absolute;inset:0;overflow:hidden;pointer-events:none}.annf i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:annT linear infinite}@keyframes annT{to{transform:translateY(110vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){.annf i,.anng img{animation:none}}
 /* appli TwikapMaster (même code, voir scripts/appli.mjs) : ce qui ne concerne que l'Arcade est retiré, les messages passent au-dessus du jeu */
 html.master .awh.vt,html.master .awh.tp,html.master [data-set=start],html.master [data-set=tips],html.master [data-set=noshake],html.master [data-set=site],html.master .guestb,html.master .guestb+p{display:none!important}
 html.master .notif{z-index:88}html.master #splash{background:radial-gradient(circle at 50% 38%,#7a0e5c 0,#1b0616 62%)}

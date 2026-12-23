@@ -26,6 +26,8 @@ if (!g.includes('signingConfigs')) {
 if (!g.includes('firebase-messaging')) g = g.replace(/dependencies\s*\{/, 'dependencies {\n    implementation "com.google.firebase:firebase-messaging:25.0.1"\n    implementation "androidx.core:core:1.15.0"');
 // Pubs Unity Ads (roue de la fortune), en plus d'AdMob
 if (!g.includes('unity-ads')) g = g.replace(/dependencies\s*\{/, 'dependencies {\n    implementation "com.unity3d.ads:unity-ads:4.22.0"');
+// Demander au Play Store s'il a une version plus récente (majPlay)
+if (!g.includes('app-update')) g = g.replace(/dependencies\s*\{/, 'dependencies {\n    implementation "com.google.android.play:app-update:2.1.0"');
 fs.writeFileSync(gradle, g);
 
 let gs = MASTER ? 'google-services-master.json' : 'google-services.json';

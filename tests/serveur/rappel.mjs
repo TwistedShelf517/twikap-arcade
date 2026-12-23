@@ -51,12 +51,4 @@ for (let i = 100; i < 160; i++) tel(J(i)); const recu = []; let appels = 0; glob
 // chiffres pour l'admin, et ménage de nuit toujours à sa place
 const jour = '2026-12-30'; check('envoyés et touchés comptés par jour', [n('stat/' + jour, 'rs') >= 61, n('stat/2026-12-29', 'rs'), n('stat/2026-12-29', 'rc')], [true, 2, 2]);
 stats.fcm.length = 0; put('daily/20261101', { x: S('vieux') }); DB.get(P + 'daily/20261101').createTime = '2026-11-01T00:00:00Z'; const l = []; stats.voided = []; await W.default.scheduled({ cron: '41 3 * * *' }, E, { waitUntil: p => l.push(p) }); await Promise.all(l); check('le ménage de nuit marche encore et n’envoie rien', [!!get('daily/20261101'), stats.fcm.length], [false, 0]);
-// essai du 23/12/2026 à 18 h 30 pour le compte admin seulement (à retirer avec essai() dans worker/rappel.js)
-{ for (const x of [...DB.keys()]) if (x.startsWith(P + 'tokens/')) DB.delete(x);
-  setNow('2026-12-23T17:25:00Z'); const L = J(90); tel(L, { il: 0 }); tel(J(91), { il: 0 }); put('cfg/admin', { u: S(L), e: S('x') }); vus = { [L]: getNow() };
-  check('essai : rien à 18 h 25', await passe(), []); setNow('2026-12-23T17:30:20Z'); const e0 = n('wallet/' + L, 'e'), rs = n('stat/2026-12-23', 'rs');
-  check('essai : à 18 h 30, lui seul, même s’il vient de jouer', await passe(), ['90']); const x = stats.fcm[0], k = x && x.data.k; check('essai : les Éclats sont annoncés, compté dans les chiffres', [x.notification.body.includes('+5'), x.android.notification.channel_id, n('stat/2026-12-23', 'rs') - rs], [true, 'rappels', 1]);
-  let r = await call(L, { type: 'rappel', k }, E); check('essai : touché, +5 Éclats', [r.ok, r.win, n('wallet/' + L, 'e') - e0], [true, 5, 5]); r = await call(L, { type: 'rappel', k }, E); check('essai : une seule fois', [r.win, n('wallet/' + L, 'e') - e0], [undefined, 5]);
-  setNow('2026-12-23T17:35:20Z'); check('essai : pas de deuxième envoi à 18 h 35', await passe(), []); DB.delete(P + 'cfg/rappel'); setNow('2026-12-23T17:46:00Z'); check('essai : plus rien après 18 h 45', await passe(), []);
-  setNow('2026-12-24T17:30:20Z'); tel(L, { il: 0 }); tel(J(91), { il: 0 }); check('essai : rien le lendemain à la même heure', await passe(), []); vus = {}; }
 end();

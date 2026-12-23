@@ -1,9 +1,9 @@
-name: Version store (Amazon / Google Play)
+name: Version store (Google Play)
 
 # Se lance pour les changements qui affectent réellement le binaire Android / les dépendances natives,
 # ou à la main. Le contenu Web/JS est livré par l'OTA signée et ne doit pas reconstruire un AAB.
 # Produit la version sans mise à jour d'APK intégrée (exigée par les stores) :
-# - .apk et .aab publiés dans la release « store » (lien direct, sans connexion)
+# - .aab publié dans la release « store » (lien direct, sans connexion)
 # - .aab aussi dans les « Artifacts » de l'exécution
 on:
   workflow_dispatch:
@@ -101,17 +101,17 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: bash scripts/keystore.sh
-      - name: Construire l'AAB et l'APK signés
+      - name: Construire l'AAB signé
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew bundleRelease assembleRelease --no-daemon || { echo "Nouvel essai dans 60 s (serveur Maven saturé ?)"; sleep 60; ./gradlew bundleRelease assembleRelease --no-daemon; }
+          ./gradlew bundleRelease --no-daemon || { echo "Nouvel essai dans 60 s (serveur Maven saturé ?)"; sleep 60; ./gradlew bundleRelease --no-daemon; }
       - name: Signer l'AAB Google Play avec la clé d'importation
         if: env.PLAY_UPLOAD_KEY_B64 != '' && env.PLAY_UPLOAD_PASS != ''
         run: |
           K="$RUNNER_TEMP/upload.p12"; printf '%s' "$PLAY_UPLOAD_KEY_B64" | base64 -d > "$K"
           cp android/app/build/outputs/bundle/release/app-release.aab $NOM-play.aab
-          # retire l'ancienne signature, puis signe avec la clé d'importation (l'APK Amazon garde sa clé habituelle)
+          # retire l'ancienne signature, puis signe avec la clé d'importation
           zip -q -d $NOM-play.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
           jarsigner -keystore "$K" -storetype pkcs12 -storepass "$PLAY_UPLOAD_PASS" -sigalg SHA256withRSA -digestalg SHA-256 $NOM-play.aab upload
           jarsigner -verify $NOM-play.aab | tail -1
@@ -122,9 +122,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/bundle/release/app-release.aab $NOM-store.aab
-          cp android/app/build/outputs/apk/release/app-release.apk $NOM-store.apk
-          gh release view store >/dev/null 2>&1 || gh release create store --title "Version store" --notes "Version pour l'Amazon Appstore et Google Play (sans mise à jour d'APK intégrée)."
-          gh release upload store $NOM-store.apk $NOM-store.aab --clobber
+          gh release view store >/dev/null 2>&1 || gh release create store --title "Version store" --notes "Version pour Google Play (sans mise à jour d'APK intégrée)."
+          gh release upload store $NOM-store.aab --clobber
           if [ -f $NOM-play.aab ]; then gh release upload store $NOM-play.aab --clobber; fi
       - uses: actions/upload-artifact@v4
         with:

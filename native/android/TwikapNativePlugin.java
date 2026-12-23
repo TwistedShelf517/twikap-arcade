@@ -15,6 +15,11 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.appupdate.AppUpdateOptions;
+import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.UpdateAvailability;
 
 // Pont entre les notifications natives et l'appli (décrocher, ouvrir une discussion, clé de réponse)
 @CapacitorPlugin(name = "TwikapNative")
@@ -52,6 +57,22 @@ public class TwikapNativePlugin extends Plugin {
         } catch (Exception e) { src = null; }
         o.put("pkg", src == null ? "" : src);
         call.resolve(o);
+    }
+
+    // Le Play Store a-t-il une version plus récente pour ce téléphone ? Si oui, Google affiche sa mise à jour plein écran (téléchargement, installation, relance)
+    @PluginMethod
+    public void majPlay(PluginCall call) {
+        AppUpdateManager m = AppUpdateManagerFactory.create(getContext());
+        m.getAppUpdateInfo().addOnSuccessListener(i -> {
+            int a = i.updateAvailability();
+            boolean dispo = (a == UpdateAvailability.UPDATE_AVAILABLE || a == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) && i.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE);
+            try {
+                if (dispo) m.startUpdateFlowForResult(i, getActivity(), AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(), 4242);
+                JSObject o = new JSObject();
+                o.put("value", dispo);
+                call.resolve(o);
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        }).addOnFailureListener(e -> call.reject(String.valueOf(e.getMessage())));
     }
 
     // L'autre appli TWIKAP (Arcade ou TwikapMaster) : est-elle installée ? Avec « ouvrir » : la lance
