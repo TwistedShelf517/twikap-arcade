@@ -2073,8 +2073,9 @@ let started=false;setTimeout(()=>{started=true},5000);
  menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.f==='w'){if(window.__wheelOpen)window.__wheelOpen()}else if(window.__shopOpen)window.__shopOpen()});
  document.addEventListener('click',e=>{if(!menu.contains(e.target))close()},true);addEventListener('scroll',close,true);
  const upd=()=>{putHome();const g=cur&&G[cur],inGame=(g&&!g.app)||window.__c3dBack||window.__tkBack,lg=G.social&&G.social.online&&G.social.online();
-  bA.hidden=!lg||inGame;bH.hidden=!lg||!!cur;tA.hidden=bA.hidden;tH.hidden=bH.hidden;vA.hidden=bA.hidden;vH.hidden=bH.hidden;{const n=window.__bubN?window.__bubN():'';for(const b of [tA,tH]){const i=b.querySelector('i');i.textContent=n;i.style.display=n?'grid':'none'}}gH.hidden=!!cur;if(window.__bubVis)window.__bubVis(!lg||!!inGame);if(inGame||!lg)close();
-  const wb=$('wbadge'),n=wb&&wb.style.display!=='none'&&wb.textContent!=='0'?wb.textContent:'';menu.querySelector('b').textContent=n};
+  const a=!lg||!!inGame,h=!lg||!!cur;for(const [b,v] of [[bA,a],[tA,a],[vA,a],[bH,h],[tH,h],[vH,h],[gH,!!cur]])if(b.hidden!==v)b.hidden=v; // on n'écrit que ce qui change : sinon tout l'écran est redessiné toutes les 0,7 s
+  {const n=String(window.__bubN?window.__bubN():'');for(const b of [tA,tH]){const i=b.querySelector('i');if(i.textContent!==n)i.textContent=n;const d=n?'grid':'none';if(i.style.display!==d)i.style.display=d}}if(window.__bubVis)window.__bubVis(!lg||!!inGame);if(inGame||!lg)close();
+  const wb=$('wbadge'),n=wb&&wb.style.display!=='none'&&wb.textContent!=='0'?wb.textContent:'';if(menu.querySelector('b').textContent!==n)menu.querySelector('b').textContent=n};
  setInterval(upd,700);setTimeout(upd,1500)}
 
 /* ---------- notifications, aide, écran net (HiDPI), chargement, premier lancement ---------- */
@@ -2109,7 +2110,7 @@ goHome();
 // écran de lancement : il s'ouvre dès que tout est prêt (0,9 s au moins). On attend la réponse du contrôle de mise à jour (Android) et du compte, 3 s au plus ;
 // pendant une mise à jour, il reste affiché.
 let updBusy=false,updVu=!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-function endSplash(){const t=performance.now();if((updBusy&&t<20000)||(t<3000&&(t<900||!updVu||(t<2200&&G.social.state()==='load')))){setTimeout(endSplash,100);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,100);
+function endSplash(){const t=performance.now();if((updBusy&&t<20000)||(t<3000&&(t<900||!updVu||t<(window.__vol||0)||(t<2200&&G.social.state()==='load')))){setTimeout(endSplash,100);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,100);
 let bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e});
 function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;

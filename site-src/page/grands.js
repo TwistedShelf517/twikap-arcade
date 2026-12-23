@@ -7,7 +7,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { matieres, habille } from './scene.js';
 
 const borne = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, DIST = 9, ELEV = .17, G = 26;
-const FONDS = { rose: ['#ff2eaa', '#7d0050', .5], prune: ['#2b0636', '#0b000f', .62], jaune: ['#ffd60a', '#9a4a00', .5] };
+const FONDS = window.__fonds || { rose: ['#ff2eaa', '#7d0050', .5], prune: ['#2b0636', '#0b000f', .62], jaune: ['#ffd60a', '#9a4a00', .5] };
 // ry : angle de départ ; prise : hauteur de la pince au-dessus du sommet ; g : taille de la pince ; m : marge autour du jouet
 const JOUETS = {
   voiture: { f: 'g-voiture', ry: innerHeight > innerWidth ? -.44 : -.68, prise: -.2, g: .66, haut: .55, m: 1 }, tong: { f: 'g-tong', ry: -.12, prise: -.24, g: .78 }, ile: { f: 'g-ile', ry: .35, prise: -.24, g: .74, vol: .34 },
