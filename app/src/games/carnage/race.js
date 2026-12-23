@@ -434,7 +434,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     for (const tb of world.tumble) { // virevoltants : quelques mètres par seconde, position entre deux points du tracé
       tb.f = ((tb.f ?? tb.i) + tb.sp * dt / 2) % n; const i = tb.f | 0, j = (i + 1) % n, k = tb.f - i, x = T.px[i] + (T.px[j] - T.px[i]) * k, z = T.pz[i] + (T.pz[j] - T.pz[i]) * k;
       tb.m.position.set(x + T.tz[i] * tb.off, .8 + Math.abs(Math.sin(t * 2.2 + tb.off)) * .6, z - T.tx[i] * tb.off); tb.m.rotation.x += dt * tb.sp / .8; }
-    if (world.anime) world.anime(dt, t, cx, cz, fx);
+    if (world.anime) world.anime(dt, t, cx, cz, fx, camera.position);
     const m = world.map;
     if (c && (m.ash || m.embers || m.dust || m.mist)) for (let k = 0; k < (m.mist ? 1 : 3); k++) {
       if (R() > fr) continue;
