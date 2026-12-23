@@ -415,7 +415,7 @@ function css() {
 .t2pays i{display:block;width:30px;height:30px;font-style:normal}
 .t2pays small{font-family:Rubik,sans-serif;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-shadow:0 1px 2px #000}
 .t2pays button{border:0;background:none;padding:0;font-size:22px;line-height:30px;color:#fff}
-@media (max-height:700px){.t2pays{display:none}}
+@media (max-height:735px){.t2pays{display:none}}
 @media (max-height:700px){.t2mach{margin-top:12px}.t2reel{--h:clamp(70px,min(24vw,13vh),110px)}.t2spin{height:74px}.t2spin b{font-size:29px}.t2bet{width:58px;height:58px}.t2ctl{padding:2px 0 8px}}
 @media (max-width:360px){.t2ban{max-width:calc(100% - 120px);min-width:0;font-size:18px}.t2prog{width:calc(100% - 130px)}.t2mach{width:calc(100% - 52px)}}
 @media (prefers-reduced-motion:reduce){.tm2 *,.tm2 *:before,.tm2 *:after{animation-duration:.01s!important;animation-iteration-count:1!important}}
@@ -467,7 +467,8 @@ function css() {
 .tm2.sl .t2ban{background:linear-gradient(#c026d3,#7e22ce);border-color:#fbbf24}
 @media (max-height:800px){.tm2.sl .t2crown{width:54px;margin-left:-27px;top:-96px}}
 @media (max-height:760px){.tm2.sl .t2crown{display:none}}
-@media (max-height:700px){.tm2.sl .t2mach{margin-top:64px}.tm2.sl .t2arch{height:50px;top:-48px}.tm2.sl .t2arch b{font-size:22px}.tm2.sl .t2reel{--h:clamp(70px,min(22vw,12vh),104px)}.tm2.sl .t2spin{height:72px}.tm2.sl .t2spin b{font-size:30px}}
+@media (max-height:765px){.tm2.sl .t2mach{margin-top:64px}.tm2.sl .t2arch{height:50px;top:-48px}.tm2.sl .t2arch b{font-size:22px}.tm2.sl .t2reel{--h:clamp(70px,min(22vw,12vh),104px)}.tm2.sl .t2spin{height:72px}.tm2.sl .t2spin b{font-size:30px}}
+@media (max-height:625px){.tm2.sl .t2mach{margin-top:58px;padding-top:9px;padding-bottom:8px}.tm2.sl .t2reel{--h:62px}.tm2.sl .t2info{margin-top:10px}.tm2.sl .t2spin{height:64px}}
 @media (max-width:360px){.tm2.sl .t2mach{width:calc(100% - 70px)}.tm2.sl .t2pile{width:58px}.tm2.sl .t2pile.l{left:-34px}.tm2.sl .t2pile.r{right:-34px}}
 /* ===== v4 : séries de cartes, quantité de coffres, scène d'ouverture, mini-carte ===== */
 .t2ce{font-size:clamp(34px,11vw,50px);line-height:1;filter:drop-shadow(0 3px 2px #0004)}
