@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export const TROU = { x: -2.35, z: 1.45, r: .72 };
-const FOV = 22, ELEV = .6, GROS = 1.28, PETITE = .86, RAIL = 4.2, HAUT = 3.45, X0 = -2.75, X1 = 2.85, Z0 = -1.65, Z1 = 1.8, PORTEE = .66;
+const FONDTROU = -.75, FOV = 22, ELEV = .6, GROS = 1.28, PETITE = .86, RAIL = 4.2, HAUT = 3.45, X0 = -2.75, X1 = 2.85, Z0 = -1.65, Z1 = 1.8, PORTEE = .66;
 // place de chaque jouet : 5 au fond, 5 au milieu, 4 devant ; le trou occupe la dernière case
 const PLACES = {
   space: [-2.45, -1.36, .3], potions: [-1.24, -1.34, .2], tong: [.02, -1.36, 0], blocs: [1.32, -1.34, -.25], p4: [2.55, -1.34, -.35],
@@ -39,6 +39,10 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
   const lueur = new THREE.PointLight('#ffd34d', 0, 4.5, 1.6); lueur.position.set(TROU.x, -.35, TROU.z); monde.add(lueur);
 
   { const sol = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: '#2c0f78' })); sol.position.y = -.78; const t = new THREE.Shape([[-4, -3.5], [4, -3.5], [4, 3.5], [-4, 3.5]].map(q => new THREE.Vector2(...q))); t.holes.push(new THREE.Path().absarc(TROU.x, -TROU.z, .9, 0, Math.PI * 2, true)); sol.geometry = new THREE.ShapeGeometry(t, 24).rotateX(-Math.PI / 2); monde.add(sol); }
+  // fond du trou : un tourbillon qui prend la couleur du jeu et s'éclaire avec le chargement
+  const tourbillon = new THREE.Mesh(new THREE.CircleGeometry(.71, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: spirale(), toneMapped: false })); tourbillon.position.set(TROU.x, FONDTROU, TROU.z);
+  const joint = new THREE.Mesh(new THREE.CylinderGeometry(.728, .728, .34, 48, 1, true), new THREE.MeshBasicMaterial({ color: '#4a1684', side: THREE.BackSide })); joint.position.set(TROU.x, -.2, TROU.z); monde.add(tourbillon, joint);
+  const teinte = new THREE.Color('#8f55ff'), hsl = {};
   const boules = bac(monde);
   // ---------- jouets ----------
   const J = {}; for (const [id, [x, z, ry]] of Object.entries(PLACES)) {
@@ -79,7 +83,7 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
     const vu = viser && !occupe && zoom < .02 && Math.hypot(p.x - TROU.x, p.z - TROU.z) > .55; points.visible = anneau.visible = vu;
     if (vu) { const bas = cible ? cible.h + .12 : .2, ht = p.h - LP - .12; blanc.color.set(cible ? '#ffd60a' : '#ffffff'); anneau.position.set(p.x, cible ? .1 : .16, p.z); anneau.scale.setScalar(cible ? 1.25 : 1); for (let i = 0; i < 9; i++) { M.makeTranslation(p.x, mix(ht, bas, i / 8), p.z); points.setMatrixAt(i, M); } points.instanceMatrix.needsUpdate = true; points.count = ht - bas > .2 ? 9 : 0; }
     if (flotte) { const g = flotte.g, t = flotte.t; g.position.set(TROU.x, -1.1 - flotte.h * .5 * flotte.e + Math.sin(t * 2.6) * .05 + flotte.k * 1.3, TROU.z); g.rotation.set(.28, t * 3.4, 0); g.scale.setScalar(flotte.e); }
-    lueur.intensity = lum * 9 + (flotte ? 3 * flotte.k : 0);
+    lueur.intensity = lum * 9 + (flotte ? 3 * flotte.k : 0); tourbillon.material.color.copy(teinte).multiplyScalar(.3 + .7 * lum);
   }
   function trouveCible() {
     let m = null, d0 = PORTEE; if (!occupe) for (const j of Object.values(J)) if (j.la) { const d = Math.hypot(j.x - p.x, j.z - p.z); if (d < d0) { d0 = d; m = j; } }
@@ -95,7 +99,7 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
   function image(t) {
     if (!marche) return; const reel = (t - tPrec) / 1000, dt = borne(reel || .016, .004, .034); tPrec = t;
     if (reel > .034 && reel < .25) { if (++mou > 45 && lent < 2) { lent++; mou = 0; taille(); } } else if (mou > 0) mou -= .5;
-    pas(dt); if (flotte) flotte.t += dt; tours = tours.filter(f => f(dt)); trouveCible(); place(); boules.vit(dt);
+    pas(dt); if (flotte) { flotte.t += dt; tourbillon.rotation.y += dt * (1.2 + lum * 4); } tours = tours.filter(f => f(dt)); trouveCible(); place(); boules.vit(dt);
     rendu.shadowMap.needsUpdate = true; rendu.render(monde, oeil); surImage && surImage(API);
     const bouge = tours.length || but || flotte || manche.x || manche.z || Math.hypot(v.x, v.z) > .004 || Math.abs(bal.x) + Math.abs(bal.z) + Math.abs(bal.vx) + Math.abs(bal.vz) > .004 || boules.vivant();
     sale = bouge ? 4 : sale - 1; if (sale > 0 && visible) requestAnimationFrame(image); else marche = false;
@@ -137,12 +141,20 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
     },
     // k de 0 à 1 : autant d'ampoules allumées autour du trou
     charge(k) { lum = k; const nb = Math.round(k * 16); ampoules.forEach((a, i) => { if (a) a.traverse(o => { if (o.isMesh) o.material = i < nb ? allumee : eteinte; }); }); reveille(); },
+    couleur(c) { teinte.set(c).getHSL(hsl); teinte.setHSL(hsl.h, Math.max(.8, hsl.s), .56); },
     approche(b, s = .8) { const z0 = zoom, z1 = b ? 1 : 0; return anime(s, k => { zoom = mix(z0, z1, k); }); },
-    async rend(id) { const j = J[id]; flotte = null; if (j) j.g.visible = false; occupe = false; reveille(); if (j) await retombe(j); },
+    async rend(id) { const j = J[id]; flotte = null; teinte.set('#8f55ff'); if (j) j.g.visible = false; occupe = false; reveille(); if (j) await retombe(j); },
     libere() { occupe = false; reveille(); },
     fin() { rendu.dispose(); },
   };
   taille(); place(); rendu.compile(monde, oeil); return API;
+}
+
+// Image du tourbillon : clair au centre, cinq bras en spirale
+function spirale() {
+  const t = document.createElement('canvas'), n = 256, c = t.getContext('2d'); t.width = t.height = n; const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(.3, '#c8c8c8'); g.addColorStop(1, '#6a6a6a'); c.fillStyle = g; c.fillRect(0, 0, n, n);
+  c.translate(n / 2, n / 2); c.lineCap = 'round'; for (let b = 0; b < 5; b++) { let x0 = 0, y0 = 0; for (let i = 0; i <= 40; i++) { const k = i / 40, a = b * Math.PI * .4 + k * 3.4, r = k * n * .56, x = Math.cos(a) * r, y = Math.sin(a) * r; if (i) { c.strokeStyle = 'rgba(255,255,255,' + (.75 - k * .5) + ')'; c.lineWidth = 3 + k * 26; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke(); } x0 = x; y0 = y; } }
+  const m = new THREE.CanvasTexture(t); m.colorSpace = THREE.SRGBColorSpace; return m;
 }
 
 // Matières : les modèles ne portent que des noms et une couleur par sommet

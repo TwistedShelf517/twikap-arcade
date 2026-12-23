@@ -13,3 +13,4 @@ tests/serveur/worker.mjs
 
 # Ancien dossier de construction
 /app/dist/
+__pycache__/

@@ -26,11 +26,11 @@ let G = []; try { const l = JSON.parse(localStorage.getItem('twk_lots')); if (Ar
 L.innerHTML = JEUX.map(j => '<li><button type="button" data-j="' + j.id + '" aria-label="' + j.nom + '" title="' + j.nom + '"><img src="m/' + j.im + '.webp" alt=""></button></li>').join('');
 function vitrine() { [...L.children].forEach((l, i) => l.classList.toggle('ok', G.includes(i))); $('compte').textContent = G.length + ' sur ' + JEUX.length; }
 function dit(t, p) { E.children[0].textContent = t; E.children[1].textContent = p; }
-const accueil = () => G.length === JEUX.length ? dit('Vitrine complète !', 'Tu as attrapé les 14 jeux. Les vrais t’attendent dans l’appli.') : dit('Attrape un jeu', 'Bouge le joystick, puis appuie sur «\u00a0Attraper\u00a0».');
+const accueil = () => G.length === JEUX.length ? dit('Vitrine complète !', 'Tu as attrapé les 14 jeux. Les vrais t’attendent dans l’appli.') : dit('Attrape un jeu', 'Vise avec le joystick, puis appuie.');
 function gagne(j) {
   const neuf = !G.includes(j.n); if (neuf) { G.push(j.n); try { localStorage.setItem('twk_lots', JSON.stringify(G)); } catch (e) { } } vitrine();
   if (!sobre) { L.children[j.n].firstChild.animate([{ transform: 'translateY(-22px) scale(1.7)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,1.5,.4,1)' }); CADRE.classList.add('fete'); setTimeout(() => CADRE.classList.remove('fete'), 1200); }
-  if (neuf && G.length === JEUX.length) accueil(); else dit(j.nom + (neuf ? ' est dans ta vitrine' : ', encore !'), 'Attrape un autre jouet pour essayer un autre jeu.');
+  if (neuf && G.length === JEUX.length) accueil(); else dit(neuf ? 'Gagné !' : 'Encore !', j.nom + (neuf ? ' rejoint ta vitrine.' : ' y était déjà.') + ' Attrape un autre jouet.');
 }
 
 // ---------- volet : une minute de jeu, ou une vidéo ----------
@@ -93,16 +93,16 @@ const volet = (() => {
 async function essaie(id, e) {
   if (enCours || volet.c) return; enCours = true; const j = PAR[id], b = e.currentTarget || e.target, r = b.getBoundingClientRect(); volet.prepare(j); const f = volet.fermeture();
   try { if (window.TWKStats) TWKStats.track('demo', { jeu: j.nom }); } catch (_) { }
-  await volet.ouvre(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2, 20); volet.lance(); await f; enCours = false; gagne(j); 
+  await volet.ouvre(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2, 20); volet.lance(); await f; enCours = false; gagne(j);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b && !e.ctrlKey && !e.metaKey) { e.preventDefault(); touche = true; essaie(b.dataset.j, { currentTarget: b, target: b, clientX: e.clientX, clientY: e.clientY }); } });
 
 // ---------- la partie : attraper, revenir au-dessus du trou, lâcher, charger, jouer ----------
 async function attrape() {
-  if (!S || S.occupe || enCours) return; enCours = true; GO.classList.add('bas'); setTimeout(() => GO.classList.remove('bas'), 160); vibre(14); GO.disabled = true; dit('Et… hop !', 'La pince descend.');
-  const r = await S.attrape(id => { dit(PAR[id].nom + ', attrapé !', 'La pince revient au-dessus du trou.'); vibre([20, 40, 30]); }); if (!r || r.rate) { dit('Raté !', 'Place la pince au-dessus d’un jouet : les points deviennent jaunes.'); GO.disabled = false; enCours = false; return; }
+  if (!S || S.occupe || enCours) return; enCours = true; GO.classList.add('bas'); setTimeout(() => GO.classList.remove('bas'), 160); vibre(14); GO.disabled = true; dit('Et hop !', 'La pince descend.');
+  const r = await S.attrape(id => { dit('Attrapé !', 'La pince ramène ' + PAR[id].nom + ' au-dessus du trou.'); vibre([20, 40, 30]); }); if (!r || r.rate) { dit('Raté !', 'Place la pince sur un jouet : les points deviennent jaunes.'); GO.disabled = false; enCours = false; return; }
   const j = PAR[r.id], c = volet.prepare(j), f = volet.fermeture(); try { if (window.TWKStats) TWKStats.track('demo', { jeu: j.nom }); } catch (_) { }
-  const chute = S.lache(); await attends(sobre ? 0 : 260); S.approche(true, .95); await chute; dit('Chargement de ' + j.nom, 'Les ampoules s’allument autour du trou.');
+  S.couleur(j.fond); const chute = S.lache(); await attends(sobre ? 0 : 260); S.approche(true, .95); await chute; dit('Ça charge !', j.nom + ' arrive quand toutes les ampoules sont allumées.');
   // l'anneau suit le vrai chargement, sans aller plus vite qu'une seconde par tour
   let k = 0, t = performance.now(); await new Promise(ok => { const tour = n => { const dt = Math.min(.1, (n - t) / 1000); t = n; const but = c.pret ? 1 : Math.max(c.v, Math.min(.86, k + .02)); k = Math.min(but, k + dt / (sobre ? .1 : 1.15)); S.charge(k); if (k >= 1 || volet.c !== c) ok(); else requestAnimationFrame(tour); }; requestAnimationFrame(tour); });
   await attends(sobre ? 0 : 160); const v = V.getBoundingClientRect(), p = S.ecran(S.TROU.x, .15, S.TROU.z), q = S.ecran(S.TROU.x + S.TROU.r, .15, S.TROU.z); await volet.ouvre(v.left + p.x, v.top + p.y, Math.max(20, Math.hypot(q.x - p.x, q.y - p.y))); volet.lance(); S.charge(0);
