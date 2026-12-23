@@ -87,7 +87,7 @@ export async function grands({ sobre, leger, secoue, dossier = 'm/' }) {
     if (v.etat === 1) {
       const k = Math.min(1, v.t / (o.petit ? .55 : .95)), e = 1 - (1 - k) ** 3, h1 = o.petit ? .45 : .62; v.h = mix(v.haut + .6, h1 + vol, e); v.a = Math.sin(v.t * 6) * .2 * Math.exp(-v.t * 1.5); p.f = 0; p.y = v.h + j.H + o.prise + LP * o.g; if (k >= 1 && v.t > (o.petit ? .58 : 1.04)) { v.etat = 2; v.vy = 0; p.t = 0; p.v = 0; }
     } else if (v.etat === 2) {
-      v.a *= Math.exp(-dt * 9); if (vol) { v.vy += (-60 * (v.h - vol) - 7 * v.vy) * dt; v.h += v.vy * dt; if (!v.touche1 && v.h < vol) { v.touche1 = true; choc(v, .7); } if (Math.abs(v.h - vol) + Math.abs(v.vy) < .02) { v.h = vol; v.etat = 3; v.saut = 0; } }
+      v.a *= Math.exp(-dt * 9); if (vol) { v.vy += (-60 * (v.h - vol) - 7 * v.vy) * dt; v.h += v.vy * dt; if (!v.touche1 && v.h < vol) { v.touche1 = true; choc(v, .7); } if (Math.abs(v.h - vol) + Math.abs(v.vy) < .02) { v.h = vol; v.etat = 3; v.saut = v.repos = 0; } }
       else { v.vy -= G * dt; v.h += v.vy * dt; if (v.h <= 0) { v.h = 0; const f = -v.vy / 5.4; if (f > .32) { choc(v, Math.min(1.1, f)); v.vy = -v.vy * .26; } else { v.vy = 0; v.etat = 3; v.gaz = .7; v.fete = 1.6; v.vr = v.id === 'voiture' ? .9 : 0; v.repos = 0; } } }
     }
     if (v.etat >= 2 && !(v.id === 'cochon' && v.pc && v.pc.e === 1)) { p.t += dt; p.f = Math.min(1, p.t / .11); if (p.t > .2) { p.v += 22 * dt; p.y += p.v * dt; } if (p.y > v.haut + LP + 1) p.on = false; }
@@ -104,12 +104,12 @@ export async function grands({ sobre, leger, secoue, dossier = 'm/' }) {
     oeil.fov = 2 * Math.atan(v.H / (2 * v.k * DIST)) * 180 / Math.PI; const fy = j.H / 2 + (j.o.vol || 0); oeil.position.set(0, fy + Math.sin(ELEV) * DIST, Math.cos(ELEV) * DIST); oeil.lookAt(0, fy, 0); oeil.aspect = v.W / v.H; oeil.setViewOffset(v.W, v.H, v.W / 2 - v.cx, v.H / 2 - v.cy, v.W, v.H); oeil.updateProjectionMatrix();
     rendu.setViewport(0, 0, v.w, v.hh); rendu.setScissor(0, 0, v.w, v.hh); rendu.setScissorTest(true); rendu.shadowMap.needsUpdate = true; rendu.render(monde, oeil); v.c2.globalCompositeOperation = 'copy'; v.c2.drawImage(gl, 0, gl.height - v.hh, v.w, v.hh, 0, 0, v.w, v.hh);
   }
-  let marche = false, prec = 0, mou = 0;
+  let marche = false, prec = 0, mou = 0, calme = false;
   function image(t) {
-    if (t - prec < 10) return requestAnimationFrame(image); // écran à 120 images par seconde : une sur deux suffit
-    const reel = (t - prec) / 1000, dt = sobre ? 1e-4 : borne(reel, .004, .034); prec = t; let n = 0; if (reel > .036 && reel < .25) { if (++mou > 50 && lent > .5) { lent *= .75; mou = 0; V.forEach(v => { if (v.W) taille(v); }); } } else if (mou > 0) mou -= .5;
+    if (t - prec < (calme ? 30 : 10)) return requestAnimationFrame(image); // écran à 120 images par seconde : une sur deux ; jouet laissé tranquille : 30 par seconde
+    const reel = (t - prec) / 1000, dt = sobre ? 1e-4 : borne(reel, .004, .034); prec = t; let n = 0; if (!calme && reel > .036 && reel < .25) { if (++mou > 50 && lent > .5) { lent *= .75; mou = 0; V.forEach(v => { if (v.W) taille(v); }); } } else if (mou > 0) mou -= .5;
     if (!document.documentElement.classList.contains('fige')) for (const v of V) if (v.vu && v.j && v.etat) { if (avance(v, dt) && !sobre) v.dort = 6; else v.dort--; if (v.dort > 0) { dessine(v); n++; } }
-    if (n || document.documentElement.classList.contains('fige') && V.some(v => v.vu)) requestAnimationFrame(image); else marche = false;
+    calme = !V.some(v => v.vu && v.etat && (v.etat < 3 || v.pris || v.repos < 8)); if (n || document.documentElement.classList.contains('fige') && V.some(v => v.vu)) requestAnimationFrame(image); else marche = false;
   }
   function reveille() { for (const v of V) v.dort = 6; if (!marche) { marche = true; prec = performance.now() - 16; requestAnimationFrame(image); } }
   rendu.setPixelRatio(1);
@@ -125,7 +125,7 @@ export async function grands({ sobre, leger, secoue, dossier = 'm/' }) {
     e.addEventListener('pointermove', q => { if (!d || q.pointerId !== d.id || v.etat < 3) return; const x = q.clientX - d.x; d.x = q.clientX; if (!v.pris && Math.abs(q.clientX - d.x0) > 6) { v.pris = true; try { e.setPointerCapture(d.id); } catch (_) { } } if (v.pris) { v.ry += x / v.pw * 4.6; v.vr = mix(v.vr, x / v.pw * 4.6 * 60, .4); reveille(); } }); for (const n of ['pointerup', 'pointercancel']) e.addEventListener(n, fini);
   }
   function touche(v) { if (v.etat < 3) return; if (v.id === 'voiture') { v.gaz = 1.6; choc(v, .45); } else if (v.id === 'tong') { if (!v.coup) v.coup = .95; } else if (v.id === 'ile') { v.saut = 0; choc(v, .5); } else if (v.id === 'heros') { v.fete = 2.2; choc(v, .6); } else if (v.id === 'cochon') { if (v.pc && v.pc.e === 1) v.lacher = true; else v.vs += 1.2; } reveille(); }
-  { const b = document.getElementById('kofi'), v = V.find(q => q.id === 'cochon'); if (b && v) for (const n of ['pointerenter', 'focus']) b.addEventListener(n, () => { v.lacher = true; reveille(); }); }
+  { const b = document.getElementById('kofi'), v = V.find(q => q.id === 'cochon'); if (b && v) for (const n of ['pointerenter', 'focus']) b.addEventListener(n, () => { v.lacher = true; v.repos = 0; reveille(); }); }
 
   new ResizeObserver(() => { for (const v of V) if (v.W && (v.sec.clientWidth !== v.W || v.vu)) taille(v); reveille(); }).observe(document.documentElement);
   const vue = new IntersectionObserver(l => { for (const o of l) { const v = V.find(q => q.sec === o.target); v.vu = o.isIntersecting; if (v.vu && v.W) taille(v); } reveille(); }); V.forEach(v => vue.observe(v.sec));
