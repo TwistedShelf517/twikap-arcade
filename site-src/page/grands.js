@@ -11,7 +11,7 @@ const FONDS = { rose: ['#ff2eaa', '#7d0050', .5], prune: ['#2b0636', '#0b000f', 
 // ry : angle de départ ; prise : hauteur de la pince au-dessus du sommet ; g : taille de la pince ; m : marge autour du jouet
 const JOUETS = {
   voiture: { f: 'g-voiture', ry: -.68, prise: -.2, g: .66, haut: .62, m: 1 }, tong: { f: 'g-tong', ry: -.12, prise: -.24, g: .78 }, ile: { f: 'g-ile', ry: .35, prise: -.24, g: .74, vol: .34 },
-  heros: { f: 'g-heros', ry: 0, prise: -.24, g: .74 }, cochon: { f: 'g-cochon', ry: .22, prise: -.2, g: .6, boite: 'corps', fente: [.076, .007] },
+  heros: { f: 'g-heros', ry: 0, prise: -.24, g: .74, m: .86 }, cochon: { f: 'g-cochon', ry: .22, prise: -.2, g: .6, boite: 'corps', fente: [.076, .007] },
 };
 
 export async function grands({ sobre, leger, secoue, dossier = 'm/' }) {

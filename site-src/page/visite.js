@@ -15,10 +15,20 @@ export function visite({ PAR, sobre, leger }) {
   function arrive(e) {
     if (e === ici) return; ici = e; const f = ['rose', 'prune', 'jaune'].find(c => e.classList.contains(c)); H.dataset.fond = f; H.dataset.ici = e.id; menu();
     const c = getComputedStyle(H).getPropertyValue('--' + f).trim(); document.querySelector('meta[name=theme-color]').content = c;
-    for (const v of document.querySelectorAll('.vig video')) { const la = e.contains(v); if (la && !sobre) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => { }); } else if (!v.paused) v.pause(); }
+    for (const v of document.querySelectorAll('.vig video')) { const la = e.contains(v); if (la && !sobre && !(navigator.connection || {}).saveData) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => { }); } else if (!v.paused) v.pause(); }
     if (G) G.ici(e); noms.actif(e.id === 'tickets');
   }
   const vue = new IntersectionObserver(l => { for (const o of l) part.set(o.target, o.intersectionRect.height / innerHeight); const [e, p] = [...part].reduce((a, b) => b[1] > a[1] ? b : a); if (p > .5 || !ici) arrive(e); }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }); E.forEach(e => vue.observe(e));
+
+  // ---------- molette et clavier : le mouvement finit toujours sur un écran entier, dans le sens où l'on allait ----------
+  if (fin && !sobre) {
+    let sens = 0, attente = 0; const finit = () => {
+      const s = sens, y = scrollY, h = innerHeight; sens = 0; if (!s || H.classList.contains('fige')) return; const i = E.findLastIndex(e => e.offsetTop <= y + 2), a = E[Math.max(0, i)], d = y - a.offsetTop, reste = a.offsetHeight - h; if (i < 0 || d < 3 || d < reste + 2) return; // partie plus haute que l'écran : on la lit d'abord
+      const but = (s > 0 && d > h * .04) || d > h * .96 ? E[i + 1] : a; if (but) scrollTo({ top: but.offsetTop, behavior: 'smooth' });
+    }, relance = () => { if (sens) { clearTimeout(attente); attente = setTimeout(finit, 130); } };
+    addEventListener('wheel', e => { if (e.ctrlKey || !e.deltaY) return; sens = Math.sign(e.deltaY); relance(); }, { passive: true }); addEventListener('scroll', relance, { passive: true });
+    addEventListener('keydown', e => { const k = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (k && !e.defaultPrevented && !e.target.closest('button,a,input,summary,[tabindex]')) { sens = k; relance(); } });
+  }
 
   // ---------- les onze noms ----------
   const noms = (() => {
