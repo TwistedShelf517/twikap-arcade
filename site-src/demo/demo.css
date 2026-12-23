@@ -31,16 +31,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0e1020;color:#fff;fon
 .side{position:absolute;top:0;left:0;right:0;height:var(--haut,64px);display:flex;align-items:center;justify-content:center;gap:clamp(18px,7vw,52px);font:700 clamp(12px,3vw,17px)/1 Rubik,sans-serif;letter-spacing:.06em;color:#c9d4ee}
 .side>div{display:flex;align-items:center;gap:10px}
 .side canvas{width:calc(var(--haut)*.74);height:calc(var(--haut)*.74);border-radius:10px;border:2px solid #ffffff2b}
+.side>div:has(#md),.side>div:has(#lv){display:none}
 .side b{color:#ffe066;font-size:1.5em}
 .nt{display:grid;place-items:center;min-width:calc(var(--haut)*.66);height:calc(var(--haut)*.66);padding:0 8px;border-radius:12px;font:800 clamp(20px,5vw,30px)/1 Rubik,sans-serif;letter-spacing:0}
 
-/* bouton ajouté par la démo (bombe d'Astro) */
+/* bouton ajouté par la démo (bombe d'Astro, « Annuler » du Lézard et des Fioles) : il arrive quand l'aide est partie */
 .plus{position:absolute;right:clamp(10px,3vw,24px);bottom:clamp(8px,2vw,18px);height:clamp(58px,13vw,84px);padding:0 clamp(18px,5vw,34px);border-radius:999px;border:2px solid #ffd60a;background:#2a2350;color:#ffe066;font:800 clamp(17px,4vw,26px)/1 Rubik,sans-serif;touch-action:none;cursor:pointer;z-index:3}
+.aidee .plus{visibility:hidden}
 .plus:active{transform:scale(.95);background:#453a85}
 
 /* aide du début : une pastille en bas et un doigt qui montre le geste */
 .aide{position:absolute;left:0;right:0;bottom:var(--ab,10px);display:flex;justify-content:center;pointer-events:none;z-index:5;transition:opacity .25s}
-.aide span{max-width:94%;padding:clamp(11px,2.4vw,18px) clamp(18px,4.4vw,32px);border-radius:999px;background:#fff;color:#14162b;font:800 clamp(16px,3.9vw,27px)/1.15 Rubik,sans-serif;text-align:center;text-wrap:balance;box-shadow:0 6px 22px #0008}
+.aide span{max-width:94%;padding:clamp(11px,2.4vw,18px) clamp(15px,4.4vw,32px);border-radius:999px;background:#fff;color:#14162b;font:800 min(clamp(16px,3.9vw,27px),calc(150vw/var(--n)))/1.15 Rubik,sans-serif;white-space:nowrap;box-shadow:0 6px 22px #0008}
 .doigt{position:absolute;left:0;top:0;width:clamp(48px,13vw,86px);height:clamp(48px,13vw,86px);margin:-3px 0 0 calc(clamp(48px,13vw,86px)*-.36);pointer-events:none;z-index:6;will-change:transform;filter:drop-shadow(0 4px 6px #0009);transition:opacity .25s}
 .finie{opacity:0!important}
 /* petit message entre deux parties */

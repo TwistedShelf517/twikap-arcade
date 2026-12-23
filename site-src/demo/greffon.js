@@ -33,7 +33,7 @@ const RETOUCHES = {
     ['if(q.length)d=q.shift();', 'if(q.length)d=q.shift();d=window.__esquive(s,d,f,N);'], // au bord d'un mur, le serpent tourne tout seul
   ],
   space: [['Math.random()<.1)drop(e)', 'Math.random()<.3)drop(e)']], // plus de bonus d'armes
-  race: [['crashT>1300', 'crashT>550'], ['fuel-1/60/26', 'fuel-1/60/60']],
+  race: [['crashT>1300', 'crashT>550'], ['fuel-1/60/26', 'fuel-1/60/60'], ['Math.min(1,X/9000)', 'Math.min(1,X/40000)']],
   plat: [['lives = 3', 'lives = 5']],
   p4: [['win.length && Math.random() < .6', 'win.length && Math.random() < .12'], ['block.length && Math.random() < .35', 'block.length && Math.random() < .2']],
   bblast: [["x.fillText('🏆 ' + _T_('RECORD') + ' ' + fmt(best), CW / 2, 30);", '']],
@@ -63,7 +63,7 @@ function imports(src, code) {
   let r = '';
   for (const m of src.matchAll(/^import (.+?) from '(\.\/(?:games\/[\w.-]+|i18n\.js))';/gm)) {
     const noms = m[1].startsWith('{') ? m[1].replace(/[{}]/g, '').split(',').map(n => n.trim().split(/\s+as\s+/).pop()) : [m[1].replace('* as ', '').trim()];
-    if (noms.some(n => new RegExp('(^|[^\\w$])' + n + '($|[^\\w$])').test(code))) r += `import ${m[1]} from ${JSON.stringify(SRC + m[2].slice(2))};\n`;
+    if (noms.some(n => new RegExp('(^|[^\\w$.\'"])' + n + '($|[^\\w$\'"])').test(code))) r += `import ${m[1]} from ${JSON.stringify(SRC + m[2].slice(2))};\n`;
   }
   return r;
 }

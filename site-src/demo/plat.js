@@ -1,1 +1,11 @@
-export const lance=()=>{throw new Error('à faire')}
+// Aventure en démo : le vrai niveau 4 (sol presque sans trou, briques et pièces dès le départ, puis le château de Lumi), cinq vies, touches sous les pouces ; toucher le décor fait sauter aussi.
+import { ouvre } from './enveloppe.js';
+import { IM } from '../../app/src/games/plat2d.js';
+
+export const lance = c => { localStorage.setItem('arc_platlvl', '4'); return ouvre(c, {
+  id: 'plat', charge: () => import('demo:plat'), pret: () => IM.ok, plein: true, geste: 'saute', vitesse: .9,
+  aideBas: l => Math.max(12, Math.min(24, l * .03)) + Math.max(74, Math.min(124, l * .2)) + 16,
+  aide: 'Avance vers la droite et saute', montre: () => ({ sur: '.tr' }),
+  prepare(o, g) { g.reset(); },
+  fin(t, g) { const bien = t.includes('terminé') || t.includes('sauvée'); return bien ? { mot: 'Niveau réussi !', bien, suite() { g.onBtn('next'); } } : t === 'Game over' ? { mot: 'Aïe ! On repart', suite() { g.onBtn('retry'); } } : null; },
+}); };

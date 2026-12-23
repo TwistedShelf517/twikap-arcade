@@ -12,6 +12,7 @@
 //  score(g), chaque(g, dt)      score envoyé à la page ; à chaque image
 //  geste                        'pointe' (pd/pm/pu du jeu), 'balaie' (4 directions), 'blocs', 'vise' (2048), 'saute'
 //  aide, montre(g)              phrase et geste d'exemple : { de:[x,y], a:[x,y] } en points du jeu, ou { sur: 'sélecteur' }
+//  bouton                       ['ordre', 'Texte'] : un seul bouton en bas à droite
 //  aideBas                      hauteur de la pastille au-dessus du bas
 import VUES from 'demo:vues';
 import { fondPage } from '../../app/src/games/fond.js';
@@ -36,7 +37,7 @@ export async function ouvre({ hote, score, progres, son }, J) {
   };
   function mot(t, bien) { const e = document.createElement('div'); e.className = 'mot' + (bien ? ' bien' : ''); e.textContent = t; hote.append(e); setTimeout(() => e.remove(), 950); }
 
-  const mod = await J.charge(), o = await import('demo:outils'); g = mod.default; progres(.5);
+  const mod = await J.charge(), o = await import('demo:outils'); g = mod.default; window.__jeu = g; progres(.5);
   o.regleSon(!!son); o.ouvre(J.id);
 
   // ---------- taille : le jeu entier, jamais coupé ni déformé, à la finesse de l'écran ----------
@@ -104,8 +105,8 @@ export async function ouvre({ hote, score, progres, son }, J) {
 
   // ---------- aide du début ----------
   let aide = null, doigt = null, ta = 0;
-  if (J.aide) { aide = document.createElement('div'); aide.className = 'aide'; aide.innerHTML = '<span></span>'; aide.firstChild.textContent = J.aide; hote.append(aide); doigt = document.createElement('div'); doigt.className = 'doigt finie'; doigt.innerHTML = DOIGT; hote.append(doigt); }
-  function finAide() { if (!aide) return; for (const e of [aide, doigt]) { e.classList.add('finie'); setTimeout(() => e.remove(), 300); } aide = doigt = null; }
+  if (J.aide) { aide = document.createElement('div'); aide.className = 'aide'; aide.innerHTML = '<span></span>'; aide.firstChild.textContent = J.aide; aide.style.setProperty('--n', J.aide.length); hote.append(aide); hote.classList.add('aidee'); doigt = document.createElement('div'); doigt.className = 'doigt finie'; doigt.innerHTML = DOIGT; hote.append(doigt); }
+  function finAide() { if (!aide) return; hote.classList.remove('aidee'); for (const e of [aide, doigt]) { e.classList.add('finie'); setTimeout(() => e.remove(), 300); } aide = doigt = null; }
   function bougeAide(dt) { // le doigt glisse de « de » vers « a », ou tapote sur place
     if (!aide) return; ta += dt; const m = J.montre && J.montre(g); if (!m) { doigt.classList.add('finie'); return; }
     let p, q; const h = hote.getBoundingClientRect(), r = cv.getBoundingClientRect(), en = ([X, Y]) => [r.left - h.left + X / (cv._lw || bw) * r.width, r.top - h.top + Y / (cv._lh || bh) * r.height];
