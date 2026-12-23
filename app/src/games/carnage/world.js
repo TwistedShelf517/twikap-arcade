@@ -36,21 +36,21 @@ function dimmed(model, k, tint) {
 // neuf : les modèles du décor Blender de cette map sont chargés ; sinon l'ancien décor sert de secours
 export function buildWorld(scene, map, models, seed = 1, neuf = false) {
   const r = rng(seed * 977 + map.id.length * 131);
-  const night = !!map.night, W = map.w;
+  const night = !!map.night, soir = neuf && !!map.lune, W = map.w;
   // ---------- ciel ----------
   scene.background = new THREE.Color(map.sky[1]);
   scene.fog = new THREE.FogExp2(map.fog, map.fogD * .85);
   const sunDir = night ? new THREE.Vector3(.35, .55, -.6).normalize() : new THREE.Vector3(-.62, .42, -.55).normalize();
-  const skyU = { a: { value: new THREE.Color(map.sky[0]) }, b: { value: new THREE.Color(map.sky[1]) }, f: { value: new THREE.Color(map.fog) }, sd: { value: sunDir }, sc: { value: new THREE.Color(map.sun) }, t: { value: 0 }, nt: { value: night ? 1 : 0 } };
+  const skyU = { a: { value: new THREE.Color(map.sky[0]) }, b: { value: new THREE.Color(map.sky[1]) }, f: { value: new THREE.Color(map.fog) }, sd: { value: sunDir }, sc: { value: new THREE.Color(map.sun) }, t: { value: 0 }, nt: { value: night ? 1 : soir ? .72 : 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'uniform vec3 a,b,f,sd,sc;uniform float t,nt;varying vec3 vP;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(hs(i),hs(i+vec2(1.,0.)),q.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),q.x),q.y);}float fbm(vec2 p){float v=0.,w=.5;for(int i=0;i<5;i++){v+=w*vn(p);p=p*2.03+vec2(1.7,9.2);w*=.5;}return v;}' +
       'void main(){vec3 d=normalize(vP);float h=clamp(d.y,0.,1.);vec3 c=mix(b,a,pow(h,.45));float s=max(dot(d,sd),0.);c+=sc*(pow(s,8.)*.35+pow(s,64.)*.6)*(1.-nt*.6);' +
       'if(d.y>0.){vec2 uv=d.xz/(d.y+.15)*1.6+vec2(t*.006,t*.002);float n=fbm(uv);float cov=smoothstep(.42,.78,n)*smoothstep(.0,.22,d.y);float lit=pow(max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(sd.x,0.,sd.z))),0.),2.);vec3 cc=mix(f*.55,mix(b,sc,.5)*1.15,.35+.55*lit)*(1.-nt*.75);c=mix(c,cc,cov*.85);}' +
-      'float disk=smoothstep(.9994,.9998,s);c=mix(c,sc*(nt>.5?1.2:3.5),disk);c=mix(f,c,smoothstep(-.03,.2,d.y));gl_FragColor=vec4(c,1.);}',
+      'float disk=smoothstep(.9994,.9998,s)*(nt>.5&&nt<.9?0.:1.);c=mix(c,sc*(nt>.5?1.2:3.5),disk);c=mix(f,c,smoothstep(-.03,.2,d.y));gl_FragColor=vec4(c,1.);}',
   }));
-  sky.onBeforeRender = () => { skyU.t.value = performance.now() / 1000; };
+  sky.onBeforeRender = (R, S, cam) => { skyU.t.value = performance.now() / 1000; sky.matrixWorld.copyPosition(cam.matrixWorld); }; // le ciel suit la caméra : astre toujours au bon endroit
   sky.renderOrder = -1; scene.add(sky);
   if (night) {
     const g = new THREE.BufferGeometry(), p = [];
@@ -361,5 +361,5 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
     grid7.push({ x: px[i] + tz[i] * off, z: pz[i] - tx[i] * off, h: Math.atan2(tx[i], tz[i]), i });
   }
 
-  return { T, sun, sunDir, hemi, fires, lamps, zSpots, grid7, tumble, night, map, anime };
+  return { T, sun, sunDir, hemi, fires, lamps, zSpots, grid7, tumble, night, soir, map, anime };
 }

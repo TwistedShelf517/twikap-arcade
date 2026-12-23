@@ -1,6 +1,7 @@
 # CARNAGE, map 4 « Banlieue zombie » : pavillons, jardins, aire de jeux et cimetière au crépuscule (mètres, réduits au 1/10 ; façade vers -y)
 lib('trois_fantome.py')
 COUL.update({k: ('mat', c) for k, c in {'va1': '#8fa39b', 'va2': '#80958d', 'va3': '#9db0a7', 'vb1': '#c6b893', 'vb2': '#b5a781', 'vb3': '#d1c5a4', 'vc1': '#b58a80', 'vc2': '#a57a70', 'vc3': '#c29a90', 'vd1': '#776f8c', 'vd2': '#69617d', 'vd3': '#867e9b', 've1': '#4a3f3a', 've2': '#3b322e', 've3': '#594c45', 'to1': '#464c59', 'to2': '#3b414d', 'to3': '#525866', 'tr1': '#74463b', 'tr2': '#653a31', 'tr3': '#825247', 'blc2': '#d6d2c2', 'blc3': '#bdb8a6', 'her1': '#5f7440', 'her2': '#4f6435', 'fv1': '#5c7d3c', 'fv2': '#4a6a33', 'fv3': '#729247', 'fo1': '#c2702b', 'fo2': '#a65722', 'fo3': '#d98f3a', 'sp1': '#3a5a42', 'sp2': '#2f4b38', 'sp3': '#496d50', 'trc': '#5a4433', 'trc2': '#483627', 'pie1': '#8d9189', 'pie2': '#7a7e77', 'pie3': '#a1a59c', 'mou': '#66794a', 'mil': '#6b7350', 'mil2': '#596143', 'jeu1': '#c9463b', 'jeu2': '#3f7fb5', 'jeu3': '#dba838', 'eau': '#5f8f5a', 'eau2': '#3f7d92', 'pots': '#c8742a', 'scb': '#e0a526', 'scb2': '#c08a1a', 'bio': '#e2c62f', 'bal1': '#d9433f', 'bal2': '#3f86c9', 'bal3': '#e3bb3a'}.items()})
+COUL.update({k: ('mat', c) for k, c in {'gz1': '#5d7440', 'gz2': '#526939', 'dal1': '#8c8a80', 'dal2': '#7e7c73', 'dal3': '#99978c', 'gou2': '#3f4144'}.items()})
 COUL.update({'fj': ('lum', '#ffd27a'), 'fj2': ('lum', '#ffb347'), 'ftv': ('lum', '#7fb4ff'), 'fvt': ('lum', '#a7f07a'), 'cit': ('lum', '#ffb02e'), 'lmb': ('lum', '#ffe9b8')})
 def bardeaux(no, W, D, H, m, R, x0=0, y0=0, z0=0, hb=.55, brulee=0.): # murs à lames horizontales, quelques lames manquantes
     if BAS[0]: B((W, D, H), (x0, y0, z0+H/2), m+'1', no=no); return
@@ -84,6 +85,17 @@ def jardins():
     no = 'ballons'; [(bl(.030, s3((x, y, z)), c, (.88, .88, 1.05), 9, 7, no=no), Tu([(x, y, z-.3), (x*.4, y*.4, z*.45), (0, 0, 0)], .012, 'blc3', 3, no, bouts=False)) for x, y, z, c in ((0, 0, 2.5, 'bal1'), (.45, .1, 2.2, 'bal2'), (-.4, .15, 2.1, 'bal3'))]
     no = 'buscol' # car scolaire en travers
     B((2.5, 7.6, 2.4), (0, .6, 1.85), 'scb', no=no, b=.16); B((2.2, 1.9, 1.2), (0, -4.0, 1.25), 'scb', no=no, b=.12); B((2.54, 7.7, .14), (0, .6, 1.5), 'gou', no=no); B((2.54, 7.7, .14), (0, .6, 1.05), 'gou', no=no); B((2.3, 7.2, .2), (0, .6, 3.08), 'blc2', no=no, b=.06); [B((.08, .95, .85), (s*1.26, -2.2+i*1.12, 2.3), R.choice(('vis', 'trou', 'vis')), no=no) for s in (-1, 1) for i in range(6)]; B((2.0, .08, 1.0), (0, -3.24, 2.35), 'vis', no=no); [L([(0, -.14), (.46, -.14), (.48, .14), (0, .14)], 'pneu', (s*1.1, y, .48), 'x', 10, no) for s in (-1, 1) for y in (-3.8, 2.6)]; [bl(.018, s3((s*.75, -4.96, 1.25)), 'blc2', (1, .5, 1), 7, 5, no=no) for s in (-1, 1)]; B((2.4, .2, .4), (0, -5.0, .6), 'gou', no=no); L([(0, 0), (.30, 0), (.30, .05), (0, .05)], 'jeu1', (-1.45, -2.2, 1.75), 'x', 8, no); [B((.3, .3, .2), (s*.8, -3.0, 3.2), 'jeu1', no=no) for s in (-1, 1)]
+    # sols : pelouse à bandes, allée de dalles, parking ; bosquet pour le lointain
+    def nappe(no, L_, cols): # rectangles posés à plat, une couleur chacun
+        bm = bmesh.new(); noms = []
+        for (x0, y0, x1, y1, z, c) in L_:
+            if c not in noms: noms.append(c)
+            f = bm.faces.new([bm.verts.new((x*S_, y*S_, z*S_)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]); f.material_index = noms.index(c)
+        _garde(bm, noms, no, 'p', 0)
+    nappe('pelou', [(-11+i*2.2, -9, -8.8+i*2.2, 12, 0, 'gz1' if i % 2 else 'gz2') for i in range(10)], None)
+    nappe('allee', [(-1.6+(i % 2)*.05, -7+i*1.75, 1.6, -5.3+i*1.75, 0, R.choice(('dal1', 'dal2', 'dal3'))) for i in range(8)], None)
+    nappe('parking', [(-9, -6, 9, 5.5, 0, 'gou2')]+[(-7.6+i*3, -5.6, -7.45+i*3, -.5, .02, 'blc3') for i in range(6)]+[(-7.6, -.5, 7.55, -.35, .02, 'blc3')], None)
+    no = 'bosq'; [bl(r*S_, s3(c), q, (1, 1, .9), 7, 4, no=no, rot=(0, 0, r)) for r, c, q in ((2.3, (0, 0, 3.6), 'fv2'), (1.9, (2.8, .6, 3.0), 'fv1'), (2.0, (-2.6, .9, 3.2), 'sp3'), (1.6, (.8, -2.0, 2.7), 'fv2'))]; [Tu([(x, y, -.2), (x, y, 2.4)], .28, 'trc2', 5, no, bouts=False) for x, y in ((0, 0), (2.8, .6), (-2.6, .9), (.8, -2.0))]
     no = 'colline'; bl(9., (0, 0, -3.), 'sp2', (1.5, .7, .55), 14, 6, no=no, demi=False); no = 'chateau_b'; [Tu([(cos(a)*3.4, sin(a)*3.4, 0), (cos(a)*2.4, sin(a)*2.4, 20)], .25, 'fr2', 5, no) for a in [i*pi/3 for i in range(6)]]; Tu([(0, 0, 0), (0, 0, 20)], .5, 'fr2', 7, no); L([(0, 19), (2.4, 19.6), (4.2, 22), (4.4, 24.5), (3.4, 26.8), (0, 28.2)], 'va1', seg=14, no=no, cols=['va2', 'va2', 'vc1', 'va1', 'va3']); B((.4, .4, .4), (0, 0, 28.4), 'rouf', no=no)
     return ()
 def pav2():

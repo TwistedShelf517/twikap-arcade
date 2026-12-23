@@ -65,7 +65,7 @@ export const MAPS = [
   {
     id: 'banlieue', name: _T_('Banlieue zombie'), desc: _T_('Pavillons envahis, les zombies traversent'), mult: 1.45,
     pts: [[0, 0], [90, -40], [190, -20], [230, 70], [170, 120], [220, 200], [130, 260], [30, 210], [-30, 270], [-130, 230], [-120, 130], [-170, 60], [-90, -20]],
-    w: 16, sky: ['#14223c', '#93b277'], fog: '#6d8a72', fogD: .0056, sun: '#e4f5d2', sunI: 1.5, hemi: ['#b4d2c6', '#3c4a30'], ground: '#4c5c36', bord: '#46502f', lune: true, sol: { flaques: 5, voile: '66,78,44', force: .3 },
+    w: 16, sky: ['#1b1250', '#86b05c'], fog: '#4f7058', fogD: .0052, sun: '#dff5cc', sunI: 1.25, hemi: ['#93b9b6', '#323f2b'], ground: '#465833', bord: '#414c2c', lune: true, sol: { flaques: 5, voile: '66,78,44', force: .3 },
     style: 'suburb', fires: 8, ruin: .45, towers: 0, zombies: 26, mist: true,
   },
   {

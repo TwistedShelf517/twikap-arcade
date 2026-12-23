@@ -71,7 +71,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     m.traverse(o => { if (o.isMesh && proc) { const mt = o.material.userData || {}; if (mt.tail) o.material = tailM; else if (tint && mt.paint && !['taxi', 'police', 'ambulance', 'garbage-truck', 'firetruck', 'delivery'].includes(p.stats.model)) { if (!tintM.has(o.material)) { const c = o.material.clone(); c.color.set(tint); tintM.set(o.material, c); } o.material = tintM.get(o.material); } } });
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.material.userData && o.material.userData.keep) return; if (!shiny.has(o.material)) { const s0 = o.material, sm = new THREE.MeshPhysicalMaterial({ map: s0.map, color: s0.color, metalness: .3, roughness: .32, clearcoat: .9, clearcoatRoughness: .12, envMapIntensity: 1.25 }); shiny.set(s0, sm); } o.material = shiny.get(o.material); } });
     const hp = proc ? src.userData.head.map(v => v * 1.8) : [.7, .9, 2.45];
-    for (const sx of [-1, 1]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(p.local ? .9 : world.night ? 2.6 : 1.2); gl.position.set(sx * hp[0], hp[1], hp[2]); g.add(gl); }
+    for (const sx of [-1, 1]) { const gl = new THREE.Sprite(glowMat); gl.scale.setScalar(p.local ? .9 : world.night || world.soir ? 2.6 : 1.2); gl.position.set(sx * hp[0], hp[1], hp[2]); g.add(gl); }
     const wheels = {}; m.traverse(o => { if (o.name && o.name.startsWith('wheel')) wheels[o.name.replace('wheel-', '')] = o; if (o.name === 'body') g.userData.body = o; });
     // ombre douce sous la voiture
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.2), blobMat);
@@ -79,7 +79,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     // phares
     if (world.night && p.local) { const sl = new THREE.SpotLight(0xfff2cc, 60, 70, .55, .6, 1.2); sl.position.set(0, 1.4, 1.5); sl.target.position.set(0, 0, 25); g.add(sl, sl.target); }
     let tail = { material: tailM };
-    if (!proc) { const hl = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .05), new THREE.MeshBasicMaterial({ color: world.night ? 0xfff6d0 : 0xd8d2c0 })); hl.position.set(0, .9, 2.3); g.add(hl);
+    if (!proc) { const hl = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .05), new THREE.MeshBasicMaterial({ color: world.night || world.soir ? 0xfff6d0 : 0xd8d2c0 })); hl.position.set(0, .9, 2.3); g.add(hl);
       tail = new THREE.Mesh(new THREE.BoxGeometry(1.9, .16, .05), new THREE.MeshBasicMaterial({ color: 0x550000 })); tail.position.set(0, 1, -2.3); g.add(tail); }
     // nom au-dessus des adversaires
     let tag = null;

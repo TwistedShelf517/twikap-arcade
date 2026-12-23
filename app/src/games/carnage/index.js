@@ -208,7 +208,7 @@ export function launch(ctx = {}) {
     disposeScene();
     scene = new THREE.Scene(); fx = makeFX(scene);
     world = buildWorld(scene, map, models, mi + 1, neuf);
-    { const pm = new THREE.PMREMGenerator(renderer); refl = pm.fromScene(new RoomEnvironment(), .04); scene.environment = refl.texture; scene.environmentIntensity = map.night ? .25 : .6; pm.dispose(); }
+    { const pm = new THREE.PMREMGenerator(renderer); refl = pm.fromScene(new RoomEnvironment(), .04); scene.environment = refl.texture; scene.environmentIntensity = map.night ? .25 : neuf && map.lune ? .42 : .6; pm.dispose(); }
     if (!map.night && !(neuf && map.lune) && save.gfx !== 'fluide') { const fl = new Lensflare(), ft = flareTex(); fl.addElement(new LensflareElement(ft, 420, 0, new THREE.Color(map.sun))); fl.addElement(new LensflareElement(ft, 60, .6)); fl.addElement(new LensflareElement(ft, 90, .75)); fl.addElement(new LensflareElement(ft, 40, 1)); const L = new THREE.PointLight(0xffffff, 0); L.add(fl); L.position.copy(world.sunDir).multiplyScalar(1000); scene.add(L); }
     { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = '90%'; }
     // participants : moi + 6 IA
@@ -239,7 +239,7 @@ export function launch(ctx = {}) {
       onFinish: () => {},
     } });
     // post-traitement : halo lumineux sur les feux et explosions
-    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(VW, VH, { type: THREE.HalfFloatType, samples: 4 })); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night ? .5 : .32, .4, map.night ? .86 : .93)); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GRADE); composer.addPass(gradePass); }
+    if (save.gfx !== 'fluide') { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(VW, VH, { type: THREE.HalfFloatType, samples: 4 })); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(VW, VH); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(VW / 2, VH / 2), map.night || map.lune ? .5 : .32, .4, map.night || map.lune ? .86 : .93)); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GRADE); composer.addPass(gradePass); }
     // pré-compile les shaders pendant le chargement
     renderer.compile(scene, camera);
     raceUI(); mode = 'race';
