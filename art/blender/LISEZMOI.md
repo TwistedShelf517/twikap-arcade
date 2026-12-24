@@ -21,3 +21,6 @@ Rendus sans fenêtre avec le module Python `bpy` (Blender 5.0) : `rendu.sh <doss
 - Dans le jeu : `carnage/decor3d.js` (moteur commun : pose, rangées, clignotants, voiles de feu et de vapeur, lune, halos) et `carnage/maps3d.js` (une recette par map).
 - `planche.py`, `icone.py` : photos d'une pièce dans le moteur du jeu. Banc d'essai : `scripts/ui-preview/banc.config.js`, page `/banc.html?jeu=tong|carnage`.
 - Mesures : `tests/tong/` (parties simulées), `tests/carnage/` (`cpu.py` appels de dessin, `fps.py` temps d'une image, `oeil.py` et `jeu.py` photos, `bugs.py` preuves des bugs, `courses.py` IA, `fuite5.py` mémoire).
+
+## Lieux de Noël du site
+`python3 decors_site.py <partie> <dossier> 1400 36` : un lieu 3D par partie (carnage, twikapmaster, tongkitong, tickets, amis, don, installer, faq), 4 à 5 minutes chacun sans carte graphique, à enregistrer en WebP dans `site/noel/`. `python3 decors_site.py cadeaux <dossier>` : les paquets de la machine à pince (`site/m/cadeaux.glb`).

@@ -22,7 +22,7 @@ export async function grands({ sobre, leger, secoue, dossier = 'm/' }) {
   gl.addEventListener('webglcontextrestored', () => setTimeout(() => { ambiance(); reveille(); }));
   const soleil = new THREE.DirectionalLight('#fff4e0', 2.5), ciel = new THREE.HemisphereLight('#fff2fb', '#ff2eaa', 1), dos = new THREE.DirectionalLight('#ffffff', 1.3); soleil.position.set(-3.4, 8, 5.6); dos.position.set(5, 3.4, -6); soleil.castShadow = true;
   { const o = soleil.shadow; o.mapSize.set(leger ? 512 : 1024, leger ? 512 : 1024); Object.assign(o.camera, { left: -2.7, right: 2.7, top: 3, bottom: -2.4, near: 1, far: 18 }); o.bias = -.0005; o.normalBias = .02; o.radius = 6; }
-  const sol = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .5 })); sol.receiveShadow = true; monde.add(soleil, soleil.target, ciel, dos, sol);
+  const sol = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .5 })); sol.receiveShadow = true; sol.visible = document.documentElement.dataset.fete !== 'noel'; monde.add(soleil, soleil.target, ciel, dos, sol); // à Noël, un vrai lieu est derrière : pas d'ombre en l'air
   const oeil = new THREE.PerspectiveCamera(20, 1, 1, 60), MAT = matieres(), lit = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), F = {}, fichier = n => F[n] || (F[n] = lit.loadAsync(dossier + n + '.glb').then(g => { habille(g.scene, MAT); g.scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g.scene; }));
 
   // ---------- la pince ----------

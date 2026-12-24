@@ -23,6 +23,9 @@ const V = $('vitre'), E = $('ecran'), L = $('lots'), CADRE = $('cadre'), NOM = $
 let S = null, touche = false, enCours = false;
 const vibre = m => { if (touche && navigator.vibrate) navigator.vibrate(m); };
 
+// ---------- Noël : le lieu 3D d'une partie est demandé un écran et demi avant d'y arriver ----------
+if (document.documentElement.dataset.fete === 'noel') { const o = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('lieu'); o.unobserve(e.target); } }), { rootMargin: '150% 0px' }); document.querySelectorAll('section.ecran').forEach(s => o.observe(s)); }
+
 // ---------- vitrine : jeux déjà attrapés, gardés sur cet appareil ----------
 let G = []; try { const l = JSON.parse(localStorage.getItem('twk_lots')); if (Array.isArray(l)) G = [...new Set(l)].filter(i => JEUX[i]); } catch (e) { }
 L.innerHTML = JEUX.map(j => '<li><button type="button" data-j="' + j.id + '" aria-label="' + j.nom + '" title="' + j.nom + '"><img src="m/' + j.im + '.webp" alt=""></button></li>').join('');
