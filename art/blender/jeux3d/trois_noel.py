@@ -61,6 +61,9 @@ def noel():
     for no, c1, c2 in (('n_suce1', 'rosn', 'blcn'), ('n_suce2', 'l_b', 'blcn')):
         Tu([(0, 0, 0), (0, 0, 2.3)], .08, 'blcn', 6, no); n = 10
         for i in range(n): a0, a1 = 2*pi*i/n, 2*pi*(i+1)/n; Po([(0, 0), (.85*cos(a0), .85*sin(a0)), (.85*cos((a0+a1)/2), .85*sin((a0+a1)/2)), (.85*cos(a1), .85*sin(a1))], .26, (c1 if c1[0] != 'l' else 'blun') if i % 2 else c2, (0, .13, 2.95), (pi/2, 0, 0), no)
+    # boules de Noël géantes qui roulent (Tongkitong) : rayon 0,56
+    for no, c1, c2, c3 in (('n_boule1', 'rgn', 'blcn', 'orn'), ('n_boule2', 'blun', 'orn', 'blcn')):
+        R_ = .56; A_ = [(-pi/2+pi*i/12) for i in range(13)]; L([(max(0, R_*cos(a)), R_*sin(a)) for a in A_], c1, seg=14, no=no, cols=[c1, c1, c1, c3, c2, c2, c2, c2, c3, c1, c1, c1], lisse=80); L([(.17, .50), (.17, .66), (.12, .70), (0, .70)], 'orn', seg=9, no=no); [Bo(.055, (R_*1.01*cos(2*pi*i/8), R_*1.01*sin(2*pi*i/8), 0), c1, seg=6, an=4, no=no) for i in range(8)]
     bonnet('n_bonnet'); bois('n_bois'); Bo(.5, (0, 0, 0), 'l_n', seg=9, an=6, no='n_nez')
     # traîneau du Père Noël tiré par trois rennes
     no = 'n_traineau'; [Tu([(q*.62, 1.5, .10), (q*.62, -1.2, .10), (q*.62, -1.75, .34), (q*.62, -1.70, .74), (q*.62, -1.45, .80)], .06, 'orn', 5, no) for q in (-1, 1)]; [Tu([(q*.62, y, .10), (q*.55, y, .62)], .05, 'orn', 5, no) for q in (-1, 1) for y in (-.7, .9)]

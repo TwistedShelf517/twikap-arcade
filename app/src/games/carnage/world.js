@@ -348,6 +348,6 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
     grid7.push({ x: px[i] + tz[i] * off, z: pz[i] - tx[i] * off, h: Math.atan2(tx[i], tz[i]), i });
   }
 
-  if (NOEL) { enneige(scene, .92, [routeM]); tombe(scene); }
+  if (NOEL) { enneige(scene, .92, { sauf: [routeM] }); tombe(scene); }
   return { T, sun, sunDir, hemi, fires, lamps, zSpots, grid7, tumble, night, soir, map, anime };
 }
