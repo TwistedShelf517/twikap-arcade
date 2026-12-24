@@ -45,7 +45,10 @@ function gagne(j) {
   if (neuf && G.length === JEUX.length) accueil(); else dit(neuf ? 'Gagné !' : 'Encore !', j.nom + (neuf ? ' rejoint ta vitrine.' : ' y était déjà.') + ' Attrape un autre jouet.');
 }
 
-// ---------- volet : une minute de jeu, ou une vidéo ----------
+// ---------- volet : le jeu, ou une vidéo ----------
+// 5 minutes sans compte en tout par visiteur, partagées avec l'appli ouverte dans le navigateur (main.js, « twk_essai », en secondes)
+const ESSAI = 300, SUITE = 'La suite est gratuite aussi, avec un compte.'; let essai = 0; try { essai = +localStorage.getItem('twk_essai') || 0; } catch (_) { }
+const reste = () => Math.max(0, ESSAI - essai), mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
 const ICI = location.origin === 'null' ? '*' : location.origin;
 const volet = (() => {
   const D = $('volet'), zone = $('vzone'), fin = $('vfin'), rond = $('vrond'), sec = $('vsec'), sc = $('vscore'), bs = $('vson'); let c = null;
@@ -55,7 +58,7 @@ const volet = (() => {
     if (m.twk === 'progres') { c.v = Math.max(c.v, Math.min(.95, +m.v || 0)); if (!c.pret) arme(20000); } else if (m.twk === 'pret') pret(); else if (m.twk === 'score') { c.score = +m.v || 0; affiche(); } else if (m.twk === 'erreur') secours();
   });
   const TX = { pts: n => n + (n > 1 ? ' points' : ' point'), fio: n => n + (n > 1 ? ' fioles triées' : ' fiole triée'), mou: n => n + (n > 1 ? ' mouches' : ' mouche'), fle: n => n + (n > 1 ? ' flèches libérées' : ' flèche libérée'), m: n => n + ' m', vic: n => n + (n > 1 ? ' victoires' : ' victoire') };
-  const ouvert = () => D.classList.contains('ouvert'), reste = [...document.body.children].filter(e => e !== D && !/^(SCRIPT|STYLE)$/.test(e.tagName));
+  const ouvert = () => D.classList.contains('ouvert'), autour = [...document.body.children].filter(e => e !== D && !/^(SCRIPT|STYLE)$/.test(e.tagName));
   const affiche = () => { sc.textContent = c.score > 0 && c.j.u ? TX[c.j.u](c.score) : ''; };
   const arme = ms => { const moi = c; clearTimeout(moi.garde); moi.garde = setTimeout(() => { if (c === moi) secours(); }, ms); };
   function pret(moi = c) { if (!moi || moi !== c || c.pret) return; c.pret = true; c.v = 1; clearTimeout(c.garde); try { c.f.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); }); } catch (_) { } c.okPret(); }
@@ -66,32 +69,32 @@ const volet = (() => {
     v.addEventListener('canplay', () => pret(moi), { once: true }); v.addEventListener('error', () => { if (c === moi && !c.pret) { c.panne = true; pret(); } }); zone.prepend(v); c.vid = v; v.load(); arme(9000);
   }
   function prepare(j) {
-    c = { j, type: j.type, v: 0, score: 0, t: 60 }; c.quandPret = new Promise(r => { c.okPret = r; }); zone.querySelectorAll('iframe,video').forEach(e => e.remove());
-    D.style.setProperty('--fond', j.fond); $('vnom').textContent = j.nom; $('vim').src = 'm/' + j.im + '.webp'; $('vjouet').src = 'm/' + j.im + '.webp'; fin.hidden = true; bs.setAttribute('aria-pressed', 'false'); sc.textContent = ''; sec.textContent = 60; rond.style.setProperty('--k', 1); rond.classList.remove('vite'); D.classList.remove('pret', 'film'); D.classList.add('charge'); bulbes(0);
-    if (j.type === 'v') film(); else { arme(20000); const moi = c, f = document.createElement('iframe'); f.addEventListener('load', () => setTimeout(() => { if (c === moi && !moi.v) secours(); }, 5000)); // page absente : aucun message reçu
+    c = { j, type: j.type, v: 0, score: 0 }; c.quandPret = new Promise(r => { c.okPret = r; }); zone.querySelectorAll('iframe,video').forEach(e => e.remove());
+    D.style.setProperty('--fond', j.fond); $('vnom').textContent = j.nom; $('vim').src = 'm/' + j.im + '.webp'; $('vjouet').src = 'm/' + j.im + '.webp'; fin.hidden = true; bs.setAttribute('aria-pressed', 'false'); sc.textContent = ''; sec.textContent = mmss(reste()); rond.style.setProperty('--k', reste() / ESSAI); rond.classList.remove('vite'); D.classList.remove('pret', 'film'); D.classList.add('charge'); bulbes(0);
+    if (j.type === 'v') film(); else if (!reste()) pret(); else { arme(20000); const moi = c, f = document.createElement('iframe'); f.addEventListener('load', () => setTimeout(() => { if (c === moi && !moi.v) secours(); }, 5000)); // page absente : aucun message reçu
       f.title = 'Démo de ' + j.nom; f.allow = 'autoplay'; f.src = 'demo/index.html?jeu=' + j.id; zone.prepend(f); c.f = f; }
     return c;
   }
   const bulbes = k => { const n = Math.round(k * 16); [...$('vload').querySelectorAll('i')].forEach((b, i) => b.classList.toggle('on', i < n)); };
   function minuteur() {
-    c.tour = setInterval(() => { if (!c || document.hidden || c.fini) return; c.t -= .25; const s = Math.max(0, Math.ceil(c.t)); sec.textContent = s; rond.style.setProperty('--k', c.t / 60); rond.classList.toggle('vite', s <= 10); if (c.t <= 0) termine(); }, 250);
+    c.tour = setInterval(() => { if (!c || document.hidden || c.fini) return; essai++; try { localStorage.setItem('twk_essai', essai); } catch (_) { } const s = reste(); sec.textContent = mmss(s); rond.style.setProperty('--k', s / ESSAI); rond.classList.toggle('vite', s <= 10); if (!s) termine(); }, 1000);
   }
   function termine() {
-    if (c.fini) return; c.fini = true; dis({ twk: 'pause', v: true }); $('vtitre').textContent = c.panne ? 'Démo indisponible ici' : c.type === 'v' ? c.j.nom + ', c’est ça !' : 'La minute est finie !';
-    $('vtexte').textContent = c.panne ? 'Joue directement à ' + c.j.nom + ' dans ton navigateur.' : c.score > 0 && c.j.u ? 'Ton score : ' + TX[c.j.u](c.score) + '. La suite est dans l’appli, gratuite.' : 'La suite est dans l’appli, gratuite.'; $('vrejoue').hidden = c.type === 'v'; fin.hidden = false; if (!sobre) fin.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1)' }); $('vplus').focus({ preventScroll: true });
+    if (c.fini) return; c.fini = true; dis({ twk: 'pause', v: true }); $('vtitre').textContent = c.panne ? 'Démo indisponible ici' : c.type === 'v' ? c.j.nom + ', c’est ça !' : 'Tes 5 minutes sont finies !';
+    $('vtexte').textContent = c.panne ? 'Joue directement à ' + c.j.nom + ' dans ton navigateur.' : c.score > 0 && c.j.u ? 'Ton score : ' + TX[c.j.u](c.score) + '. ' + SUITE : SUITE; $('vrejoue').hidden = c.type === 'v' || !reste(); fin.hidden = false; if (!sobre) fin.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1)' }); $('vplus').focus({ preventScroll: true });
   }
   // ouvre le volet en cercle, à partir d'un point de l'écran
   async function ouvre(x, y, r) {
-    c.x = x; c.y = y; c.r = r; if (c.pret) D.classList.add('pret'); D.classList.toggle('film', c.type === 'v'); c.avant = document.activeElement; D.classList.add('ouvert'); D.removeAttribute('inert'); reste.forEach(e => { e.inert = true; }); try { history.pushState({ demo: c.j.id }, ''); } catch (_) { } document.documentElement.classList.add('fige'); $('vx').focus({ preventScroll: true });
+    c.x = x; c.y = y; c.r = r; if (c.pret) D.classList.add('pret'); D.classList.toggle('film', c.type === 'v'); c.avant = document.activeElement; D.classList.add('ouvert'); D.removeAttribute('inert'); autour.forEach(e => { e.inert = true; }); try { history.pushState({ demo: c.j.id }, ''); } catch (_) { } document.documentElement.classList.add('fige'); $('vx').focus({ preventScroll: true });
     if (!sobre) await D.animate([{ clipPath: 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)' }, { clipPath: 'circle(' + Math.hypot(innerWidth, innerHeight) + 'px at ' + x + 'px ' + y + 'px)' }], { duration: 620, easing: 'cubic-bezier(.45,0,.25,1)' }).finished;
   }
   async function lance() {
     const moi = c; if (!moi) return; moi.compteur = setInterval(() => bulbes(moi.montre = Math.max(moi.montre || 0, moi.v || Math.min(.8, (moi.montre || 0) + .03))), 90); await moi.quandPret; clearInterval(moi.compteur); if (c !== moi) return; bulbes(1); D.classList.add('pret');
-    D.classList.toggle('film', moi.type === 'v'); if (moi.panne) return termine(); if (moi.type === 'v') { moi.vid.play().catch(() => { }); moi.fv = setTimeout(() => { if (c === moi) termine(); }, 15500); } else { sec.textContent = 60; dis({ twk: 'go' }); if (moi.f) moi.f.focus({ preventScroll: true }); minuteur(); }
+    D.classList.toggle('film', moi.type === 'v'); if (moi.panne || (moi.type !== 'v' && !reste())) return termine(); if (moi.type === 'v') { moi.vid.play().catch(() => { }); moi.fv = setTimeout(() => { if (c === moi) termine(); }, 15500); } else { dis({ twk: 'go' }); if (moi.f) moi.f.focus({ preventScroll: true }); minuteur(); }
   }
   async function ferme(retour) {
     if (!c) return; const k = c; c = null; clearInterval(k.tour); clearInterval(k.compteur); clearTimeout(k.garde); clearTimeout(k.fv); if (k.f && k.f.contentWindow) k.f.contentWindow.postMessage({ twk: 'stop' }, ICI); if (k.vid) k.vid.pause();
-    if (ouvert()) { if (!sobre) await D.animate([{ clipPath: 'circle(' + Math.hypot(innerWidth, innerHeight) + 'px at ' + k.x + 'px ' + k.y + 'px)' }, { clipPath: 'circle(' + k.r + 'px at ' + k.x + 'px ' + k.y + 'px)' }], { duration: 420, easing: 'cubic-bezier(.5,0,.4,1)' }).finished; D.classList.remove('ouvert'); D.setAttribute('inert', ''); reste.forEach(e => { e.inert = false; }); if (k.avant && k.avant.focus) k.avant.focus({ preventScroll: true }); if (!retour && history.state && history.state.demo) history.back(); }
+    if (ouvert()) { if (!sobre) await D.animate([{ clipPath: 'circle(' + Math.hypot(innerWidth, innerHeight) + 'px at ' + k.x + 'px ' + k.y + 'px)' }, { clipPath: 'circle(' + k.r + 'px at ' + k.x + 'px ' + k.y + 'px)' }], { duration: 420, easing: 'cubic-bezier(.5,0,.4,1)' }).finished; D.classList.remove('ouvert'); D.setAttribute('inert', ''); autour.forEach(e => { e.inert = false; }); if (k.avant && k.avant.focus) k.avant.focus({ preventScroll: true }); if (!retour && history.state && history.state.demo) history.back(); }
     D.classList.remove('charge', 'pret'); document.documentElement.classList.remove('fige'); zone.querySelectorAll('iframe,video').forEach(e => e.remove()); k.okFerme && k.okFerme();
   }
   addEventListener('popstate', () => { if (c && ouvert()) ferme(true); }); addEventListener('keydown', e => { if (e.key === 'Escape' && c && ouvert()) ferme(); });
