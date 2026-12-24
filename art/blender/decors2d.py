@@ -54,10 +54,9 @@ def bordure(nom, sortie, larg, q=84, lueur=1): # guirlande ou couronne : on ajou
     p = np.asarray(Image.open(f'{SRC}/{TH}_{nom}.png').convert('RGBA'), np.float32) / 255; c, a = p[..., :3] * p[..., 3:], p[..., 3:]; k = (np.clip((c[..., 0] - .93) / .07, 0, 1) * np.clip((c[..., 1] - .60) / .1, 0, 1) * np.clip((.80 - c[..., 2]) / .1, 0, 1))[..., None]
     g = (flou(k, 4) * 1.2 + flou(k, 11) * 2.0)[..., :1] * lueur; hal = np.clip(g, 0, 1) * rgb('#ffb347'); c = c + hal * (1 - .35 * k); a = np.clip(a + g * .75 * (1 - a), 0, 1); im = np.concatenate([np.clip(c, 0, 1) / np.maximum(a, 1e-3), a], -1)
     f = Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA'); f = f.resize((larg, round(f.height * larg / f.width)), Image.LANCZOS) if larg != f.width else f; f.save(f'{OUT}/{sortie}.webp', quality=q, method=6, alpha_quality=90)
-def flocons(n, r0, r1, a0, a1, nom, t=384): # tuile qui se répète, pour faire tomber une vraie neige fine
+def flocons(n, r0, r1, a0, a1, nom, t=384): # une grappe de neige fine (les flocons ne touchent pas les bords : l'image se déplace seule)
     m = np.zeros((t, t), np.float32); r = np.random.default_rng(int(r1 * 10))
-    for _ in range(n):
-        x, y, q, k = r.random() * t, r.random() * t, r0 + (r1 - r0) * r.random() ** 2, a0 + (a1 - a0) * r.random(); Y, X = np.mgrid[0:t, 0:t]; dx = np.minimum(np.abs(X - x), t - np.abs(X - x)); dy = np.minimum(np.abs(Y - y), t - np.abs(Y - y)); m = np.maximum(m, k * np.clip(1.25 - np.hypot(dx, dy) / q, 0, 1))
+    for _ in range(n): q, k = r0 + (r1 - r0) * r.random() ** 2, a0 + (a1 - a0) * r.random(); x, y = q * 2 + r.random() * (t - 4 * q), q * 2 + r.random() * (t - 4 * q); Y, X = np.mgrid[0:t, 0:t]; m = np.maximum(m, k * np.clip(1.25 - np.hypot(X - x, Y - y) / q, 0, 1))
     png(np.concatenate([np.ones((t, t, 3), np.float32), m[..., None]], -1), nom, 80)
 
 # ---------- dessins aux bords lissés (cairo) ----------
@@ -98,17 +97,15 @@ def f_cristal(a=1):
 def f_rond(h, a=1):
     def f(c): g = cairo.RadialGradient(0, 0, 0, 0, 0, 1); q = tuple(map(float, rgb(h))); g.add_color_stop_rgba(0, 1, 1, 1, a); g.add_color_stop_rgba(.28, *q, a); g.add_color_stop_rgba(1, *q, 0); c.set_source(g); c.arc(0, 0, 1, 0, 6.2832); c.fill()
     return f
-def tuile(nom, formes, n, r0, r1, a0=1, a1=1, plat=.45, t=384, sd=1, ecart=.9, rot=6.28): # tuile qui se répète dans les deux sens ; les formes ne se chevauchent pas
+def tuile(nom, formes, n, r0, r1, a0=1, a1=1, plat=.45, t=384, sd=1, ecart=.9, rot=6.28): # une grappe : les formes ne se chevauchent pas et ne touchent pas les bords
     s, c = toile(t, t); r = np.random.default_rng(sd); P = []
     for i in range(n):
-        q = r0 + (r1 - r0) * r.random()
-        for _ in range(60):
-            x, y = r.random() * t, r.random() * t
-            if all(math.hypot(min(abs(x - a), t - abs(x - a)), min(abs(y - b), t - abs(y - b))) > ecart * math.sqrt(t * t / n) for a, b in P): break
+        q = r0 + (r1 - r0) * r.random(); e = q * 1.1
+        for k in range(200):
+            x, y = e + r.random() * (t - 2 * e), e + r.random() * (t - 2 * e)
+            if all(math.hypot(x - a, y - b) > ecart * (1 - k / 260) * math.sqrt(t * t / n) for a, b in P): break
         P.append((x, y)); ro, sx, f, al = (r.random() - .5) * rot, plat + (1 - plat) * r.random(), formes[i % len(formes)], a0 + (a1 - a0) * r.random()
-        for ox in (-t, 0, t):
-            for oy in (-t, 0, t):
-                if -2 * q < x + ox < t + 2 * q and -2 * q < y + oy < t + 2 * q: c.save(); c.translate(x + ox, y + oy); c.rotate(ro); c.scale(q * sx, q); c.push_group(); f(c); c.pop_group_to_source(); c.paint_with_alpha(al); c.restore()
+        c.save(); c.translate(x, y); c.rotate(ro); c.scale(q * sx, q); c.push_group(); f(c); c.pop_group_to_source(); c.paint_with_alpha(al); c.restore()
     png(lire(s), nom, 82)
 
 # ---------- ciels ----------

@@ -3,6 +3,7 @@
  "appName": "TWIKAP Arcade",
  "webDir": "dist",
  "android": {
+  "backgroundColor": "#0b0b14",
   "allowMixedContent": false
  },
  "plugins": {

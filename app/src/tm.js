@@ -566,11 +566,10 @@ export function tmMake(ctx) {
   function open(t) {
     if (root) return; css();
     root = document.createElement('div'); root.className = 'tm2 art';
-    root.innerHTML = DEFS + '<div class="t2sky">' + LAND + '<div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
+    root.innerHTML = DEFS + (window.__fete ? window.__fete.tm() : '') + '<div class="t2sky">' + LAND + '<div class="t2sun"></div><div class="t2cloud" style="left:0;top:110px"></div><div class="t2cloud b" style="left:0;top:240px;--s:.8"></div><div class="t2cloud c" style="left:0;top:60px;--s:.55"></div></div>' +
       '<header class="t2top"><button class="t2pill" data-a="shop"><i>' + SYM.coin + '</i><b class="o" id="t2c">…</b><em>+</em></button><button class="t2pill" data-a="eclats"><i>💎</i><b class="o" id="t2e">…</b><em>+</em></button><div class="t2sh" id="t2sh"></div><button class="t2menu" data-a="menu" aria-label="Menu">☰</button></header>' +
       '<main class="t2main" id="t2m"></main><nav class="t2nav" id="t2nav"></nav>';
-    if (window.__fete) root.insertAdjacentHTML('afterbegin', window.__fete.tm()); // décor du jour (fetes.js)
-    document.body.appendChild(root);
+        document.body.appendChild(root);
     root.addEventListener('click', onClick);
     root.addEventListener('pointerdown', onDown); root.addEventListener('pointerup', onUp); root.addEventListener('pointercancel', onUp); root.addEventListener('pointerleave', onUp);
     tick = setInterval(clock, 1000);
