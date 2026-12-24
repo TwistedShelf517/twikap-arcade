@@ -2,22 +2,28 @@ import { t as _T_ } from '../../i18n.js';
 // TONGKITONG — modèles 3D : pièces Blender (c3d/tong-*.glb), et en secours les modèles faits en code
 import * as THREE from 'three';
 import { glb, lis, forme, vc } from '../glb3d.js';
+import { NOEL } from '../noel.js';
+import { chargeNoel, coiffe, objetN } from '../noel3d.js';
 
 // ---------- pièces Blender ----------
 let T = null; // { h: héros, b: tong géante, o: objets } ; null = fichiers absents, on garde les modèles en code
-export const charge = () => T ? Promise.resolve() : Promise.all(['tong-heros', 'tong-boss', 'tong-objets'].map(glb)).then(async ([h, b, o]) => { T = { h, b, o, k: await glb('tong-basket').catch(() => null) }; }).catch(() => {});
+export const charge = () => T ? Promise.resolve() : Promise.all([...['tong-heros', 'tong-boss', 'tong-objets'].map(glb), chargeNoel()]).then(async ([h, b, o]) => { T = { h, b, o, k: await glb('tong-basket').catch(() => null) }; }).catch(() => {});
 export const pret = () => !!T, sans = () => { T = null; };
 const MT = {}, mt = k => MT[k] || (MT[k] = k === 'lum' ? vc('MeshBasicMaterial', {}) : vc('MeshStandardMaterial', k === 'metal' ? { metalness: .85, roughness: .28, envMapIntensity: 1.5 } : { roughness: .62 }));
 const col = c => new THREE.Color(c);
 // réunit les nœuds « noms » autour du pivot du premier (cote -1 : copie en miroir) → un maillage par matière
-function bloc(sc, noms, teintes, cote = 1, mat = mt) {
+function bloc(sc, noms, teintes, cote = 1, mat = mt, bonnet = null) {
   const piv = sc.getObjectByName(noms[0]).getWorldPosition(new THREE.Vector3()), g = new THREE.Group(), sac = {};
   for (const n of noms) { const o = sc.getObjectByName(n); if (o) lis(o, sac, { pivot: piv, teintes, mir: cote < 0 ? 2 : 0 }); }
+  if (bonnet) coiffe(sac.mat, bonnet);
   for (const k in sac) { const m = new THREE.Mesh(forme(sac[k]), mat(k)); m.castShadow = m.receiveShadow = true; g.add(m); }
   g.position.set(cote * piv.x, piv.y, piv.z); return g;
 }
+// Noël : la tapette devient un sucre d'orge, la glace un cadeau, les tonneaux des boules de Noël ; mêmes tailles, mêmes collisions
+const emb = (n, s, y = 0) => { const o = objetN(n, s); if (!o) return null; const g = new THREE.Group(); o.position.y = y; g.add(o); return g; };
+const SUCRE = { tapette: () => emb('n_sucre', .42), glace: () => emb('n_cad1', .52, -.28), tonneau: () => emb('n_boule1', 1), tonneau2: () => emb('n_boule2', 1) };
 const OB = {};
-export const objet = n => T && (OB[n] || (OB[n] = bloc(T.o.getObjectByName(n) ? T.o : T.h, [n]))).clone();
+export const objet = n => T && (NOEL && SUCRE[n] && SUCRE[n]() || OB[n] || (OB[n] = bloc(T.o.getObjectByName(n) ? T.o : T.h, [n]))).clone();
 // un seul appel de dessin pour toutes les copies d'un objet : L = [[x, y, z, angle, sx, sy, sz, couleur]…]
 export function serie(n, L) {
   const src = objet(n).children, o = new THREE.Object3D(), g = new THREE.Group();
@@ -78,7 +84,7 @@ export const BOSSES = [
 export function makeBoss(v = 0) {
   const B = BOSSES[v % BOSSES.length];
   if (T) {
-    const g = new THREE.Group(), t = { semelle: col(B.sole), bride: col(B.strap), bras: col(B.arm) }, dore = v % 4 === 3, M = k => dore && k === 'mat' ? MT.dore || (MT.dore = vc('MeshStandardMaterial', { metalness: .35, roughness: .38, envMapIntensity: 1.4 })) : mt(k), body = bloc(T.b, ['corps', 'v' + v % 4], t, 1, M); g.add(body);
+    const g = new THREE.Group(), t = { semelle: col(B.sole), bride: col(B.strap), bras: col(B.arm) }, dore = v % 4 === 3, M = k => dore && k === 'mat' ? MT.dore || (MT.dore = vc('MeshStandardMaterial', { metalness: .35, roughness: .38, envMapIntensity: 1.4 })) : mt(k), body = bloc(T.b, ['corps', 'v' + v % 4], t, 1, M, NOEL && { haut: .965, rayon: .78, rx: 0 }); g.add(body);
     const arms = [-1, 1].map(s => bloc(T.b, ['bras_g'], t, s, M)), eyes = [-1, 1].map(s => { const e = bloc(T.b, ['oeil_g'], t, s); e.userData.x = e.position.x; return e; });
     arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * .5; }); body.add(...arms, ...eyes); return { g, body, arms, eyes };
   }
@@ -130,8 +136,8 @@ const chausse = leg => { const b = makeBasket(); b.scale.setScalar(.6); b.positi
 export function makeHero(skin) {
   const s = SKINS.find(k => k.id === skin) || SKINS[0];
   if (T) {
-    const g = new THREE.Group(), root = new THREE.Group(), t = { haut: col(s.shirt), bas: col(s.pants), peau: col(s.skin), chapeau: col(s.cap) }, M = k => s.id === 'gold' && k === 'mat' ? MT.or || (MT.or = vc('MeshStandardMaterial', { metalness: .3, roughness: .4, envMapIntensity: 1.3 })) : mt(k), P = (n, c) => bloc(T.h, [n, 'a_' + s.id + '_' + n], t, c, M);
-    const torso = P('torse'), head = P('tete'), armL = P('bras_g'), armR = P('bras_g', -1), legL = P('jambe_g'), legR = P('jambe_g', -1), sw = bloc(T.h, ['tapette']);
+    const g = new THREE.Group(), root = new THREE.Group(), t = { haut: col(s.shirt), bas: col(s.pants), peau: col(s.skin), chapeau: col(s.cap) }, M = k => s.id === 'gold' && k === 'mat' ? MT.or || (MT.or = vc('MeshStandardMaterial', { metalness: .3, roughness: .4, envMapIntensity: 1.3 })) : mt(k), P = (n, c, bonnet) => bloc(T.h, [n, 'a_' + s.id + '_' + n], t, c, M, bonnet);
+    const torso = P('torse'), head = P('tete', 1, NOEL && { haut: .74, k: 1.02 }), armL = P('bras_g'), armR = P('bras_g', -1), legL = P('jambe_g'), legR = P('jambe_g', -1), sw = objet('tapette');
     sw.position.set(-.095, -.5, .06); sw.rotation.x = Math.PI - .25; sw.scale.setScalar(.85); sw.visible = false; armR.add(sw); root.add(torso, head, armL, armR, legL, legR); g.add(root); g.scale.setScalar(1.12);
     return { g, root, head, torso, armL, armR, legL, legR, swatter: sw, basket: chausse(legR), neuf: true };
   }
@@ -184,7 +190,7 @@ export function makeBasket() {
 
 // ---------- crabe ----------
 export function makeCrab() {
-  if (T) { const g = objet('crabe'), legs = [objet('patte_a'), objet('patte_b')]; g.add(...legs); return { g, legs }; }
+  if (T) { const g = objet('crabe'), legs = [objet('patte_a'), objet('patte_b')], b = NOEL && objetN('n_bonnet', .30); if (b) { b.position.set(0, .62, -.04); g.add(b); } g.add(...legs); return { g, legs }; }
   const g = new THREE.Group(), m = std('#ef4444', { roughness: .5 });
   const b = new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), m); b.scale.set(1.2, .6, .9); b.position.y = .35; g.add(b);
   const legs = [];

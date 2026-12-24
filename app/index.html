@@ -94,6 +94,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #appv{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:var(--abg);color:#eef0fa;overflow:auto}
 #appv[hidden]{display:none}
 #fondp{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#appv.pnoel{background:linear-gradient(rgba(5,12,40,.30),rgba(5,12,40,.12) 45%,rgba(5,12,40,.42)),url(ui/fetes/noel/fond.webp) 50% 100%/cover}#appv.pnoel .abar{text-shadow:0 1px 4px #0008}
 #appv[data-app=arrows]{--abg:#171a25;--acc:#8b95f0;--abtn:#2c3146}
 #appv[data-app=potions]{--abg:linear-gradient(#2b1660,#140a33);--acc:#e14bd6;--abtn:#4a2591}
 #appv[data-app=race]{--abg:#10233d;--acc:#57cc99;--abtn:#1f3b5e}
@@ -1030,7 +1031,8 @@ html[data-fete=noel].fe .t2crown{content:url(ui/fetes/bonnet.webp)}
 /* console : le décor derrière et dans l'écran, neige sur le dessus */
 html.fe{background:var(--u0)}html.fe body{background:none}@media (min-width:641px){html.fe body::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--fd)}}
 html.fe .homeM .screen{background:linear-gradient(color-mix(in srgb,var(--u0) 40%,#0000),color-mix(in srgb,var(--u0) 55%,#0000)),var(--fd);isolation:isolate}
-html.fe .homeM .launcher{background:none;text-shadow:0 1px 3px var(--u0),0 0 6px var(--u0)}html.fe .homeM .shell{isolation:isolate}html.fe .homeM .bezel::before{content:'';position:absolute;z-index:4;left:-6px;right:-6px;top:-13px;height:36px;border:0 solid #0000;border-width:36px 44px 0;border-image:var(--f-carte) 96 120 0/36px 44px 0 round;pointer-events:none}html.fe .homeM .bezel{overflow:visible}
+html.fe .homeM .launcher{background:none;text-shadow:0 1px 3px var(--u0),0 0 6px var(--u0)}html.fe .homeM .shell{isolation:isolate}html.fe .homeM .bezel::before,html.fe[data-fete=noel] .bezel::before{content:'';position:absolute;z-index:4;left:-6px;right:-6px;top:-13px;height:36px;border:0 solid #0000;border-width:36px 44px 0;border-image:var(--f-carte) 96 120 0/36px 44px 0 round;pointer-events:none}html.fe .homeM .bezel{overflow:visible}
+html.fe[data-fete=noel] main:not(.homeM) .shell{isolation:isolate}html.fe[data-fete=noel] main:not(.homeM) .shell::before{content:'';position:absolute;z-index:-1;left:0;right:0;bottom:0;height:min(236px,46%);background:var(--f-fond) 50% 78%/100% auto no-repeat;-webkit-mask-image:linear-gradient(#0000,#000 46%);mask-image:linear-gradient(#0000,#000 46%);border-radius:inherit;pointer-events:none}
 #launcher{position:relative;isolation:isolate}.bezel{position:relative}
 html.fe #splash{background:linear-gradient(color-mix(in srgb,var(--u0) 25%,#0000),color-mix(in srgb,var(--u0) 25%,#0000) 42%,color-mix(in srgb,var(--u0) 74%,#0000) 54%,color-mix(in srgb,var(--u0) 74%,#0000) 74%,color-mix(in srgb,var(--u0) 20%,#0000) 92%),var(--fd);text-shadow:0 1px 3px var(--u0),0 0 10px var(--u0)}html.fe #splash p{color:#fff}
 /* dons : la même carte sous le classement de l'Arcade et dans TwikapMaster */

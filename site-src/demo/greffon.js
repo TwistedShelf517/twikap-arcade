@@ -108,8 +108,8 @@ export default function demos() {
       const f = id.slice(SRC.length); let r = c;
       if (f === 'i18n.js') r = retouche(r, [["import.meta.glob('./i18n/*.json')", '({})']], f); // le site est en français : pas de dictionnaires
       r = r.split('import.meta.env.BASE_URL').join('"../play/"'); // images de l'appli en ligne : dossier /play/
-      r = r.replace(/(['"])g\/([\w-]+\.webp)\1/g, '$1../play/g/$2$1');
-      if (/['"`]g\/[\w-]*\.?/.test(r)) stop('image du dossier g/ non redirigée dans ' + f);
+      r = r.replace(/(['"])g\/((?:noel\/)?[\w-]+\.webp)\1/g, '$1../play/g/$2$1');
+      if (/['"`]g\/[\w/-]*\.?/.test(r)) stop('image du dossier g/ non redirigée dans ' + f);
       for (const [j, n] of Object.entries(FICHIERS)) if (f === 'games/' + n) r = montre(retouche(r, RETOUCHES[j], f), j, f);
       return r === c ? undefined : { code: r, map: null };
     },

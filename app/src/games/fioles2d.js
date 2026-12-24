@@ -2,7 +2,8 @@
 import { atlas } from './atlas.js';
 import { hex } from './art2d.js';
 import POS from './img/fioles.json';
-export const IM = atlas('g/fioles.webp', POS);
+import POSN from './img/noel/fioles.json';
+export const IM = atlas('g/fioles.webp', POS, POSN);
 const V = new Map(); let K = 0;
 export const pret = k => { if (k !== K) { K = k; V.clear(); } return IM.fin(k); };
 // forme de la fiole : col étroit, épaules, fond rond ; m : épaisseur du verre à enlever

@@ -13,6 +13,7 @@ function off(key, w, h, k, draw) {
 }
 let sd = 1; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 const seed = s => { sd = (Math.abs(s | 0) % 2147483646) + 1; };
+import { NOEL } from './noel.js';
 export const hex = (c, k) => { // éclaircir (k>0) / assombrir (k<0) une couleur #rrggbb
   const n = parseInt(c.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255;
   const f = v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k));
@@ -51,7 +52,7 @@ export function gem(ctx, X, Y, s, col, o = {}) {
 export function grass(ctx, X, Y, w, h, o = {}) {
   const k = dprOf(ctx);
   const im = off('grass' + (o.dark ? 'd' : '') + (o.cell || 0), w, h, k, (x) => {
-    seed(42); const base = o.dark ? [44, 92, 46] : [70, 132, 52];
+    seed(42); const base = NOEL ? o.dark ? [176, 200, 226] : [214, 229, 244] : o.dark ? [44, 92, 46] : [70, 132, 52];
     x.fillStyle = `rgb(${base})`; x.fillRect(0, 0, w, h);
     if (o.cell) for (let i = 0; i < w / o.cell; i++) for (let j = 0; j < h / o.cell; j++) if ((i + j) % 2) { x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(i * o.cell, j * o.cell, o.cell, o.cell); }
     for (let i = 0; i < w * h / 9; i++) { const px = R() * w, py = R() * h, l = 2 + R() * 5, d = (R() - .5) * 46; x.strokeStyle = `rgba(${base[0] + d},${base[1] + d * 1.3},${base[2] + d * .6},.7)`; x.lineWidth = .7 + R() * .7; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (R() - .5) * 2.5, py - l); x.stroke(); }

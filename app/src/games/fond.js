@@ -1,5 +1,6 @@
 // Fond pleine page des jeux en 2D : dessiné une seule fois derrière la zone de jeu, à la taille de l'écran (la zone de jeu reste transparente autour du plateau)
 import * as ART from './art2d.js';
+import { NOEL } from './noel.js';
 const glow = (x, cx, cy, r, c) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, c); g.addColorStop(1, c[0] === '#' ? c.slice(0, 7) + '00' : c.replace(/[\d.]+\)$/, '0)')); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
 const hasard = sd => () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 const boule = (x, r, a, b, c) => { const g = x.createRadialGradient(-r * .38, -r * .42, r * .08, 0, 0, r * 1.02); g.addColorStop(0, a); g.addColorStop(.55, b); g.addColorStop(1, c); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); };
@@ -49,6 +50,7 @@ const FONDS = {
 };
 let fait = '';
 export function fondPage(id, el) {
+  if (NOEL) { el.classList.toggle('pnoel', !!id && id !== 'social' && id !== 'settings'); return; } // le paysage du jour, derrière tous les jeux
   let c = document.getElementById('fondp'); const f = FONDS[id], w = el.clientWidth, h = el.clientHeight, cle = id + w + 'x' + h;
   if (!f || !w) { if (c) { c.hidden = true; c.width = c.height = 1; } fait = ''; return; }
   if (cle === fait) return;

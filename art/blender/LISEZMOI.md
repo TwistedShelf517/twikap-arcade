@@ -24,3 +24,10 @@ Rendus sans fenêtre avec le module Python `bpy` (Blender 5.0) : `rendu.sh <doss
 
 ## Lieux de Noël du site
 `python3 decors_site.py <partie> <dossier> 1400 36` : un lieu 3D par partie (carnage, twikapmaster, tongkitong, tickets, amis, don, installer, faq), 4 à 5 minutes chacun sans carte graphique, à enregistrer en WebP dans `site/noel/`. `python3 decors_site.py cadeaux <dossier>` : les paquets de la machine à pince (`site/m/cadeaux.glb`).
+
+## Noël dans les jeux
+Les jeux regardent `NOEL` (`app/src/games/noel.js`) : vrai seulement quand l'écran du jour est Noël et que le joueur garde « Décors de fête ». Mêmes règles, mêmes tailles, mêmes collisions : seules les images changent.
+- 2D (Aventure, Snake, Lézard, Astro, Fioles, Puissance 4, cubes) : `jeux2d/noel_0.py` à `noel_5.py` refont les dessins, `noel_n*.json` sont les travaux pour `rendu_local.py`, `twk_photo.py` prend les photos. `noel_fab.py` garde les dessins d'origine, remplace ceux de Noël, enneige les sols et écrit `public/g/noel/<jeu>.webp` + `src/games/img/noel/<jeu>.json` (mêmes noms que l'original).
+- 3D (Carnage, Tongkitong, Bolide) : `jeux3d/trois_noel.py` → `glb.sh trois_noel.py noel` → `c3d/noel.glb`. `noel3d.js` pose la neige par le shader, les flocons, les bonnets, les bois de renne et les objets.
+- TwikapMaster : `app/src/noel-village.js` enneige les 40 îles et leurs bâtiments sur le téléphone, rien à télécharger.
+- Essai : `/banc.html?jeu=carnage&fete=noel` ; dans l'appli, Paramètres › Décors de fête coupé = jeux d'origine.

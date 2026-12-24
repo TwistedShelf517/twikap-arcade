@@ -15,6 +15,7 @@ if(STORE&&!FIRE&&!IOSAPP&&TN)TN.installer().then(r=>{if(r&&r.pkg==='com.android.
 import bblast from './games/bblast.js';
 import * as ART from './games/art2d.js';
 import { fondPage } from './games/fond.js';
+import { NOEL, flocons, fondNuit, neigePrete, rebord } from './games/noel.js';
 import lizard from './games/lizard.js';
 import { IM as SNK, snake2d } from './games/snake2d.js';
 import * as AST from './games/astro2d.js';
@@ -202,7 +203,7 @@ const g=G.g2048={peutAnnuler:()=>undos>0&&!!snap,score:0,ctrl:'pad',bar:[['new',
   for(let i=ghosts.length-1;i>=0;i--){ghosts[i].l-=dt*.008;if(ghosts[i].l<=0)ghosts.splice(i,1)}
   if(busy&&!fall&&!moving&&!ghosts.length)step()},
  draw(dt){
-  ART.slate(x,0,0,300,490,{tint:'#151a22'});
+  if(NOEL)fondNuit(x,300,490);else ART.slate(x,0,0,300,490,{tint:'#151a22'});
   if(state==='play'){x.fillStyle='rgba(255,224,102,.09)';x.fillRect(cx*S,TOP,S,RO*S)}
   x.fillStyle='rgba(0,0,0,.32)';for(let r=0;r<RO;r++)for(let cc=0;cc<CO;cc++)rr(x,cc*S+4,TOP+r*S+4,S-8,S-8,9);
   for(const h of ghosts){const k=h.l;tile(h.tx*S+(h.x-h.tx)*S*k,TOP+(h.ty+(h.y-h.ty)*k)*S,h.v,.6+.4*k,k)}
@@ -293,7 +294,7 @@ const g=G.blocs={score:0,ctrl:'pad',bar:[],labels:[_T_('tourner'),_T_('lâcher')
  tick(dt){for(let i=flashes.length-1;i>=0;i--){flashes[i].l-=dt*.004;if(flashes[i].l<=0)flashes.splice(i,1)}
   if(!run||over)return;acc+=dt;const sp=Math.max(150,1150-(lvl-1)*70);while(acc>=sp&&!over){acc-=sp;if(!shift(0,1))lock()}},
  draw(dt){
-  ART.slate(x,0,0,200,400,{tint:'#121a2c'});x.fillStyle='rgba(150,180,240,.06)';
+  if(NOEL)fondNuit(x,200,400);else ART.slate(x,0,0,200,400,{tint:'#121a2c'});x.fillStyle='rgba(150,180,240,.06)';
   for(let i=1;i<W;i++)x.fillRect(i*S,0,1,400);for(let j=1;j<H;j++)x.fillRect(0,j*S,200,1);
   bd.forEach((r,y)=>r.forEach((v,X)=>{if(v)cell(x,X*S,y*S,S,over?'#4b5563':C[v])}));
   if(!over){let gy=p.y;while(!hit(p.m,p.x,gy+1))gy++;
@@ -392,7 +393,7 @@ const g=G.arrows={score:0,key:'arrows',app:true,title:_T_('Flèches'),labels:[''
   {const mx=lvl<8?3:lvl<20?2:1;for(let i=0;i<mx;i++)heart(CW/2-(mx-1)*17+i*34,18,12,i<hearts)}
   const done=arrows.filter(a=>a.gone).length/arrows.length,pw=Math.max(8,(CW-32)*done);
   x.fillStyle='rgba(6,8,16,.6)';rr(x,16,35,CW-32,8,4);{const g=x.createLinearGradient(0,35,0,43);g.addColorStop(0,'#c7d2fe');g.addColorStop(1,'#6366f1');x.fillStyle=g;rr(x,16,35,pw,8,4);x.fillStyle='rgba(255,255,255,.5)';rr(x,19,36.4,pw-6,1.6,1)}
-  const k=c.width/CW,cle=k+'|'+(anim?anim.id:-1)+'|'+done;if(!plan||plan.cle!==cle){plan=plan||document.createElement('canvas');plan.width=c.width;plan.height=c.height;plan.cle=cle;const y=plan.getContext('2d');y.scale(k,k);plateau(y)}
+  const k=c.width/CW,cle=k+'|'+(anim?anim.id:-1)+'|'+done+neigePrete();if(!plan||plan.cle!==cle){plan=plan||document.createElement('canvas');plan.width=c.width;plan.height=c.height;plan.cle=cle;const y=plan.getContext('2d');y.scale(k,k);plateau(y)}
   x.drawImage(plan,0,0,CW,CH);
   if(anim){const a=arrows[anim.id];drawArrow(x,anim.path,anim.o,anim.L,hitT>0?'#ff6b6b':'#ffffff',a.dir)}
   fx.draw(x,dt)}};
@@ -403,7 +404,7 @@ function plateau(x){const X=ox-8,Y=oy-8,w=W*S+16,h=H*S+16,r=14;
  x.lineWidth=5;x.strokeStyle='rgba(0,0,0,.35)';x.beginPath();x.roundRect(X+1,Y+1,w-2,h-2,r);x.stroke();x.restore();
  {const g=x.createLinearGradient(X,Y,X+w*.4,Y+h);g.addColorStop(0,'rgba(255,226,186,.6)');g.addColorStop(.5,'rgba(255,220,180,.16)');g.addColorStop(1,'rgba(0,0,0,.5)');x.strokeStyle=g;x.lineWidth=2;x.beginPath();x.roundRect(X+1,Y+1,w-2,h-2,r-1);x.stroke()}
  for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)if(occ[yy][xx]<0){const hx=ox+xx*S+S/2,hy=oy+yy*S+S/2,hr=Math.max(1.5,S*.07);x.fillStyle='rgba(0,0,0,.55)';x.beginPath();x.arc(hx,hy,hr,0,7);x.fill();x.fillStyle='rgba(255,220,180,.18)';x.beginPath();x.arc(hx+hr*.3,hy+hr*.4,hr*.7,0,3.14);x.fill()}
- arrows.forEach((a,i)=>{if(!a.gone&&!(anim&&anim.id===i))drawArrow(x,a.cells,0,a.cells.length,TONS[a.t],a.dir)})}
+ arrows.forEach((a,i)=>{if(!a.gone&&!(anim&&anim.id===i))drawArrow(x,a.cells,0,a.cells.length,TONS[a.t],a.dir)});rebord(x,X,Y,w)}
 function launch(id){const a=arrows[id],dx=DIRS[a.dir][0],dy=DIRS[a.dir][1],h=a.cells[a.cells.length-1],L=a.cells.length;
  const path=a.cells.slice();let px=h[0]+dx,py=h[1]+dy,block=-1,n=0,exit=h;
  while(px>=-L-1&&py>=-L-1&&px<=W+L&&py<=H+L){const inb=px>=0&&py>=0&&px<W&&py<H;if(inb){exit=[px,py];if(block<0&&occ[py][px]>=0&&occ[py][px]!==id)block=n}path.push([px,py]);px+=dx;py+=dy;n++}
@@ -421,6 +422,7 @@ function drawArrow(x,path,o,L,col,dir){const e=o+L-1,pts=[ptAt(path,o)];for(let 
  x.lineCap='round';x.lineJoin='round';const nuit=ART.hex(col,-.62),corps=ART.hex(col,-.2);
  tube('rgba(0,0,0,.36)',1.12,S*.05,S*.1,lw*.1);bout('rgba(0,0,0,.36)',1.12,S*.05,S*.1,lw*.2);tube(nuit,1.34,0,0,lw*.17);bout(nuit,1.34,0,0,lw*.34);
  tube(corps,1,0,0,0);tube(col,.7,-lw*.1,-lw*.13,-lw*.05);
+ if(NOEL){x.save();x.lineCap='butt';x.setLineDash([lw*.62,lw*1.05]);x.strokeStyle=col==='#ffffff'?'#ff5a6e':'rgba(255,255,255,.9)';x.lineWidth=lw*.97;line();x.stroke();x.restore()} // rayures de sucre d'orge
  x.save();x.translate(-lw*.2,-lw*.24);x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=lw*.15;line();x.stroke();x.restore();
  bout(corps,1,0,0,0);bout(col,.7,-lw*.1,-lw*.13,-lw*.1);
  x.save();x.translate(-lw*.2,-lw*.24);x.strokeStyle='rgba(255,255,255,.75)';
@@ -540,6 +542,7 @@ const STAGES=[
  {n:'Lune',d:_T_('Gravité très faible'),gr:.075,grip:.85,sky:['#03050c','#18203a'],hill:['#262c44','#363d5c'],dirt:'#8e93a6',line:'#767b8f',top:'#d5d8e2',amp:1.25,fr:.85,space:true},
  {n:'Désert',d:_T_('Dunes géantes'),gr:.3,grip:.8,sky:['#f4a259','#ffe8c2'],hill:['#e9c46a','#d4a373'],dirt:'#c98a4b',line:'#a96d35',top:'#f2cc8f',amp:1.6,fr:.7},
  {n:'Arctique',d:_T_('Ça glisse !'),gr:.3,grip:.38,sky:['#8ecae6','#f1faee'],hill:['#cfe8ef','#a9c9d6'],dirt:'#7aa5b8',line:'#5f8ea3',top:'#ffffff',amp:1.1,fr:1.1}];
+if(NOEL)[{sky:['#6db3ee','#e8f4ff'],hill:['#dbe8f5','#b9d1e6'],dirt:'#7b5234',line:'#cfe0f0',top:'#f4f9ff'},{sky:['#03050c','#1c2857'],hill:['#6f7fae','#93a5d0'],dirt:'#98a4c2',line:'#dfe8f8',top:'#f2f7ff'},{sky:['#ff8fb4','#ffe9dc'],hill:['#d99a63','#b9743e'],dirt:'#a9642f',line:'#ffe9d2',top:'#fffaf2'},{sky:['#0b1f52','#58b6c9'],hill:['#9cc3e4','#c9def0'],dirt:'#7aa5c8',line:'#cfe4f5',top:'#ffffff'}].forEach((o,i)=>Object.assign(STAGES[i],o)); // Noël : neige, lune givrée, pain d'épices, aurore
 let CW=400,CH=440,stg=0,SG=STAGES[0],w1,w2,bd,camX,camY,gas,brake,pg,pb,touches={},fuel,coins,dist,state='menu',crashT,items,nextCoin,nextFuel,fuelGap,acc,still,ang,lastAng,airRot,spin,dustT,bestM,why;
 const skyStars=Array.from({length:60},()=>[Math.random()*CW,Math.random()*CH*.6,Math.random()]);
 function ground(X){const e=Math.min(1,Math.max(0,(X-150)/500)),a=Math.min(1,X/9000)*SG.amp,f=SG.fr;

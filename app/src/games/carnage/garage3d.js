@@ -1,5 +1,7 @@
 // CARNAGE — l'atelier du garage (c3d/c-garage.glb) : murs, outils, néon, lampes qui se balancent, ventilateur, étincelles de soudure
 import * as THREE from 'three';
+import { NOEL } from '../noel.js';
+import { chargeNoel, objetN } from '../noel3d.js';
 import { glb, lis, forme, vc } from '../glb3d.js';
 
 const K = 10;
@@ -10,6 +12,7 @@ export async function monteAtelier(scene, socle) {
   scene.background.set('#120d12'); scene.fog = new THREE.Fog('#1a1218', 20, 46); if (socle) socle.visible = false;
   P('atelier'); const neon = P('neon'), nm = neon.children.find(m => m.material === lum); nm.material = lum.clone(); nm.material.userData.keep = true;
   scene.add(new THREE.HemisphereLight('#c9b8ff', '#5a3a28', .9));
+  if (NOEL) chargeNoel().then(ok => { if (ok) for (const [n, x, z, a, s] of [['n_sapin', 3.7, -5.4, .3, .74], ['n_tas', 2.2, -4.7, .4, .8], ['n_cad1', 5.0, -4.1, .5, .75]]) { const o = objetN(n, s); o.position.set(x, 0, z); o.rotation.y = a; scene.add(o); } });
   const pl = (c, i, x, y, z, d = 16) => { const l = new THREE.PointLight(c, i, d, 1.6); l.position.set(x, y, z); scene.add(l); return l; };
   const lN = pl('#ff4f9a', 40, 3.4, 5.2, -5.4), lC = pl('#38dcff', 26, 6.4, 5, -5.2), lP = pl('#ff9a55', 70, -2.2, 3.2, -5.6, 20), lS = pl('#a8d8ff', 0, 6.2, 1.8, -2.4, 12); void lP;
   // lampes suspendues : elles se balancent, avec un cône de lumière

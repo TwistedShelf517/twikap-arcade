@@ -1,3 +1,4 @@
+import { rebord } from './noel.js';
 import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
 import { cube } from './cube.js';
@@ -205,7 +206,7 @@ export default function bblast({ G, $, st, snd, chord, buzz, shake, FX, show, hi
         g = q.createLinearGradient(0, v, 0, v + c); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(.6, 'rgba(120,130,220,.05)'); g.addColorStop(1, 'rgba(160,170,255,.26)'); q.strokeStyle = g; q.lineWidth = 1; box(u + .5, v + .5, c - 1, c - 1, 6.5); q.stroke();
       }
     }
-    x.drawImage(pl, X - M, Y - M, w + 2 * M, w + 2 * M);
+    x.drawImage(pl, X - M, Y - M, w + 2 * M, w + 2 * M); rebord(x, X, Y, w);
   }
   function candy(cx, cy, s, col) { x.drawImage(candyImg(col, s), cx - s / 2, cy - s / 2, s, s); }
   // le fond (espace, planète, lune) est derrière la zone de jeu : games/fond.js ; ici, seulement les étoiles qui scintillent
