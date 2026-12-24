@@ -9,7 +9,7 @@ const mat = q => M[q] || (M[q] = q === 'lum' ? vc('MeshBasicMaterial', {}) : vc(
 // un objet, en mètres × s ; null si le fichier manque
 export function objetN(nom, s = 1) { if (!G[nom]) return null; const g = new THREE.Group(); g.name = nom; for (const q in G[nom]) { const m = new THREE.Mesh(G[nom][q], mat(q)); m.castShadow = q === 'mat'; m.userData.shared = true; g.add(m); } g.scale.setScalar(10 * s); return g; }
 // des copies en un ou deux appels de dessin : L = [[x, y, z, angle, taille]…]
-export function serieN(nom, L) { const o = new THREE.Object3D(), g = new THREE.Group(); for (const q in G[nom] || {}) { const m = new THREE.InstancedMesh(G[nom][q], mat(q), L.length); L.forEach(([x, y, z, ry = 0, s = 1], i) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(10 * s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = q === 'mat'; m.frustumCulled = false; g.add(m); } return g; }
+export function serieN(nom, L) { const o = new THREE.Object3D(), g = new THREE.Group(); for (const q in G[nom] || {}) { const m = new THREE.InstancedMesh(G[nom][q], mat(q), L.length); L.forEach(([x, y, z, ry = 0, s = 1], i) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(10 * s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; g.add(m); } return g; } // au fond, sans ombre portée : deux fois moins de triangles
 
 // neige sur les faces tournées vers le haut ; f : épaisseur (0 à 1). Une matière déjà enneigée ne l'est pas deux fois.
 // copie : les matières gardées d'un niveau à l'autre servent aussi aux persos, donc le décor prend une copie

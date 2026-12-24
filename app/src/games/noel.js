@@ -1,5 +1,5 @@
 // Noël dans les jeux : maps sous la neige et persos déguisés, seulement quand l'écran du jour est Noël (public/decor.js). Les autres jours, rien ne change.
-// Rien ici ne touche aux règles des jeux : mêmes cases, mêmes zones de collision. Dessins : art/blender/jeux2d/noel_*.py et jeux3d/trois_noel.py.
+// Rien ici ne touche aux règles des jeux : mêmes cases, mêmes zones de collision. Dessins : art/blender/jeux2d/noel_*.py et jeux3d/trois_noel.py (recette dans art/blender/LISEZMOI.md).
 export const NOEL = document.documentElement.dataset.fete === 'noel';
 // neige qui tombe devant un jeu en 2D
 export function flocons(x, W, H, n = 36) {
@@ -7,7 +7,7 @@ export function flocons(x, W, H, n = 36) {
   for (let i = 0; i < n; i++) { const r = .8 + i * 17 % 10 / 7, X = ((i * 61.7 + Math.sin(t * .8 + i) * 12) % W + W) % W; x.globalAlpha = .35 + i * 37 % 50 / 100; x.beginPath(); x.arc(X, (t * (20 + i * 31 % 23) + i * 53) % (H + 12) - 6, r, 0, 7); x.fill(); }
   x.restore();
 }
-const img = n => { if (!NOEL) return null; const i = new Image(); i.src = 'ui/fetes/noel/' + n + '.webp'; return i; }, CARTE = img('carte'), VOL = img('vol');
+const img = n => { if (!NOEL) return null; const i = new Image(); i.src = (import.meta.env.BASE_URL || './') + 'ui/fetes/noel/' + n + '.webp'; return i; }, CARTE = img('carte'), VOL = img('vol');
 export const neigePrete = () => !!(CARTE && CARTE.naturalWidth);
 // neige posée sur le bord haut d'un plateau
 export function rebord(x, X, Y, w, h = w * .13) { if (neigePrete()) x.drawImage(CARTE, X - w * .02, Y - h * .42, w * 1.04, h); }
