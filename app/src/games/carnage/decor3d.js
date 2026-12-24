@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { glb, lis, forme, vc } from '../glb3d.js';
 import { autoFixe } from './cars3d.js';
+import { NOEL } from '../noel.js';
+import { noelCarnage } from '../noel3d.js';
 
 export const K = 10;
 const V = {}, faits = {}, PI = Math.PI; // V : nœud → { mat, lum } (géométries), gardées d'une course à l'autre
@@ -72,6 +74,7 @@ export function creeDecor({ scene, map, T, W, r, spot, take, free, fires, lamps,
   // ---------- lumières qui clignotent, objets fixes : à appeler une fois tout posé ----------
   const clign = []; D.clign = (e, f) => { clign.push({ e, f }); return e; }; // f(t) → allumé ou non
   D.fini = () => {
+    if (NOEL) noelCarnage(D);
     const o = new THREE.Object3D(); o.rotation.order = 'YXZ'; const B = {}, estGros = e => !!gros[e.n];
     for (const lot of ['gros', 'mat', 'vent', 'lum']) {
       const q = lot === 'lum' ? 'lum' : 'mat', F = file.filter(e => V[e.n][q] && (lot === 'lum' || lot === (estGros(e) ? 'gros' : VENT.has(e.n) ? 'vent' : 'mat'))); if (!F.length) continue;
@@ -112,6 +115,7 @@ export function creeDecor({ scene, map, T, W, r, spot, take, free, fires, lamps,
   D.colonnes = (nb, couleur, { rayon = [330, 160], taille = [190, 260] } = {}) => { const u = { t: uT, c: { value: new THREE.Color(couleur) } }, L = []; for (let k = 0; k < nb; k++) { const a = k / nb * 6.283 + r() * .6, d = rayon[0] + r() * rayon[1], m = new THREE.Mesh(new THREE.PlaneGeometry(taille[0], taille[1]).translate(0, taille[1] / 2 - 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: FUMEE })); m.position.set(mx0 + Math.cos(a) * d, 0, mz0 + Math.sin(a) * d); m.renderOrder = -.5; scene.add(m); L.push(m); } vit.push((dt, t, mx, mz) => { for (const m of L) m.rotation.y = Math.atan2(mx - m.position.x, mz - m.position.z); }); };
   // voiles : L = [[x, y, z, largeur, hauteur, vitesse, force]…] ; rend de quoi les déplacer
   D.voiles = (genre, L, couleur = '#dfe6ea') => {
+    if (NOEL && genre === 'tourbillon') couleur = '#eef5ff'; // le sable devient de la poudreuse
     if (!L.length) return null; const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0); g.index = q.index; g.attributes.position = q.attributes.position; g.attributes.uv = q.attributes.uv; g.instanceCount = L.length;
     const a = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 4), 4); L.forEach((e, k) => { a.setXYZW(k, e[0], e[1], e[2], r() * 7); b.setXYZW(k, e[3], e[4], e[5] ?? 1, e[6] ?? 1); }); g.setAttribute('a', a); g.setAttribute('b', b);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: genre === 'flamme' ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { t: uT, br: brume, c: { value: new THREE.Color(couleur) } }, vertexShader: VOILE_V, fragmentShader: genre === 'flamme' ? FLAMME : genre === 'tourbillon' ? TOURBILLON : VAPEUR })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return { m, a, b };

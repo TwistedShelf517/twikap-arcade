@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { glb } from '../glb3d.js';
 import { buildCar, carFromGLB, PROC_CARS } from './cars3d.js';
 import { natureModel } from '../nature3d.js';
+import { NOEL } from '../noel.js';
+import { chargeNoel, enRenne, enneige, tombe } from '../noel3d.js';
 import { DECORS } from './maps3d.js';
 import { rng, asphaltSet, kerbTex, groundTex, concreteTex, facadeTex, metalTex, checkerTex, bannerTex, EMI } from './fx.js';
 
 const cache = {};
 export function loadModel(name) {
-  if (!cache[name] && PROC_CARS.includes(name)) cache[name] = glb(name).then(s => carFromGLB(name, s)).catch(() => buildCar(name)); // fichier absent ou illisible : voiture faite en code
+  if (!cache[name] && PROC_CARS.includes(name)) cache[name] = Promise.all([glb(name).then(s => carFromGLB(name, s)).catch(() => buildCar(name)), chargeNoel()]).then(([m, n]) => n ? enRenne(m) : m); // fichier absent ou illisible : voiture faite en code
   if (!cache[name]) cache[name] = glb(name).then(s => { s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material.map) o.material.map.userData.garde = true; } }); return s; });
   return cache[name];
 }
@@ -119,7 +121,7 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
   ribbon(W / 2, -W / 2, .02, routeM, 28);
   // vibreurs dans les virages
   {
-    const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : neuf ? 0xb8b2aa : 0xffffff });
+    const km = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: .6, color: night ? 0x8a8a90 : neuf ? 0xb8b2aa : 0xffffff }); km.userData.neige = 1; // les vibreurs restent lisibles sous la neige
     const sm = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0; for (let k = -6; k <= 6; k++) a += Math.abs(curv[(i + k + n) % n]); sm[i] = a / 13; }
     const pos = [], uv = [], idx = [];
     for (const side of [1, -1]) {
@@ -148,7 +150,7 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
   {
     const ck = checkerTex(); ck.repeat.set(W / 4, 1);
     const q = new THREE.Mesh(new THREE.PlaneGeometry(W, 2.4), new THREE.MeshStandardMaterial({ map: ck, roughness: .8 }));
-    q.rotation.x = -Math.PI / 2; q.rotation.z = Math.atan2(tx[0], tz[0]); q.position.set(px[0], .04, pz[0]); q.receiveShadow = true; scene.add(q);
+    q.material.userData.neige = 1; q.rotation.x = -Math.PI / 2; q.rotation.z = Math.atan2(tx[0], tz[0]); q.position.set(px[0], .04, pz[0]); q.receiveShadow = true; scene.add(q);
     const gm = new THREE.MeshStandardMaterial({ map: metalTex(seed, '#3b3b3b'), roughness: .7, metalness: .4 });
     const gan = new THREE.Group();
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1, 9, 1), gm); p.position.set(s * (W / 2 + 1.6), 4.5, 0); p.castShadow = true; gan.add(p); }
@@ -346,5 +348,6 @@ export function buildWorld(scene, map, models, seed = 1, neuf = false) {
     grid7.push({ x: px[i] + tz[i] * off, z: pz[i] - tx[i] * off, h: Math.atan2(tx[i], tz[i]), i });
   }
 
+  if (NOEL) { enneige(scene, .92, [routeM]); tombe(scene); }
   return { T, sun, sunDir, hemi, fires, lamps, zSpots, grid7, tumble, night, soir, map, anime };
 }

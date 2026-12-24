@@ -1,12 +1,14 @@
 // Snake : le terrain, la pomme et le serpent dessinés avec les images de l'atlas. Rien ici ne touche au jeu.
 import { atlas } from './atlas.js';
+import { NOEL, flocons } from './noel.js';
 import { chemin, peau, pelouse } from './corps.js';
 import POS from './img/snake.json';
-export const IM = atlas('g/snake.webp', POS);
+import POSN from './img/noel/snake.json';
+export const IM = atlas('g/snake.webp', POS, POSN);
 let herbe = null, cle = '', long = 0, bosses = [];
 export function snake2d(x, { k, s, ps, d, f, t, fini, joue, pas, temps, score, N, S }) {
-  const C = N * S; if (cle !== k + '') { cle = k + ''; herbe = pelouse(k, C, C, S, IM, 5, { deco: ['d_touffe', 'd_fb', 'd_fl'], nb: .06, ech: 1 }); }
-  x.drawImage(herbe, 0, 0, C, C); x.strokeStyle = 'rgba(20,70,25,.55)'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, C - 3, C - 3); // le bord tue : on le voit
+  const C = N * S; if (cle !== k + '') { cle = k + ''; herbe = pelouse(k, C, C, S, IM, 5, { deco: ['d_touffe', 'd_fb', NOEL ? 'd_trefle' : 'd_fl'], nb: .06, ech: 1 }); }
+  x.drawImage(herbe, 0, 0, C, C); x.strokeStyle = NOEL ? 'rgba(200,30,55,.8)' : 'rgba(20,70,25,.55)'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, C - 3, C - 3); // le bord tue : on le voit
   // pomme : elle palpite sur son ombre
   const ax = f.x * S + S / 2, ay = f.y * S + S / 2, q = 1 + Math.sin(temps / 170) * .07;
   x.fillStyle = 'rgba(255,240,170,.30)'; x.beginPath(); x.arc(ax, ay, 15 + Math.sin(temps / 170) * 1.5, 0, 7); x.fill(); x.fillStyle = 'rgba(15,50,20,.28)'; x.beginPath(); x.ellipse(ax + 1, ay + 9.5, 8, 2.8, 0, 0, 7); x.fill();
@@ -25,5 +27,5 @@ export function snake2d(x, { k, s, ps, d, f, t, fini, joue, pas, temps, score, N
   // tête, langue
   const [hx, hy, A] = pos(u0), g = bo.length && bo[bo.length - 1] < .9 ? 1 + .16 * Math.sin(Math.PI * bo[bo.length - 1] / .9) : 1; x.save(); x.translate(hx, hy); x.rotate(A); x.scale(g, g);
   if (!fini && Math.sin(temps / 260) > .55) { const l = 13 + 6 * Math.sin((Math.sin(temps / 260) - .55) / .45 * 1.5708); for (const [w, c] of [[4, '#2b1420'], [2, '#ff4d6d']]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(9, 0); x.lineTo(l, 0); x.lineTo(l + 3, -2.4); x.moveTo(l, 0); x.lineTo(l + 3, 2.4); x.stroke(); } }
-  IM.d(x, fini ? 'mort' : 'tete', 0, 0); x.restore();
+  IM.d(x, fini ? 'mort' : 'tete', 0, 0); x.restore(); if (NOEL) flocons(x, C, C);
 }

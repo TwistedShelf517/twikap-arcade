@@ -1,6 +1,9 @@
 import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
 import { decor } from './decor.js';
+import { NOEL, flocons } from './noel.js';
+// ciels de Noël : matin de neige, pays du pain d'épices, soir d'aurore, nuit étoilée
+const CIELN = { Plaine: ['#86c5f4', '#eaf6ff'], 'Désert': ['#ff9fbd', '#fff0e2'], Banquise: ['#0f2f6b', '#5fb3cf'], 'Château': ['#0a1440', '#33408f'] };
 import { IM, monde, nuages, coeurs, lune } from './plat2d.js';
 // Aventure : plateformer original. Kap traverse les mondes pour retrouver la princesse Lumi.
 export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide, btn, hud, rng, levelMap }) {
@@ -66,7 +69,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
   }
   function gen() {
     const r = rng(lvl * 9173 + 11), len = Math.min(260, 90 + lvl * 8);
-    theme = THEMES[Math.floor((lvl - 1) / 5) % THEMES.length];
+    theme = THEMES[Math.floor((lvl - 1) / 5) % THEMES.length]; if (NOEL) theme = { ...theme, sky: CIELN[theme.n] || theme.sky };
     midCheck = null; bumps = []; cols = len; map = Array.from({ length: ROWS }, () => Array(len).fill(0)); coins = []; foes = [];
     let h = 10; // hauteur du sol (ligne du dessus du sol)
     const ground = (cx, top) => { for (let y = top; y < ROWS; y++) map[y][cx] = 1; };
@@ -228,7 +231,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
       // décor parallaxe : soleil, montagnes, collines, nuages, oiseaux, particules
       const tt = performance.now();
       if (th.n !== 'Château') { x.fillStyle = 'rgba(255,240,170,.35)'; x.beginPath(); x.arc(CW - 60, 46, 34 + Math.sin(tt / 700) * 3, 0, 7); x.fill(); x.fillStyle = '#fff7c2'; x.beginPath(); x.arc(CW - 60, 46, 22, 0, 7); x.fill(); }
-      if (th.n !== 'Château') { x.strokeStyle = '#1f2937'; x.lineWidth = 2; for (let i = 0; i < 3; i++) { const bx = ((tt / 30 + i * 170) % (CW + 80)) - 40, by = 70 + i * 22 + Math.sin(tt / 400 + i) * 6, w = Math.sin(tt / 120 + i) * 4; x.beginPath(); x.moveTo(bx - 7, by - w); x.quadraticCurveTo(bx - 3, by - 3, bx, by); x.quadraticCurveTo(bx + 3, by - 3, bx + 7, by - w); x.stroke(); } }
+      if (th.n !== 'Château' && !NOEL) { x.strokeStyle = '#1f2937'; x.lineWidth = 2; for (let i = 0; i < 3; i++) { const bx = ((tt / 30 + i * 170) % (CW + 80)) - 40, by = 70 + i * 22 + Math.sin(tt / 400 + i) * 6, w = Math.sin(tt / 120 + i) * 4; x.beginPath(); x.moveTo(bx - 7, by - w); x.quadraticCurveTo(bx - 3, by - 3, bx, by); x.quadraticCurveTo(bx + 3, by - 3, bx + 7, by - w); x.stroke(); } }
       if (th.n === 'Château' && img) lune(x, CW * .6, 84);
       else if (th.n === 'Château') { x.fillStyle = '#fef9c3'; x.beginPath(); x.arc(300, 50, 18, 0, 7); x.fill(); }
       else if (img) nuages(x, cam, CW);
@@ -289,7 +292,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
         x.fillStyle = '#111'; x.fillRect(X + 7 + d * 2, Y + 4, 2, 2);
       } }
       x.restore();
-      fx.draw(x, dt);
+      fx.draw(x, dt); if (NOEL) flocons(x, CW, CH, 40);
       // barre de progression
       x.font = '800 15px Rubik,sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#0006'; x.fillText(_T_('Niv. ') + lvl + ' · ' + _T_(theme.n), 13, 31); x.fillStyle = '#fff'; x.fillText(_T_('Niv. ') + lvl + ' · ' + theme.n, 12, 30);
       x.textAlign = 'right'; const hs = (img ? '' : '♥'.repeat(Math.max(0, lives)) + '  ') + g.score; x.fillStyle = '#0006'; x.fillText(hs, CW - 59, 31); x.fillStyle = '#fff'; x.fillText(hs, CW - 60, 30); if (img) coeurs(x, lives, CW - 66 - x.measureText(g.score).width, 29); else { x.fillStyle = '#ef4444'; x.fillText('♥'.repeat(Math.max(0, lives)), CW - 60 - x.measureText('  ' + g.score).width, 30); }

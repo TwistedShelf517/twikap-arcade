@@ -1,12 +1,14 @@
 // CARNAGE — zombies : cinq modèles Blender (c3d/c-zombies.glb), une démarche chacun, dessinés tous ensemble (un appel pour les corps, un pour les yeux)
 import * as THREE from 'three';
 import { glb, lis, forme, vc } from '../glb3d.js';
+import { chargeNoel, coiffe } from '../noel3d.js';
 
 const N = 5, TAILLE = [1.5, 1.52, 1.5, 1.52, 1.45], PARTS = ['corps', 'tete', 'brasG', 'brasD', 'jambeG', 'jambeD'];
 let Z = null; // [modèle][partie] → { geo: { mat, lum }, p: pivot } ; null = fichier absent, on garde les zombies en blocs
-export const chargeZombies = () => Z ? Promise.resolve(true) : glb('c-zombies').then(sc => {
+export const chargeZombies = () => Z ? Promise.resolve(true) : Promise.all([glb('c-zombies'), chargeNoel()]).then(([sc, noel]) => {
   Z = Array.from({ length: N }, (_, k) => PARTS.map(q => {
     const droit = q.endsWith('D'), n = sc.getObjectByName('z' + (k + 1) + '_' + q.replace(/[GD]$/, '')), p = n.getWorldPosition(new THREE.Vector3()), s = lis(n, {}, { pivot: p, mir: droit ? 2 : 0 }), geo = {};
+    if (noel && q === 'tete') coiffe(s.mat);
     for (const m in s) geo[m === 'lum' ? 'lum' : 'mat'] = forme(s[m]);
     return { geo, p: new THREE.Vector3(droit ? -p.x : p.x, p.y, p.z) };
   }));

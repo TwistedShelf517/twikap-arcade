@@ -13,6 +13,7 @@ if(STORE&&!FIRE&&!IOSAPP&&TN)TN.installer().then(r=>{if(r&&r.pkg==='com.android.
 import bblast from './games/bblast.js';
 import * as ART from './games/art2d.js';
 import { fondPage } from './games/fond.js';
+import { NOEL } from './games/noel.js';
 import lizard from './games/lizard.js';
 import { IM as SNK, snake2d } from './games/snake2d.js';
 import * as AST from './games/astro2d.js';
@@ -538,6 +539,7 @@ const STAGES=[
  {n:'Lune',d:_T_('Gravité très faible'),gr:.075,grip:.85,sky:['#03050c','#18203a'],hill:['#262c44','#363d5c'],dirt:'#8e93a6',line:'#767b8f',top:'#d5d8e2',amp:1.25,fr:.85,space:true},
  {n:'Désert',d:_T_('Dunes géantes'),gr:.3,grip:.8,sky:['#f4a259','#ffe8c2'],hill:['#e9c46a','#d4a373'],dirt:'#c98a4b',line:'#a96d35',top:'#f2cc8f',amp:1.6,fr:.7},
  {n:'Arctique',d:_T_('Ça glisse !'),gr:.3,grip:.38,sky:['#8ecae6','#f1faee'],hill:['#cfe8ef','#a9c9d6'],dirt:'#7aa5b8',line:'#5f8ea3',top:'#ffffff',amp:1.1,fr:1.1}];
+if(NOEL)[{sky:['#6db3ee','#e8f4ff'],hill:['#dbe8f5','#b9d1e6'],dirt:'#7b5234',line:'#cfe0f0',top:'#f4f9ff'},{sky:['#03050c','#1c2857'],hill:['#6f7fae','#93a5d0'],dirt:'#98a4c2',line:'#dfe8f8',top:'#f2f7ff'},{sky:['#ff8fb4','#ffe9dc'],hill:['#d99a63','#b9743e'],dirt:'#a9642f',line:'#ffe9d2',top:'#fffaf2'},{sky:['#0b1f52','#58b6c9'],hill:['#9cc3e4','#c9def0'],dirt:'#7aa5c8',line:'#cfe4f5',top:'#ffffff'}].forEach((o,i)=>Object.assign(STAGES[i],o)); // Noël : neige, lune givrée, pain d'épices, aurore
 let CW=400,CH=440,stg=0,SG=STAGES[0],w1,w2,bd,camX,camY,gas,brake,pg,pb,touches={},fuel,coins,dist,state='menu',crashT,items,nextCoin,nextFuel,fuelGap,acc,still,ang,lastAng,airRot,spin,dustT,bestM,why;
 const skyStars=Array.from({length:60},()=>[Math.random()*CW,Math.random()*CH*.6,Math.random()]);
 function ground(X){const e=Math.min(1,Math.max(0,(X-150)/500)),a=Math.min(1,X/9000)*SG.amp,f=SG.fr;

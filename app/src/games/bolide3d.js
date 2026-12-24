@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { loadModel } from './carnage/world.js';
 import { natureModel } from './nature3d.js';
+import { NOEL } from './noel.js';
+import { chargeNoel, objetN, tombe, traineau } from './noel3d.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const U = 20;
@@ -61,7 +63,12 @@ export function create(host2d) {
   // ---------- terrain par morceaux ----------
   const CH_W = 480, STEP = 8, chunks = new Map();
   let groundFn = null, stage = null, deco = null;
+  // Noël : un décor par piste (village sous la neige, lune givrée, pain d'épices, banquise la nuit)
+  const DN = { Campagne: ['n_sapin', 'n_chalet', 'n_sapinl', 'n_bonh', 'n_sapin', 'n_sapinl', 'n_lampe'], Lune: ['n_sapinl', 'n_tas', '', 'n_bonh', '', 'n_sapin'], 'Désert': ['n_sucre', 'n_pain', 'n_suce1', 'n_sucre', 'n_suce2', 'n_pain', 'n_chalet'], Arctique: ['n_igloo', 'n_sapinl', 'n_bonh', 'n_sapinl', 'n_sapin'] };
+  let noel = false; if (NOEL) chargeNoel().then(ok => { noel = ok; stage = null; if (ok) { tombe(scene, 300, [80, 70, 110], 2.6); vole = traineau(scene, 2.1, t => [cx0 - 75 + t * 9 % 150, cy0 + 15 + Math.sin(t * .8) * 2, -60, Math.PI / 2, 0]); } });
+  let vole = null, cx0 = 0, cy0 = 0;
   const tree = (SG, k) => {
+    if (noel) { const L = DN[SG.n], nom = L[((k * 7) % L.length + L.length) % L.length], o = nom && objetN(nom, nom === 'n_chalet' ? .95 : nom === 'n_igloo' ? 1 : /sapin|lampe/.test(nom) ? 1.05 : 1.35); if (o) { const g = new THREE.Group(); g.add(o); g.userData.face = true; return g; } }
     if (SG.space) { const r = natureModel('moon', k); r.scale.setScalar(.9 + Math.random() * .8); return r; }
     if (SG.n !== 'Désert') { const t = natureModel(SG.n === 'Arctique' ? 'snow' : (k % 3 ? 'leaf' : 'pine'), k); t.scale.setScalar(1.7); return t; }
     const g = new THREE.Group();
@@ -77,7 +84,7 @@ export function create(host2d) {
     // dessus (herbe) : de l'avant (z = 3.5) vers l'arrière (z = -9)
     for (let k = 0; k <= n; k++) { const X = (x0 + k * STEP) / U, Y = -groundFn(x0 + k * STEP) / U; const a = push(X, Y, 3.5, top), b = push(X, Y + .02, -9, tmp.copy(top).multiplyScalar(.82)); if (k < n) idx.push(a, a + 2, b, b, a + 2, b + 2); }
     // face avant : bande d'herbe, liseré, terre qui s'assombrit
-    const base = pos.length / 3, rows = [[0, top], [.35, top], [.42, line], [1.3, dirt], [6, tmp.copy(dirt).lerp(deep, .5).clone()], [40, deep]];
+    const base = pos.length / 3, rows = NOEL ? [[0, top], [.5, top], [.62, line], [.9, tmp.copy(dirt).multiplyScalar(.62).clone()], [1.7, dirt], [6, tmp.copy(dirt).lerp(deep, .5).clone()], [40, deep]] : [[0, top], [.35, top], [.42, line], [1.3, dirt], [6, tmp.copy(dirt).lerp(deep, .5).clone()], [40, deep]];
     for (let k = 0; k <= n; k++) { const X = (x0 + k * STEP) / U, Y = -groundFn(x0 + k * STEP) / U; for (const [d, c] of rows) push(X, Y - d, 3.5, c); }
     const R = rows.length; for (let k = 0; k < n; k++) for (let r = 0; r < R - 1; r++) { const a = base + k * R + r, b = a + R; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -85,15 +92,15 @@ export function create(host2d) {
     const uv = [], P = g.attributes.position; for (let v = 0; v < P.count; v++) { const X = P.getX(v), Y = P.getY(v), Z = P.getZ(v); if (v < base) uv.push(X / 3, Z / 3); else uv.push(X / 6, (Y + groundFn(X * U) / U) / 6); }
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.addGroup(0, n * 6, 0); g.addGroup(n * 6, idx.length - n * 6, 1);
     const grp = new THREE.Group(), m = new THREE.Mesh(g, [terrMat('top'), terrMat('face')]); m.receiveShadow = true; grp.add(m);
-    if (!stage.space && stage.n !== 'Désert') { // liseré d'herbe / neige qui dépasse au bord
+    if (NOEL || !stage.space && stage.n !== 'Désert') { // liseré d'herbe / neige qui dépasse au bord
       const fp = [], fu = [], fi = [];
-      for (let k = 0; k <= n; k++) { const X = (x0 + k * STEP) / U, Y = -groundFn(x0 + k * STEP) / U; fp.push(X, Y - .12, 3.56, X, Y + .32, 3.56); fu.push(X / 1.6, 0, X / 1.6, 1); if (k < n) { const a = k * 2; fi.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      for (let k = 0; k <= n; k++) { const X = (x0 + k * STEP) / U, Y = -groundFn(x0 + k * STEP) / U; fp.push(X, Y - (NOEL ? 1.05 : .12), 3.56, X, Y + (NOEL ? .06 : .32), 3.56); fu.push(X / 1.6, 0, X / 1.6, 1); if (k < n) { const a = k * 2; fi.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); fg.setIndex(fi); fg.computeVertexNormals();
       grp.add(new THREE.Mesh(fg, fringeMat()));
     }
     // décor : arbres / cactus / rochers en retrait, cailloux sur la face
     let s = (i * 9301 + 49297) % 233280; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-    for (let k = 0; k < 5; k++) { const px = x0 + rnd() * CH_W, t = tree(stage, i * 5 + k); t.position.set(px / U, -groundFn(px) / U - .05, -2.5 - rnd() * 6); t.scale.multiplyScalar(.8 + rnd() * .7); t.rotation.y = rnd() * 6; grp.add(t); }
+    for (let k = 0; k < 5; k++) { const px = x0 + rnd() * CH_W, t = tree(stage, i * 5 + k); t.position.set(px / U, -groundFn(px) / U - .05, -2.5 - rnd() * 6); t.scale.multiplyScalar(.8 + rnd() * (t.userData.face ? .35 : .7)); t.rotation.y = t.userData.face ? (rnd() - .5) * .9 : rnd() * 6; grp.add(t); }
     const rm = new THREE.MeshStandardMaterial({ color: tmp.copy(dirt).multiplyScalar(.7).getHex(), roughness: 1, flatShading: true });
     for (let k = 0; k < 8; k++) { const px = x0 + rnd() * CH_W, r = new THREE.Mesh(new THREE.DodecahedronGeometry(.15 + rnd() * .35, 0), rm); r.position.set(px / U, -groundFn(px) / U - 1 - rnd() * 5, 3.55); grp.add(r); }
     scene.add(grp); return grp;
@@ -114,6 +121,8 @@ export function create(host2d) {
   function fringeMat() {
     const key = 'fr' + stage.n; if (TM[key]) return TM[key];
     const snow = stage.n === 'Arctique', base = new THREE.Color(stage.top);
+    if (NOEL) return TM[key] = new THREE.MeshStandardMaterial({ map: cv2(256, 128, (x, w, h) => { // manteau de neige qui pend au bord de la piste
+      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(.55, '#eef5fd'); g.addColorStop(1, '#c4d9ee'); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, 0); for (let u = w; u >= 0; u -= 2) x.lineTo(u, h * (.52 + .20 * Math.sin(u / w * 6.283 * 5) + .14 * Math.sin(u / w * 6.283 * 2 + 1) + .10 * Math.sin(u / w * 6.283 * 11 + 2))); x.fill(); }), transparent: true, alphaTest: .35, roughness: 1, side: THREE.DoubleSide });
     const t = cv2(256, 64, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 260; i++) { const px = Math.random() * w, ht = h * (.35 + Math.random() * .6), c = base.clone().offsetHSL(0, 0, (Math.random() - .5) * .18); x.strokeStyle = c.getStyle(); x.lineWidth = snow ? 4 : 1.6 + Math.random() * 1.4; x.beginPath(); x.moveTo(px, h); x.quadraticCurveTo(px + (Math.random() - .5) * 8, h - ht * .6, px + (Math.random() - .5) * 14, h - ht); x.stroke(); } x.fillStyle = base.getStyle(); x.fillRect(0, h - 10, w, 10); });
     return TM[key] = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .35, roughness: 1, side: THREE.DoubleSide });
   }
@@ -160,7 +169,7 @@ export function create(host2d) {
       camera.aspect = CW / CH; const d = (CH / U / 2) / Math.tan(THREE.MathUtils.degToRad(20));
       const cx = (s.camX + CW / 2) / U, cy = -(s.camY + CH / 2) / U;
       camera.position.set(cx, cy + 1.2, d); camera.lookAt(cx, cy, 0); camera.updateProjectionMatrix();
-      skyG.position.set(cx, cy, 0);
+      skyG.position.set(cx, cy, 0); cx0 = cx; cy0 = cy; if (vole) { vole(performance.now() / 1000); }
       for (const hh of hills) hh.m.position.set(cx * hh.par, cy * .3 - 6, hh.m.position.z);
       sun.position.set(cx - 12, cy + 30, 25); sun.target.position.set(cx + 4, cy, 0);
       // morceaux de terrain visibles

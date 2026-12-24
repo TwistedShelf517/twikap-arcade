@@ -6,6 +6,7 @@ import { buildWorld, loadModels, loadModel } from './world.js';
 import { DECORS } from './maps3d.js';
 import { charge } from './decor3d.js';
 import { chargeZombies } from './zombies.js';
+import { NOEL } from '../noel.js';
 import { chargeArmes, monteArmes } from './armes3d.js';
 import { monteAtelier } from './garage3d.js';
 import { createRace } from './race.js';
@@ -200,7 +201,7 @@ export function launch(ctx = {}) {
     curMap = mi; const map = MAPS[mi];
     ui.innerHTML = '<div class="c3load"><b>' + map.name + _T_('</b><div class="c3prog"><s></s></div><small>Chargement…</small></div>');
     const need = new Set([...AI_MODELS, ...CARS.map(c => c.model)]); // que les voitures : le décor a ses propres fichiers
-    const dec = DECORS[map.id], [neuf] = await Promise.all([dec ? charge(dec.lots, dec.autos) : false, chargeZombies(), chargeArmes()]);
+    const dec = DECORS[map.id], [neuf] = await Promise.all([dec ? charge(NOEL ? [...dec.lots, 'noel'] : dec.lots, dec.autos) : false, chargeZombies(), chargeArmes()]);
     models = await loadModels([...need], p => { const s = ui.querySelector('.c3prog s'); if (s) s.style.width = (p * 70) + '%'; });
     if (!alive) return;
     await new Promise(r => setTimeout(r, 30));
