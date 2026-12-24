@@ -65,7 +65,7 @@ export function create(host2d) {
   let groundFn = null, stage = null, deco = null;
   // Noël : un décor par piste (village sous la neige, lune givrée, pain d'épices, banquise la nuit)
   const DN = { Campagne: ['n_sapin', 'n_chalet', 'n_sapinl', 'n_bonh', 'n_sapin', 'n_sapinl', 'n_lampe'], Lune: ['n_sapinl', 'n_tas', '', 'n_bonh', '', 'n_sapin'], 'Désert': ['n_sucre', 'n_pain', 'n_suce1', 'n_sucre', 'n_suce2', 'n_pain', 'n_chalet'], Arctique: ['n_igloo', 'n_sapinl', 'n_bonh', 'n_sapinl', 'n_sapin'] };
-  let noel = false; if (NOEL) chargeNoel().then(ok => { noel = ok; stage = null; if (ok) { tombe(scene, 300, [80, 70, 110], 2.6); vole = traineau(scene, 2.1, t => [cx0 - 75 + t * 9 % 150, cy0 + 15 + Math.sin(t * .8) * 2, -60, Math.PI / 2, 0]); } });
+  let noel = false; if (NOEL) chargeNoel().then(ok => { noel = ok; stage = null; if (ok) { tombe(scene, 300, [80, 70, 110], 2.6); vole = traineau(scene, 2.1, t => [cx0 - 60 + t * 8 % 120, cy0 + 9 + Math.sin(t * .8), -30, Math.PI / 2, 0]); } });
   let vole = null, cx0 = 0, cy0 = 0;
   const tree = (SG, k) => {
     if (noel) { const L = DN[SG.n], nom = L[((k * 7) % L.length + L.length) % L.length], o = nom && objetN(nom, nom === 'n_chalet' ? .95 : nom === 'n_igloo' ? 1 : /sapin|lampe/.test(nom) ? 1.05 : 1.35); if (o) { const g = new THREE.Group(); g.add(o); g.userData.face = true; return g; } }

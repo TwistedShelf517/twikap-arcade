@@ -1,7 +1,7 @@
 import { t as _T_ } from '../i18n.js';
 import { hex } from './art2d.js';
 import { decor } from './decor.js';
-import { NOEL, flocons } from './noel.js';
+import { NOEL, flocons, traineau2d } from './noel.js';
 // ciels de Noël : matin de neige, pays du pain d'épices, soir d'aurore, nuit étoilée
 const CIELN = { Plaine: ['#86c5f4', '#eaf6ff'], 'Désert': ['#ff9fbd', '#fff0e2'], Banquise: ['#0f2f6b', '#5fb3cf'], 'Château': ['#0a1440', '#33408f'] };
 import { IM, monde, nuages, coeurs, lune } from './plat2d.js';
@@ -241,6 +241,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
         for (let i = 0; i < 26; i++) { const sp = th.n === 'Banquise' ? .03 : .012, px = ((i * 97 + tt * sp * (i % 3 + 1) - cam * .2) % (CW + 20) + CW + 20) % (CW + 20) - 10, py = th.n === 'Banquise' ? ((i * 53 + tt * .04 * (1 + i % 2)) % CH) : (i * 61 % (CH - 40)) + Math.sin(tt / 900 + i) * 8;
           x.globalAlpha = th.n === 'Château' ? .4 + .4 * Math.sin(tt / 300 + i) : th.n === 'Banquise' ? .8 : .25; x.beginPath(); x.arc(px, py, th.n === 'Banquise' ? 1.8 : 1.4, 0, 7); x.fill(); }
         x.globalAlpha = 1; }
+      if (NOEL) traineau2d(x, CW, CH > 460 ? CH * .24 : 46);
       decor(x, th.n, cam, CW, OY + ROWS * T, c.width / CW, land ? 1 : 1 + Math.max(0, CH - 460) / 400); // trois plans de décor qui défilent à des vitesses différentes
       x.save();
       if (img) { x.translate(-Math.round(cam * k) / k, Math.round(OY * k) / k); monde(x, { monde: th.n, map, cols, ROWS, T, coins, foes, bumps, p, cam, CW, CH, OY, k, dt, inv, state, endX, flagY, princess, midCheck, check, fant, t: tt }); }
