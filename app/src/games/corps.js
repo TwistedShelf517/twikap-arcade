@@ -2,6 +2,7 @@
 // chemin : une case droite = une recopie, un virage = quelques tranches fines. Et la pelouse en damier des deux jeux.
 
 // Q : cases de la tête à la queue ; renvoie u → [x, y, sens de la marche], u = distance en cases depuis la première
+import { NOEL } from './noel.js';
 export function chemin(Q, S, ox = 0, oy = 0, dir = [1, 0]) {
   const L = []; for (const q of Q) { const a = L[L.length - 1]; if (!a || a[0] !== q[0] || a[1] !== q[1]) L.push(q); }
   const n = L.length, f = u => {
@@ -34,12 +35,13 @@ export function peau(x, k, img, pos, u0, u1, S, large, plat) {
 }
 // Pelouse : damier doux, brins d'herbe, fleurs et cailloux de l'atlas. Dessinée une fois, puis recopiée.
 export function pelouse(k, W, H, S, IM, graine, { deco = [], nb = .1, libre = () => true, c1 = '#7cc84e', c2 = '#70bd45', ech = 1, bord = .28 } = {}) {
+  if (NOEL) { c1 = '#e9f3fc'; c2 = '#dae9f7'; nb *= 1.3; } // champ de neige
   const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k); const x = c.getContext('2d'); x.scale(k, k);
   let g = graine * 7919 + 17; const R = () => (g = (g * 16807) % 2147483647) / 2147483647, nx = Math.round(W / S), ny = Math.round(H / S);
   x.fillStyle = c1; x.fillRect(0, 0, W, H); x.fillStyle = c2; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if ((i + j) % 2) x.fillRect(i * S, j * S, S, S);
   x.lineCap = 'round'; const n = W * H / 150; // brins en « v », plus clairs ou plus foncés que le fond
-  for (let i = 0; i < n; i++) { const a = R() * W, b = R() * H, l = 1.6 + R() * 2.2; x.strokeStyle = R() < .5 ? 'rgba(190,240,120,.42)' : 'rgba(40,110,40,.26)'; x.lineWidth = .9; x.beginPath(); x.moveTo(a - l * .6, b - l); x.lineTo(a, b); x.lineTo(a + l * .6, b - l); x.stroke(); }
+  for (let i = 0; i < n; i++) { const a = R() * W, b = R() * H, l = 1.6 + R() * 2.2; x.strokeStyle = R() < .5 ? (NOEL ? 'rgba(255,255,255,.95)' : 'rgba(190,240,120,.42)') : NOEL ? 'rgba(110,155,205,.28)' : 'rgba(40,110,40,.26)'; x.lineWidth = .9; x.beginPath(); x.moveTo(a - l * .6, b - l); x.lineTo(a, b); x.lineTo(a + l * .6, b - l); x.stroke(); }
   x.globalAlpha = .85; if (deco.length) for (let i = 0; i < nx * ny * nb; i++) { const cx = R() * nx | 0, cy = R() * ny | 0, d = deco[R() * deco.length | 0], u = .25 + R() * .5, v = .3 + R() * .5, s = Math.round((.8 + R() * .35) * ech * 20) / 20; if (libre(cx, cy)) IM.d(x, d, (cx + u) * S, (cy + v) * S, s, R() < .5); } x.globalAlpha = 1;
-  const r = Math.max(W, H), v = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, r * .74); v.addColorStop(0, 'rgba(10,50,20,0)'); v.addColorStop(1, 'rgba(10,50,20,' + bord + ')'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  const r = Math.max(W, H), v = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, r * .74); v.addColorStop(0, NOEL ? 'rgba(20,50,110,0)' : 'rgba(10,50,20,0)'); v.addColorStop(1, (NOEL ? 'rgba(20,50,110,' : 'rgba(10,50,20,') + bord + ')'); x.fillStyle = v; x.fillRect(0, 0, W, H);
   return c;
 }

@@ -8,6 +8,8 @@ import { charge, pret, sans, objet, decor, makeBoss, makeHero, makeBarrel, makeC
 import { Particles } from '../carnage/fx.js';
 import { CSS } from './style.js';
 import { makeMusic } from '../music.js';
+import { NOEL } from '../noel.js';
+import { noelTong } from '../noel3d.js';
 
 const KEY = 'arc_tong';
 const UP = [
@@ -21,7 +23,7 @@ function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch 
 
 function sandTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = '#f1d39a'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = NOEL ? '#c3d3e6' : '#f1d39a'; x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 9000; i++) { const v = Math.random(); x.fillStyle = v < .5 ? `rgba(160,110,60,${Math.random() * .25})` : `rgba(255,250,235,${Math.random() * .35})`; x.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); }
   for (let y = 0; y < 256; y += 9) { x.strokeStyle = 'rgba(170,120,70,.12)'; x.lineWidth = 2; x.beginPath(); for (let X = 0; X <= 256; X += 8) x.lineTo(X, y + Math.sin(X * .05 + y) * 2); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 4); t.anisotropy = 4; return t;
@@ -75,8 +77,9 @@ export function launch(ctx = {}) {
     scene = new THREE.Scene();
     const amb = L.tier % 4;
     let sky = L.type === 'ascenseurs' ? ['#ffb36b', '#6d28d9'] : L.type === 'jetee' ? ['#a5f3fc', '#2563eb'] : L.type === 'rivets' ? ['#fca5a5', '#1e1b4b'] : ['#fde68a', '#38bdf8'];
+    if (NOEL) sky = L.type === 'ascenseurs' ? ['#ffc2a8', '#47308f'] : L.type === 'jetee' ? ['#d8ecff', '#2f74c4'] : L.type === 'rivets' ? ['#7fb4e6', '#0c1445'] : ['#ffe6ee', '#5aa9e6'];
     if (amb === 1) sky = ['#fdba74', '#9d174d']; else if (amb === 2) sky = ['#312e81', '#020617']; else if (amb === 3) sky = ['#64748b', '#1e293b'];
-    scene.background = new THREE.Color(sky[1]); scene.fog = new THREE.Fog(sky[0], 70, 180);
+    scene.background = new THREE.Color(sky[1]); scene.fog = new THREE.Fog(sky[0], NOEL ? 44 : 70, NOEL ? 128 : 180); // Noël : le village reste dans la brume, les planchers ressortent
     { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = amb === 2 ? .2 : .45; pm.dispose(); }
     const skyM = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(sky[0]) }, b: { value: new THREE.Color(sky[1]) } },
       vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a,b;varying vec3 p;void main(){gl_FragColor=vec4(mix(a,b,clamp(p.y*1.6+.2,0.,1.)),1.);}' }));
@@ -87,7 +90,7 @@ export function launch(ctx = {}) {
     // soleil, mer, îles
     const sd = new THREE.Mesh(new THREE.CircleGeometry(amb === 2 ? 5 : 7, 32), new THREE.MeshBasicMaterial({ color: amb === 2 ? '#e0e7ff' : amb === 1 ? '#ffb86b' : '#fff7c2', fog: false })); sd.position.set(48, amb === 1 ? 14 : 46, -170); sd.visible = amb !== 3; scene.add(sd);
     if (amb === 2) { const sg = new THREE.BufferGeometry(), sp = []; for (let k = 0; k < 500; k++) { const a = Math.random() * 6.28, y = .1 + Math.random() * .9, q = Math.sqrt(1 - y * y); sp.push(Math.cos(a) * q * 380, y * 380, Math.sin(a) * q * 380 - 60); } sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, fog: false }))); }
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 400, 80, 40), new THREE.MeshPhysicalMaterial({ color: amb === 2 ? '#0b2a4a' : '#1677b8', roughness: .14, metalness: .05, clearcoat: 1, clearcoatRoughness: .1, normalMap: waterNormal(), normalScale: new THREE.Vector2(.55, .55), envMapIntensity: 1.2 }));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 400, 80, 40), new THREE.MeshPhysicalMaterial({ color: amb === 2 ? '#0b2a4a' : NOEL ? '#4f9fcf' : '#1677b8', roughness: .14, metalness: .05, clearcoat: 1, clearcoatRoughness: .1, normalMap: waterNormal(), normalScale: new THREE.Vector2(.55, .55), envMapIntensity: 1.2 }));
     sea.material.normalMap.repeat.set(40, 20);
     sea.rotation.x = -Math.PI / 2; sea.position.set(13, -3, -150); scene.add(sea); meshes.sea = sea;
     const sand = new THREE.Mesh(new THREE.BoxGeometry(80, 6, 30), new THREE.MeshStandardMaterial({ color: '#ffffff', map: sandTex(), roughness: 1 })); sand.position.set(13, -3.02, -4); sand.receiveShadow = true; scene.add(sand);
@@ -128,6 +131,7 @@ export function launch(ctx = {}) {
       for (const x of [lf.x0 + .2, lf.x1 - .2]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, lf.ymax - lf.ymin + 4, 5), cm); c.position.set(x, (lf.ymin + lf.ymax) / 2, -.3); scene.add(c); }
       for (let k = 0; k < lf.n; k++) { const p = objet('nacelle') || new THREE.Mesh(new THREE.BoxGeometry(lf.x1 - lf.x0, .45, 2.6), new THREE.MeshStandardMaterial({ color: '#22d3ee', roughness: .4, metalness: .3 })); if (pret()) p.scale.x = (lf.x1 - lf.x0) / 3; p.castShadow = p.receiveShadow = true; scene.add(p); meshes.lifts.push({ lf, k, m: p }); }
     }
+    if (NOEL) noelTong(scene, L, yAt);
     // objectif : la Tong d'or
     if (L.goal && pret()) { const gg = new THREE.Group(), tr = objet('trophee'), so = objet('socle'); tr.position.y = .75; gg.add(so, tr); gg.position.set(L.goal.x + 2.2, L.goal.y, 0); scene.add(gg); meshes.trophy = tr; }
     else if (L.goal) {
@@ -161,7 +165,7 @@ export function launch(ctx = {}) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d');
     x.fillStyle = '#1f2937'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#facc15'; for (let i = 0; i < 128; i += 32) { x.beginPath(); x.moveTo(i + 6, 6); x.lineTo(i + 18, 16); x.lineTo(i + 6, 26); x.lineTo(i + 12, 26); x.lineTo(i + 24, 16); x.lineTo(i + 12, 6); x.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1);
-    return new THREE.MeshStandardMaterial({ map: t, roughness: .6 });
+    const m = new THREE.MeshStandardMaterial({ map: t, roughness: .6 }); m.userData.neige = 1; return m; // tapis roulant : jamais sous la neige, le sens des flèches reste visible
   }
 
   // ---------- surfaces ----------

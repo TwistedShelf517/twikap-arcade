@@ -1,15 +1,17 @@
 // Lézard : le pré, les cailloux, le terrier, les mouches et le lézard dessinés avec les images de l'atlas. Rien ici ne touche au jeu.
 import { atlas } from './atlas.js';
+import { NOEL, flocons } from './noel.js';
 import { chemin, peau, pelouse } from './corps.js';
 import POS from './img/lezard.json';
-export const IM = atlas('g/lezard.webp', POS);
+import POSN from './img/noel/lezard.json';
+export const IM = atlas('g/lezard.webp', POS, POSN);
 const REF = 56; let pre = null, cle = '', ang = null; // REF : taille de case des images
 export function lizard2d(x, o) {
   const { k, W, H, S, ox, oy, wall, flies, eaten, exit, body, from, anim, state, sunk, face, bump, moves, drag, T, dt, lvl } = o, z = S / REF, mur = (a, b) => wall.has(a + ',' + b);
   // pré et cailloux : dessinés une fois par niveau
   const id = [k, S, W, H, lvl, wall.size, exit].join('|');
   if (id !== cle) {
-    cle = id; pre = pelouse(k, W * S, H * S, S, IM, lvl, { deco: ['d_touffe', 'd_touffe', 'd_trefle', 'd_fb', 'd_fr', 'd_fl', 'd_caillou'], nb: .30, ech: z, bord: .30, libre: (a, b) => !mur(a, b) && (a !== exit[0] || b !== exit[1]) });
+    cle = id; pre = pelouse(k, W * S, H * S, S, IM, lvl, { deco: NOEL ? ['d_touffe', 'd_touffe', 'd_trefle', 'd_fb', 'd_fr', 'd_champi', 'd_caillou'] : ['d_touffe', 'd_touffe', 'd_trefle', 'd_fb', 'd_fr', 'd_fl', 'd_caillou'], nb: .30, ech: z, bord: .30, libre: (a, b) => !mur(a, b) && (a !== exit[0] || b !== exit[1]) });
     const g = pre.getContext('2d'); [...wall].map(q => q.split(',').map(Number)).sort((a, b) => a[1] - b[1]).forEach(([a, b]) => { const X = (a + .5) * S, Y = (b + .5) * S; g.fillStyle = 'rgba(15,50,20,.30)'; g.beginPath(); g.ellipse(X + S * .04, Y + S * .22, S * .46, S * .27, 0, 0, 7); g.fill(); IM.d(g, 'hroc' + (a * 7 + b * 3) % 4, X, Y, z, (a * 5 + b) % 2 > 0); });
   }
   // cadre en bois
@@ -52,4 +54,5 @@ export function lizard2d(x, o) {
     x.restore();
   }
   x.restore();
+  if (NOEL) { x.save(); x.translate(ox, oy); flocons(x, W * S, H * S, 30); x.restore(); }
 }

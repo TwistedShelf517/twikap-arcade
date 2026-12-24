@@ -1,7 +1,10 @@
 // Images des jeux (rendues dans Blender) : un atlas webp par jeu (public/g), chargé à l'ouverture du jeu, positions dans img/*.json.
 // Chaque image est découpée une seule fois à la finesse de l'écran, puis recopiée telle quelle : rapide sur les petits téléphones.
 // Tant que l'atlas n'est pas là (ou s'il manque), rien n'est dessiné ici : le jeu garde son ancien dessin.
-export function atlas(src, { e, i: P }) {
+// N : positions de l'atlas de Noël (public/g/noel), même jeu de noms
+import { NOEL } from './noel.js';
+export function atlas(src, O, N) {
+  if (NOEL && N) src = src.replace(/g\/(?=\w+\.webp$)/, '$&noel/'); const { e, i: P } = NOEL && N ? N : O;
   const C = new Map(); let im = null, ok = false, k = 0;
   // P[nom] = [x, y, largeur, hauteur, ancre x, ancre y, pixels par point de jeu (e par défaut)]
   const coupe = (n, s, m, b) => {

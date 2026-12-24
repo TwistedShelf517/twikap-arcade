@@ -59,7 +59,7 @@ export async function ouvre({ hote, score, progres, son }, J) {
       const k = Math.max(1, Math.min(s * dpr, Math.sqrt(4.4e6 / (bw * bh)))); // 4,4 millions de points au plus
       if (cv._k !== k) { cv._k = k; cv.width = Math.round(bw * k); cv.height = Math.round(bh * k); cv.getContext('2d').setTransform(k, 0, 0, k, 0, 0); }
     }
-    if (J.decor === 'app') fondPage(J.id, $('screen'));
+    if (J.decor === 'app') { const e = $('screen'); fondPage(J.id, e); if (e.classList.contains('pnoel')) e.style.background = 'url(../play/ui/fetes/noel/fond.webp) 50% 100%/cover'; }
     else if (J.decor) { const d = $('decor'), k = Math.min(2, dpr); d.width = Math.round(L * k); d.height = Math.round(H * k); const x = d.getContext('2d'); x.scale(k, k); J.decor(x, L, H, plan); }
     aideAuDessus();
     if (etat === 'image' || pause) { clearTimeout(tCale); tCale = setTimeout(() => { if (etat === 'arret' || !pretes) return; if (etat === 'image' && J.recale) J.recale(g); aideAuDessus(); g.draw(0); bougeAide(0); }, 60); }

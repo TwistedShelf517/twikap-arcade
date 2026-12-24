@@ -1,4 +1,5 @@
 import { t as _T_ } from '../../i18n.js';
+import { NOEL } from '../noel.js';
 // CARNAGE — données : voitures, armes, améliorations, cartes
 export const CARS = [
   { id: 'sedan', name: _T_('Berline'), model: 'sedan', price: 0, top: 31, acc: 12, grip: 1.0, hp: 100, mass: 1.0 },
@@ -75,6 +76,15 @@ export const MAPS = [
     style: 'industry', fires: 10, ruin: .5, towers: 10, zombies: 4, night: true,
   },
 ];
+
+// Noël : les cinq mêmes circuits sous la neige ; seules les couleurs changent
+if (NOEL) for (const [id, o] of Object.entries({
+  ruines: { sky: ['#4d8ddb', '#ffd9c6'], fog: '#dde6f2', sun: '#ffe0bf', hemi: ['#d3e3ff', '#93a4bd'], ground: '#e6eef7', bord: '#dde7f2', pierre: '#aab6c6', route: '#e4ebf4', sol: { flaques: 2, voile: '236,243,251', force: .7 }, ash: false },
+  fantome: { sky: ['#3f8fe0', '#eaf4ff'], fog: '#e2edf8', sun: '#fff4dc', hemi: ['#d9e9ff', '#a3b4cc'], ground: '#eaf1f9', bord: '#e0eaf5', route: '#dbe5f0', pierre: '#b88a70', sol: { flaques: 0, voile: '238,245,252', force: .7 }, dust: false },
+  flammes: { sky: ['#1a1840', '#e8764a'], fog: '#7d5a72', sun: '#ffb487', hemi: ['#ffc4a6', '#6d7799'], ground: '#c3cde2', bord: '#b7c3da', sol: { flaques: 3, voile: '214,224,242', force: .55 } },
+  banlieue: { sky: ['#0c1648', '#6b93c9'], fog: '#6d8bb5', sun: '#dfeaff', sunI: 1.5, hemi: ['#a9c3ee', '#55678c'], ground: '#c4d3ea', bord: '#b9cae3', sol: { flaques: 3, voile: '214,226,244', force: .5 } },
+  usine: { sky: ['#0a1f52', '#4f7099'], fog: '#33506f', sun: '#bcd6ff', sunI: 1.25, hemi: ['#9dbbe6', '#4a5a75'], ground: '#aebfd6', bord: '#a3b5ce', sol: { flaques: 6, voile: '196,212,234', force: .5 } },
+})) Object.assign(MAPS.find(m => m.id === id), o);
 
 // Sauvegarde locale
 const KEY = 'arc_c3d';

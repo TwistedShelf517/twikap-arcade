@@ -1,8 +1,10 @@
 // Aventure : le monde dessiné avec les images de l'atlas (sols, blocs, pièces, drapeaux, gluants, Kap, Lumi).
 // Rien ici ne touche au jeu : mêmes cases, mêmes zones de collision ; Kap dépasse seulement de sa case à l'écran.
 import { atlas } from './atlas.js';
+import { NOEL } from './noel.js';
 import POS from './img/plat.json';
-export const IM = atlas('g/plat.webp', POS);
+import POSN from './img/noel/plat.json';
+export const IM = atlas('g/plat.webp', POS, POSN);
 const MONDE = { Plaine: 0, 'Désert': 1, Banquise: 2, 'Château': 3 }, H = 36; // H : hauteur de Kap à l'écran
 let auSol = true, tSol = -1e9, bloc = null, blocId = '';
 const BL = 8, BH = 12; // bloc de terre de 8 × 12 cases peint une fois : le sous-sol se dessine en quelques recopies
@@ -34,12 +36,13 @@ export function monde(x, o) {
   for (let cy = 0; cy < ROWS; cy++) for (let cx = c0; cx <= c1; cx++) {
     const v = map[cy][cx], X = cx * T, Y = cy * T; if (!v) continue;
     if (v === 1) { sol(cx, cy); if (cy > 0 && !map[cy - 1][cx] && hz(cx, 5) < .15) D('dec' + m + (hz(cx, 9) < .5 ? 0 : 1), X + T / 2, Y); }
-    else if (v === 2) pave('p' + m, X, Y, T);
+    else if (v === 2) { pave('p' + m, X, Y, T); if (NOEL && !(cy && map[cy - 1][cx])) D('neige', X + T / 2, Y); }
     else if (v === 3) pave('pics', X, Y, T);
     else {
       const bp = o.bumps.find(b => b.cx === cx && b.cy === cy), YY = Y - (bp ? Math.sin(Math.min(1, bp.t / 180) * Math.PI) * 6 : 0);
       if (bp && bp.coin && bp.t < 420) { const q = bp.t / 420; x.globalAlpha = Math.min(1, 2 - q * 2); D('or' + [0, 1, 2, 3, 2, 1][Math.floor(q * 12) % 6], X + T / 2, Y - 10 - Math.sin(q * 1.9) * 34, 1, Math.floor(q * 12) % 6 > 3); x.globalAlpha = 1; }
       pave(v === 4 ? 'b' + m : v === 5 ? 'bq' : 'bu', X, YY, T);
+      if (NOEL && !(cy && map[cy - 1][cx])) D('neige', X + T / 2, YY);
       if (v === 5) { x.fillStyle = 'rgba(255,250,220,' + (.10 + .10 * Math.sin(t / 220)) + ')'; x.fillRect(X + 3, YY + 3, T - 6, T - 6); }
     }
   }

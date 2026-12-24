@@ -2,6 +2,8 @@
 // Tout l'argent (pièces, tours, cartes, Éclats) est calculé par le serveur (worker/index.js, tmAct) : ici, seulement l'affichage.
 import { tmHorsLigne } from './tm-horsligne.js';
 import { t as _T_, tr as _TR_ } from './i18n.js';
+import { NOEL } from './games/noel.js';
+import { villageN } from './noel-village.js';
 import '@fontsource/lilita-one/400.css';
 
 const O = '#3b1f0b';
@@ -101,7 +103,7 @@ function bemo(im) { // paquet introuvable (jamais téléchargé et pas de résea
   if (b) { b.classList.remove('im'); i.style.fontSize = 26 + 7 * +((/\bk(\d)/.exec(b.className) || [0, 3])[1]) + 'px'; }
   im.replaceWith(i);
 }
-const bfill = el => el && el.querySelectorAll('.t2im:not([src])').forEach(im => bpack(+im.dataset.v).then(o => { im.src = o[im.dataset.j]; }, () => bemo(im)));
+const bfill = (el, P) => { if (!el) return; el.querySelectorAll('.t2im:not([src])').forEach(im => bpack(+im.dataset.v).then(o => { im.src = o[im.dataset.j]; }, () => bemo(im))); if (NOEL) villageN(el, P); };
 let bwT = 0;
 function bwarm(v) { // garde les villages suivants sur le téléphone, un par un : tous en Wi-Fi, les 2 prochains sinon
   if (bwT) return; bwT = setTimeout(async () => {
@@ -651,7 +653,7 @@ export function tmMake(ctx) {
         return '<button class="t2bc' + (done ? ' done' : dm ? ' rep' : D.c >= price ? ' can' : '') + '" data-b="' + i + '"><span class="ss">' + stars(k, D.stars, '<b>★</b>', '★') + '</span>' + bat(vi, i, dm || done ? k : k + 1, dm) + '<em>' + (done ? _T_('FINI') : dm ? '🔧 ' + fmt(price) : '🪙 ' + fmt(price)) + '</em></button>';
       }).join('') : '') + '</div>';
       fitArt(); requestAnimationFrame(fitArt);
-      bfill(m); if (D) bwarm(vi);
+      bfill(m, pos); if (D) bwarm(vi);
     } else if (tab === 'cards') {
       const unl = D ? D.unl : 1; if (ser < 0 || ser >= unl) ser = Math.max(0, Math.min(unl - 1, SER.findIndex((x, k) => k < unl && D && !(D.sr & (1 << k)))));
       const ids = [...Array(9)].map((_, j) => ser * 9 + j), got = D ? ids.filter(i => D.cd[i] > 0).length : 0, full = D && D.sr & (1 << ser), dup = D ? D.cd.reduce((a, x) => a + Math.max(0, x - 1), 0) : 0;

@@ -1,7 +1,7 @@
-// Banc d'essai d'un jeu 3D seul : npx vite -c scripts/ui-preview/banc.config.js puis /banc.html?jeu=tong (ou carnage)
+// Banc d'essai d'un jeu 3D seul : npx vite -c scripts/ui-preview/banc.config.js puis /banc.html?jeu=tong (ou carnage), &fete=noel pour la version de Noël
 import { defineConfig } from 'vite';
 const page = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}button{font:inherit;color:inherit;border:0;background:none}</style></head><body><script type="module">
-const q = new URLSearchParams(location.search), jeu = q.get('jeu') || 'tong';
+const q = new URLSearchParams(location.search), jeu = q.get('jeu') || 'tong'; document.documentElement.dataset.fete = q.get('fete') || '';
 const m = jeu === 'tong' ? await import('/src/games/tong/index.js') : await import('/src/games/carnage/index.js'); m.launch({ sound: false }); window.__banc = true;
 </script></body></html>`;
 export default defineConfig({ root: 'app', base: './', publicDir: 'public', define: { __WEB_VERSION__: '"banc"', __BUILD_T__: '0' },

@@ -1,7 +1,8 @@
 // Astro : vaisseaux, ennemis, boss, rochers, bonus, explosions et planètes dessinés avec les images de l'atlas. Rien ici ne touche au jeu.
 import { atlas } from './atlas.js';
 import POS from './img/astro.json';
-export const IM = atlas('g/astro.webp', POS);
+import POSN from './img/noel/astro.json';
+export const IM = atlas('g/astro.webp', POS, POSN);
 const BLANC = 'rgba(255,255,255,.78)', NAV = { eclair: 0, faucon: 1, titan: 2 }, LUM = new Map(); let k = 2, bouts = [], lx = 150, inc = 0, py0 = 0, np = 0;
 // sorties des réacteurs, en points à la taille 1 : [x, y, taille de la flamme]
 const FEU = [[[0, 16.5, .95]], [[-2.6, 14.2, .80], [2.6, 14.2, .80]], [[-13.6, 17, .95], [0, 16, 1], [13.6, 17, .95]]];
