@@ -15,6 +15,9 @@ const PLACES = {
 };
 const doux2 = k => k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k), borne = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 
+// à Noël : boules de sapin dans le bac et cadeaux entre les jouets (cadeaux.glb, fait par art/blender/decors_site.py) : [n° du cadeau, x, z, taille, angle]
+const NOEL = document.documentElement.dataset.fete === 'noel', CADEAUX = [[0, -.64, .74, .56, .35], [1, 1.06, .8, .56, -.3], [4, 2.18, .8, .6, .2], [3, -1.36, .86, .5, -.25], [2, 3.2, .74, .6, .15], [3, .64, -.62, .6, .4], [2, -1.86, -.62, .62, -.2], [1, -3.16, -.72, .7, .3], [0, 1.94, -.62, .62, .1], [4, -.62, -.62, .56, -.4], [0, -3.2, .3, .56, .5], [4, 3.24, -.66, .64, -.2], [2, 1.08, 2.1, .44, .3], [0, 2.18, 2.1, .46, -.2]];
+
 // leger : petite image sans ombres, pour les essais sur une machine sans carte graphique (?leger dans l'adresse)
 export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', surCible, surImage, surPerte }) {
   const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: !leger, powerPreference: 'high-performance' });
@@ -52,6 +55,7 @@ export async function creeScene({ toile, vitre, sobre, leger, dossier = 'm/', su
     g.position.set(x, -.12, z); g.rotation.y = ry; o.scale.setScalar(GROS); g.traverse(q => { if (q.isMesh) { q.castShadow = q.receiveShadow = true; } }); monde.add(g);
     J[id] = { id, g, x, z, ry, h: b.max.y - b.min.y, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, la: true };
   }
+  if (NOEL) charge('cadeaux').then(m => { for (const [i, x, z, t, a] of CADEAUX) { const o = m.getObjectByName('cadeau' + i).clone(); o.position.set(x, -.2, z); o.rotation.y = a; o.scale.setScalar(t); o.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); monde.add(o); } reveille(); }).catch(() => {});
   const ombresBoules = () => boules.ombre(Object.values(J).filter(j => j.la));
   ombresBoules();
 
@@ -171,7 +175,7 @@ export function habille(racine, MAT) {
 // Le bac à boules : deux couches de billes, un peu d'ombre entre elles et sous les jouets, et une petite vague quand quelque chose tombe
 function bac(monde) {
   let g = 7; const r = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
-  const R = .3, L = [], teintes = ['#6a27e6', '#7b3cf0', '#8f55ff', '#a877ff', '#c4a2ff', '#6a27e6', '#ff2eaa', '#ff6cc6', '#f3e9ff'].map(c => new THREE.Color(c));
+  const R = .3, L = [], teintes = (NOEL ? ['#c8102e', '#e02a43', '#c8102e', '#ffffff', '#0f7a3d', '#1f9a52', '#ffc531', '#ffffff', '#e02a43'] : ['#6a27e6', '#7b3cf0', '#8f55ff', '#a877ff', '#c4a2ff', '#6a27e6', '#ff2eaa', '#ff6cc6', '#f3e9ff']).map(c => new THREE.Color(c));
   for (const [y, dec] of [[-.36, 0], [-.68, .28]]) for (let i = -8; i <= 8; i++) for (let k = -6; k <= 7; k++) {
     const x = i * .53 + (k & 1 ? .265 : 0) + dec + (r() - .5) * .1, z = k * .46 + dec * .8 + (r() - .5) * .1; if (Math.abs(x) > 3.62 || z < -2.5 || z > 2.95) continue; if (Math.hypot(x - TROU.x, z - TROU.z) < (dec ? 1.05 : 1.2)) continue;
     L.push({ x, y: y + (r() - .5) * .14, z, c: teintes[r() * teintes.length | 0], e: .9 + r() * .16, o: 1 });
