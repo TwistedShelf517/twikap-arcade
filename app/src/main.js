@@ -10,6 +10,9 @@ const FIRE=/\b(KF[A-Z]{2,6}|AFT[A-Z0-9]{1,6})\b/.test(navigator.userAgent);
 const IOSAPP=Capacitor.getPlatform()==='ios';let NOGOOGLE=FIRE||IOSAPP||STORE;
 // version store installée par Google Play : la connexion Google marche (services Google présents, signature de Google déclarée dans Firebase)
 if(STORE&&!FIRE&&!IOSAPP&&TN)TN.installer().then(r=>{if(r&&r.pkg==='com.android.vending'){NOGOOGLE=false;try{if(cur==='social'&&G.social)G.social.reset()}catch(_){}}}).catch(()=>{});
+// Compte obligatoire pour jouer (demande de Luca, 24/12/2026). Exception : le site ouvert dans un navigateur, 5 minutes d'essai en tout, partagées avec ses démos (« twk_essai », en secondes)
+const ESSAI=300,SITE=!Capacitor.isNativePlatform()&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
+let essai=ESSAI;if(SITE){essai=0;try{essai=+localStorage.getItem('twk_essai')||0}catch(_){}}
 import bblast from './games/bblast.js';
 import * as ART from './games/art2d.js';
 import { fondPage } from './games/fond.js';
@@ -826,7 +829,7 @@ if(!localStorage.getItem('arc_rr'))js('arc_rr',Object.fromEntries(GAMES.map(([k]
 function rtOf(ks){const o=jl('arc_rr'),d={};for(const k of ks){const r=o[k];if(r&&r[0]!==st.get(k))d[k]=[0,0];else if(r&&r[1]>=0)d[k]=[r[1],r[2]]}return d}
 const AVC=['#e63946','#f77f00','#ffd60a','#57cc99','#4cc9f0','#4361ee','#9d4edd','#f72585'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankJ='tong',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null,myDec=[],privOk=false,unsubPriv=null,decMig=false;
+let photos={},phSubs={},cardId=null,on=null,me=null,myP=null,profs={},tab='rank',rankG='all',rankJ='tong',rankF='all',chatWith=null,status='load',q='',err='',mode='in',pickAv=0,unsubUsers=null,lastWrite=0,wq=Promise.resolve(),syncing=false,syncT=null,myDec=[],privOk=false,unsubPriv=null,decMig=false,accLu=false;
 // liste privée des joueurs refusés / bloqués (avant : dans le profil public → déplacée une fois)
 function setDec(l){myDec=[...new Set(l)].slice(-500);render();return on.savePriv(me,myDec).catch(e=>{err=errMsg(e);render()})}
 function decMigrate(){if(decMig||!privOk||!myP||!(myP.dec||[]).length)return;decMig=true;const l=[...new Set([...myDec,...myP.dec])].slice(-500);on.savePriv(me,l).then(()=>{myDec=l;const p=Object.assign({},myP);delete p.dec;myP=p;profs[me]=p;return save({})}).catch(()=>{}).finally(()=>{decMig=false})}
@@ -1065,7 +1068,7 @@ addEventListener('offline',()=>{if(cur==='social')render()});addEventListener('o
  try{on=await import('./online.js')}catch(e){clearTimeout(tm);status='off';render();return}
 calls=createCalls({notify,snd,buzz,tone:{start:()=>startTone(),stop:()=>stopTone()},nameOf:id=>name(id),avOf:(id,sz)=>av(id,sz),nat:TN?{cancel:id=>TN.cancelCall({callId:id}).catch(()=>{}),unlock:()=>TN.clearLock().catch(()=>{})}:null});
  if(TN){TN.addListener('action',natAction).catch(()=>{});TN.getPendingAction().then(natAction).catch(()=>{})}
- on.onUser(u=>{clearTimeout(tm);clearSubs();me=u?u.uid:null;meMail=u?u.email:'';
+ on.onUser(u=>{accLu=true;clearTimeout(tm);clearSubs();me=u?u.uid:null;meMail=u?u.email:'';
   calls.setUser(u?on:null,u?u.uid:null,id=>friends().includes(id));
   if(TN){if(u)on.push('replykey',u.uid).then(r=>{if(r&&r.key)TN.setReplyKey({key:r.key,url:on.getPushUrl(),lang:LANG}).catch(()=>{})});else TN.setReplyKey({key:'',url:''}).catch(()=>{})}
   if(u&&natQ){const o=natQ;natQ=null;setTimeout(()=>{seenAct.clear();natAction(o)},400)}
@@ -1082,13 +1085,14 @@ function tabs(){const n1=incoming().length,n2=friends().reduce((a,f)=>a+unread(f
 const errBox=()=>err?'<p class="warn">'+err+'</p>':'';
 function pane(){
  if(status==='load')return _T_('<div class="sbox center">Connexion…</div>');
+ if(status==='off'&&accLu&&!me&&essai>=ESSAI)return _T_('<div class="sbox center"><h3>Hors ligne</h3><p class="mut">Il faut Internet la première fois, pour créer ton compte. Ensuite, les jeux marchent aussi sans réseau.</p></div>');
  if(status==='off')return _T_('<div class="sbox center"><h3>Hors ligne</h3><p class="mut">Pas de connexion pour l’instant. Tout le reste de l’appli marche : jeux, sauvegardes, paramètres. Les messages et les appels reviennent tout seuls dès que le réseau revient.</p>')+errBox()+_T_('<button class="sbig" data-act="tab" data-v="play">▶ Jouer</button></div>');
- if(status==='auth')return '<div class="sbox"><h3>'+(G.social&&G.social.onb?_T_('Bienvenue !'):(mode==='up'?_T_('Créer un compte'):_T_('Connexion')))+'</h3><p class="mut">'+(G.social&&G.social.onb?_T_('Crée ton compte en 10 secondes pour jouer avec tes amis, discuter et grimper dans les classements.'):_T_('Connecte-toi pour avoir tes amis, la discussion et les classements en ligne.'))+'</p>'+
+ if(status==='auth')return '<div class="sbox"><h3>'+(G.social&&G.social.onb?_T_('Bienvenue !'):(mode==='up'?_T_('Créer un compte'):_T_('Connexion')))+'</h3><p class="mut">'+(SITE&&essai>=ESSAI?_T_('Tes 5 minutes d’essai sont finies. Crée ton compte gratuit pour continuer : tes records sont gardés.'):G.social&&G.social.onb?_T_('Crée ton compte en 10 secondes pour jouer avec tes amis, discuter et grimper dans les classements.'):_T_('Connecte-toi pour avoir tes amis, la discussion et les classements en ligne.'))+'</p>'+
   (NOGOOGLE?'':_T_('<button class="sbig gbtn" data-act="google"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 01-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0012 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 010-4.4v-3H1.8a11.5 11.5 0 000 10.4z"/><path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 001.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z"/></svg>Continuer avec Google</button>')+
   _T_('<div class="or"><span>ou</span></div>'))+
   _T_('<form data-act="email"><label class="lab">E-mail<input id="s-em" type="email" autocomplete="email" required></label><label class="lab">Mot de passe<input id="s-pw" type="password" minlength="6" autocomplete="')+(mode==='up'?'new-password':'current-password')+'" required></label>'+errBox()+
   '<button class="sbig">'+(mode==='up'?_T_('Créer mon compte'):_T_('Se connecter'))+'</button></form>'+
-  '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?_T_('J’ai déjà un compte'):_T_('Pas de compte ? En créer un'))+'</button>'+(mode==='in'?_T_(' · <button class="lnk" data-act="reset">Mot de passe oublié</button>'):'')+'</p>'+_T_('<button class="sbig onb-skip guestb" data-act="skip">🎮 Jouer sans compte</button><p class="mut tiny center">Tous les jeux marchent sans compte. Le compte sert seulement aux amis, à la discussion et aux classements.</p>')+'<p class="center tiny authl"><button class="lnk" data-act="lang">🌐 '+langName()+' · Language</button> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html'+(LANG==='fr'?'':'#en')+'" target="_blank" rel="noopener">'+_T_('Supprimer mon compte et mes données')+'</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/'+(LANG==='fr'?'confidentialite':'privacy')+'.html" target="_blank" rel="noopener">'+_T_('Confidentialité')+'</a></p></div>';
+  '<p class="center"><button class="lnk" data-act="mode">'+(mode==='up'?_T_('J’ai déjà un compte'):_T_('Pas de compte ? En créer un'))+'</button>'+(mode==='in'?_T_(' · <button class="lnk" data-act="reset">Mot de passe oublié</button>'):'')+'</p>'+(essai<ESSAI?_T_('<button class="sbig onb-skip guestb" data-act="skip">🎮 Essayer sans compte</button><p class="mut tiny center">5 minutes en tout. Après, il faut un compte gratuit.</p>'):'')+'<p class="center tiny authl"><button class="lnk" data-act="lang">🌐 '+langName()+' · Language</button> · <a href="https://twistedshelf517.github.io/twikap-arcade/suppression-compte.html'+(LANG==='fr'?'':'#en')+'" target="_blank" rel="noopener">'+_T_('Supprimer mon compte et mes données')+'</a> · <a href="https://twistedshelf517.github.io/twikap-arcade/'+(LANG==='fr'?'confidentialite':'privacy')+'.html" target="_blank" rel="noopener">'+_T_('Confidentialité')+'</a></p></div>';
  if(status==='setup')return _T_('<div class="sbox"><h3>Crée ton profil</h3><p class="mut">Choisis un pseudo et une couleur. Tes amis te trouveront avec ton pseudo ou ton code ami.</p><label class="lab">Pseudo<input id="s-ps" maxlength="16" placeholder="Ton pseudo" autocomplete="off"></label><div class="avs">')+AVC.map((c,i)=>'<button data-act="pickav" data-v="'+i+'" class="'+(i===pickAv?'on':'')+'" style="background:'+c+'" aria-label="Couleur '+(i+1)+'"></button>').join('')+'</div><label class="lab">'+_T_('Code ami de la personne qui t’a invité (facultatif)')+'<input id="s-par" maxlength="7" placeholder="'+_T_('Ex : #RJ7YNC')+'" autocomplete="off" value="'+esc(parC())+'"></label><label class="cgu"><input type="checkbox" id="s-cgu"'+(cguChk?' checked':'')+_T_('><span>J’accepte les <a href="#" data-act="cgu">conditions d’utilisation</a> (pas d’insultes, de harcèlement ni de contenu choquant)</span></label>')+errBox()+_T_('<button class="sbig" data-act="create">Créer mon profil</button><p class="center"><button class="lnk" data-act="logout">Changer de compte</button></p></div>');
  if(tab==='wheel')return '<div class="wscr" id="w-host"></div>';
  if(tab==='rank'){const jeu=RKJ.find(j=>j[2].some(v=>v[0]===rankG)),
@@ -1695,7 +1699,7 @@ const ANNIV=annivMake({esc,nfr,chooser,notify,toast,chord,buzz,uid:()=>me,nom:()
 window.__pays={on:()=>!!wal&&!wal.ch,bascule:async()=>{if(!me||!wal){notify(_T_('Mon pays'),_T_('Connecte-toi d’abord dans Social.'));return}const r=await on.api('pays',{v:wal.ch?1:0}).catch(()=>null);if(r&&r.w){wal=r.w;for(const g in lbs)lbs[g].at=0;DON.maj()}else toast(_T_('Erreur, réessaie.'))}};
 const DON=donsMake({esc,nfr,toast,shop:SHOP,store:STORE,defi:true,uid:()=>me,nom:()=>myP&&myP.pseudo||'',wal:()=>wal,api:(t,b)=>on?on.api(t,b):Promise.resolve({net:true}),produits:donProduits,achete:iapBuy,kofi:()=>openUrl(KOFI),change:()=>{if(cur==='social'&&tab==='rank'&&rankG==='dons'&&status==='ok')render();document.dispatchEvent(new Event('twk-dons'))}});
 const FETE=feteMake({libre:()=>(!cur||cur==='social'||cur==='settings')&&!TMX.isOpen()&&!window.__c3dBack&&!window.__tkBack&&!document.querySelector('.news,.bugv,.adm,.callv,.cv-top,.whl-ov')&&!(document.activeElement&&document.activeElement.value)});window.__fete=FETE;
-G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
+G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,sansCompte:()=>accLu&&(!me||status==='setup'),onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(neuf){if(neuf)mode='up';render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
 
 /* ---------- accueil + commandes ---------- */
@@ -2001,6 +2005,7 @@ window.__jourTuile&&window.__jourTuile(); // tuile « Partie du jour » (idees.j
 function clock(){const d=new Date();$('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}clock();setInterval(clock,20000);
 function markSel(){document.querySelectorAll('.ico').forEach(b=>{const on=b.dataset.open===FLAT[hsel];b.classList.toggle('sel',on);if(on)try{b.scrollIntoView({block:'nearest'})}catch(_){}})}
 
+$('launcher').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b||cur)return;hsel=FLAT.indexOf(b.dataset.open);markSel();openApp(b.dataset.open)});
 function homeInput(k){if(k==='b'){openApp('social');return}if(k==='right')hsel=(hsel+1)%FLAT.length;else if(k==='left')hsel=(hsel+FLAT.length-1)%FLAT.length;else if(k==='down'||k==='up'){const[r,c]=rc(FLAT[hsel]),nr=Math.max(0,Math.min(ROWS.length-1,r+(k==='down'?1:-1)));hsel=FLAT.indexOf(ROWS[nr][Math.min(c,ROWS[nr].length-1)])}else if(k==='a'){openApp(FLAT[hsel]);return}else return;snd(300,.03,'square',.02);markSel()}
 const send=(k,e)=>{if(!cur){homeInput(k);return}G[cur].input(k,e)};
 document.addEventListener('keydown',e=>{
@@ -2046,7 +2051,12 @@ const SCN={jour:_T_('Partie du jour'),wheel:_T_('Roue'),tm:'TwikapMaster',shop:_
 window.__twkV=WEB_VERSION;
 addEventListener('resize',()=>{if(cur&&G[cur]&&G[cur].app)fondPage(cur,$('appv'))});
 function trkScreen(id){window.__twkEcran=id;try{window.TWKStats.screen(SCN[id]||(G[id]&&G[id].title)||id,id)}catch(_){}}
-function openApp(id){if(id==='social'&&cur!=='social'&&window.__wheelAuto)window.__wheelAuto();if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='jour'){if(window.__jourOuvre)window.__jourOuvre();return}if(id==='tm'){if(window.__tmOpen)window.__tmOpen();return}if(window.__ouvre)window.__ouvre(id);if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();if(cur&&window.__quitte)window.__quitte(cur);cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);if(id==='settings')g.reset(); // état à jour (version native, bandeau pub…)
+// « sansCompte » : vrai seulement si on en est sûr ; une connexion lente, coupée ou en panne ne bloque jamais un joueur qui a un compte
+setInterval(()=>{if(document.hidden||!(window.__c3dBack||window.__tkBack||(cur&&cur!=='social'&&cur!=='settings'))||!G.social.sansCompte())return;
+ if(essai<ESSAI){essai++;try{localStorage.setItem('twk_essai',essai)}catch(_){}}
+ if(essai>=ESSAI){for(const g of[window.__c3d,window.__tk])if(g)try{g.close()}catch(_){}openApp('social');G.social.reset()}},1000);
+function openApp(id){if(id!=='social'&&id!=='settings'&&essai>=ESSAI&&G.social.sansCompte()){notify(_T_('Créer un compte'),_T_('Crée ton compte gratuit pour jouer, ça prend 10 secondes.'));id='social'}
+ if(id==='social'&&cur!=='social'&&window.__wheelAuto)window.__wheelAuto();if(id!=='wheel'&&id!=='kofi')trkScreen(id);if(id==='wheel'){if(window.__wheelOpen)window.__wheelOpen();return}if(id==='jour'){if(window.__jourOuvre)window.__jourOuvre();return}if(id==='tm'){if(window.__tmOpen)window.__tmOpen();return}if(window.__ouvre)window.__ouvre(id);if(id==='carnage'){openC3d();return}if(id==='tong'){openTong();return}if(G[id]&&id!=='social'&&id!=='settings'&&window.__presAct)window.__presAct(G[id].title||'');if(id==='kofi'){if(STORE)return;snd(520,.06,'triangle',.04,200);openUrl(KOFI);return}if(cur&&G[cur].leave)G[cur].leave();if(cur&&window.__quitte)window.__quitte(cur);cur=id;const g=G[id];snd(520,.06,'triangle',.04,200);if(id==='settings')g.reset(); // état à jour (version native, bandeau pub…)
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':/^\W{1,3}$/u.test(l)?' class="ico"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
@@ -2133,10 +2143,10 @@ function newsOnce(force){let s0='';try{s0=localStorage.getItem('arc_news')||''}c
 function startOnboarding(){iosGuide();let st0='';try{st0=localStorage.getItem('arc_onb')||''}catch(e){}
  // écran d'ouverture « Jeux » (option payante) : on reste sur l'accueil des jeux
  if(!cur||cur==='social'){if(!(st0&&!cur&&window.__startTab&&window.__startTab()==='play'))openApp('social')}
- if(st0){setTimeout(newsOnce,600);setTimeout(()=>window.__daily&&window.__daily(),1400);return}
+ if(st0&&st0!=='skip'){setTimeout(newsOnce,600);setTimeout(()=>window.__daily&&window.__daily(),1400);return}
  try{localStorage.setItem('arc_news',NEWS.id)}catch(e){}
  let tries=0;const wait=()=>{const s=G.social.state();if(s==='load'&&tries++<40){setTimeout(wait,200);return}
-  if(s==='auth'||s==='setup'){G.social.onb=true;G.social.reset()}
+  if(s==='auth'||s==='setup'){G.social.onb=true;G.social.reset(true)}
   else if(s==='ok'){try{localStorage.setItem('arc_onb','done')}catch(e){}}};wait()}
 
 /* ---------- appli Android : retour, mises à jour ---------- */
@@ -2191,7 +2201,7 @@ if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNat
 initNative({webVersion:WEB_VERSION,checked(){updVu=true},toast,updateBanner,notify:(t,x)=>{const z=()=>$('splash')?setTimeout(z,300):notify(t,x);z()},canReload:()=>!cur&&performance.now()<20000,updating(on){updBusy=!!on;const m=$('splash-msg');if(m&&on){m.textContent=_T_('Mise à jour en cours… l’appli va redémarrer toute seule.')}},progress(p){const b=$('upd-go');if(b){b.textContent=p>=100?_T_('Installation…'):_T_('Téléchargement ')+p+' %';b.classList.add('prog')}},back(){if(window.__tmBack&&window.__tmBack())return true;if(window.__c3dBack)return window.__c3dBack();if(window.__tkBack)return window.__tkBack();if(window.__ovBack&&window.__ovBack())return true;if(cur==='social')return false;if(cur==='settings'||!cur){openApp('social');return true}goHome();return true}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&G[cur]&&G[cur].bg)try{G[cur].bg()}catch(_){}});
 // bandeau « statistiques anonymes » : une seule fois, hors des jeux, quand aucune fenêtre n'est ouverte
-setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);
+setTimeout(function statAsk(){if(!window.TWKStats||window.TWKStats.choice()!==null)return;const sp=document.getElementById('splash');if((cur&&cur!=='social'&&cur!=='settings')||(cur==='social'&&G.social.state()!=='ok')||(sp&&!sp.classList.contains('hide'))||document.querySelector('.news,#upd')){setTimeout(statAsk,2000);return}window.TWKStats.banner()},3500);
 let last=performance.now();
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(100,t-last);last=t;if(cur){const g=G[cur];g.tick(dt);g.draw(dt)}}
 requestAnimationFrame(loop);
