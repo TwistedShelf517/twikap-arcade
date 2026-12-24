@@ -1,7 +1,8 @@
 // Anniversaire : date (une seule modification, à vie), jours de connexion, cagnotte et multiplicateur, cadeau une fois par an, message du matin ; bonus du cadeau du jour avant la sortie
 import { put, get, S, I, tick, setNow, getNow, user, check, end, env, stats, W, n, call, tok, srv } from './banc.mjs';
 import { cagnotte, valide, dernier, prochain, annivDe, manque } from '../../app/src/anniv-regles.js';
-import { themeDe, paques, NOMS } from '../../app/src/fetes.js';
+import '../../app/public/decor.js';
+const { themeDe, paques, NOMS, annivDe: annivDecor, T } = globalThis.__decor;
 const J = 864e5, jour = () => new Date(getNow()).toISOString().slice(0, 10), an = (u, b = {}) => call(u, { type: 'anniv', loc: jour(), ...b }), wal = u => n('wallet/' + u, 'e'), pf = async () => { const l = []; await W.default.scheduled({ cron: '*/5 * * * *' }, env, { waitUntil: p => l.push(p) }); await Promise.all(l); };
 const [A, B, C, D, E] = ['A', 'B', 'C', 'D', 'E'].map(x => 'joueurAnniv' + x + '00001'); for (const [u, p] of [[A, 'Luna'], [B, 'Max'], [C, 'Zoé'], [D, 'Tim'], [E, 'Léo']]) user(u, p);
 
@@ -20,6 +21,12 @@ check('anniversaires', [themeDe('2027-11-29', '', P), themeDe('2027-12-17', '12-
 check('hémisphère sud : saisons inversées, mêmes fêtes', ['America/Sao_Paulo', 'Australia/Sydney', 'Asia/Tokyo'].map(z => [themeDe('2027-07-14', '', z), themeDe('2027-12-25', '', z)]), [['hiver', 'noel'], ['hiver', 'noel'], ['ete', 'noel']]);
 check('dates de Pâques', [2026, 2027, 2028, 2029, 2030, 2035, 2038, 2049, 2076].map(paques), [36, 28, 47, 32, 52, 25, 56, 49, 50]);
 check('un décor pour chaque jour de l’année', Array.from({ length: 366 }, (_, i) => themeDe(new Date(Date.UTC(2028, 0, 1 + i)).toISOString().slice(0, 10), '', P)).every(t => NOMS.includes(t)));
+check('même règle du 29 février que le serveur', [2027, 2028, 2100].flatMap(y => ['02-29', '12-17'].map(d => annivDecor(d, y) === annivDe(d, y))), [true, true, true, true, true, true]);
+{ // chaque écran de saison a toutes ses images dans l'appli, et decor.js passe avant tout dessin
+  const { existsSync, readFileSync } = await import('node:fs'), U = new URL('../../app/public/ui/fetes/', import.meta.url), h = readFileSync(new URL('../../app/index.html', import.meta.url), 'utf8');
+  check('images des écrans de saison', NOMS.flatMap(t => [...['fond', 'haut', 'carte', 'barre', 'roue', 'n1', 'n2', 'n3', 'vol'].map(n => t + '/' + n), ...T[t].o]).filter(f => !existsSync(new URL(f + '.webp', U))), []);
+  check('decor.js lu avant la première image', h.indexOf('<script src="decor.js"></script>') > 0 && h.indexOf('<script src="decor.js"></script>') < h.indexOf('<body>'));
+}
 
 // année parfaite : arrivé le 10 mars, né le 17 décembre
 setNow('2027-03-10T10:00:00Z'); await an(A); check('première ouverture : jour 1', [(await an(A)).an.j, (await an(A)).an.j0], [1, '2027-03-10']);

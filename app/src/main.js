@@ -883,10 +883,11 @@ function flagAsk(to,mid,gid){chooser(_T_('<h3>🚩 Signaler ')+esc(name(to))+_T_
 const sc=(id,k)=>((P(id).sc||{})[k])|0;
 let cos={},unsubCos=null,wal=null,walAt=0;const SHOPI=Object.fromEntries(SHOP.items.map(i=>[i.id,i]));
 // skin de console (onglet Console de la boutique) : classe cs-<id> sur <html>, gardée en local pour l'afficher dès l'ouverture
-const consSet=id=>{const h=document.documentElement;[...h.classList].forEach(c=>{if(c.indexOf('cs-')===0)h.classList.remove(c)});const ok=id&&SHOPI[id]&&SHOPI[id].slot==='c';if(ok)h.classList.add('cs-'+id);try{ok?localStorage.setItem('twk_cs',id):localStorage.removeItem('twk_cs')}catch(_){}};
+let csCur=null;const consSet=id=>{const h=document.documentElement,ok=id&&SHOPI[id]&&SHOPI[id].slot==='c';if(csCur===(ok?id:''))return;csCur=ok?id:'';[...h.classList].forEach(c=>{if(c.indexOf('cs-')===0)h.classList.remove(c)});if(ok)h.classList.add('cs-'+id);try{ok?localStorage.setItem('twk_cs',id):localStorage.removeItem('twk_cs')}catch(_){}};
 try{consSet(localStorage.getItem('twk_cs')||'')}catch(_){}
 // thème de l'appli acheté (slot u) : change la couleur de Social et des fenêtres ; seulement en mode sombre
-let uiCur='';const uiSet=id=>{const h=document.documentElement;[...h.classList].forEach(c=>{if(c.indexOf('ui-')===0)h.classList.remove(c)});const ok=id&&SHOPI[id]&&SHOPI[id].slot==='u';uiCur=ok?id:'';if(ok)h.classList.add('ui-'+id);h.classList.toggle('uion',(!!ok||h.classList.contains('fnuit'))&&!h.classList.contains('th-light'));try{ok?localStorage.setItem('twk_ui',id):localStorage.removeItem('twk_ui')}catch(_){}};window.__uiRe=()=>uiSet(uiCur);
+// (appelées à chaque réponse du serveur : elles ne touchent à la page que si quelque chose change)
+let uiCur=null;const uiSet=id=>{const h=document.documentElement,ok=id&&SHOPI[id]&&SHOPI[id].slot==='u',on=(!!ok||h.classList.contains('fnuit'))&&!h.classList.contains('th-light');if(h.classList.contains('uion')!==on)h.classList.toggle('uion',on);if(uiCur===(ok?id:''))return;uiCur=ok?id:'';[...h.classList].forEach(c=>{if(c.indexOf('ui-')===0)h.classList.remove(c)});if(ok)h.classList.add('ui-'+id);try{ok?localStorage.setItem('twk_ui',id):localStorage.removeItem('twk_ui')}catch(_){}};window.__uiRe=()=>uiSet(uiCur||'');
 try{uiSet(localStorage.getItem('twk_ui')||'')}catch(_){}
 const fxOf=id=>{const f=cos[id]&&cos[id].f;return f&&SHOPI[f]?' fx '+f:''};const banOf=id=>{const b=cos[id]&&cos[id].b;return b&&SHOPI[b]?b:''};
 const avFx=(id,sz,f)=>{const ph=photos[id],okp=ph&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ph),fx=f&&SHOPI[f]&&SHOPI[f].slot==='f'?' fx '+f:'',st='width:'+sz+'px;height:'+sz+'px',c=AVC[(P(id).av|0)%AVC.length],L=esc(name(id).slice(0,1).toUpperCase());
@@ -1686,11 +1687,11 @@ window.__wheelOpen=wheelOpen;window.__shopOpen=shopOpen;window.__ovBack=()=>{con
 const IDEES=ideesMake({G,M,GAMES,st,rt,msgEl,esc,nfr,chooser,notify,toast,TN,openApp,paint,chord,buzz,cur:()=>cur,moi:()=>myP,sc:k=>me&&myP?sc(me,k):0,uid:()=>me,api:(t,b)=>on?on.api(t,b):Promise.resolve({net:true}),durees:ks=>rtOf(ks),
  amis:()=>friends(),av:(id,s)=>av(id,s),nmc:id=>nmc(id),nom:id=>name(id),bloque:()=>modBlock()||mailBlock(),msgs:f=>chats[f]||[],discussion:f=>{openApp('social');tab='chat';chatWith=f;cardId=null;render()},hm,titre:t=>{$('ctitle').textContent=t},voir:x=>pSee(x)});
 // ----- Anniversaire du joueur (anniv.js) et décors selon la date (fetes.js) -----
-const ANNIV=annivMake({esc,nfr,chooser,notify,toast,chord,buzz,uid:()=>me,nom:()=>myP&&myP.pseudo||'',api:(t,b)=>on?on.api(t,b):Promise.resolve({net:true}),img:k=>FETE.img(k),enJeu:()=>!!window.__c3dBack||!!window.__tkBack||TMX.isOpen()||!!(cur&&!G[cur].app),portefeuille:w=>{wal=w;walAt=Date.now();wheelBadge();wUpd()},change:()=>{FETE.maj();if(cur==='social'&&tab==='me'&&status==='ok')render()}});
+const ANNIV=annivMake({esc,nfr,chooser,notify,toast,chord,buzz,uid:()=>me,nom:()=>myP&&myP.pseudo||'',api:(t,b)=>on?on.api(t,b):Promise.resolve({net:true}),img:k=>FETE.img(k),enJeu:()=>!!window.__c3dBack||!!window.__tkBack||TMX.isOpen()||!!(cur&&!G[cur].app),portefeuille:w=>{wal=w;walAt=Date.now();wheelBadge();wUpd()},change:()=>{if(cur==='social'&&tab==='me'&&status==='ok')render()}});
 // « Mon pays » : montrer ou cacher son drapeau dans les classements
 window.__pays={on:()=>!!wal&&!wal.ch,bascule:async()=>{if(!me||!wal){notify(_T_('Mon pays'),_T_('Connecte-toi d’abord dans Social.'));return}const r=await on.api('pays',{v:wal.ch?1:0}).catch(()=>null);if(r&&r.w){wal=r.w;for(const g in lbs)lbs[g].at=0;DON.maj()}else toast(_T_('Erreur, réessaie.'))}};
 const DON=donsMake({esc,nfr,toast,shop:SHOP,store:STORE,defi:true,uid:()=>me,nom:()=>myP&&myP.pseudo||'',wal:()=>wal,api:(t,b)=>on?on.api(t,b):Promise.resolve({net:true}),produits:donProduits,achete:iapBuy,kofi:()=>openUrl(KOFI),change:()=>{if(cur==='social'&&tab==='rank'&&rankG==='dons'&&status==='ok')render();document.dispatchEvent(new Event('twk-dons'))}});
-const FETE=feteMake({couleurs:()=>applyTheme(),off:()=>st.get('nodeco')===1,date:()=>ANNIV.date()});window.__fete=FETE;FETE.maj();
+const FETE=feteMake({libre:()=>(!cur||cur==='social'||cur==='settings')&&!TMX.isOpen()&&!window.__c3dBack&&!window.__tkBack&&!document.querySelector('.news,.bugv,.adm,.callv,.cv-top,.whl-ov')&&!(document.activeElement&&document.activeElement.value)});window.__fete=FETE;
 G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t){tab=t;chatWith=null;cardId=null;render()},state:()=>status,onb:false,score:0,key:'social',app:true,dom:true,title:_T_('Social'),labels:['',''],ctrl:'none',bar:[],help:'',hudText:()=>myP?myP.pseudo:'',reset(){render()},input(){},tick(){},draw(){},leave(){$('appv').classList.remove('chatfull')}};
 }
 
@@ -1698,13 +1699,13 @@ G.social={online(){return on&&me?Object.assign({},on,{uid:()=>me}):null},goTab(t
 
 /* ---------- PERSONNALISATION : fonds et sons ---------- */
 function themeName(){const t=localStorage.getItem('arc_theme')||'system';return t==='light'?_T_('Clair'):t==='dark'?_T_('Sombre'):_T_('Comme le téléphone')}
-function applyTheme(){let t='system';try{t=localStorage.getItem('arc_theme')||'system'}catch(_){}const light=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.classList.toggle('th-light',light&&!(window.__fete&&window.__fete.nuit()));if(window.__uiRe)window.__uiRe()}
+function applyTheme(){let t='system';try{t=localStorage.getItem('arc_theme')||'system'}catch(_){}const light=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.classList.toggle('th-light',light&&!document.documentElement.classList.contains('fnuit'));if(window.__uiRe)window.__uiRe()}
 applyTheme();try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{applyTheme();if(cur==='social'&&G.social)G.social.reset()})}catch(_){}
 const idb=(()=>{let p=null;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('twikap',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
  return{get:k=>db().then(d=>new Promise(res=>{const q=d.transaction('files').objectStore('files').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})).catch(()=>null),
   set:(k,v)=>db().then(d=>new Promise(res=>{const t=d.transaction('files','readwrite'),o=t.objectStore('files');v==null?o.delete(k):o.put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})).catch(()=>false)}})();
 const BGS=[['none',_T_('Par défaut'),'#0b1d1c'],['nuit',_T_('Nuit'),'linear-gradient(160deg,#0f172a,#1e1b4b)'],['ocean',_T_('Océan'),'linear-gradient(160deg,#083344,#0c4a6e)'],['foret',_T_('Forêt'),'linear-gradient(160deg,#052e16,#14532d)'],['neon',_T_('Néon'),'linear-gradient(160deg,#2e1065,#701a75)'],['sunset',_T_('Soleil couchant'),'linear-gradient(160deg,#431407,#7c2d12 60%,#4c0519)'],['manette',_T_('Manettes'),'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2760%27 height=%2760%27%3E%3Cpath d=%27M18 22h24a8 8 0 018 8v2a8 8 0 01-14 5h-12a8 8 0 01-14-5v-2a8 8 0 018-8z%27 fill=%27none%27 stroke=%27%23ffffff14%27 stroke-width=%272%27/%3E%3C/svg%3E") #0b1d1c']];
-function chatBg(){if(window.__fete&&window.__fete.nuit()&&(localStorage.getItem('arc_chatbg')||'none')==='none')return '#0000';if(document.documentElement.classList.contains('th-light')&&(localStorage.getItem('arc_chatbg')||'none')==='none')return '#e6f0ee';let k='none';try{k=localStorage.getItem('arc_chatbg')||'none'}catch(_){}if(k==='photo'){try{const im=localStorage.getItem('arc_chatbgimg');if(im)return 'linear-gradient(#0008,#0008),url('+im+') center/cover'}catch(_){}}const b=BGS.find(x=>x[0]===k);return b?b[2]:BGS[0][2]}
+function chatBg(){if(document.documentElement.classList.contains('fnuit')&&(localStorage.getItem('arc_chatbg')||'none')==='none')return '#0000';if(document.documentElement.classList.contains('th-light')&&(localStorage.getItem('arc_chatbg')||'none')==='none')return '#e6f0ee';let k='none';try{k=localStorage.getItem('arc_chatbg')||'none'}catch(_){}if(k==='photo'){try{const im=localStorage.getItem('arc_chatbgimg');if(im)return 'linear-gradient(#0008,#0008),url('+im+') center/cover'}catch(_){}}const b=BGS.find(x=>x[0]===k);return b?b[2]:BGS[0][2]}
 const SNDU={};async function toneUrl(k){if(k in SNDU)return SNDU[k];const v=await idb.get(k);SNDU[k]=v&&v.blob?URL.createObjectURL(v.blob):null;return SNDU[k]}
 let toneA=null;async function startTone(){stopTone();if(mute)return false;const u=await toneUrl('ring');if(!u)return false;toneA=new Audio(u);toneA.loop=true;try{await toneA.play();return true}catch(_){toneA=null;return false}}
 function stopTone(){if(toneA){try{toneA.pause()}catch(_){}toneA=null}}
@@ -1922,7 +1923,7 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-set]');i
  if(k==='mute'){mute=!mute;st.set('mute',mute?1:0);muBtn.textContent=mute?_T_('SON OFF'):_T_('SON ON');if(!mute)snd(660,.08)}
  else if(k==='msgsnd')st.set('msgsnd',st.get('msgsnd')===2?0:2);
   else if(k==='nopays'){b.disabled=true;await window.__pays.bascule()}
-  else if(k==='nodeco'){st.set('nodeco',st.get('nodeco')===1?0:1);FETE.maj()}
+  else if(k==='nodeco'){st.set('nodeco',st.get('nodeco')===1?0:1);location.reload()}
   else if(k==='admfete'){chooser('<h3>🎨 Essayer un décor</h3><p class="mut">Juste sur ce téléphone, jusqu’à la prochaine ouverture.</p><div class="langl">'+[['','📅 Celui du jour'],...FETES.map(k=>[k,k])].map(([k,n])=>'<button class="sbig'+(FETE.nom()===k?' on':'')+'" data-c="f:'+k+'">'+n+'</button>').join('')+'</div>',(k,d)=>{d.remove();FETE.essaie(k.slice(2))})}
   else if(k==='nobout'){st.set('nobout',st.get('nobout')===1?0:1);document.documentElement.classList.toggle('nobout',st.get('nobout')===1)}
  else if(k==='novib'){st.set('novib',st.get('novib')===1?0:1);buzz(40)}
@@ -1994,7 +1995,6 @@ const ROWS=ORDER.flatMap(o=>{const r=[];for(let i=0;i<o[1].length;i+=4)r.push(o[
 const rc=id=>{for(let r=0;r<ROWS.length;r++){const c=ROWS[r].indexOf(id);if(c>=0)return[r,c]}return[0,0]};
 $('launcher').innerHTML='<div class="status"><span id="clk"></span><span>TWIKAP</span></div>'+ORDER.map(([t,ids,sep])=>'<div class="sect'+(sep?' sep':'')+'">'+t+'</div><div class="grid">'+ids.map(id=>{if(id==='jour')return '<button class="ico jrt" data-open="jour"></button>';const [n]=ICONS[id];return '<button class="ico" data-open="'+id+'"><img src="ui/ic-'+id+'.webp" alt="" decoding="sync">'+(id==='social'?'<b id="sbadge" class="bdg"></b>':id==='wheel'?'<b id="wbadge" class="bdg"></b>':'')+n+'</button>'}).join('')+'</div>').join('');
 window.__jourTuile&&window.__jourTuile(); // tuile « Partie du jour » (idees.js)
-window.__fete&&window.__fete.pose();
 function clock(){const d=new Date();$('clk').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}clock();setInterval(clock,20000);
 function markSel(){document.querySelectorAll('.ico').forEach(b=>{const on=b.dataset.open===FLAT[hsel];b.classList.toggle('sel',on);if(on)try{b.scrollIntoView({block:'nearest'})}catch(_){}})}
 
@@ -2047,11 +2047,12 @@ function openApp(id){if(id==='social'&&cur!=='social'&&window.__wheelAuto)window
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
  const bars=g.bar.map(([k,l,h])=>'<button data-k="'+k+'"'+(h?' data-hold class="ped"':/^\W{1,3}$/u.test(l)?' class="ico"':'')+'>'+l+'</button>').join('');
  $('astage').style.touchAction=g.dom?'auto':'none';$('astage').style.userSelect=g.dom?'text':'none';
+ document.body.classList.toggle('vapp',!!g.app); // la console, entièrement cachée derrière, n'est plus dessinée
  if(g.app){$('appv').hidden=false;$('appv').dataset.app=id;$('atitle').textContent=g.title;msgHome=$('astage');msgHome.appendChild(msgEl);$('xb2').innerHTML=bars;$('xb').innerHTML='';document.body.style.overflow='hidden';fondPage(id,$('appv'))}
  else{$('appv').hidden=true;$('app').classList.remove('homeM');msgHome=scr;scr.appendChild(msgEl);$('xb').innerHTML=bars;$('xb2').innerHTML='';$('ctitle').textContent=g.title;document.body.style.overflow=''}
  $('app').classList.toggle('nopad',g.ctrl!=='pad');$('al').textContent=g.labels[0];$('bl').textContent=g.labels[1];
  paint();hud();helpOnce(id,g.title,g.help)}
-function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('accueil');if(cur&&G[cur].leave)G[cur].leave();if(cur&&window.__quitte)window.__quitte(cur);cur=null;fondPage('',$('appv'));$('appv').hidden=true;document.body.style.overflow='';
+function goHome(){if(window.__presAct)window.__presAct('');if(cur)trkScreen('accueil');if(cur&&G[cur].leave)G[cur].leave();if(cur&&window.__quitte)window.__quitte(cur);cur=null;fondPage('',$('appv'));$('appv').hidden=true;document.body.classList.remove('vapp');document.body.style.overflow='';
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));msgHome=scr;scr.appendChild(msgEl);paint();
  $('app').classList.add('homeM');$('app').classList.remove('nopad');$('ctitle').textContent=_T_('Jeux');$('back1').textContent=_T_('◀ Social');$('xb').innerHTML='';$('al').textContent=_T_('jouer');$('bl').textContent=_T_('social');
  markSel();snd(330,.06,'triangle',.04);if(started)helpOnce('home',_T_('Choisis un jeu'),HOME_HELP)}
@@ -2110,7 +2111,7 @@ goHome();
 // écran de lancement : il s'ouvre dès que tout est prêt (0,9 s au moins). On attend la réponse du contrôle de mise à jour (Android) et du compte, 3 s au plus ;
 // pendant une mise à jour, il reste affiché.
 let updBusy=false,updVu=!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-function endSplash(){const t=performance.now();if((updBusy&&t<20000)||(t<3000&&(t<900||!updVu||t<(window.__vol||0)||(t<2200&&G.social.state()==='load')))){setTimeout(endSplash,100);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),500);startOnboarding()}setTimeout(endSplash,100);
+function endSplash(){const t=performance.now();if((updBusy&&t<20000)||(t<3000&&(t<(document.documentElement.classList.contains('fe')?2000:900)||!updVu||(t<2200&&G.social.state()==='load')))){setTimeout(endSplash,100);return}const s=$('splash');if(!s)return;s.classList.add('hide');setTimeout(()=>s.remove(),700);startOnboarding()}setTimeout(endSplash,100);
 let bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e});
 function iosGuide(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;

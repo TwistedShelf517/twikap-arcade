@@ -1,7 +1,6 @@
 // Page d'accueil : joystick, pupitre, vitrine et volet des démos. La cage 3D (scene.js) arrive après le premier affichage.
 import { titres } from './titres.js';
 import { visite } from './visite.js';
-import { themeDe, decor, NOMS } from '../../app/src/fetes.js';
 const JEUX = [ // identifiant, nom, phrase, image, couleur du volet, 'j' jouable ou 'v' vidéo, unité du score
   ['carnage', 'Carnage', 'Combat en voiture, jusqu’à 7 en ligne', 'coupe', '#c2430a', 'v'],
   ['tong', 'Tongkitong', 'Plateformes 3D contre une tong géante', 'boss', '#a3246a', 'j', 'pts'],
@@ -23,16 +22,6 @@ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 const V = $('vitre'), E = $('ecran'), L = $('lots'), CADRE = $('cadre'), NOM = $('nom'), GO = $('go');
 let S = null, touche = false, enCours = false;
 const vibre = m => { if (touche && navigator.vibrate) navigator.vibrate(m); };
-
-// ---------- décor du jour, le même que dans l'appli : couleurs, paysage derrière la machine, ce qui tombe et ce qui vole. ?fete=halloween pour en essayer un, ?fete=non pour rien ----------
-{
-  const d = new Date(), q = new URLSearchParams(location.search).get('fete'), deux = n => String(n).padStart(2, '0'), k = q ? q : themeDe(d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate()), '', Intl.DateTimeFormat().resolvedOptions().timeZone), t = NOMS.includes(k) && decor(k), H = document.documentElement, abs = u => new URL(u, location.href).href;
-  if (t) {
-    const [u0, u3, u2, u1, u1t, u4] = t.d.u; Object.entries({ u0, u1, u2, u3, u4, u1t }).forEach(([n, c]) => H.style.setProperty('--' + n, c)); for (const n of ['fond', 'haut', 'barre', 'n1', 'n2', 'n3', 'vol']) H.style.setProperty('--f-' + n, 'url(' + abs('fetes/' + k + '/' + n + '.webp?' + t.d.v) + ')');
-    window.__fonds = { rose: [u1, u0, .5], prune: [u0, '#000000', .6], jaune: [u4, u0, .42] }; H.classList.add('fe'); document.querySelector('meta[name=theme-color]').content = u0;
-    $('machine').insertAdjacentHTML('afterbegin', '<div class="ffd" aria-hidden="true"></div>' + (!sobre ? '<div class="fsky" aria-hidden="true" style="--ra:' + t.h + ';--k:' + (t.h / 2) ** .7 + ';--tr:url(' + abs('play/ui/fetes/trainee.webp') + ')"><div class="ftl"></div><div class="fvl"><i></i></div></div>' : '')); document.body.insertAdjacentHTML('beforeend', '<div class="fpl" aria-hidden="true"><i></i><i></i><i></i></div>');
-  }
-}
 
 // ---------- vitrine : jeux déjà attrapés, gardés sur cet appareil ----------
 let G = []; try { const l = JSON.parse(localStorage.getItem('twk_lots')); if (Array.isArray(l)) G = [...new Set(l)].filter(i => JEUX[i]); } catch (e) { }
