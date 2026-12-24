@@ -71,8 +71,10 @@ export function feteMake(c) {
       const iv = setInterval(() => { const q = document.getElementById('splash'); if (performance.now() - t > 1350 && (!q || q.classList.contains('hide'))) { clearInterval(iv); e.classList.add('va'); setTimeout(() => e.remove(), 1200); } }, 100);
     }).catch(() => {});
   }
+  const obj = () => (G ? IMG(G.o[0], 'ftm a') + IMG(G.o[1], 'ftm b') : '');
   const pose = () => {
-    document.querySelectorAll('.fvol,.fspl,.ffd,.fpl,.fht,.fsky').forEach(e => e.remove()); if (!G) return; const big = H.classList.contains('fe');
+    document.querySelectorAll('.fvol,.fspl,.ffd,.fpl,.fht,.fsky,.ftm').forEach(e => e.remove()); if (!G) return; const big = H.classList.contains('fe');
+    const jeu = document.querySelector('.tm2'), ma = document.querySelector('.t2mach'); if (jeu) jeu.insertAdjacentHTML('afterbegin', big ? neige() : vol()); if (ma) ma.insertAdjacentHTML('beforeend', obj()); // TwikapMaster ouvert avant l'arrivée des images
     const av = document.getElementById('appv'), sc = document.getElementById(big ? 'screen' : 'launcher'), sp = document.querySelector('#splash img');
     if (av) av.insertAdjacentHTML('afterbegin', big ? neige() + '<div class="fht" aria-hidden="true"></div>' : vol());
     if (sc) sc.insertAdjacentHTML('afterbegin', big ? neige() : vol());
@@ -82,5 +84,5 @@ export function feteMake(c) {
     const d = new Date(), j = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); let tz = '', essai = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} try { essai = sessionStorage.getItem('twk_fete') || ''; } catch (e) {}
     const k = c.off() ? '' : T[essai] ? essai : themeDe(j, c.date(), tz); if (k === nom && (!k || document.querySelector('.fvol,.fpl'))) return; nom = k; G = T[k] || null; H.dataset.fete = k; pose(); grand(k);
   }
-  return { maj, pose, nuit: () => H.classList.contains('fnuit'), nom: () => nom, tm: () => (G ? (H.classList.contains('fe') ? neige() : vol()) : ''), tmObj: () => (G ? IMG(G.o[0], 'ftm a') + IMG(G.o[1], 'ftm b') : ''), img: U, essaie(k) { try { k ? sessionStorage.setItem('twk_fete', k) : sessionStorage.removeItem('twk_fete'); } catch (e) {} nom = '?'; maj(); } };
+  return { maj, pose, nuit: () => H.classList.contains('fnuit'), nom: () => nom, tm: () => (G ? (H.classList.contains('fe') ? neige() : vol()) : ''), tmObj: obj, img: U, essaie(k) { try { k ? sessionStorage.setItem('twk_fete', k) : sessionStorage.removeItem('twk_fete'); } catch (e) {} nom = '?'; maj(); } };
 }
