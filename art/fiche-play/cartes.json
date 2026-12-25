@@ -1,14 +1,170 @@
-{"fr":[["P","R","B","CARNAGE","Course de combat en 3D, seul ou en ligne","pile",["cg0-42","cg2-16","cf3-24"]],
-["J","P","P","TONGKITONG","Une tong géante t’attend tout en haut","seul",["tf1-fr"]],
-["R","P","P","BATS MON SCORE","Envoie ton score, ton pote doit faire mieux","seul",["f-defi-fr"]],
-["P","J","B","14 JEUX","Les flèches pour choisir, A pour lancer","seul",["f-accueil-fr"]],
-["J","P","P","TWIKAPMASTER","Construis ton village, attaque les autres","seul",["f-village-fr"]],
-["R","P","P","ET ENCORE","Aventure, Flèches, Lézard, Fioles…","g4",["f-plat-fr","f-arrows-fr","f-lizard-fr","f-potions-fr"]],
-["P","J","B","CLASSEMENT","Le monde, ton pays, tes amis","seul",["f-rang-fr"]]],
-"en":[["P","R","B","CARNAGE","3D combat racing, solo or online","pile",["ce0-42","ce2-26","ce3-24"]],
-["J","P","P","TONGKITONG","A giant flip-flop is waiting at the top","seul",["tf1-en"]],
-["R","P","P","BEAT MY SCORE","Send your score, your friend must beat it","seul",["f-defi-en"]],
-["P","J","B","14 GAMES","Arrows to pick, A to start","seul",["f-accueil-en"]],
-["J","P","P","TWIKAPMASTER","Build your village, raid the others","seul",["f-village-en"]],
-["R","P","P","AND MORE","Adventure, Arrows, Lizard, Vials…","g4",["f-plat-en","f-arrows-en","f-lizard-en","f-potions-en"]],
-["P","J","B","RANKINGS","The world, your country, your friends","seul",["f-rang-en"]]]}
+{
+ "fr": [
+  [
+   "P",
+   "R",
+   "B",
+   "CARNAGE",
+   "Course de combat en 3D, seul ou en ligne",
+   "pile",
+   [
+    "cg0-42",
+    "cg2-16",
+    "cf3-24"
+   ]
+  ],
+  [
+   "J",
+   "P",
+   "P",
+   "TONGKITONG",
+   "Une tong géante t’attend tout en haut",
+   "seul",
+   [
+    "tf1-fr"
+   ]
+  ],
+  [
+   "R",
+   "P",
+   "P",
+   "BATS MON SCORE",
+   "Envoie ton score, ton pote doit faire mieux",
+   "seul",
+   [
+    "f-defi-fr"
+   ]
+  ],
+  [
+   "P",
+   "J",
+   "B",
+   "14 JEUX",
+   "Les flèches pour choisir, A pour lancer",
+   "seul",
+   [
+    "f-accueil-fr"
+   ]
+  ],
+  [
+   "J",
+   "P",
+   "P",
+   "TWIKAPMASTER",
+   "Construis ton village, attaque les autres",
+   "seul",
+   [
+    "f-village-fr"
+   ]
+  ],
+  [
+   "R",
+   "P",
+   "P",
+   "ET ENCORE",
+   "Aventure, Flèches, Lézard, Fioles…",
+   "g4",
+   [
+    "f-plat-fr",
+    "f-arrows-fr",
+    "f-lizard-fr",
+    "f-potions-fr"
+   ]
+  ],
+  [
+   "P",
+   "J",
+   "B",
+   "CLASSEMENT",
+   "Le monde, ton pays, tes amis",
+   "seul",
+   [
+    "f-rang-fr"
+   ]
+  ]
+ ],
+ "en": [
+  [
+   "P",
+   "R",
+   "B",
+   "CARNAGE",
+   "3D combat racing, solo or online",
+   "pile",
+   [
+    "ce0-14",
+    "ce2-8",
+    "ce3-24"
+   ]
+  ],
+  [
+   "J",
+   "P",
+   "P",
+   "TONGKITONG",
+   "A giant flip-flop is waiting at the top",
+   "seul",
+   [
+    "tf1-en"
+   ]
+  ],
+  [
+   "R",
+   "P",
+   "P",
+   "BEAT MY SCORE",
+   "Send your score, your friend must beat it",
+   "seul",
+   [
+    "f-defi-en"
+   ]
+  ],
+  [
+   "P",
+   "J",
+   "B",
+   "14 GAMES",
+   "Arrows to pick, A to start",
+   "seul",
+   [
+    "f-accueil-en"
+   ]
+  ],
+  [
+   "J",
+   "P",
+   "P",
+   "TWIKAPMASTER",
+   "Build your village, raid the others",
+   "seul",
+   [
+    "f-village-en"
+   ]
+  ],
+  [
+   "R",
+   "P",
+   "P",
+   "AND MORE",
+   "Adventure, Arrows, Lizard, Vials…",
+   "g4",
+   [
+    "f-plat-en",
+    "f-arrows-en",
+    "f-lizard-en",
+    "f-potions-en"
+   ]
+  ],
+  [
+   "P",
+   "J",
+   "B",
+   "RANKINGS",
+   "The world, your country, your friends",
+   "seul",
+   [
+    "f-rang-en"
+   ]
+  ]
+ ]
+}
