@@ -8,7 +8,7 @@ const nuit = async () => { const l = []; await W.default.scheduled({ cron: '41 3
 // dons et achats
 let r = await achete(A, 'don_5', 'a1'); check('don de 5 € accepté, rien crédité', [r.ok, r.don, r.got, r.consumed, get('wallet/' + A) === undefined], [true, true, 0, true, true]); check('500 points', n('don/' + A, 'p'), 500);
 r = await achete(A, 'don_5', 'a1'); check('même achat renvoyé : compté une fois', [r.already, n('don/' + A, 'p')], [true, 500]);
-await achete(A, 'don_1', 'a2', { q: 3 }); check('3 dons d’un coup', n('don/' + A, 'p'), 800);
+await achete(A, 'don_01', 'a2', { q: 3 }); check('3 dons d’un coup', n('don/' + A, 'p'), 800);
 await achete(B, 'eclats_1200', 'b1'); check('Éclats achetés : crédités et comptés', [n('wallet/' + B, 'e'), n('don/' + B, 'p')], [1200, 199]);
 await achete(C, 'don_10', 'c1', { essai: 1 }); check('achat d’essai : pas de points', get('don/' + C) === undefined);
 const D = 'joueurDonD0000001'; user(D, 'Noé'); for (const [p, v] of [['don_50', 5000], ['don_100', 15000]]) { const x = await achete(D, p, 'd' + p); check(p + ' : points, rien crédité', [x.ok, x.don, x.got, n('don/' + D, 'p')], [true, true, 0, v]); }
