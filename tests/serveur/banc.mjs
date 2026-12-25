@@ -55,6 +55,8 @@ globalThis.fetch = async (u, o = {}) => {
       const dans = k => { const r = k.split('/documents/')[1].split('/'); return tous ? r[r.length - 2] === col : k.startsWith(base + col + '/') && !k.slice((base + col + '/').length).includes('/'); };
       let l = [...DB.entries()].filter(([k, d]) => dans(k) && bon(d, q.where));
       for (const ob of (q.orderBy || []).slice().reverse()) { l = l.filter(([, d]) => ob.field.fieldPath === '__name__' || val(d, ob.field.fieldPath) !== undefined); const g = ob.direction === 'DESCENDING' ? -1 : 1; l.sort((x, y) => { const p = num(val(x[1], ob.field.fieldPath)), r = num(val(y[1], ob.field.fieldPath)); return p < r ? -g : p > r ? g : 0; }); }
+      if ((q.orderBy || []).some(o => o.field.fieldPath === '__name__') && q.orderBy.length === 1) l.sort((x, y) => x[0] < y[0] ? -1 : 1);
+      if (q.startAt) { const r = q.startAt.values[0].referenceValue; l = l.filter(([k]) => q.startAt.before ? k >= r : k > r); }
       l = l.slice(0, q.limit || 500); stats.docs += l.length; return J(l.length ? l.map(([k, v]) => ({ document: { name: k, ...v } })) : [{ readTime: 'x' }]);
     }
     const name = u.split('/v1/')[1]; stats.reads++; const d = DB.get(name);

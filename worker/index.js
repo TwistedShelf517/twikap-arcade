@@ -11,6 +11,7 @@ import { ideesMake } from './idees.js';
 import { annivMake } from './anniv.js';
 import { donsMake } from './dons.js';
 import { rappelMake, RAPPEL_CRON } from './rappel.js';
+import { fetesMake, FETES_CRON } from './fetes.js';
 const PROJECT = 'twikap-arcade';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -1600,11 +1601,13 @@ const IDEES = ideesMake({ DOCS, sv, iv, str, ival, bval, arr, tval, lbVal, getRa
 
 const RAPPEL = rappelMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDoc, commitRaw, fsPost, googleToken, hmacKey, b64u, ub64u, enc, clockNow, walletView });
 const DONS = donsMake({ DOCS, PTS: SHOP.pts || {}, iv, bv, str, ival, bval, getDoc, commit, fsPost, lbCos });
+const FETES = fetesMake({ DOCS, PROJECT, sv, str, commitRaw, fsPost, googleToken });
 const ANNIV = annivMake({ DOCS, PROJECT, sv, iv, ivL, str, ival, getRaw, getDoc, commitRaw, fsPost, googleToken, walletView });
 
 export default {
-  // toutes les 5 minutes : rappels à envoyer ; chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
+  // toutes les 5 minutes : rappels à envoyer, puis (à part) messages de fête ; chaque nuit : ménage ; chaque semaine : petite requête à Brevo pour que la clé n'expire pas (90 jours sans usage)
   async scheduled(ev, env, ctx) {
+    if (ev.cron === FETES_CRON) { ctx.waitUntil(FETES.envoie(env).catch(e => console.log('fêtes', String(e)))); return; }
     if (ev.cron === RAPPEL_CRON) { ctx.waitUntil(RAPPEL.envoie(env).catch(e => console.log('rappels', String(e))).then(() => Math.floor(Date.now() / 3e5) % 12 === 6 && ANNIV.matin(env)).catch(e => console.log('anniversaires', String(e)))); return; } // anniversaires : à la demie de chaque heure
     if (ev.cron !== '17 3 * * 1') { ctx.waitUntil((async () => { for (const f of [() => purge(env, 'cands', true, 864e5), () => purge(env, 'calls', false, 864e5), () => purge(env, 'daily', false, 8 * 864e5), () => purge(env, 'ligue', false, 21 * 864e5), () => purge(env, 'crash', false, 30 * 864e5), () => refunds(env)]) try { await f(); } catch (e) { console.log('ménage', String(e)); } })()); return; }
     if (env.BREVO_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_KEY, accept: 'application/json' } }).catch(() => {}));
@@ -1763,6 +1766,13 @@ export class Presence {
     }
     // rappels : dernier passage de ces joueurs (en ligne : maintenant)
     if (u0.pathname === '/vus') { const ids = await req.json(), on = new Set(this.socks().map(x => x.a.uid)), s = await this.many('s:', ids); return new Response(JSON.stringify(Object.fromEntries(ids.map(u => [u, on.has(u) ? Date.now() : s.get(u) || 0])))); }
+    // messages de fête (fetes.js) : « v: » + début du jeton = dernière fête souhaitée à cet appareil ; « fete » = où en est le tour de la liste
+    if (u0.pathname === '/fete') {
+      if (req.method !== 'POST') return Response.json(await this.state.storage.get('fete') || {});
+      const { k, max, suite, ici } = await req.json(), v = await this.many('v:', k.map(x => x[0])), l = k.filter(x => v.get(x[0]) !== x[1]), go = l.slice(0, max);
+      await this.state.storage.put(Object.fromEntries([['fete', l.length > max ? ici : suite], ...go.map(x => ['v:' + x[0], x[1]])]));
+      return Response.json(go.map(x => x[0]));
+    }
     const uid = req.headers.get('X-Uid') || '', hide = u0.searchParams.get('h') === '1';
     if (u0.pathname === '/forget') { await this.state.storage.delete('s:' + uid); await this.state.storage.delete('f:' + uid); this.out.delete(uid); return new Response('ok'); } // compte supprimé
     await this.outOf(uid, true);

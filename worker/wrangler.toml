@@ -4,7 +4,7 @@ compatibility_date = "2025-01-01"
 workers_dev = true
 
 [triggers]
-crons = ["17 3 * * 1", "41 3 * * *", "*/5 * * * *"]
+crons = ["17 3 * * 1", "41 3 * * *", "*/5 * * * *", "2-57/5 * * * *"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
