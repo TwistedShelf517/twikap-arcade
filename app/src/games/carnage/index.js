@@ -21,6 +21,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Lensflare, LensflareElement } from 'three/examples/jsm/objects/Lensflare.js';
+// bouton rond du frein à main : « À MAIN » est déjà traduit par le mot entier (HANDBRAKE), donc sans « FREIN » devant ; mots trop longs coupés en deux
+const FREIN_MAIN = { fr: 'FREIN<br>À MAIN', en: 'HAND<br>BRAKE', de: 'HAND-<br>BREMSE', ta: 'ஹேண்ட்<br>பிரேக்', te: 'హ్యాండ్<br>బ్రేక్' };
 
 const WP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 // images Blender (c3d/) : photo de la voiture, icône d'arme ou d'amélioration ; si l'image manque, le texte de secours s'affiche
@@ -280,7 +282,7 @@ export function launch(ctx = {}) {
       '<div class="c3pad">' +
       _T_('<button class="c3c c3gas" data-k="gas">GAZ</button>') +
       _T_('<button class="c3c c3brk" data-k="brake">FREIN</button>') +
-      _T_('<button class="c3c c3hb" data-k="hand">FREIN<br>À MAIN</button>') +
+      '<button class="c3c c3hb" data-k="hand">' + (FREIN_MAIN[LANG] || _T_('À MAIN')) + '</button>' +
       _T_('<button class="c3c c3fire" data-k="fire"><b class="c3wic"></b>TIR</button>') +
       _T_('<button class="c3c c3boost" data-k="boost">🔥<br>BOOST</button>') +
       '<button class="c3c c3sw" data-a="sw">⇄</button>' +
