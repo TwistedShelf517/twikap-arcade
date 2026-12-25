@@ -11,6 +11,7 @@ r = await achete(A, 'don_5', 'a1'); check('même achat renvoyé : compté une fo
 await achete(A, 'don_1', 'a2', { q: 3 }); check('3 dons d’un coup', n('don/' + A, 'p'), 800);
 await achete(B, 'eclats_1200', 'b1'); check('Éclats achetés : crédités et comptés', [n('wallet/' + B, 'e'), n('don/' + B, 'p')], [1200, 199]);
 await achete(C, 'don_10', 'c1', { essai: 1 }); check('achat d’essai : pas de points', get('don/' + C) === undefined);
+const D = 'joueurDonD0000001'; user(D, 'Noé'); for (const [p, v] of [['don_50', 5000], ['don_100', 15000]]) { const x = await achete(D, p, 'd' + p); check(p + ' : points, rien crédité', [x.ok, x.don, x.got, n('don/' + D, 'p')], [true, true, 0, v]); }
 check('produit inconnu refusé', (await call(A, { type: 'iap', product: 'constructor', token: j('z') })).s, 400);
 // apparaître ou pas
 r = await don(A); check('personne n’apparaît sans l’avoir choisi', [r.l, r.p, r.on], [[], 800, false]); r = await don(A, 1); check('accepté', [r.on, r.p, r.l], [true, 800, []]);
