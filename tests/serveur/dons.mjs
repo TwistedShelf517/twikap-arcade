@@ -8,10 +8,10 @@ const nuit = async () => { const l = []; await W.default.scheduled({ cron: '41 3
 // dons et achats
 let r = await achete(A, 'don_5', 'a1'); check('don de 5 € accepté, rien crédité', [r.ok, r.don, r.got, r.consumed, get('wallet/' + A) === undefined], [true, true, 0, true, true]); check('500 points', n('don/' + A, 'p'), 500);
 r = await achete(A, 'don_5', 'a1'); check('même achat renvoyé : compté une fois', [r.already, n('don/' + A, 'p')], [true, 500]);
-await achete(A, 'don_1', 'a2', { q: 3 }); check('3 dons d’un coup', n('don/' + A, 'p'), 800);
+await achete(A, 'don_01', 'a2', { q: 3 }); check('3 dons d’un coup', n('don/' + A, 'p'), 800);
 await achete(B, 'eclats_1200', 'b1'); check('Éclats achetés : crédités et comptés', [n('wallet/' + B, 'e'), n('don/' + B, 'p')], [1200, 199]);
 await achete(C, 'don_10', 'c1', { essai: 1 }); check('achat d’essai : pas de points', get('don/' + C) === undefined);
-{ for (const [p, k] of [['tm_coffres', 'm1'], ['don_1', 'm2']]) { stats.achats[j(k)] = { app: 'com.twikap.master', p }; await call(B, { type: 'iap', app: 'master', product: p, token: j(k) }); } check('achats dans TwikapMaster : même classement', n('don/' + B, 'p'), 498); DB.get(P + 'don/' + B).fields.p = I(199); }
+{ for (const [p, k] of [['tm_coffres', 'm1'], ['don_01', 'm2']]) { stats.achats[j(k)] = { app: 'com.twikap.master', p }; await call(B, { type: 'iap', app: 'master', product: p, token: j(k) }); } check('achats dans TwikapMaster : même classement', n('don/' + B, 'p'), 498); DB.get(P + 'don/' + B).fields.p = I(199); }
 const D = 'joueurDonD0000001'; user(D, 'Noé'); for (const [p, v] of [['don_50', 5000], ['don_100', 15000]]) { const x = await achete(D, p, 'd' + p); check(p + ' : points, rien crédité', [x.ok, x.don, x.got, n('don/' + D, 'p')], [true, true, 0, v]); }
 check('produit inconnu refusé', (await call(A, { type: 'iap', product: 'constructor', token: j('z') })).s, 400);
 // apparaître ou pas
