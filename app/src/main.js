@@ -2012,8 +2012,7 @@ function clock(){const d=new Date();$('clk').textContent=String(d.getHours()).pa
 if(!__TM__&&TN)TN.autreAppli().then(r=>{if(r.value){ORDER[3][1].unshift('tm');accueil();markSel()}}).catch(()=>{});
 function markSel(){document.querySelectorAll('.ico').forEach(b=>{const on=b.dataset.open===FLAT[hsel];b.classList.toggle('sel',on);if(on)try{b.scrollIntoView({block:'nearest'})}catch(_){}})}
 
-// comme sur une console (Luca, 25/12/2026) : toucher une icône place seulement le curseur dessus, c'est A qui ouvre
-$('launcher').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b||cur)return;b.blur();hsel=FLAT.indexOf(b.dataset.open);snd(300,.03,'square',.02);markSel()});
+// comme sur une console (Luca, 25/12/2026) : on choisit seulement avec les flèches, A ouvre. Toucher une icône ne fait rien, c'est voulu
 function homeInput(k){if(k==='b'){openApp('social');return}if(k==='right')hsel=(hsel+1)%FLAT.length;else if(k==='left')hsel=(hsel+FLAT.length-1)%FLAT.length;else if(k==='down'||k==='up'){const[r,c]=rc(FLAT[hsel]),nr=Math.max(0,Math.min(ROWS.length-1,r+(k==='down'?1:-1)));hsel=FLAT.indexOf(ROWS[nr][Math.min(c,ROWS[nr].length-1)])}else if(k==='a'){openApp(FLAT[hsel]);return}else return;snd(300,.03,'square',.02);markSel()}
 const send=(k,e)=>{if(!cur){homeInput(k);return}G[cur].input(k,e)};
 document.addEventListener('keydown',e=>{
