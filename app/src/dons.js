@@ -2,7 +2,7 @@
 import { t as _T_ } from './i18n.js';
 export const drapeau = c => (/^[A-Z]{2}$/.test(c || '') ? String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt())) : '');
 export function donsMake(c) {
-  const { esc, nfr, toast } = c, IDS = c.shop.dons || [], PTS = c.shop.pts || {}; let S = null, prix = null, charge = null;
+  const { esc, nfr, toast } = c, IDS = c.shop.dons || [], PTS = c.shop.pts || {}, NOMS = c.shop.donNoms || {}; let S = null, prix = null, charge = null;
   const triees = pays => { // moi compris, avec mes points à jour, si j'ai choisi d'apparaître
     if (!S) return []; const w = c.wal() || {}, l = S.l.map(x => ({ id: x.u, p: x.p, a: x.a, c: x.c, v: x.v, cc: (x.c && x.c.cc) || '' })); if (S.on && S.p > 0) l.push({ id: c.uid(), p: c.nom(), v: S.p, cc: w.cc || '' });
     return l.filter(x => !pays || (x.cc && x.cc === w.cc)).sort((a, b) => b.v - a.v).slice(0, 50);
@@ -18,7 +18,7 @@ export function donsMake(c) {
   }
   // sous le classement : mes points, qui dépasser, les boutons de don, et le choix d'apparaître
   function pied() {
-    const l = triees(false), p = S ? S.p : 0, i = l.findIndex(x => x.v <= p), k = (i < 0 ? l.length : i), but = l[Math.min(k - 1, 2)], B = (id, h) => '<button data-don="' + id + '">' + h + '</button>';
+    const l = triees(false), p = S ? S.p : 0, i = l.findIndex(x => x.v <= p), k = (i < 0 ? l.length : i), but = l[Math.min(k - 1, 2)], B = (id, h) => '<button data-don="' + id + '"' + (NOMS[id] ? ' class="gd"><i>' + NOMS[id] + '</i>' : '>') + h + '</button>';
     const bt = !c.store ? B('kofi', '☕ ' + _T_('Faire un don sur Ko-fi')) : prix && prix.length ? prix.map(x => B(x.identifier, '<b>' + esc(x.priceString) + '</b><small>+' + nfr(PTS[x.identifier]) + ' ' + _T_('pts') + '</small>')).join('') : '<span>' + (prix ? _T_('Bientôt disponible') : '…') + '</span>';
     return '<div class="donp"><h4>💛 ' + _T_('Faire un don') + '</h4><div class="donb">' + bt + '</div><p>' + (c.store ? _T_('Chaque achat sur le Play Store donne des points : 1 € = 100 points.') : _T_('Les dons Ko-fi ne comptent pas dans ce classement.')) + '</p>' +
       (p ? '<p><b>' + _T_('Tes points : {0}', nfr(p)) + '</b></p>' : '') + (c.store && c.defi && but && but.id !== c.uid() ? '<p>' + _T_('Encore {0} points pour passer devant {1}.', nfr(but.v - p + 1), esc(but.p)) + '</p>' : '') +
