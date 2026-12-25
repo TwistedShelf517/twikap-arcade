@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Anybody;font-display:block;font-weight:900;src:url(/anybody.woff2) format('woff2')}
+html,body{margin:0;background:#888}.c{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Rubik}
+.b{position:absolute;left:48px;right:48px;top:62px}.t{overflow:visible}.s{margin:34px 0 0;font:700 47px/1.1 Rubik;letter-spacing:-.4px;white-space:nowrap}
+.z{position:absolute;left:48px;top:345px;width:984px;height:1527px}.z img{display:block;border-radius:38px;object-fit:cover}
+.seul img{width:984px;height:1527px}.haut{display:grid;justify-content:center}.haut img{height:1527px;width:812px;object-position:top}
+.pile{left:0;width:1080px;top:345px;height:1575px;display:grid;gap:14px;align-content:start}.pile img{width:1080px;height:515px;border-radius:0;object-fit:cover}
+.g4{display:grid;grid-template-columns:1fr 1fr;gap:24px}.g4 img{width:480px;height:751px;border-radius:30px}
+</style></head><body></body><script type="module">
+import rub from '@pol/rubik-latin.woff2?url'; import { ligne } from './titre.js';
+const f=new FontFace('Rubik',`url(${rub})`,{weight:'300 900'}); await f.load(); document.fonts.add(f); await document.fonts.load('900 90px Anybody'); await document.fonts.load('700 47px Rubik');
+const lang=new URLSearchParams(location.search).get('l')||'fr',I=n=>'/@fs/home/claude/fiche/brut/'+n+'.png',P='#2b0636',R='#ff2eaa',J='#ffd60a';
+const C=JSON.parse(await (await fetch('/@fs/home/claude/fiche/cartes.json?t='+Date.now())).text())[lang];
+for(const [fond,tit,enc,titre,sous,mode,imgs] of C){const c=document.createElement('div');c.className='c';c.style.background={P,R,J}[fond];const b=document.createElement('div');b.className='b';b.append(ligne(titre,984,150,{P,R,J}[tit]));const s=document.createElement('p');s.className='s';s.style.color={P,B:'#fff'}[enc];s.textContent=sous;b.append(s);const z=document.createElement('div');z.className='z '+mode;z.innerHTML=imgs.map(i=>`<img src="${I(i)}">`).join('');c.append(b,z);document.body.append(c);const w=s.scrollWidth;if(w>984)console.error('sous-titre trop long',sous,w)}
+await Promise.all([...document.images].map(i=>i.decode())); window.__pret=1;
+</script></html>

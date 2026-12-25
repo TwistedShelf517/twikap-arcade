@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Anybody;font-display:block;font-weight:900;src:url(/anybody.woff2) format('woff2')}
+html,body{margin:0}#b{position:relative;width:1024px;height:500px;overflow:hidden;background:#ffd60a}
+#f{position:absolute;inset:0}#t{position:absolute;left:60px;top:44px;display:grid;gap:15px}canvas{position:absolute;inset:0;width:1024px;height:500px}
+</style></head><body><div id="b"><svg id="f" viewBox="0 0 1024 500"></svg><div id="t"></div></div><script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'; import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'; import { matieres, habille } from '@page/scene.js'; import { ligne } from './titre.js';
+await document.fonts.load('900 100px Anybody'); const W=1024,H=500,B=document.getElementById('b'),T=document.getElementById('t'),R=Math.PI/180;
+// motif du fond de la machine à pince du site : étoiles, anneaux, croix
+{const et=r=>{let d='';for(let i=0;i<10;i++){const q=i%2?r*.47:r,a=-Math.PI/2+i*Math.PI/5;d+=(i?'L':'M')+(q*Math.cos(a)).toFixed(1)+' '+(q*Math.sin(a)).toFixed(1)}return `<path d="${d}Z" stroke-width="9" stroke-linejoin="round" fill="#ffc300" stroke="#ffc300"/>`},an=r=>`<circle r="${r}" fill="none" stroke="#ffc300" stroke-width="11"/>`,cr=r=>`<path d="M${-r} 0H${r}M0 ${-r}V${r}" stroke="#ffc300" stroke-width="19" stroke-linecap="round"/>`;
+let o='',k=0;for(let y=-10;y<560;y+=92)for(let x=(Math.round((y+10)/92)%2?-20:38);x<1080;x+=116){const q=[et(24),an(20),cr(17)][(k++)%3],a=[12,0,-14,24,-8][k%5];o+=`<g transform="translate(${x} ${y}) rotate(${a})">${q}</g>`}document.getElementById('f').innerHTML=o}
+T.append(ligne('TWIKAP',540,158,'#2b0636'),ligne('ARCADE',540,158,'#2b0636'));
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); r.setPixelRatio(2); r.setSize(W,H); r.toneMapping=THREE.NeutralToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap; B.append(r.domElement);
+const s=new THREE.Scene(),p=new THREE.PMREMGenerator(r); s.environment=p.fromScene(new RoomEnvironment(),.03).texture; s.environmentIntensity=.6;
+const so=new THREE.DirectionalLight('#fff4e0',2.6); so.position.set(-4,9,7); so.castShadow=true; so.shadow.mapSize.set(2048,2048); Object.assign(so.shadow.camera,{left:-6,right:6,top:6,bottom:-3,near:1,far:26}); so.shadow.radius=7; so.shadow.bias=-.0005; so.shadow.normalBias=.02; s.add(so,new THREE.HemisphereLight('#fffbe8','#ffb300',1)); const d=new THREE.DirectionalLight('#fff',1.4); d.position.set(5,3.4,-6); s.add(d);
+const sol=new THREE.Mesh(new THREE.PlaneGeometry(60,60).rotateX(-Math.PI/2),new THREE.ShadowMaterial({color:'#7a3a00',opacity:.38})); sol.receiveShadow=true; s.add(sol);
+const c=new THREE.PerspectiveCamera(20,W/H,.1,100); c.position.set(0,3.1,14); c.lookAt(0,1.96,0);
+const M=matieres(),L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),load=async n=>{const g=(await L.loadAsync('/m/'+n+'.glb')).scene;habille(g,M);g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});return g};
+const pose=(g,h,x,y,z,ry=0,rz=0)=>{const b=new THREE.Box3().setFromObject(g),k=h/(b.max.y-b.min.y),q=new THREE.Group();g.position.y-=b.min.y;const e=new THREE.Group();e.add(g);e.scale.setScalar(k);q.add(e);q.position.set(x,y,z);q.rotation.set(0,ry,rz);s.add(q);return q};
+// la tong, soulevée par la pince, furieuse
+const tong=await load('g-tong'),TG=pose(tong,2.62,3.02,1.36,-.4,-.2,.07); { const g=tong.getObjectByName('bras_g'),e=tong.getObjectByName('bras_d'); if(g)g.rotation.z+=.35; if(e)e.rotation.z-=.35; }
+const pin=await load('pince'); { const b=new THREE.Box3().setFromObject(pin),k=1.2/(b.max.y-b.min.y),q=new THREE.Group(); pin.position.y-=b.max.y; q.add(pin); q.scale.setScalar(k); q.position.set(2.85,4.5,-.4); q.rotation.set(0,.5,.05); s.add(q); const cab=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,4,12),new THREE.MeshStandardMaterial({color:'#dfe4f5',metalness:1,roughness:.3})); cab.position.set(2.85,6.4,-.4); s.add(cab); }
+// la voiture de Carnage fonce vers la gauche
+const v=await load('g-voiture'); pose(v,1.16,-.15,0,.55,-1.02,0);
+// les deux héros
+const h=await load('g-heros'); pose(h,1.18,2.98,0,.7,-.12,0);
+r.render(s,c); window.__pret=1;
+</script></body></html>
