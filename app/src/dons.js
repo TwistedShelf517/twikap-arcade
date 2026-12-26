@@ -20,8 +20,8 @@ export function donsMake(c) {
   function pied() {
     const l = triees(false), p = S ? S.p : 0, i = l.findIndex(x => x.v <= p), k = (i < 0 ? l.length : i), but = l[Math.min(k - 1, 2)], B = (id, h) => '<button data-don="' + id + '"' + (NOMS[id] ? ' class="gd"><i>' + NOMS[id] + '</i>' : '>') + h + '</button>';
     const bt = !c.store ? B('kofi', '☕ ' + _T_('Faire un don sur Ko-fi')) : prix && prix.length ? prix.map(x => B(x.identifier, '<b>' + esc(x.priceString) + '</b><small>+' + nfr(PTS[x.identifier]) + ' ' + _T_('pts') + '</small>')).join('') : '<span>' + (prix ? _T_('Bientôt disponible') : '…') + '</span>';
-    return '<div class="donp"><h4>💛 ' + _T_('Faire un don') + '</h4><div class="donb">' + bt + '</div><p>' + (c.store ? _T_('Chaque achat sur le Play Store donne des points : 1 € = 100 points.') : _T_('Les dons Ko-fi ne comptent pas dans ce classement.')) + '</p>' +
-      (p ? '<p><b>' + _T_('Tes points : {0}', nfr(p)) + '</b></p>' : '') + (c.store && c.defi && but && but.id !== c.uid() ? '<p>' + _T_('Encore {0} points pour passer devant {1}.', nfr(but.v - p + 1), esc(but.p)) + '</p>' : '') +
+    return '<div class="donp"><h4>💛 ' + _T_('Faire un don') + '</h4><div class="donb">' + bt + '</div>' + (c.store && !(prix && prix.length) ? '' : '<p>' + (c.store ? _T_('Chaque achat sur le Play Store donne des points : 1 € = 100 points.') : _T_('Les dons Ko-fi ne comptent pas dans ce classement.')) + '</p>') +
+      (p ? '<p><b>' + _T_('Tes points : {0}', nfr(p)) + '</b></p>' : '') + (c.store && prix && prix.length && c.defi && but && but.id !== c.uid() ? '<p>' + _T_('Encore {0} points pour passer devant {1}.', nfr(but.v - p + 1), esc(but.p)) + '</p>' : '') +
       '<button class="donv" data-don="' + (S && S.on ? 'non' : 'oui') + '">' + (S && S.on ? _T_('Ne plus apparaître') : _T_('Apparaître dans ce classement')) + '</button>' + (S && S.on ? '' : '<small>' + _T_('Ton pseudo et tes points seront visibles par tous les joueurs.') + '</small>') + '</div>';
   }
   document.addEventListener('click', async e => {

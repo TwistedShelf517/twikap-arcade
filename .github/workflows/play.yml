@@ -83,6 +83,11 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew bundleRelease assembleRelease --no-daemon || { echo "Nouvel essai dans 60 s (serveur Maven saturé ?)"; sleep 60; ./gradlew bundleRelease assembleRelease --no-daemon; }
+      - name: Aucun paiement dans l'appli (sortie sans achats ; à retirer le jour où ils reviennent)
+        run: |
+          unzip -p android/app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml > manifeste
+          grep -qa 'android.permission.INTERNET' manifeste
+          if grep -qa 'com.android.vending.BILLING' manifeste; then echo "::error::L'autorisation de paiement Google Play est revenue dans l'appli"; exit 1; fi
       - name: Signer l'AAB Google Play avec la clé d'importation
         if: env.PLAY_UPLOAD_KEY_B64 != '' && env.PLAY_UPLOAD_PASS != ''
         run: |
@@ -95,6 +100,7 @@ jobs:
           echo "Empreintes de la clé d'importation (publiques) :"; keytool -list -v -keystore "$K" -storepass "$PLAY_UPLOAD_PASS" | grep -E "SHA1:|SHA256:"
           rm -f "$K"
       - name: Publier dans la release « store »
+        if: github.ref == 'refs/heads/main' # depuis une autre branche : essai, fichier dans les « Artifacts » seulement
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

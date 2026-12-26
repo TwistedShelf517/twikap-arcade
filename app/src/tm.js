@@ -675,7 +675,7 @@ export function tmMake(ctx) {
     } else if (tab === 'shop') {
       const w = ctx.wal();
       m.innerHTML = '<div class="t2pane"><h3 class="t2h o">' + _T_('BOUTIQUE') + '</h3>' +
-        '<div class="t2box"><div class="t2row" style="align-items:center"><div style="font-size:18px">💎 ' + (w ? nfr(w.e) : '…') + _T_(' Éclats') + '</div><button class="t2wbtn p o" data-a="eclats">' + _T_('💳 Acheter des Éclats') + '</button></div></div>' +
+        '<div class="t2box"><div class="t2row" style="align-items:center"><div style="font-size:18px">💎 ' + (w ? nfr(w.e) : '…') + _T_(' Éclats') + '</div>' + (ctx.achats() ? '<button class="t2wbtn p o" data-a="eclats">' + _T_('💳 Acheter des Éclats') + '</button>' : '') + '</div></div>' +
         '<div class="t2box"><div class="t2ban o" style="margin:-2px auto 10px">' + _T_('Coffres de cartes') + '</div><div class="t2chs">' + ['bois', 'or', 'magie'].map(k => {
           const c = D ? D.chests[k] : { e: '…', n: '…' };
           return '<div class="t2ch' + (k === 'magie' ? ' top' : '') + '"><div class="ic">' + CHIMG(k) + (nq > 1 ? '<em class="t2xn o">×' + nq + '</em>' : '') + '</div><b>' + _T_(CHEST[k][0]) + '</b><small>' + c.n + _T_(' cartes') + ' · ' + _T_(CHEST[k][1]) + '</small><button class="t2buy" data-buy="chest:' + k + '">💎 ' + (typeof c.e === 'number' ? nfr(c.e * nq) : c.e) + '</button></div>';
