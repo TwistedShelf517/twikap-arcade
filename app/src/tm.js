@@ -471,9 +471,9 @@ function css() {
 /* étoiles du village : la barre n'est plus écrasée quand la hauteur manque (l'espace au-dessus de la machine diminue à la place), chiffres à droite de la couronne */
 .tm2.sl .t2main>.t2prog{flex:none}.tm2.sl .t2main>.t2prog span{text-align:right;padding-right:12px}
 @media (max-height:860px){.tm2.sl .t2mach{margin-top:60px}.tm2.sl .t2crown{width:54px;margin-left:-27px;top:-96px}}
-@media (max-height:760px){.tm2.sl .t2crown{display:none}}
-@media (max-height:765px){.tm2.sl .t2mach{margin-top:46px}.tm2.sl .t2arch{height:50px;top:-48px}.tm2.sl .t2arch b{font-size:22px}.tm2.sl .t2reel{--h:clamp(70px,min(22vw,12vh),104px)}.tm2.sl .t2spin{height:72px}.tm2.sl .t2spin b{font-size:30px}}
-@media (max-height:625px){.tm2.sl .t2mach{margin-top:40px;padding-top:9px;padding-bottom:8px}.tm2.sl .t2reel{--h:62px}.tm2.sl .t2info{margin-top:10px}.tm2.sl .t2spin{height:64px}}
+/* pb, pb2 : peu de place entre le haut et les onglets (mesurée à l'ouverture). @media ne compte pas les barres du téléphone : avec les 3 boutons Android, JOUER passait sous les onglets */
+.tm2.pb.sl .t2crown{display:none}.tm2.pb.sl .t2mach{margin-top:46px}.tm2.pb.sl .t2arch{height:50px;top:-48px}.tm2.pb.sl .t2arch b{font-size:22px}.tm2.pb.sl .t2reel{--h:clamp(70px,min(22vw,12vh),104px)}.tm2.pb.sl .t2spin{height:72px}.tm2.pb.sl .t2spin b{font-size:30px}
+.tm2.pb2.sl .t2mach{margin-top:40px;padding-top:9px;padding-bottom:8px}.tm2.pb2.sl .t2reel{--h:62px}.tm2.pb2.sl .t2info{margin-top:10px}.tm2.pb2.sl .t2spin{height:64px}
 @media (max-width:360px){.tm2.sl .t2mach{width:calc(100% - 70px)}.tm2.sl .t2pile{width:58px}.tm2.sl .t2pile.l{left:-34px}.tm2.sl .t2pile.r{right:-34px}}
 /* ===== v4 : séries de cartes, quantité de coffres, scène d'ouverture, mini-carte ===== */
 .t2ce{font-size:clamp(34px,11vw,50px);line-height:1;filter:drop-shadow(0 3px 2px #0004)}
@@ -574,6 +574,7 @@ export function tmMake(ctx) {
       '<header class="t2top"><button class="t2pill" data-a="shop"><i>' + SYM.coin + '</i><b class="o" id="t2c">…</b><em>+</em></button><button class="t2pill" data-a="eclats"><i>💎</i><b class="o" id="t2e">…</b><em>+</em></button><div class="t2sh" id="t2sh"></div><button class="t2menu" data-a="menu" aria-label="Menu">☰</button></header>' +
       '<main class="t2main" id="t2m"></main><nav class="t2nav" id="t2nav"></nav>';
         document.body.appendChild(root);
+    const r = root; new ResizeObserver(([e]) => { const h = e.contentRect.height; r.classList.toggle('pb', h < 645); r.classList.toggle('pb2', h < 515); }).observe(q('#t2m'));
     root.addEventListener('click', onClick);
     root.addEventListener('pointerdown', onDown); root.addEventListener('pointerup', onUp); root.addEventListener('pointercancel', onUp); root.addEventListener('pointerleave', onUp);
     tick = setInterval(clock, 1000);

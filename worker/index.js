@@ -260,8 +260,8 @@ function dealOf(day) { let h = 7; for (const ch of day) h = (h * 31 + ch.charCod
 // Cadeau du jour : des Éclats une fois par jour (heure de Paris), de plus en plus si on revient chaque jour (gros cadeau tous les 7 jours)
 const GIFT = [30, 40, 50, 60, 75, 90, 200];
 // Avant la sortie officielle : un bonus par jour de connexion, en plus du cadeau. « bl » = cadeaux déjà payés avec leur bonus ; le premier paie d'un coup tous les jours joués depuis le 29/11/2026.
-// SORTIE = jour de la sortie (« AAAA-MM-JJ »), pas encore connu : à remplir pour arrêter le bonus ce jour-là.
-const SORTIE = '', AVANT = 20;
+// SORTIE = jour de la sortie (« AAAA-MM-JJ ») : le bonus s'arrête ce jour-là (le 5, choisi par Luca le 27/12/2026).
+const SORTIE = '2027-01-05', AVANT = 20;
 const avant = (f, day) => (!SORTIE || day < SORTIE ? AVANT * Math.max(1, ival(f, 'gt') + 1 - ival(f, 'bl')) : 0);
 const giftOf = s => GIFT[(Math.max(1, s) - 1) % 7] + 10 * Math.min(5, Math.floor((Math.max(1, s) - 1) / 7));
 function prevDay(day) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
