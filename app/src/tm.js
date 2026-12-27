@@ -468,10 +468,12 @@ function css() {
 .tm2.sl .t2spin.auto{background:linear-gradient(#bbf7d0,#4ade80 45%,#16a34a)}
 .tm2.sl .t2bet{border-color:#92400e;background:radial-gradient(circle at 35% 30%,#fff3b0,#fbbf24 45%,#d97706 75%,#92400e);color:#7c2d12;-webkit-text-stroke:0;text-shadow:0 1px 0 #fff8;box-shadow:0 4px 0 #451a03,0 0 16px #fbbf2499}
 .tm2.sl .t2ban{background:linear-gradient(#c026d3,#7e22ce);border-color:#fbbf24}
-@media (max-height:800px){.tm2.sl .t2crown{width:54px;margin-left:-27px;top:-96px}}
+/* étoiles du village : la barre n'est plus écrasée quand la hauteur manque (l'espace au-dessus de la machine diminue à la place), chiffres à droite de la couronne */
+.tm2.sl .t2main>.t2prog{flex:none}.tm2.sl .t2main>.t2prog span{text-align:right;padding-right:12px}
+@media (max-height:860px){.tm2.sl .t2mach{margin-top:60px}.tm2.sl .t2crown{width:54px;margin-left:-27px;top:-96px}}
 @media (max-height:760px){.tm2.sl .t2crown{display:none}}
-@media (max-height:765px){.tm2.sl .t2mach{margin-top:64px}.tm2.sl .t2arch{height:50px;top:-48px}.tm2.sl .t2arch b{font-size:22px}.tm2.sl .t2reel{--h:clamp(70px,min(22vw,12vh),104px)}.tm2.sl .t2spin{height:72px}.tm2.sl .t2spin b{font-size:30px}}
-@media (max-height:625px){.tm2.sl .t2mach{margin-top:58px;padding-top:9px;padding-bottom:8px}.tm2.sl .t2reel{--h:62px}.tm2.sl .t2info{margin-top:10px}.tm2.sl .t2spin{height:64px}}
+@media (max-height:765px){.tm2.sl .t2mach{margin-top:46px}.tm2.sl .t2arch{height:50px;top:-48px}.tm2.sl .t2arch b{font-size:22px}.tm2.sl .t2reel{--h:clamp(70px,min(22vw,12vh),104px)}.tm2.sl .t2spin{height:72px}.tm2.sl .t2spin b{font-size:30px}}
+@media (max-height:625px){.tm2.sl .t2mach{margin-top:40px;padding-top:9px;padding-bottom:8px}.tm2.sl .t2reel{--h:62px}.tm2.sl .t2info{margin-top:10px}.tm2.sl .t2spin{height:64px}}
 @media (max-width:360px){.tm2.sl .t2mach{width:calc(100% - 70px)}.tm2.sl .t2pile{width:58px}.tm2.sl .t2pile.l{left:-34px}.tm2.sl .t2pile.r{right:-34px}}
 /* ===== v4 : séries de cartes, quantité de coffres, scène d'ouverture, mini-carte ===== */
 .t2ce{font-size:clamp(34px,11vw,50px);line-height:1;filter:drop-shadow(0 3px 2px #0004)}
