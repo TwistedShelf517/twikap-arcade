@@ -2,7 +2,7 @@
 import { put, get, S, I, tick, setNow, getNow, user, check, end, env, stats, W, n, call, tok, srv } from './banc.mjs';
 import { cagnotte, valide, dernier, prochain, annivDe, manque } from '../../app/src/anniv-regles.js';
 import '../../app/public/decor.js';
-const { themeDe, paques, NOMS, annivDe: annivDecor, T } = globalThis.__decor;
+const { themeDe, paques, NOMS, annivDe: annivDecor, T, choix } = globalThis.__decor;
 const J = 864e5, jour = () => new Date(getNow()).toISOString().slice(0, 10), an = (u, b = {}) => call(u, { type: 'anniv', loc: jour(), ...b }), wal = u => n('wallet/' + u, 'e'), pf = async () => { const l = []; await W.default.scheduled({ cron: '*/5 * * * *' }, env, { waitUntil: p => l.push(p) }); await Promise.all(l); };
 const [A, B, C, D, E] = ['A', 'B', 'C', 'D', 'E'].map(x => 'joueurAnniv' + x + '00001'); for (const [u, p] of [[A, 'Luna'], [B, 'Max'], [C, 'Zoé'], [D, 'Tim'], [E, 'Léo']]) user(u, p);
 
@@ -16,6 +16,7 @@ check('29 février : fêté le 28 les autres années', [annivDe('02-29', 2027), 
 
 check('jours à tenir pour le palier au-dessus', [manque(70, 10, 20, 300), manque(80, 38, 40, 300), manque(100, 38, 40, 300), manque(100, 40, 40, 300), manque(90, 1, 100, 300)], [14, 0, null, 0, null]);
 // décor du jour
+check('décors coupés : écran d’origine tous les jours', choix(), '');
 const P = 'Europe/Paris'; check('décors de l’année', ['2026-12-26', '2026-12-27', '2026-12-31', '2027-01-02', '2027-01-03', '2027-02-09', '2027-02-10', '2027-02-15', '2027-02-16', '2027-03-19', '2027-03-20', '2027-03-21', '2027-03-28', '2027-03-29', '2027-03-30', '2028-04-08', '2028-04-09', '2028-04-17', '2028-04-18', '2027-06-21', '2027-09-22', '2027-10-20', '2027-11-01', '2027-11-02', '2027-11-30', '2027-12-01'].map(d => themeDe(d, '', P)), ['noel', 'hiver', 'nouvelan', 'nouvelan', 'hiver', 'hiver', 'valentin', 'valentin', 'hiver', 'hiver', 'printemps', 'paques', 'paques', 'paques', 'printemps', 'printemps', 'paques', 'paques', 'printemps', 'ete', 'automne', 'halloween', 'halloween', 'automne', 'automne', 'noel']);
 check('anniversaires', [themeDe('2027-11-29', '', P), themeDe('2027-12-17', '12-17', P), themeDe('2027-11-29', '11-29', P), themeDe('2027-12-18', '12-17', P), themeDe('2027-02-28', '02-29', P)], ['appli', 'joueur', 'deux', 'noel', 'joueur']);
 check('hémisphère sud : saisons inversées, mêmes fêtes', ['America/Sao_Paulo', 'Australia/Sydney', 'Asia/Tokyo'].map(z => [themeDe('2027-07-14', '', z), themeDe('2027-12-25', '', z)]), [['hiver', 'noel'], ['hiver', 'noel'], ['ete', 'noel']]);

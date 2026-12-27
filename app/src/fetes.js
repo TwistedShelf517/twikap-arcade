@@ -1,6 +1,6 @@
 // Écrans de saison : le choix du jour, les couleurs et les images sont dans public/decor.js, chargé avant la première image. Ici, seulement ce que l'appli lui demande.
-const { T, choix } = globalThis.__decor || { T: {}, choix: () => '' }, H = document.documentElement; // decor.js pas arrivé (réseau) : écran d'origine
-export const NOMS = Object.keys(T);
+const { T, choix, AUTO } = globalThis.__decor || { T: {}, choix: () => '' }, H = document.documentElement; // decor.js pas arrivé (réseau) : écran d'origine
+export const NOMS = Object.keys(T), DECORS = AUTO;
 const U = k => 'ui/fetes/' + k + '.webp', I = '<i></i>';
 export function feteMake(c) {
   const nom = H.classList.contains('fe') ? H.dataset.fete : '', G = T[nom], img = (k, a) => '<img class="ftm ' + a + '" src="' + U(k) + '" alt="" draggable="false">';

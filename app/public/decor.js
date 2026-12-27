@@ -50,13 +50,14 @@
       q: 'UklGRkYBAABXRUJQVlA4IDoBAABQBwCdASoUACsAPt1mqk+opaOiKqgBEBuJbACsMz3AIEHhti2lUonoLW6XaE7YIOyF1tF/lwD49gy0Xdu37qYOXAgAAP7unjSWz5nkpchIX/Tisozl5ebbdqRC667kN3YqxWxMHYQ62K1gl+/I6LIEHlktJGvbv2Yahqzso3ewbh2UQsm9BoPyGosQkYYmpA8uw3e9pEqX1wOMygscw19C2aW5/Scl2hVEdoPg/mI4tvPWvGHp8UojXAfnWElcTwQQDExwhmbReAU2yBMA8Wty961kXMSFFOwAqtpFR8YIAftQ2Ig1YU1iO7Yx9Pftigp/kADsSqy7Kj+eWVbTfllVHoDmrVJn5R1JpeOjA4ih3KIzFZzXPUVsFqfcLVXPwf54ik/h4/H0+B/cOhA7RoagxvG+Avo+tXYwAA==' },
   };
   const lire = (z, k) => { try { return globalThis[z].getItem(k) || ''; } catch (e) { return ''; } }, deux = n => String(n).padStart(2, '0');
+  const AUTO = false; // décors selon la date coupés le 27/12/2026 (Luca : « mes lapli dorigine ») ; true les remet, avec leur réglage dans Paramètres
   // écran à montrer maintenant ; site : pas de réglage ni d'anniversaire, mais ?fete=halloween pour en essayer un et ?fete=non pour l'écran d'origine
   const choix = site => {
-    const q = site ? new URLSearchParams(location.search).get('fete') : lire('sessionStorage', 'twk_fete'); if (Object.keys(T).includes(q)) return q; if (site ? q === 'non' : lire('localStorage', 'arc_nodeco') === '1') return '';
+    const q = site ? new URLSearchParams(location.search).get('fete') : lire('sessionStorage', 'twk_fete'); if (Object.keys(T).includes(q)) return q; if (!AUTO || (site ? q === 'non' : lire('localStorage', 'arc_nodeco') === '1')) return '';
     let moi = '', tz = ''; if (!site) try { moi = JSON.parse(lire('localStorage', 'twk_anniv')).d || ''; } catch (e) {} try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
     const d = new Date(); return themeDe(d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate()), moi, tz);
   };
-  globalThis.__decor = { paques, annivDe, themeDe, T, NOMS: Object.keys(T), choix };
+  globalThis.__decor = { paques, annivDe, themeDe, T, NOMS: Object.keys(T), choix, AUTO };
   if (typeof document === 'undefined') return; // tests
   const s = document.currentScript, k = choix('site' in s.dataset), t = T[k]; if (!t) return;
   const H = document.documentElement, dos = s.src.replace(/[^/]*$/, '') + 'ui/fetes/', V = {};
