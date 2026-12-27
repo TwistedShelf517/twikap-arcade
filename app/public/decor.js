@@ -14,7 +14,7 @@
     const m = j.slice(5), appli = m === APPLI, jour = !!moi && annivDe(moi, j.slice(0, 4)) === j;
     if (appli || jour) return appli && jour ? 'deux' : jour ? 'joueur' : 'appli';
     if (m === '12-31' || m <= '01-02') return 'nouvelan';
-    if (m >= '12-01') return 'noel';
+    if (m >= '12-01' && m <= '12-26') return 'noel';
     if (m >= '10-20' && m <= '11-01') return 'halloween';
     if (m >= '02-10' && m <= '02-15') return 'valentin';
     const p = (m.slice(0, 2) - 3) * 31 + +m.slice(3) - paques(+j.slice(0, 4)); if (p >= -7 && p <= 1) return 'paques'; // du dimanche d'avant au lundi de Pâques
