@@ -95,6 +95,7 @@ jobs:
           echo "Empreintes de la clé d'importation (publiques) :"; keytool -list -v -keystore "$K" -storepass "$PLAY_UPLOAD_PASS" | grep -E "SHA1:|SHA256:"
           rm -f "$K"
       - name: Publier dans la release « store »
+        if: github.ref == 'refs/heads/main' # depuis une autre branche : essai, fichier dans les « Artifacts » seulement
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
