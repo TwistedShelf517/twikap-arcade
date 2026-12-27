@@ -609,7 +609,8 @@ async function subAct(env, uid, b, t) {
 }
 // ===== Achat d'Éclats avec Google Play (produits « eclats_… » créés dans la Play Console)
 // le téléphone envoie le jeton d'achat ; le serveur le vérifie chez Google, crédite une seule fois (doc iap/<empreinte>), puis consomme l'achat
-const IAP = Object.fromEntries((SHOP.iap || []).map(p => [p.id, p.e]));
+// SHOP.pre : cadeau de préinscription, offert par Google Play à l'installation. Vérifié et crédité comme un pack, mais jamais montré dans la boutique ni compté dans les ventes.
+const IAP = Object.fromEntries([...SHOP.iap, SHOP.pre].map(p => [p.id, p.e]));
 // options payées à l'usage : chaque achat ajoute 1 au compteur du portefeuille, ex. « ecran_ouverture » → sc (1 achat = 1 changement d'écran d'ouverture)
 const UNL = Object.fromEntries((SHOP.unlock || []).map(p => [p.id, p.f]));
 const PKG = 'com.twikap.arcade';
@@ -865,7 +866,7 @@ async function admJours(env, day0, nb) {
   const [cre, pub, st, ven] = await Promise.all([Promise.all(L.map(x => countQ(env, 'users', entre('created', x.a, x.b)).catch(non))), Promise.all(L.map(x => countQ(env, 'adtx', entre('t', x.a, x.b)).catch(non))),
     fsPost(env, ':batchGet', { documents: L.map(x => DOCS + '/stat/' + x.d) }).catch(() => []), listQ(env, 'iap', { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: new Date(L[nb - 1].a).toISOString() } } }, 500).catch(() => [])]);
   for (const { found } of st) if (found) D[found.name.split('/').pop()] = found.fields;
-  for (const x of ven) { if (ival(x.f, 'vd')) continue; const d = clockNow(Date.parse(tval(x.f, 'at'))).day; V[d] = (V[d] || 0) + 1; }
+  for (const x of ven) { if (ival(x.f, 'vd') || str(x.f, 'p') === SHOP.pre.id) continue; const d = clockNow(Date.parse(tval(x.f, 'at'))).day; V[d] = (V[d] || 0) + 1; }
   return L.map((x, i) => ({ d: x.d, n: cre[i], a: ival(D[x.d], 'a'), r1: ival(D[x.d], 'r1'), r7: ival(D[x.d], 'r7'), p: pub[i], v: V[x.d] || 0, rs: ival(D[x.d], 'rs'), rc: ival(D[x.d], 'rc') }));
 }
 async function admStats(env, uid, b) {

@@ -295,7 +295,7 @@ export default function plat({ G, $, st, snd, chord, buzz, shake, FX, show, hide
       x.restore();
       fx.draw(x, dt); if (NOEL) flocons(x, CW, CH, 40);
       // barre de progression
-      x.font = '800 15px Rubik,sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#0006'; x.fillText(_T_('Niv. ') + lvl + ' · ' + _T_(theme.n), 13, 31); x.fillStyle = '#fff'; x.fillText(_T_('Niv. ') + lvl + ' · ' + theme.n, 12, 30);
+      x.font = '800 15px Rubik,sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#0006'; x.fillText(_T_('Niv. ') + lvl + ' · ' + _T_(theme.n), 13, 31); x.fillStyle = '#fff'; x.fillText(_T_('Niv. ') + lvl + ' · ' + _T_(theme.n), 12, 30);
       x.textAlign = 'right'; const hs = (img ? '' : '♥'.repeat(Math.max(0, lives)) + '  ') + g.score; x.fillStyle = '#0006'; x.fillText(hs, CW - 59, 31); x.fillStyle = '#fff'; x.fillText(hs, CW - 60, 30); if (img) coeurs(x, lives, CW - 66 - x.measureText(g.score).width, 29); else { x.fillStyle = '#ef4444'; x.fillText('♥'.repeat(Math.max(0, lives)), CW - 60 - x.measureText('  ' + g.score).width, 30); }
       x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(12, 10, CW - 24, 6); x.fillStyle = '#facc15'; x.fillRect(12, 10, (CW - 24) * Math.min(1, p.x / endX), 6);
     }

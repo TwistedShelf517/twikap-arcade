@@ -1561,14 +1561,16 @@ const IAPL=SHOP.iap||[];let iapSt=null,iapProds=[],iapMod=null,iapRec=false,iapB
 const iapOk=()=>Capacitor.getPlatform()==='android'&&STORE&&Capacitor.isPluginAvailable('NativePurchases');
 async function iapLoad(){if(iapSt==='ok'||iapSt==='load')return;if(!(Capacitor.getPlatform()==='android'&&STORE)){iapSt='web';return}if(!iapOk()){iapSt='old';return}
  iapSt='load';try{iapMod=iapMod||await import('@capgo/native-purchases');const P=iapMod.NativePurchases;const sup=await P.isBillingSupported();if(!sup||!sup.isBillingSupported){iapSt='off';return}
-  const r=await P.getProducts({productIdentifiers:IAPL.map(x=>x.id),productType:iapMod.PURCHASE_TYPE.INAPP});iapProds=(r&&r.products)||[];iapSt=iapProds.length?'ok':'none';iapRecover()}catch(_){iapSt='off'}finally{bubRender()}}
+  const r=await P.getProducts({productIdentifiers:IAPL.map(x=>x.id),productType:iapMod.PURCHASE_TYPE.INAPP});iapProds=(r&&r.products)||[];iapSt=iapProds.length?'ok':'none'}catch(_){iapSt='off'}finally{iapRecover();bubRender()}}
 async function iapSend(id,token,quiet){const r=await on.api('iap',{product:id,token});
  if(r&&r.ok){if(r.w){wal=r.w;ssSync();wheelBadge()}if(r.don)DON.merci();if(r.unlock&&!r.already)toast(_T_('🚪 Changement d’écran d’ouverture acheté !'));if(!r.consumed)try{await iapMod.NativePurchases.consumePurchase({purchaseToken:token})}catch(_){}
-  if(r.got&&!r.unlock){toast('💎 +'+nfr(r.got)+_T_(' Éclats ! Merci pour ton soutien ❤️'));chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])}return true}
+  if(r.got&&!r.unlock){const fin=()=>{chord([523,659,784,1047,1319],70,.1);buzz([40,40,40,40,80])};
+   // cadeau de préinscription : il arrive au premier lancement, donc le message attend que la récompense du jour soit fermée
+   if(id===SHOP.pre.id)ANNIV.plusTard(()=>{notify(_T_('🎁 Merci pour ta préinscription !'),'💎 +'+nfr(r.got)+_T_(' Éclats offerts. Bienvenue dans TWIKAP Arcade !'),12e3);fin()});else{toast('💎 +'+nfr(r.got)+_T_(' Éclats ! Merci pour ton soutien ❤️'));fin()}}return true}
  if(!quiet)toast((r&&r.error)||_T_('Achat pas encore vérifié, réessaie dans un instant.'));return false}
-// achats payés mais pas encore crédités (appli fermée pendant l'achat, pas de réseau…) : on les renvoie au serveur
+// achats payés mais pas encore crédités (appli fermée pendant l'achat, pas de réseau…) et cadeau de préinscription donné par Google Play à l'installation : on les renvoie au serveur, même si aucun pack n'est en vente
 async function iapRecover(){if(iapRec||!iapMod||!me)return;iapRec=true;try{const r=await iapMod.NativePurchases.getPurchases({productType:iapMod.PURCHASE_TYPE.INAPP});
- for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&(IAPL.some(x=>x.id===p.productIdentifier)||p.productIdentifier===SS_ID||DON.ids.includes(p.productIdentifier))&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
+ for(const p of (r&&r.purchases)||[])if(p.purchaseToken&&(IAPL.some(x=>x.id===p.productIdentifier)||p.productIdentifier===SHOP.pre.id||p.productIdentifier===SS_ID||DON.ids.includes(p.productIdentifier))&&String(p.purchaseState)==='1')await iapSend(p.productIdentifier,p.purchaseToken,true)}catch(_){}}
 // dons : prix demandés à part, pour que la boutique d'Éclats marche même si ces produits n'existent pas encore dans la Play Console
 async function donProduits(ids){if(!STORE)return[];if(!iapOk())return[];iapMod=iapMod||await import('@capgo/native-purchases');const r=await iapMod.NativePurchases.getProducts({productIdentifiers:ids,productType:iapMod.PURCHASE_TYPE.INAPP}),l=(r&&r.products)||[];return ids.map(i=>l.find(p=>p.identifier===i)).filter(p=>p&&p.priceString)}
 async function iapBuy(id){if(iapBusy||!iapMod||!me)return;iapBusy=true;bubRender();

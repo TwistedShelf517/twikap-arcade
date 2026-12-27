@@ -56,5 +56,5 @@ export function annivMake(c) {
   }
   // appli restée ouverte jusqu'au lendemain : le nouveau jour compte aussi
   document.addEventListener('visibilitychange', () => { if (!document.hidden && c.uid() && vu && vu !== jour()) entre(); else if (!document.hidden) c.change(); });
-  return { entre, choisir, carte, date, cadeau: () => plusTard(cadeau) };
+  return { entre, choisir, carte, date, plusTard, cadeau: () => plusTard(cadeau) };
 }
