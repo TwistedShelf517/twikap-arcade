@@ -72,7 +72,7 @@ public class TwikapWidget extends AppWidgetProvider {
             // redessiné au changement de jour : la journée est de nouveau à valider
             t.add(Calendar.DATE, 1);
             t.set(Calendar.HOUR_OF_DAY, 0); t.set(Calendar.MINUTE, 0); t.set(Calendar.SECOND, 20);
-            c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, t.getTimeInMillis(), PendingIntent.getBroadcast(c, 0, new Intent(c, TwikapWidget.class).setAction(MINUIT), Notif.flags(false)));
+            c.getSystemService(AlarmManager.class).setWindow(AlarmManager.RTC, t.getTimeInMillis(), 600000, PendingIntent.getBroadcast(c, 0, new Intent(c, TwikapWidget.class).setAction(MINUIT), Notif.flags(false)));
         } catch (Exception e) { Log.w("TWIKAP", "widget", e); }
     }
 
