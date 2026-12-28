@@ -1,12 +1,17 @@
 // Points de jeu et ce qui en découle : saison du mois, ligues de la semaine, clubs, parrainage. Tout est calculé ici, le téléphone ne fait qu'afficher.
 // « pt/<joueur> » : d, dn = points du jour ; w, ws = de la semaine ; m, ms = du mois ; tt, jd = total et jours joués ; gn, gt = parties du jour ;
+//                   k = semaine et ses points en un seul nombre, pour trier le classement général de la semaine ;
 //                   mr = paliers de saison récupérés ; lg, gid, fl = ligue, groupe de 20 et points déjà reportés ; bl = bilan de la semaine passée ; cl = club ; pa, pk = parrain, parrainage payé
 import SAISONS from '../app/src/saisons.json';
 export const PT = { cap: 100, partie: 3, parties: 12, pause: 40e3, spin: 2, gift: 10, wclaim: 10, build: 3, record: 10, p4: 10, defi: 10, jour: 10 };
 export const PAL = SAISONS.paliers, LIG = { n: 20, haut: 5, bas: 5, min: 30, prix: [[60, 40, 20], [100, 60, 40], [150, 100, 60]] }, PAR = { pts: 150, jours: 3, moi: 300, ami: 200, max: 10, age: 7 * 864e5 };
+// série de jours validés : multiplicateur ×10 du cadeau du jour, en Éclats et en points (10 = ×1 le premier jour, +0,1 par jour, 20 = ×2 au plus)
+export const multi = s => Math.min(20, 9 + Math.max(1, s));
+const sem = w => Math.round(Date.parse(w + 'T12:00:00Z') / 6048e5);
+export const semK = (w, s) => sem(w) % 2000 * 1e6 + Math.min(s, 999999);
 export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, commitRaw, listQ, fsPost, usersByCode, clockNow, weekOf, isAdmin, sanctioned, reserve }) {
   const D = p => DOCS + '/' + p, ko = (error, status = 400) => ({ error, status }), rep = r => { if (r.status !== 400 && r.status !== 409) throw new Error('écriture ' + r.status); };
-  const cles = t => { const d = clockNow(t).day; return { d, w: weekOf(d), m: d.slice(0, 7) }; }, sem = w => Math.round(Date.parse(w + 'T12:00:00Z') / 6048e5);
+  const cles = t => { const d = clockNow(t).day; return { d, w: weekOf(d), m: d.slice(0, 7) }; };
   const maj = (p, fields, ut) => ({ update: { name: D(p), fields }, updateMask: { fieldPaths: Object.keys(fields) }, ...(ut === undefined ? {} : { currentDocument: ut ? { updateTime: ut } : { exists: false } }) });
   const plusE = (uid, e, objets) => ({ update: { name: D('wallet/' + uid), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [...(e ? [{ fieldPath: 'e', increment: iv(e) }, { fieldPath: 'tot', increment: iv(e) }] : []), ...(objets && objets.length ? [{ fieldPath: 'own', appendMissingElements: { values: objets.map(sv) } }] : [])] });
   const lire = f => { const o = {}; for (const [u, x] of Object.entries((f && f.m && f.m.mapValue && f.m.mapValue.fields) || {})) { const q = (x.mapValue && x.mapValue.fields) || {}; o[u] = { u, p: str(q, 'p'), a: ival(q, 'a'), s: ival(q, 's') }; } return Object.values(o).sort((a, b) => b.s - a.s || (a.u < b.u ? -1 : 1)); };
@@ -40,7 +45,7 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
       const k = Math.min(n, PT.cap - dn); if (k <= 0) return { ok: true, n: 0 };
       let rs = null; if (rec) { try { rs = JSON.parse(str(f0, 'rs') || '{}'); } catch (e) { rs = {}; } const l = rec.filter(([g, v]) => !rs[g] || (v > rs[g][0] && rs[g][1] !== z.d)); if (!l.length) return { ok: true, n: 0 }; for (const [g, v] of l) rs[g] = [v, z.d]; }
       const { up, ws } = await tourne(env, uid, f0, z), f = { ...f0, ...up };
-      Object.assign(up, { d: sv(z.d), dn: iv(dn + k), gn: iv(gn + (partie ? 1 : 0)), ws: iv(ival(f, 'ws') + k), ms: iv(ival(f, 'ms') + k), tt: iv(ival(f, 'tt') + k), jd: iv(ival(f, 'jd') + (jour ? 0 : 1)) }); if (partie) up.gt = ivL(t); if (rs) up.rs = sv(JSON.stringify(rs));
+      Object.assign(up, { d: sv(z.d), dn: iv(dn + k), gn: iv(gn + (partie ? 1 : 0)), ws: iv(ival(f, 'ws') + k), k: iv(semK(z.w, ival(f, 'ws') + k)), ms: iv(ival(f, 'ms') + k), tt: iv(ival(f, 'tt') + k), jd: iv(ival(f, 'jd') + (jour ? 0 : 1)) }); if (partie) up.gt = ivL(t); if (rs) up.rs = sv(JSON.stringify(rs));
       const g = { ...f, ...up }, parr = str(g, 'pa') && !ival(g, 'pk') && ev !== false && ival(g, 'tt') >= PAR.pts && ival(g, 'jd') >= PAR.jours ? await parrainOk(env, uid, g, z) : null;
       if (parr) { Object.assign(up, parr.up); ws.push(...parr.ws); }
       const r = await commitRaw(env, [maj('pt/' + uid, up, d.updateTime || ''), ...ws]);
@@ -141,7 +146,7 @@ export function plusMake({ DOCS, sv, iv, ivL, str, ival, arr, getRaw, getDoc, co
     return { ...vue({ ...f, pa: sv(P.uid) }), p: str(P.f, 'pseudo'), u: P.uid };
   }
   // après une action réussie du serveur : combien de points elle rapporte
-  const valeur = (uid, type, b, r) => type === 'spin' ? PT.spin : type === 'spinoff' ? PT.spin * Math.min(5, r.n | 0) : type === 'gift' && !r.already ? PT.gift : type === 'wclaim' ? PT.wclaim : type === 'tm' && b.op === 'build' ? PT.build : type === 'lbme' && r.nb ? PT.record : type === 'p4' && r.w === uid ? PT.p4 : type === 'defi' && r.gagne ? PT.defi : type === 'jour' && r.nouveau ? PT.jour : 0;
+  const valeur = (uid, type, b, r) => type === 'spin' ? PT.spin : type === 'spinoff' ? PT.spin * Math.min(5, r.n | 0) : type === 'gift' && !r.already ? PT.gift * multi(r.streak) / 10 : type === 'wclaim' ? PT.wclaim : type === 'tm' && b.op === 'build' ? PT.build : type === 'lbme' && r.nb ? PT.record : type === 'p4' && r.w === uid ? PT.p4 : type === 'defi' && r.gagne ? PT.defi : type === 'jour' && r.nouveau ? PT.jour : 0;
   async function apres(env, uid, type, b, r, ev) { const n = r && r.ok ? valeur(uid, type, b, r) : 0; if (n) await gagne(env, uid, n, false, ev, type === 'lbme' ? r.nb : null); }
   const act = (env, uid, b, ev) => b.type === 'pts' ? gagne(env, uid, PT.partie, true, ev) : b.type === 'ligue' ? ligue(env, uid, b) : b.type === 'saison' ? saison(env, uid, b) : b.type === 'club' ? club(env, uid, b) : parrain(env, uid, b);
   return { act, apres, gagne };

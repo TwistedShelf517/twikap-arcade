@@ -1,6 +1,9 @@
 package com.twikap.arcade;
 
 import android.app.NotificationManager;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
@@ -68,6 +71,27 @@ public class TwikapNativePlugin extends Plugin {
         String lang = call.getString("lang", "");
         if (lang != null && !lang.isEmpty()) Notif.prefs(getContext()).edit().putString("lang", lang).apply();
         call.resolve();
+    }
+
+    // Widget de l'écran d'accueil : d = journée et mots traduits, préparés par l'appli (vide : déconnecté)
+    @PluginMethod
+    public void widget(PluginCall call) {
+        String d = call.getString("d", "");
+        SharedPreferences.Editor e = Notif.prefs(getContext()).edit().putString("w_d", d);
+        if (d.isEmpty()) e.remove("w_c");
+        e.apply();
+        TwikapWidget.dessine(getContext(), TwikapWidget.poses(getContext()));
+        if (!d.isEmpty()) TwikapWidget.classement(getContext(), 2000, null);
+        call.resolve();
+    }
+
+    // Android propose lui-même d'ajouter le widget ; ok = false : à faire à la main depuis l'écran d'accueil
+    @PluginMethod
+    public void widgetPose(PluginCall call) {
+        AppWidgetManager m = AppWidgetManager.getInstance(getContext());
+        JSObject o = new JSObject();
+        o.put("ok", Build.VERSION.SDK_INT >= 26 && m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(getContext(), TwikapWidget.class), null, null));
+        call.resolve(o);
     }
 
     @PluginMethod

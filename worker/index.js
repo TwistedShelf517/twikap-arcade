@@ -5,7 +5,7 @@ import SHOP from '../app/src/shop.json';
 import ADMOB from '../app/src/admob.json';
 import { perksOn, catalog } from './perks.js';
 import { nt } from './notif-i18n.js';
-import { plusMake } from './plus.js';
+import { plusMake, multi, semK } from './plus.js';
 import { TM, TM_JEU, paris, clockNow, tmNC, tmList, tmLog, tmView, tmDraw, tmSeries, tmAdd, tmPlay, tmStep, TM_LOT } from '../app/src/tm-regles.js';
 import { ideesMake } from './idees.js';
 import { annivMake } from './anniv.js';
@@ -263,11 +263,12 @@ const GIFT = [30, 40, 50, 60, 75, 90, 200];
 // SORTIE = jour de la sortie (« AAAA-MM-JJ ») : le bonus s'arrête ce jour-là (le 5, choisi par Luca le 27/12/2026).
 const SORTIE = '2027-01-05', AVANT = 20;
 const avant = (f, day) => (!SORTIE || day < SORTIE ? AVANT * Math.max(1, ival(f, 'gt') + 1 - ival(f, 'bl')) : 0);
-const giftOf = s => GIFT[(Math.max(1, s) - 1) % 7] + 10 * Math.min(5, Math.floor((Math.max(1, s) - 1) / 7));
+// × la série (multi, plus.js), arrondi à 5 ; jamais moins que l'ancien bonus des longues séries (+10 par semaine complète, 50 au plus)
+const giftOf = s => { s = Math.max(1, s); const g = GIFT[(s - 1) % 7]; return Math.max(Math.round(g * multi(s) / 50) * 5, g + 10 * Math.min(5, Math.floor((s - 1) / 7))); };
 function prevDay(day) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
 function giftView(f, c) {
   const gk = str(f, 'gk'), gs = ival(f, 'gs'), done = gk === c.day, streak = done ? gs : gk === prevDay(c.day) ? gs + 1 : 1;
-  const av = avant(f, c.day); return { gd: done, gs: Math.max(1, streak), gn: giftOf(done ? streak + 1 : streak) + av, ga: av };
+  const av = avant(f, c.day), s = done ? streak + 1 : streak; return { gd: done, gs: Math.max(1, streak), gn: giftOf(s) + av, ga: av, gx: multi(s) };
 }
 const priceOf = (it, t) => { const d = dealOf(clockNow(t).day); return d.id === it.id ? d.p : it.price; };
 function walletView(env, f, cos, t) {
@@ -1082,8 +1083,30 @@ async function lbFill(env, g, t) {
   }
   await lbSave(env, g, t, rows); return rows;
 }
+// Classement général de la semaine : les points de jeu de tous les joueurs (pt/{joueur}.k, écrit par plus.js), remis à zéro chaque lundi.
+// Les 50 premiers sont gardés 20 minutes dans lb/sem ; celui qui regarde est toujours remis à sa vraie place (me = sa place, mv = ses points).
+const SEM_N = 50, SEM_T = 20 * 60e3;
+async function semLignes(env, L) { // [{ u, v }…] → lignes complètes (pseudo, couleur, effets, pays) : 2 lectures par joueur
+  const F = {}; if (L.length) for (const { found } of await fsPost(env, ':batchGet', { documents: L.flatMap(({ u }) => [DOCS + '/users/' + u, DOCS + '/cos/' + u]), mask: { fieldPaths: ['pseudo', 'av', 'f', 'n', 'g', 't', 'cc'] } })) if (found) F[found.name.split('/').slice(-2).join('/')] = found.fields || {};
+  return L.filter(({ u }) => F['users/' + u]).map(({ u, v }) => { const f = F['users/' + u], c = lbCos(F['cos/' + u]); return { u, p: str(f, 'pseudo'), a: ival(f, 'av'), v, ...(Object.keys(c).length ? { c } : {}) }; });
+}
+async function semAct(env, uid, t) {
+  const w = weekOf(clockNow(t).day), plus = v => ({ fieldFilter: { field: { fieldPath: 'k' }, op: 'GREATER_THAN', value: { integerValue: String(semK(w, v)) } } });
+  const [d, f] = await Promise.all([getDoc(env, 'lb/sem'), getDoc(env, 'pt/' + uid)]), c = lbRead(d); let l = c && t - c.t < SEM_T && weekOf(clockNow(c.t).day) === w ? c.l : null;
+  if (!l) {
+    const L = (await fsPost(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'pt' }], select: { fields: ['ws', 'k'].map(x => ({ fieldPath: x })) }, where: plus(0), orderBy: [{ field: { fieldPath: 'k' }, direction: 'DESCENDING' }], limit: SEM_N } })).filter(x => x.document);
+    l = await semLignes(env, L.map(({ document: x }) => ({ u: x.name.split('/').pop(), v: ival(x.fields, 'ws') }))); await lbSave(env, 'sem', t, l);
+  }
+  const mv = str(f, 'w') === w ? ival(f, 'ws') : 0, moi = l.find(x => x.u === uid); l = l.filter(x => x !== moi); let me = 0;
+  if (mv > 0) {
+    const i = l.filter(x => x.v >= mv).length, r = i < SEM_N && (moi ? { ...moi, v: mv } : (await semLignes(env, [{ u: uid, v: mv }]))[0]);
+    if (r) { l.splice(i, 0, r); l = l.slice(0, SEM_N); me = i + 1; } else me = 1 + await countQ(env, 'pt', plus(mv));
+  }
+  const fin = new Date(w + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() + 7); return { ok: true, l, me, mv, fin: fin.toISOString().slice(0, 10) };
+}
 async function lbAct(env, uid, b, t) {
   const g = String(b.g || 'all'), vue = (t0, l, more, nb) => ({ ok: true, t: t0, l: l.map(({ n, ...x }) => x), ...(nb ? { n: nb } : {}), ...(more ? { more: true } : {}) });
+  if (g === 'sem') return semAct(env, uid, t);
   if (g !== 'all' && !LBG.includes(g)) return { error: 'Jeu inconnu', status: 400 };
   const d = await getDoc(env, 'lb/' + g), c = lbRead(d);
   if (g !== 'all') {
@@ -1147,7 +1170,7 @@ async function delAcct(env, uid, t) {
   const pt = await getDoc(env, 'pt/' + uid); if (pt && str(pt, 'gid')) ws.push({ update: { name: DOCS + '/ligue/' + str(pt, 'gid'), fields: {} }, updateMask: { fieldPaths: ['m.`' + uid + '`'] } });
   for (const c of ['photos', 'stats', 'priv', 'tokens', 'cgu', 'vq', 'fq', 'vseen', 'tm', 'pt', 'anniv', 'don', 'users']) ws.push(D(c + '/' + uid));
   for (let i = 0; i < ws.length; i += 400) await commit(env, ws.slice(i, i + 400));
-  await lbPut(env, uid, ['all', ...LBG], null); await IDEES.jourOte(env, uid);
+  await lbPut(env, uid, ['all', 'sem', ...LBG], null); await IDEES.jourOte(env, uid);
   if (env.PRESENCE) try { await env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(new Request('https://x/forget', { headers: { 'X-Uid': uid } })); } catch (e) {}
   // l'identité de connexion en dernier : si une étape rate, le joueur garde son compte et peut recommencer
   let auth = 'erreur';
@@ -1368,7 +1391,7 @@ async function paysAct(env, uid, b, t) { // v : 1 = montrer, 0 = cacher ; les cl
   const cc = b.v === 1 ? paysOk(b.pays) : '';
   await commit(env, [{ update: { name: DOCS + '/cos/' + uid, fields: { ch: bv(b.v !== 1), ...(cc ? { cc: sv(cc) } : {}) } }, updateMask: { fieldPaths: ['ch', 'cc'] } }]);
   for (let tour = 0; tour < 3; tour++) {
-    const ws = []; for (const { found } of await fsPost(env, ':batchGet', { documents: ['all', ...LBG].map(k => DOCS + '/lb/' + k) })) if (found) {
+    const ws = []; for (const { found } of await fsPost(env, ':batchGet', { documents: ['all', 'sem', ...LBG].map(k => DOCS + '/lb/' + k) })) if (found) {
       const c = lbRead(found.fields), r = c && c.l.find(x => x.u === uid); if (!r) continue; r.c = { ...r.c }; if (cc) r.c.cc = cc; else delete r.c.cc;
       ws.push({ update: { name: found.name, fields: { j: sv(JSON.stringify(c.l)) } }, updateMask: { fieldPaths: ['j'] }, currentDocument: { updateTime: found.updateTime } });
     }
@@ -1643,6 +1666,8 @@ export default {
       if (type === 'bug') { if (!(await rl(env, 'RL_BUG', req.headers.get('CF-Connecting-IP') || 'ip'))) return tooMany(); return await bugReport(env, req, b); }
       if (type === 'crash') { if (!(await rl(env, 'RL_BUG', 'c' + (req.headers.get('CF-Connecting-IP') || 'ip')))) return tooMany(); return await crashReport(env, b); }
       if (type === 'broadcast') { const r = await broadcast(env, b); return json(r, r.status || 200); }
+      // Widget Android : classement de la semaine, appli fermée (même clé que les notifications)
+      if (type === 'widget') { const uid = await checkReplyKey(env, b.key); if (!(await rl(env, 'RL_PUSH', uid))) return tooMany(); const r = await semAct(env, uid, Date.now()); return json({ ...r, l: r.l.slice(0, 3).map(({ p, v }) => ({ p, v })) }); }
       // Actions depuis une notif Android (clé de réponse au lieu du jeton Firebase)
       if (type === 'reply' || type === 'decline') {
         const uid = await checkReplyKey(env, b.key);

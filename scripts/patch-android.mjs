@@ -40,9 +40,8 @@ if (fs.existsSync('google-services.json')) {
 const javaDir = 'android/app/src/main/java/com/twikap/arcade';
 for (const f of fs.readdirSync('native/android')) if (f.endsWith('.java') && !(PLAY && f === 'ApkUpdaterPlugin.java')) fs.copyFileSync('native/android/' + f, javaDir + '/' + f);
 if (PLAY) { const ma = javaDir + '/MainActivity.java'; fs.writeFileSync(ma, fs.readFileSync(ma, 'utf8').replace(/\s*registerPlugin\(ApkUpdaterPlugin\.class\);/, '')); console.log('Version Google Play : sans mise à jour d’APK intégrée'); }
-// Son unique TWIKAP pour les notifications
-fs.mkdirSync('android/app/src/main/res/raw', { recursive: true });
-fs.copyFileSync('native/android/res/raw/twikap.wav', 'android/app/src/main/res/raw/twikap.wav');
+// Son unique TWIKAP pour les notifications, images et polices du widget
+fs.cpSync('native/android/res', 'android/app/src/main/res', { recursive: true });
 const mf = 'android/app/src/main/AndroidManifest.xml';
 let m = fs.readFileSync(mf, 'utf8');
 if (!PLAY && !m.includes('REQUEST_INSTALL_PACKAGES')) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />');
@@ -56,6 +55,12 @@ if (!m.includes('TwikapMessagingService')) m = m.replace('</application>', `    
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>
         <receiver android:name=".NotifActionReceiver" android:exported="false" />
+    </application>`);
+// Widget de l'écran d'accueil
+if (!m.includes('TwikapWidget')) m = m.replace('</application>', `    <receiver android:name=".TwikapWidget" android:exported="false" android:label="TWIKAP Arcade">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_twikap" />
+        </receiver>
     </application>`);
 // Pubs récompensées (AdMob) : identifiant de l'appli obligatoire, sinon l'appli se ferme au démarrage
 const admob = JSON.parse(fs.readFileSync('app/src/admob.json', 'utf8'));
