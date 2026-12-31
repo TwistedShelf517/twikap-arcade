@@ -2,6 +2,7 @@ import { t as _T_, LANG } from '../../i18n.js';
 // CARNAGE — course de combat 3D (plein écran paysage)
 import * as THREE from 'three';
 import { CARS, AI_MODELS, AI_NAMES, UPG, WEAPONS, wUpCost, REWARD, MAPS, LAPS, loadSave, writeSave, carStats } from './data.js';
+import { adversaire, suite } from './niveau.js';
 import { buildWorld, loadModels, loadModel } from './world.js';
 import { DECORS } from './maps3d.js';
 import { charge } from './decor3d.js';
@@ -216,16 +217,12 @@ export function launch(ctx = {}) {
     // participants : moi + 6 IA
     const me = { id: 'me', name: ctx.name || _T_('Moi'), local: true, ai: !!window.__c3dAuto, skill: .8, stats: carStats(save.car, save.cars[save.car]), weapons: save.wpn.map(id => ({ id, lvl: save.weapons[id] || 1 })) };
     let roster = [];
-    if (spec) roster = spec.map(p => Object.assign({}, p, { local: p.id === net.me, remote: p.id !== net.me && (!p.ai || !net.isHost), ai: !!p.ai, skill: p.skill || .5 }));
+    if (spec) roster = spec.map(p => Object.assign({}, p, { local: p.id === net.me, remote: p.id !== net.me && (!p.ai || !net.isHost), ai: !!p.ai, skill: p.skill ?? .5 }));
     const names = AI_NAMES.slice().sort(() => Math.random() - .5);
     const slot = Math.floor(Math.random() * 3) + 4; // le joueur part dans le peloton
     if (!spec) for (let k = 0; k < 7; k++) {
       if (k === slot) { roster.push(me); continue; }
-      const sk = dailyRun ? .45 + k * .05 : Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * (CARS.length - 3) + Math.random() * 2.5))];
-      const up = { engine: Math.round(sk * 4), turbo: Math.round(sk * 4), brakes: Math.round(sk * 3), armor: Math.round(sk * 3) };
-      const st = carStats(base.id, up); st.model = Math.random() < .5 ? base.model : AI_MODELS[Math.random() * AI_MODELS.length | 0];
-      const extra = ['rocket', 'mine', 'shotgun', 'homing', 'flame', 'oil', 'laser'][Math.random() * 7 | 0], lv = 1 + Math.round(sk * 2);
-      roster.push({ id: 'ai' + k, name: names[k % names.length], ai: true, skill: sk, stats: st, weapons: [{ id: 'mg', lvl: lv }, { id: extra, lvl: lv }] });
+      roster.push(adversaire(k, names[k % names.length], save.skill, dailyRun));
     }
     resultsShown = false; ew = 0; zKills = 0; paused = false; audio.music(false); audio.resume();
     race = createRace({ scene, camera, world, models, fx, roster, opts: {
@@ -406,9 +403,7 @@ export function launch(ctx = {}) {
     const gain = Math.round((REWARD[place - 1] + meC.kills * 80 + zKills * 25) * map.mult);
     save.money += gain; save.races++; if (place === 1) save.wins++;
     if (!save.best[map.id] || place < save.best[map.id]) save.best[map.id] = place;
-    // l'IA s'adapte au niveau du joueur
-    const d = place === 1 ? .07 : place === 2 ? .035 : place === 3 ? .01 : place <= 5 ? -.03 : -.06;
-    save.skill = Math.max(0, Math.min(1, save.skill + d)); writeSave(save);
+    save.skill = suite(save.skill, place); writeSave(save);
     ctx.onScore && ctx.onScore(save.wins, save.money);
     let dayHtml = '';
     if (dailyRun && meC.finished) {
@@ -521,10 +516,7 @@ export function launch(ctx = {}) {
     const roster = net.members.slice(0, 7).map(m => ({ id: m.u, name: m.name, stats: Object.assign({ id: 'x' }, m.car), weapons: m.wpn && m.wpn.length ? m.wpn : [{ id: 'mg', lvl: 1 }] }));
     const names = AI_NAMES.slice().sort(() => Math.random() - .5);
     for (let k = roster.length; k < 7; k++) {
-      const sk = Math.max(0, Math.min(1, save.skill + (Math.random() - .5) * .3)), base = CARS[Math.min(CARS.length - 1, Math.floor(sk * (CARS.length - 3) + Math.random() * 2.5))];
-      const st = carStats(base.id, { engine: Math.round(sk * 4), turbo: Math.round(sk * 4), brakes: Math.round(sk * 3), armor: Math.round(sk * 3) }); st.model = Math.random() < .5 ? base.model : AI_MODELS[Math.random() * AI_MODELS.length | 0];
-      const lv = 1 + Math.round(sk * 2);
-      roster.push({ id: 'ai' + k, name: names[k], ai: true, skill: sk, stats: st, weapons: [{ id: 'mg', lvl: lv }, { id: ['rocket', 'mine', 'shotgun', 'homing', 'flame', 'oil', 'laser'][Math.random() * 7 | 0], lvl: lv }] });
+      roster.push(adversaire(k, names[k], save.skill));
     }
     // mélange la grille
     roster.sort(() => Math.random() - .5);

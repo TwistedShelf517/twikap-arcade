@@ -2,6 +2,7 @@
 import { calme } from '../calme.js';
 import * as THREE from 'three';
 import { WEAPONS, LAPS } from './data.js';
+import { allure, coups } from './niveau.js';
 import { makeAudio } from './audio.js';
 import { blobTex } from './fx.js';
 import { creeFoule } from './zombies.js';
@@ -133,6 +134,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
   }
   function damage(c, d, by, kind) {
     if (c.remote || c.dead > 0 || c.inv > 0 || (state === 'done' && !opts.net) || c.finished) return;
+    if (c.local && by && by.ai) d *= coups(by.skill);
     c.hp -= d; c.flash = .12; c.lastHit = by;
     if (c.local) { shake = Math.min(1, shake + d / 40); audio.hit(); opts.onHit && opts.onHit(d); }
     else if (by && by.local && t - (by.tickT || 0) > .09) { by.tickT = t; audio.tick(); }
@@ -318,7 +320,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
       const s = Math.sign(q.off), nx = T.tz[q.i] * s, nz = -T.tx[q.i] * s, pen = Math.abs(q.off) - lim;
       c.x -= nx * pen; c.z -= nz * pen;
       const vn = c.vx * nx + c.vz * nz;
-      if (vn > 0) { c.vx -= nx * vn * 1.35; c.vz -= nz * vn * 1.35; c.vx *= .965; c.vz *= .965; if (vn > 6) { fx.sparks(c.x + nx * 1.6, .8, c.z + nz * 1.6, -nx, -nz, 6 + vn | 0); if (vn > 14) damage(c, (vn - 14) * .9, null); if (c.local) { shake = Math.min(1, shake + vn / 50); audio.crash(vn / 28); } } }
+      if (vn > 0) { c.vx -= nx * vn * 1.35; c.vz -= nz * vn * 1.35; { const f = Math.pow(.985, fr); c.vx *= f; c.vz *= f; } if (vn > 6) { fx.sparks(c.x + nx * 1.6, .8, c.z + nz * 1.6, -nx, -nz, 6 + vn | 0); if (vn > 14) damage(c, (vn - 14) * .9, null); if (c.local) { shake = Math.min(1, shake + vn / 50); audio.crash(vn / 28); } } }
     }
     // sens / progression
     ligne(c, q.i);
@@ -459,7 +461,7 @@ export function createRace({ scene, camera, world, models, fx, roster, opts = {}
     const m = me();
     for (const c of cars) {
       if (c.gone) continue;
-      if (c.ai && m) { const gap = c.prog - m.prog; c.rubber = gap < -90 ? 1.06 : gap > 140 ? .95 + c.skill * .04 : 1; }
+      if (c.ai && m) { const gap = c.prog - m.prog; c.rubber = allure(c.skill) * (gap < -60 ? 1.1 - .04 * c.skill : gap > 70 ? .94 + .05 * c.skill : 1); }
       if (c.dead > 0) {
         c.dead -= dt; c.vy -= 22 * dt; c.y = Math.max(0, (c.y || 0) + c.vy * dt); c.x += c.vx * dt * .5; c.z += c.vz * dt * .5;
         if (c.dead < 1.2) c.g.visible = (t * 10 | 0) % 2 === 0;
