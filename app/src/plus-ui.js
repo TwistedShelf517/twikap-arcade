@@ -43,7 +43,7 @@ export function plusUi({ api, uid, on, esc, nfr, uiImg, av, nmc, toast, chord, b
     return '<h4>' + _T_('🎖️ Saison du mois') + '</h4><div class="szn" style="--a:' + s.c[0] + ';--b:' + s.c[1] + '"><div class="szh"><i>' + s.x + '</i><div><b>' + _T_(s.n) + '</b><small>' + _T_('Jusqu’au {0}', finMois(x.m)) + '</small></div><span>' + (x.vide ? '…' : nfr(x.ms)) + '<small>' + (nx ? '/ ' + nfr(nx.p) + ' ' : '') + _T_('points') + '</small></span></div>' +
       '<div class="szp">' + P.map((p, i) => '<div class="szs' + (i < x.mr ? ' ok' : i < n ? ' pr' : '') + '"><i>' + (p.o === 'g' ? '<img src="shop/g_s' + num(s) + '.webp" alt="" draggable="false">' : p.o === 't' ? '<span>🏷️</span>' : '<span>+' + p.e + uiImg('gem') + '</span>') + '</i>' + nfr(p.p) + '</div>').join('') + '</div>' +
       (n > x.mr ? '<button class="szb" data-b="szprend">' + _T_('Récupérer') + (e ? ' +' + nfr(e) + ' 💎' : '') + (ob ? ' + 🎁' : '') + '</button>' : '') + '</div>' +
-      '<p class="mut tiny szg">' + jourTxt(x) + '. ' + _T_('Partie finie +3, nouveau record +10, tour de roue +2, cadeau du jour +10, défi de la semaine +10. Au bout du parcours : un titre et un badge souvenir du mois.') + '</p>';
+      '<p class="mut tiny szg">' + jourTxt(x) + '. ' + _T_('Partie finie +3, nouveau record +10, tour de roue +2, cadeau du jour +10 à +20, défi de la semaine +10. Au bout du parcours : un titre et un badge souvenir du mois.') + '</p>';
   }
   async function saisonPrend(b) {
     b.disabled = true; const r = await api('saison', { op: 'prend' }).catch(() => null); if (!r || !r.ok) { b.disabled = false; toast((r && r.error) || _T_('Erreur, réessaie.')); return; }

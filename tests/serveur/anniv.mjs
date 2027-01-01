@@ -57,6 +57,6 @@ setNow('2028-08-09T07:31:00Z'); await pf(); check('l’année suivante : à nouv
 
 // bonus avant la sortie : +20 par jour, les jours déjà joués sont rattrapés une fois
 setNow('2026-12-26T10:00:00Z'); const F = 'joueurAnnivF00001', G = 'joueurAnnivG00001'; user(F, 'Ana'); user(G, 'Bob'); put('wallet/' + F, { e: I(100), tot: I(100), gk: S('2026-12-25'), gs: I(1), gt: I(24) });
-const v = (await call(F, { type: 'wheel' })).w; check('affiché avant de le prendre', [v.gn, v.ga], [40 + 500, 500]); const g1 = await call(F, { type: 'gift' }); check('24 cadeaux déjà pris : 25 × 20 d’un coup', [g1.win, n('wallet/' + F, 'e'), g1.w.ga], [540, 640, 20]);
-tick(J); const g2 = await call(F, { type: 'gift' }); check('ensuite 20 par jour', g2.win, 50 + 20); check('nouveau joueur : 20 dès le premier jour', (await call(G, { type: 'gift' })).win, 30 + 20);
+const v = (await call(F, { type: 'wheel' })).w; check('affiché avant de le prendre', [v.gn, v.ga], [45 + 500, 500]); const g1 = await call(F, { type: 'gift' }); check('24 cadeaux déjà pris : 25 × 20 d’un coup', [g1.win, n('wallet/' + F, 'e'), g1.w.ga], [545, 645, 20]);
+tick(J); const g2 = await call(F, { type: 'gift' }); check('ensuite 20 par jour', g2.win, 60 + 20); check('nouveau joueur : 20 dès le premier jour', (await call(G, { type: 'gift' })).win, 30 + 20);
 end();
