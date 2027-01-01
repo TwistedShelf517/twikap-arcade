@@ -66,9 +66,13 @@ export async function logout() { try { if (native) await NativeAuth.signOut(); }
 // Profils : le mien et ceux des joueurs qui m'ont ajouté (amis et demandes) sont suivis en direct ; les autres sont lus quand on les affiche
 const plat = s => { const o = {}; s.docs.forEach(d => { o[d.id] = d.data(); }); return o; };
 export function watchMine(uid, cb, err) {
-  const a = onSnapshot(doc(db, 'users', uid), s => cb('me', s.exists() ? s.data() : null, s.metadata.fromCache), err);
+  const moi = doc(db, 'users', uid); let su = false; // su : le serveur a répondu
+  const a = onSnapshot(moi, s => { if (!s.metadata.fromCache) su = true; cb('me', s.exists() ? s.data() : null, s.metadata.fromCache); }, err);
   const b = onSnapshot(query(collection(db, 'users'), where('out', 'array-contains', uid), limit(300)), s => cb('in', plat(s), s.metadata.fromCache), () => cb('in', {}, true));
-  return () => { a(); b(); };
+  // Compte sans pseudo rouvert (ou réseau qui rate au début) : la mémoire du téléphone répond d'abord « pas de profil », puis le serveur confirme
+  // sans rien changer, et Firestore ne le dit qu'à une écoute des métadonnées. Sans elle, l'appli restait sur « Connexion… ».
+  const c = onSnapshot(moi, { includeMetadataChanges: true }, s => { if (!su && !s.exists() && !s.metadata.fromCache) { su = true; cb('me', null, false); } }, () => {});
+  return () => { a(); b(); c(); };
 }
 // lecture par paquets de 30 (limite de la base)
 const lots = ids => { const l = []; for (let i = 0; i < ids.length; i += 30) l.push(ids.slice(i, i + 30)); return l; };
