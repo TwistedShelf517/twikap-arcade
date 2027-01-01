@@ -91,7 +91,7 @@ const KEY = 'arc_c3d';
 export function loadSave() {
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
   s = s || {};
-  return Object.assign({ money: 600, car: 'sedan', cars: { sedan: { engine: 0, turbo: 0, brakes: 0, armor: 0 } }, weapons: { mg: 1 }, wpn: ['mg'], skill: .35, races: 0, wins: 0, best: {} }, s);
+  return Object.assign({ money: 600, car: 'sedan', cars: { sedan: { engine: 0, turbo: 0, brakes: 0, armor: 0 } }, weapons: { mg: 1 }, wpn: ['mg'], skill: .05, races: 0, wins: 0, best: {} }, s);
 }
 export function writeSave(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 
